@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linux DMA-BUF Heap & Intchains Carveout Heap 交互式系统架构全景图</title>
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --card-bg: #111827;
+            --border: #1f2937;
+            --accent-blue: #38bdf8;
+            --accent-purple: #a855f7;
+            --accent-green: #34d399;
+            --accent-amber: #fbbf24;
+            --accent-pink: #f472b6;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 24px;
+            line-height: 1.5;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .header h1 {
+            color: var(--accent-blue);
+            font-size: 26px;
+            margin: 0 0 8px 0;
+        }
+        .header p {
+            color: var(--text-muted);
+            font-size: 14px;
+            margin: 0;
+        }
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .tab-btn {
+            background: #1f2937;
+            color: var(--text-muted);
+            border: 1px solid #374151;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover, .tab-btn.active {
+            background: #0284c7;
+            color: #fff;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+        }
+        .tab-content {
+            display: none;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .diagram-container {
+            width: 100%;
+            overflow-x: auto;
+            text-align: center;
+        }
+        svg {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+        .node {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .node:hover rect {
+            stroke-width: 2.5px;
+            filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.5));
+        }
+        .details-panel {
+            margin-top: 24px;
+            padding: 16px;
+            background: #1e293b;
+            border-radius: 8px;
+            border-left: 4px solid var(--accent-blue);
+        }
+        .details-panel h3 {
+            margin: 0 0 8px 0;
+            color: var(--accent-blue);
+            font-size: 16px;
+        }
+        .details-panel p {
+            margin: 0;
+            font-size: 13.5px;
+            color: #cbd5e1;
+        }
+        code {
+            background: #0f172a;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #38bdf8;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Linux 内核 DMA-BUF Heap 与 Intchains Carveout Heap 系统全景架构</h1>
+    <p>开源 Architecture Diagram Skill 渲染方案 • 代码级 1:1 结构对应 • 内存本质与零拷贝硬件通路</p>
+</div>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('arch')">🏛️ 整体分层系统架构</button>
+    <button class="tab-btn" onclick="switchTab('alloc-flow')">⚡ 内存分配全链路时序</button>
+    <button class="tab-btn" onclick="switchTab('fastdds-flow')">🔄 FastDDS 跨进程物理反查</button>
+    <button class="tab-btn" onclick="switchTab('subfd-flow')">✂️ 缓冲区切片 Sub-FD 架构</button>
+</div>
+
+<!-- Tab 1: System Architecture -->
+<div id="tab-arch" class="tab-content active">
+    <div class="diagram-container">
+        <svg viewBox="0 0 1100 700" xmlns="http://www.w3.org/2000/svg">
+            <!-- Background Layer Labels -->
+            <!-- Layer 1: User Space -->
+            <rect x="20" y="20" width="1060" height="150" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+            <text x="40" y="50" fill="#38bdf8" font-size="16" font-weight="bold">【用户态】User Space (libdmabufheap & Applications)</text>
+            
+            <g class="node">
+                <rect x="50" y="70" width="280" height="80" rx="8" fill="#334155" stroke="#64748b" stroke-width="1.2" />
+                <text x="190" y="100" fill="#f8fafc" font-size="14" font-weight="bold" text-anchor="middle">用户应用程序 / 流水线</text>
+                <text x="190" y="125" fill="#93c5fd" font-size="12" text-anchor="middle">taco-pipeline / FastDDS / AI 推理</text>
+            </g>
+
+            <g class="node">
+                <rect x="370" y="70" width="340" height="80" rx="8" fill="#0f766e" stroke="#2dd4bf" stroke-width="1.5" />
+                <text x="540" y="100" fill="#f0fdfa" font-size="14" font-weight="bold" text-anchor="middle">BufferAllocator (C++ / C API)</text>
+                <text x="540" y="125" fill="#5eead4" font-size="12" text-anchor="middle">Alloc() / CpuSync / LookupByPhys()</text>
+            </g>
+
+            <g class="node">
+                <rect x="750" y="70" width="300" height="80" rx="8" fill="#374151" stroke="#9ca3af" stroke-width="1.2" />
+                <text x="900" y="98" fill="#f9fafb" font-size="13" font-weight="bold" text-anchor="middle">字符设备文件描述符 (VFS)</text>
+                <text x="900" y="120" fill="#fbbf24" font-size="11" text-anchor="middle">/dev/dma_heap/carveout-heap</text>
+                <text x="900" y="138" fill="#f472b6" font-size="11" text-anchor="middle">/dev/carveout-lookup (物理反查)</text>
+            </g>
+
+            <!-- Arrow Down to Kernel -->
+            <line x1="540" y1="170" x2="540" y2="210" stroke="#38bdf8" stroke-width="3" marker-end="url(#arrow)" />
+            <text x="550" y="195" fill="#38bdf8" font-size="12" font-weight="bold">ioctl: DMA_HEAP_IOCTL_ALLOC / LOOKUP_BY_PHYS</text>
+
+            <!-- Layer 2: Kernel DMA-BUF Core -->
+            <rect x="20" y="210" width="1060" height="130" rx="10" fill="#172554" stroke="#60a5fa" stroke-width="1.5" />
+            <text x="40" y="240" fill="#93c5fd" font-size="16" font-weight="bold">【内核通用层】Kernel DMA-BUF Heap Framework (drivers/dma-buf/dma-heap.c)</text>
+            
+            <g class="node">
+                <rect x="50" y="260" width="280" height="60" rx="8" fill="#1e3a8a" stroke="#3b82f6" stroke-width="1.2" />
+                <text x="190" y="285" fill="#eff6ff" font-size="13" font-weight="bold" text-anchor="middle">cdev 字符设备调度</text>
+                <text x="190" y="305" fill="#bfdbfe" font-size="11" text-anchor="middle">dma_heap_open() / dma_heap_ioctl()</text>
+            </g>
+
+            <g class="node">
+                <rect x="370" y="260" width="340" height="60" rx="8" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2" />
+                <text x="540" y="285" fill="#eff6ff" font-size="13" font-weight="bold" text-anchor="middle">分配分发中心</text>
+                <text x="540" y="305" fill="#93c5fd" font-size="11" text-anchor="middle">dma_heap_buffer_alloc_internal() -> ops->allocate()</text>
+            </g>
+
+            <g class="node">
+                <rect x="750" y="260" width="300" height="60" rx="8" fill="#1e3a8a" stroke="#3b82f6" stroke-width="1.2" />
+                <text x="900" y="285" fill="#eff6ff" font-size="13" font-weight="bold" text-anchor="middle">全局 Heap 链表维护</text>
+                <text x="900" y="305" fill="#bfdbfe" font-size="11" text-anchor="middle">dma_heap_add() / dma_heap_minors xarray</text>
+            </g>
+
+            <!-- Arrow Down to Driver -->
+            <line x1="540" y1="340" x2="540" y2="380" stroke="#a78bfa" stroke-width="3" />
+            <text x="550" y="365" fill="#a78bfa" font-size="12" font-weight="bold">回调 heap->ops->allocate()</text>
+
+            <!-- Layer 3: Intchains Carveout Heap Driver -->
+            <rect x="20" y="380" width="1060" height="150" rx="10" fill="#2e1065" stroke="#a78bfa" stroke-width="1.5" />
+            <text x="40" y="410" fill="#c4b5fd" font-size="16" font-weight="bold">【驱动实现层】Intchains Carveout Driver (drivers/dma-buf/heaps/carveout_heap.c)</text>
+            
+            <g class="node">
+                <rect x="50" y="430" width="280" height="80" rx="8" fill="#3b0764" stroke="#8b5cf6" stroke-width="1.2" />
+                <text x="190" y="458" fill="#faf5ff" font-size="13" font-weight="bold" text-anchor="middle">物理内存分配块 (Backing)</text>
+                <text x="190" y="480" fill="#ddd6fe" font-size="11" text-anchor="middle">struct carveout_heap_backing</text>
+                <text x="190" y="498" fill="#34d399" font-size="11" text-anchor="middle">gen_pool_alloc() / kref + dma_resv</text>
+            </g>
+
+            <g class="node">
+                <rect x="370" y="430" width="340" height="80" rx="8" fill="#4c1d95" stroke="#c084fc" stroke-width="1.2" />
+                <text x="540" y="458" fill="#faf5ff" font-size="13" font-weight="bold" text-anchor="middle">视图导出与切片 (View & Sub-FD)</text>
+                <text x="540" y="480" fill="#e9d5ff" font-size="11" text-anchor="middle">struct carveout_heap_view (offset, parent)</text>
+                <text x="540" y="498" fill="#fbbf24" font-size="11" text-anchor="middle">carveout_heap_export_view() -> dma_buf</text>
+            </g>
+
+            <g class="node">
+                <rect x="750" y="430" width="300" height="80" rx="8" fill="#3b0764" stroke="#8b5cf6" stroke-width="1.2" />
+                <text x="900" y="458" fill="#faf5ff" font-size="13" font-weight="bold" text-anchor="middle">全局物理映射表 (Phys Map)</text>
+                <text x="900" y="480" fill="#ddd6fe" font-size="11" text-anchor="middle">DEFINE_XARRAY(carveout_phys_map)</text>
+                <text x="900" y="498" fill="#f472b6" font-size="11" text-anchor="middle">CARVEOUT_HEAP_IOCTL_LOOKUP_BY_PHYS</text>
+            </g>
+
+            <!-- Arrow Down to Hardware -->
+            <line x1="540" y1="530" x2="540" y2="570" stroke="#34d399" stroke-width="3" />
+            <text x="550" y="555" fill="#34d399" font-size="12" font-weight="bold">绑定连续物理基地址与硬件总线</text>
+
+            <!-- Layer 4: Physical Memory & Hardware -->
+            <rect x="20" y="570" width="1060" height="110" rx="10" fill="#064e3b" stroke="#34d399" stroke-width="1.5" />
+            <text x="40" y="600" fill="#86efac" font-size="16" font-weight="bold">【物理层】预留物理连续内存与硬件 IP (DTS / gen_pool & Hardware Masters)</text>
+            
+            <g class="node">
+                <rect x="50" y="620" width="450" height="45" rx="6" fill="#065f46" stroke="#10b981" stroke-width="1.2" />
+                <text x="275" y="648" fill="#ecfdf5" font-size="12" font-weight="bold" text-anchor="middle">DeviceTree /reserved-memory (compatible = "carved-out") 预留内存池</text>
+            </g>
+
+            <g class="node">
+                <rect x="540" y="620" width="510" height="45" rx="6" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.2" />
+                <text x="795" y="648" fill="#e0e7ff" font-size="12" font-weight="bold" text-anchor="middle">硬件 IP DMA 直连：VPU (编解码) / NPU (深度学习) / PPU (后处理) / 屏幕 VO</text>
+            </g>
+        </svg>
+    </div>
+    <div class="details-panel">
+        <h3>💡 核心设计精髓：控制面与数据面彻底解耦</h3>
+        <p>
+            <b>1. 控制面</b>：用户态仅在初始化时调用 <code>BufferAllocator::Alloc</code>，经由 <code>/dev/dma_heap/carveout-heap</code> 下发 ioctl，在内核中创建 <code>dma_buf</code> 并返回文件描述符（fd）。<br>
+            <b>2. 数据面</b>：内存分配来自预留物理连续段（gen_pool），获得确定的物理基地址 <code>paddr</code>。硬件 VPU/NPU/PPU 驱动通过 DMA 引擎直冲内存，CPU 完全旁路休眠，零拷贝性能达到芯片硬件总线极限。
+        </p>
+    </div>
+</div>
+
+<!-- Tab 2: Allocation Sequence -->
+<div id="tab-alloc-flow" class="tab-content">
+    <div class="diagram-container">
+        <svg viewBox="0 0 1000 520" xmlns="http://www.w3.org/2000/svg">
+            <!-- Lifelines -->
+            <line x1="120" y1="50" x2="120" y2="480" stroke="#475569" stroke-width="1.5" stroke-dasharray="4" />
+            <line x1="360" y1="50" x2="360" y2="480" stroke="#475569" stroke-width="1.5" stroke-dasharray="4" />
+            <line x1="620" y1="50" x2="620" y2="480" stroke="#475569" stroke-width="1.5" stroke-dasharray="4" />
+            <line x1="880" y1="50" x2="880" y2="480" stroke="#475569" stroke-width="1.5" stroke-dasharray="4" />
+
+            <!-- Headers -->
+            <rect x="40" y="10" width="160" height="40" rx="6" fill="#1e293b" stroke="#38bdf8" />
+            <text x="120" y="35" fill="#38bdf8" font-size="13" font-weight="bold" text-anchor="middle">用户程序 (App)</text>
+
+            <rect x="270" y="10" width="180" height="40" rx="6" fill="#0f766e" stroke="#2dd4bf" />
+            <text x="360" y="35" fill="#f0fdfa" font-size="13" font-weight="bold" text-anchor="middle">BufferAllocator</text>
+
+            <rect x="530" y="10" width="180" height="40" rx="6" fill="#1e3a8a" stroke="#60a5fa" />
+            <text x="620" y="35" fill="#eff6ff" font-size="13" font-weight="bold" text-anchor="middle">dma-heap.c (Core)</text>
+
+            <rect x="790" y="10" width="180" height="40" rx="6" fill="#3b0764" stroke="#a78bfa" />
+            <text x="880" y="35" fill="#faf5ff" font-size="13" font-weight="bold" text-anchor="middle">carveout_heap.c</text>
+
+            <!-- Steps -->
+            <!-- Step 1 -->
+            <line x1="120" y1="90" x2="360" y2="90" stroke="#38bdf8" stroke-width="2" />
+            <text x="240" y="82" fill="#38bdf8" font-size="12" text-anchor="middle">1. Alloc("carveout-heap", len)</text>
+
+            <!-- Step 2 -->
+            <line x1="360" y1="130" x2="620" y2="130" stroke="#2dd4bf" stroke-width="2" />
+            <text x="490" y="122" fill="#2dd4bf" font-size="12" text-anchor="middle">2. ioctl(heap_fd, DMA_HEAP_IOCTL_ALLOC, &data)</text>
+
+            <!-- Step 3 -->
+            <line x1="620" y1="170" x2="880" y2="170" stroke="#60a5fa" stroke-width="2" />
+            <text x="750" y="162" fill="#60a5fa" font-size="12" text-anchor="middle">3. ops->allocate() (carveout_heap_allocate)</text>
+
+            <!-- Step 4 Execution in Carveout -->
+            <rect x="850" y="200" width="60" height="150" fill="#581c87" rx="4" />
+            <text x="820" y="225" fill="#fbbf24" font-size="11" text-anchor="end">4.1 gen_pool_alloc(size) 获得物理连续 paddr</text>
+            <text x="820" y="260" fill="#fbbf24" font-size="11" text-anchor="end">4.2 创建 backing 并入全局 carveout_phys_map</text>
+            <text x="820" y="295" fill="#fbbf24" font-size="11" text-anchor="end">4.3 carveout_heap_export_view() 导出 dma_buf</text>
+            <text x="820" y="330" fill="#fbbf24" font-size="11" text-anchor="end">4.4 dma_buf_fd() 生成用户可用 fd</text>
+
+            <!-- Step 5 Return -->
+            <line x1="850" y1="370" x2="620" y2="370" stroke="#a78bfa" stroke-width="2" stroke-dasharray="4" />
+            <text x="735" y="362" fill="#a78bfa" font-size="12" text-anchor="middle">返回 struct dma_buf*</text>
+
+            <line x1="620" y1="410" x2="360" y2="410" stroke="#60a5fa" stroke-width="2" stroke-dasharray="4" />
+            <text x="490" y="402" fill="#60a5fa" font-size="12" text-anchor="middle">返回 data.fd</text>
+
+            <line x1="360" y1="450" x2="120" y2="450" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4" />
+            <text x="240" y="442" fill="#38bdf8" font-size="12" text-anchor="middle">返回 dmabuf_fd 给用户程序</text>
+        </svg>
+    </div>
+</div>
+
+<!-- Tab 3: FastDDS Flow -->
+<div id="tab-fastdds-flow" class="tab-content">
+    <div class="diagram-container">
+        <svg viewBox="0 0 1000 480" xmlns="http://www.w3.org/2000/svg">
+            <rect x="50" y="40" width="400" height="180" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+            <text x="70" y="70" fill="#38bdf8" font-size="15" font-weight="bold">发布者进程 (Publisher Process)</text>
+            <text x="70" y="105" fill="#e2e8f0" font-size="13">1. 调用 BufferAllocator::Alloc() 获得原始 fd</text>
+            <text x="70" y="135" fill="#e2e8f0" font-size="13">2. 调用 LookupPhysByPtr(ptr, &phys) 查询物理地址</text>
+            <text x="70" y="165" fill="#fbbf24" font-size="13">3. 将 {phys, size} 写入 FastDDS 共享内存环形队列</text>
+
+            <rect x="550" y="40" width="400" height="180" rx="8" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
+            <text x="570" y="70" fill="#34d399" font-size="15" font-weight="bold">订阅者进程 (Subscriber Process)</text>
+            <text x="570" y="105" fill="#e2e8f0" font-size="13">1. 从共享队列读出发布者通告的 {phys, size}</text>
+            <text x="570" y="135" fill="#e2e8f0" font-size="13">2. 打开 /dev/carveout-lookup 字符设备</text>
+            <text x="570" y="165" fill="#fbbf24" font-size="13">3. 调用 ioctl(CARVEOUT_HEAP_IOCTL_LOOKUP_BY_PHYS)</text>
+
+            <!-- Bottom Kernel Resolve -->
+            <rect x="150" y="270" width="700" height="170" rx="8" fill="#2e1065" stroke="#a78bfa" stroke-width="1.5" />
+            <text x="500" y="300" fill="#c4b5fd" font-size="15" font-weight="bold" text-anchor="middle">内核反查桥梁：carveout_lookup_ioctl (/dev/carveout-lookup)</text>
+            <text x="500" y="335" fill="#f1f5f9" font-size="13" text-anchor="middle">① 遍历全局 carveout_phys_map，快速命中包含该 phys 的 backing 块</text>
+            <text x="500" y="365" fill="#34d399" font-size="13" text-anchor="middle">② 安全自增 backing->refcount (kref_get)，保证物理内存在跨进程消费期间不被释放</text>
+            <text x="500" y="395" fill="#38bdf8" font-size="13" text-anchor="middle">③ 导出对应 offset 视图的全新 dma_buf，返回新独立 fd 给订阅者！</text>
+            <text x="500" y="420" fill="#fbbf24" font-size="12" text-anchor="middle">⭐ 保证 RISC-V 平台 Cacheable 属性一致性，杜绝跨进程共享时原子操作/futex 崩溃！</text>
+
+            <path d="M 250 220 L 250 270" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)" />
+            <path d="M 750 220 L 750 270" stroke="#34d399" stroke-width="2" marker-end="url(#arrow)" />
+        </svg>
+    </div>
+</div>
+
+<!-- Tab 4: Sub-FD Flow -->
+<div id="tab-subfd-flow" class="tab-content">
+    <div class="diagram-container">
+        <svg viewBox="0 0 1000 450" xmlns="http://www.w3.org/2000/svg">
+            <!-- Parent Buffer -->
+            <rect x="50" y="50" width="900" height="120" rx="8" fill="#1e3a8a" stroke="#60a5fa" stroke-width="2" />
+            <text x="70" y="85" fill="#eff6ff" font-size="16" font-weight="bold">父缓冲区 (Parent DMA-BUF): 大块预分配 Carveout 物理连续内存 (例如 32MB)</text>
+            <text x="70" y="115" fill="#93c5fd" font-size="13">struct carveout_heap_backing: paddr = 0x2d00000000, size = 32MB, refcount = 1</text>
+            <text x="70" y="145" fill="#cbd5e1" font-size="12">父 View (offset = 0, size = 32MB, parent = NULL)</text>
+
+            <!-- Splitting Arrow -->
+            <line x1="500" y1="170" x2="500" y2="230" stroke="#fbbf24" stroke-width="3" />
+            <text x="510" y="205" fill="#fbbf24" font-size="13" font-weight="bold">调用 carveout_heap_create_subfds (ioctl: DMA_BUF_IOCTL_SUBFD_CREATE)</text>
+
+            <!-- Sub Buffers -->
+            <rect x="50" y="240" width="280" height="160" rx="8" fill="#3b0764" stroke="#a78bfa" stroke-width="1.5" />
+            <text x="190" y="270" fill="#faf5ff" font-size="14" font-weight="bold" text-anchor="middle">子视图 1 (Sub-FD 1)</text>
+            <text x="190" y="300" fill="#ddd6fe" font-size="12" text-anchor="middle">Y 分量帧数据段</text>
+            <text x="190" y="330" fill="#93c5fd" font-size="11" text-anchor="middle">offset = 0, len = 16MB</text>
+            <text x="190" y="360" fill="#34d399" font-size="11" text-anchor="middle">独立 fd，持有 parent 引用</text>
+
+            <rect x="360" y="240" width="280" height="160" rx="8" fill="#3b0764" stroke="#a78bfa" stroke-width="1.5" />
+            <text x="500" y="270" fill="#faf5ff" font-size="14" font-weight="bold" text-anchor="middle">子视图 2 (Sub-FD 2)</text>
+            <text x="500" y="300" fill="#ddd6fe" font-size="12" text-anchor="middle">UV 分量帧数据段</text>
+            <text x="500" y="330" fill="#93c5fd" font-size="11" text-anchor="middle">offset = 16MB, len = 8MB</text>
+            <text x="500" y="360" fill="#34d399" font-size="11" text-anchor="middle">独立 fd，持有 parent 引用</text>
+
+            <rect x="670" y="240" width="280" height="160" rx="8" fill="#3b0764" stroke="#a78bfa" stroke-width="1.5" />
+            <text x="810" y="270" fill="#faf5ff" font-size="14" font-weight="bold" text-anchor="middle">子视图 3 (Sub-FD 3)</text>
+            <text x="810" y="300" fill="#ddd6fe" font-size="12" text-anchor="middle">元数据控制描述符</text>
+            <text x="810" y="330" fill="#93c5fd" font-size="11" text-anchor="middle">offset = 24MB, len = 8MB</text>
+            <text x="810" y="360" fill="#34d399" font-size="11" text-anchor="middle">独立 fd，持有 parent 引用</text>
+        </svg>
+    </div>
+</div>
+
+<script>
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        
+        event.target.classList.add('active');
+        document.getElementById('tab-' + tabId).classList.add('active');
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<title>libdmabufheap 源码图</title>
+<style>
+  body { margin: 0; background: #f4f6f8; color: #0f172a; font-family: "Noto Sans CJK SC", "Noto Sans SC", sans-serif; }
+  header { padding: 22px 28px 10px; max-width: 980px; }
+  h1 { margin: 0 0 8px; font-size: 22px; }
+  header p, .note { line-height: 1.6; color: #334155; }
+  nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #e2e8f0; padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 8px 14px; z-index: 2; }
+  nav a { color: #1d4ed8; text-decoration: none; font-size: 13px; }
+  section { margin: 16px 20px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 18px 22px; }
+  h2 { font-size: 18px; margin: 12px 0 4px; }
+  .src { margin: 0; color: #64748b; font-size: 13px; }
+  img { max-width: 100%; height: auto; background: #fff; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; overflow: auto; font-size: 13px; line-height: 1.45; }
+  code { font-family: "Noto Sans Mono", ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<header>
+  <h1>libdmabufheap：由 Clang AST 生成的图</h1>
+  <p>图是 clang-uml 0.6.2 读 <code>BufferAllocator.cpp</code> 和 <code>BufferAllocatorWrapper.cpp</code> 的语法树后生成的，不是手写框图。<code>alt</code> 里的条件就是源码里的 <code>if</code>，<code>loop</code> 就是源码里的 <code>for</code>。</p>
+  <p><code>open</code>、<code>ioctl</code>、<code>sem_wait</code>、<code>close</code> 是 C 库函数，clang-uml 不会把它们画成参与者。这些调用写在每张图下面，行号对应源码。</p>
+</header>
+<nav>
+  <a href="#classes">类</a>
+  <a href="#c_alloc">C 分配</a>
+  <a href="#alloc">Alloc</a>
+  <a href="#open_heap">打开 heap</a>
+  <a href="#dmabuf_alloc">DmabufAlloc</a>
+  <a href="#set_name">改名</a>
+  <a href="#cpu_sync">同步</a>
+  <a href="#phys_addr">物理地址</a>
+  <a href="#subfds">子 fd</a>
+  <a href="#heap_list">枚举 heap</a>
+  <a href="#c_pool">C 建池</a>
+  <a href="#pool_ctor">池构造</a>
+  <a href="#pool_pop">Pop</a>
+  <a href="#pool_push">Push</a>
+  <a href="#pool_dtor">析构</a>
+  <a href="#pool_set_name">池命名</a>
+</nav>
+
+<section id="classes">
+  <h2>类和成员</h2>
+  <p class="src">BufferAllocator.h / unique_fd.h，经 BufferAllocator.cpp 编进语法树</p>
+  <img src="generated/classes.svg" alt="类图"/>
+  <p class="note"><code>GetDmabufHeapFd</code> 只有声明，没有函数体，也没有调用。<code>DmabufHeapsSupported()</code> 是头文件里的内联函数，库内没有人调用。析构函数体是空的，heap 设备 fd 由 <code>unique_fd</code> 析构时 <code>close</code>。</p>
+</section>
+
+<section id="c_alloc">
+  <h2>C 接口 DmabufHeapAlloc</h2>
+  <p class="src">BufferAllocatorWrapper.cpp:42-46，然后进入 Alloc</p>
+  <img src="generated/c_alloc.svg" alt="C 分配时序"/>
+  <p class="note"><code>buffer_allocator</code> 为空时 <code>return -EINVAL</code>，图里第一个 <code>alt</code> 就是这个判断。后面的链和 <code>Alloc</code> 相同。</p>
+</section>
+
+<section id="alloc">
+  <h2>Alloc</h2>
+  <p class="src">BufferAllocator.cpp:121-129</p>
+  <img src="generated/alloc.svg" alt="Alloc 时序"/>
+  <p class="note"><code>dma_buf_heap_fd &lt; 0</code> 时 <code>PLOG(ERROR)</code>，然后把这个负数原样返回。否则调用 <code>DmabufAlloc</code>。</p>
+</section>
+
+<section id="open_heap">
+  <h2>OpenDmabufHeap</h2>
+  <p class="src">BufferAllocator.cpp:50-82</p>
+  <img src="generated/open_heap.svg" alt="打开 heap 时序"/>
+  <p class="note">两个 <code>it != end</code> 是双检锁：先 <code>shared_lock</code> 查 map，没命中再 <code>unique_lock</code> 查一次。命中时通过 <code>unique_fd::operator int()</code> 返回已有 heap fd。图里没有画出的语句是：</p>
+  <pre><code>heap_path = "/dev/dma_heap/" + heap_name;
+fd = TEMP_FAILURE_RETRY(open(heap_path, O_RDONLY | O_CLOEXEC));
+if (fd &lt; 0) return -errno;
+insert({heap_name, unique_fd(fd)});
+CHECK(ret.second);   // 插入失败则 abort()
+return fd;           // map 仍持有同一个 fd，调用方不能 close</code></pre>
+</section>
+
+<section id="dmabuf_alloc">
+  <h2>DmabufAlloc</h2>
+  <p class="src">BufferAllocator.cpp:88-108</p>
+  <img src="generated/dmabuf_alloc.svg" alt="DmabufAlloc 时序"/>
+  <pre><code>if (fd &lt; 0) return fd;
+heap_data.len = len;
+heap_data.fd_flags = O_RDWR | O_CLOEXEC;
+ret = TEMP_FAILURE_RETRY(ioctl(fd, DMA_HEAP_IOCTL_ALLOC, &amp;heap_data));
+if (ret &lt; 0) return ret;          // 这里是 -1，不是 -errno
+if (heap_data.fd &gt;= 0)
+    if (DmabufSetName(...)) PLOG(WARNING);  // 默认日志级别 ERROR，这条警告不输出
+return heap_data.fd;             // 新的 buffer fd，调用方负责 close</code></pre>
+</section>
+
+<section id="set_name">
+  <h2>DmabufSetName</h2>
+  <p class="src">BufferAllocator.cpp:110-118</p>
+  <img src="generated/set_name.svg" alt="改名时序"/>
+  <pre><code>truncated_name = name.substr(0, DMA_BUF_NAME_LEN - 1);  // 31
+return TEMP_FAILURE_RETRY(ioctl(dmabuf_fd, DMA_BUF_SET_NAME_B, truncated_name.c_str()));
+// 成功 0，失败 -1</code></pre>
+</section>
+
+<section id="cpu_sync">
+  <h2>CpuSyncStart / CpuSyncEnd</h2>
+  <p class="src">BufferAllocator.cpp:180-198</p>
+  <img src="generated/cpu_sync.svg" alt="同步时序"/>
+  <pre><code>// Start 传 start=true，End 传 false
+flags = (start ? DMA_BUF_SYNC_START : DMA_BUF_SYNC_END) | sync_type;
+ret = TEMP_FAILURE_RETRY(ioctl(dmabuf_fd, DMA_BUF_IOCTL_SYNC, &amp;sync));
+if (ret) PLOG(ERROR);
+return ret;   // 0 或 -1
+// kSyncRead/Write/ReadWrite 就是 DMA_BUF_SYNC_READ/WRITE/RW</code></pre>
+</section>
+
+<section id="phys_addr">
+  <h2>GetPhysAddr</h2>
+  <p class="src">BufferAllocator.cpp:216-233</p>
+  <img src="generated/phys_addr.svg" alt="物理地址时序"/>
+  <pre><code>if (!addr || !len) return -EINVAL;
+ret = TEMP_FAILURE_RETRY(ioctl(dmabuf_fd, DMA_BUF_IOCTL_PHYS, &amp;phys_addr));
+if (ret &lt; 0) return -errno;     // 和 ALLOC 的 -1 不同
+*addr = phys_addr.addr;
+*len = phys_addr.len;
+return 0;</code></pre>
+</section>
+
+<section id="subfds">
+  <h2>CreateSubfds</h2>
+  <p class="src">BufferAllocator.cpp:235-268</p>
+  <img src="generated/subfds.svg" alt="子 fd 时序"/>
+  <pre><code>if (!descs || count == 0 || count &gt; 64) return -EINVAL;
+// 拷贝 offset、len，内核描述里的 fd 先写成 -1
+ret = TEMP_FAILURE_RETRY(ioctl(父fd, DMA_BUF_IOCTL_SUBFD_CREATE, &amp;request));
+if (ret &lt; 0) return -errno;     // 不回填
+descs[i].fd = 内核填回的 fd;
+return 0;
+// 区间是否重叠、是否页对齐，这段代码不检查</code></pre>
+</section>
+
+<section id="heap_list">
+  <h2>GetDmabufHeapList</h2>
+  <p class="src">BufferAllocator.cpp:200-214。没有 C 封装。</p>
+  <img src="generated/heap_list.svg" alt="枚举 heap"/>
+  <pre><code>dir = opendir("/dev/dma_heap/");
+if (dir) {
+  while ((dent = readdir(dir))) {
+    if (name 是 "." 或 "..") continue;
+    heap_list.insert(dent-&gt;d_name);
+  }
+}
+return heap_list;   // 目录打不开就是空集合，不 open 设备</code></pre>
+</section>
+
+<section id="c_pool">
+  <h2>C 接口创建内存池</h2>
+  <p class="src">BufferAllocatorWrapper.cpp:83-93</p>
+  <img src="generated/c_pool.svg" alt="创建内存池"/>
+  <p class="note"><code>allocator</code> 或 <code>heap_name</code> 为空返回 NULL。构造函数抛出的异常也被接住，返回 NULL，不写 errno。</p>
+</section>
+
+<section id="pool_ctor">
+  <h2>DmabufHeapMemPool 构造</h2>
+  <p class="src">BufferAllocator.cpp:131-178</p>
+  <img src="generated/pool_ctor.svg" alt="内存池构造"/>
+  <pre><code>// 初始化列表先于函数体
+ring_ = vector(count, -1); capacity_ = count; head_ = 0; tail_ = 0;
+if (len == 0 || count == 0) throw "len/count must be &gt; 0";
+for (i = 0; i &lt; count; ++i) {
+  fd = allocator.Alloc(...);          // 图里的 loop
+  if (fd &lt; 0) { close(buffers); throw "allocation failed"; }
+  buffers.push_back(fd);
+}
+ring_[i] = buffers[i];
+head_.store(size); tail_.store(0);
+sem_init(&amp;items_, 0, size);           // 失败则 close 后 throw
+sem_init(&amp;slots_, 0, count - size);   // 全部成功时 slots 初值是 0
+// 构造函数抛出后，析构函数不会再执行</code></pre>
+</section>
+
+<section id="pool_pop">
+  <h2>Pop</h2>
+  <p class="src">BufferAllocator.cpp:280-288。函数体只有 C 库和原子操作，所以时序图里没有内部调用。</p>
+  <img src="generated/pool_pop.svg" alt="Pop"/>
+  <pre><code>while (sem_wait(&amp;items_) == -1 &amp;&amp; errno == EINTR) {}
+index = tail_.fetch_add(1, acq_rel) % capacity_;
+atomic_thread_fence(acquire);
+fd = ring_[index];     // 不把槽改成 -1
+sem_post(&amp;slots_);
+return fd;</code></pre>
+</section>
+
+<section id="pool_push">
+  <h2>Push</h2>
+  <p class="src">BufferAllocator.cpp:290-299</p>
+  <img src="generated/pool_push.svg" alt="Push"/>
+  <pre><code>while (sem_wait(&amp;slots_) == -1 &amp;&amp; errno == EINTR) {}
+index = head_.fetch_add(1, acq_rel) % capacity_;
+ring_[index] = dmabuf_fd;
+atomic_thread_fence(release);
+sem_post(&amp;items_);
+return 0;
+// 不检查这个 fd 是不是当初 Pop 出去的那个
+// head 写入、tail 读出，所以是队列，不是栈</code></pre>
+</section>
+
+<section id="pool_dtor">
+  <h2>析构</h2>
+  <p class="src">BufferAllocator.cpp:270-277</p>
+  <img src="generated/pool_dtor.svg" alt="析构"/>
+  <pre><code>sem_destroy(&amp;items_);
+sem_destroy(&amp;slots_);
+for (fd : ring_) if (fd &gt;= 0) close(fd);
+ring_.clear();
+// Pop 出去还没被 Push 覆盖的 fd 仍在环里，会被一起 close</code></pre>
+</section>
+
+<section id="pool_set_name">
+  <h2>池的 SetName</h2>
+  <p class="src">BufferAllocator.cpp:311-328</p>
+  <img src="generated/pool_set_name.svg" alt="池命名"/>
+  <pre><code>if (base_name.empty()) { errno = EINVAL; return -1; }
+for (i = 0; i &lt; ring_.size(); ++i) {
+  if (ring_[i] &lt; 0) continue;
+  name = base_name + "_" + i;
+  if (DmabufSetName(fd, name) != 0) return -1;  // 后面的槽不再命名
+}
+return 0;
+// 遍历时不加锁
+// C 接口对空指针返回 -EINVAL；空字符串 "" 会落到这里</code></pre>
+</section>
+</body>
+</html>

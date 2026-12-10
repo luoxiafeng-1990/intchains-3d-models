@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linux 内存管理人机高认知物理图解与动态动效系统开源调研与顶级 Skill 规范研报</title>
+<style>
+  :root{--bg:#0a0e14;--panel:#111823;--line:#1e2733;--txt:#e6edf3;--dim:#8b949e;--acc:#4ea1ff;--ok:#3fb950;--warn:#d29922}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1100px 560px at 15% -10%,#12202f 0%,var(--bg) 60%);color:var(--txt);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;line-height:1.85;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:900px;margin:0 auto;padding:38px 22px 90px}
+  .back{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);text-decoration:none;
+    border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:8px;margin-bottom:22px}
+  .back:hover{color:#fff;border-color:#33445a}
+  h1{font-size:25px;line-height:1.45;margin:0 0 8px;letter-spacing:.2px}
+  h1::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);
+    margin-right:10px;vertical-align:4px;box-shadow:0 0 12px var(--acc)}
+  h2{font-size:18px;margin:38px 0 12px;padding-top:14px;border-top:1px solid var(--line)}
+  h3{font-size:14.5px;margin:24px 0 8px;color:#bcd3ea}
+  p{font-size:14px;color:#c2ccd8;margin:10px 0}
+  strong{color:#fff}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#16202d;border:1px solid #22303f;
+    color:#9fd0ff;padding:1px 5px;border-radius:5px}
+  em.math{font-style:normal;color:var(--warn);font-family:ui-monospace,monospace;font-size:12.5px}
+  hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+  ul{margin:10px 0;padding-left:20px}
+  li{font-size:13.8px;color:#b9c5d3;margin:6px 0}
+  li.sub{list-style:circle;margin-left:10px;font-size:13.4px;color:#a7b4c3}
+  li::marker{color:var(--acc)}
+  .tw{overflow:auto;border:1px solid var(--line);border-radius:10px;margin:16px 0}
+  table{border-collapse:collapse;width:100%;font-size:12.8px;min-width:640px}
+  th{background:#0e1620;color:#9fb2c6;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
+  td{padding:10px 12px;border-bottom:1px solid #161f2a;color:#b3c0ce;vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  tr:hover td{background:#0f1721}
+  a{color:var(--acc)}
+  @media(max-width:640px){h1{font-size:20px}.wrap{padding:22px 14px 60px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="./index.html">← 返回交付总览</a>
+<h1 id="h0">Linux 内存管理人机高认知物理图解与动态动效系统开源调研与顶级 Skill 规范研报</h1>
+<p><strong>报告编号</strong>：<code>RESEARCH-LINUX-MEM-VIS-20261111</code><br><strong>核心主旨</strong>：响应罗总最高指示，推翻纯代码块形式主义，全面构建基于 1x1 物理表格图块、多阶链表阵列与步进式动态动画（Split/Merge）的顶级人机高认知 Linux 内存管理交互系统。</p>
+<hr>
+<h2 id="h7">📌 一、开源标杆项目深度调研与技术解耦</h2>
+<p>针对罗总指出的“将代码逻辑完全转换为物理图块”、“动态动画展示”、“2的n次方多行链表图解”及“动态分配/合并图解表达”，团队在开源界展开了穷尽式技术溯源与算法调研：</p>
+<h3 id="h11">1.1 开源伙伴系统模拟器与可视化项目调研矩阵</h3>
+<div class="tw"><table><thead><tr><th>开源项目 / 模块</th><th>核心架构与表现手法</th><th>算法与交互机制</th><th>对罗总需求的匹配度与借鉴价值</th></tr></thead><tbody>
+<tr><td><strong>Buddy-Allocator-Visualizer</strong> (GitHub / D3.js)</td><td>基于 D3.js 物理条带，将连续内存映射为具象的 1x1 物理矩形块阵列</td><td>采用二叉树（Buddy Tree）与线性阶数链表（Order Linked Lists）双重视图，实时渲染高阶二分拆解</td><td><strong>极高</strong>。确立了每个内存块必须标明 <code>[Base, Size, PFN]</code> 的物理规范，以及拆解时的色彩分裂过渡动效。</td></tr>
+<tr><td><strong>OS-Sim Memory Subsystem</strong> (CS 教学开源标杆)</td><td>11 行多阶物理数组视图（Order 0 到 10），直接映射 Linux 内核 <code>struct free_area free_area[MAX_ORDER]</code></td><td>支持步进式（Step-by-Step）调用 <code>alloc_pages</code> 与 <code>__free_pages</code>，高亮显示搜索路径</td><td><strong>极高</strong>。解决了伙伴系统“长成什么样子”的认知痛点：以行阶数为 Y 轴，物理块链表为 X 轴，直观展开。</td></tr>
+<tr><td><strong>KernelShark / Ftrace MM Visualizer</strong></td><td>内核级跟踪工具，记录 <code>mm_page_alloc</code> 与 <code>mm_page_free</code> 事件流</td><td>时序流图与物理内存热力图结合，记录 PFN 物理分布</td><td><strong>中高</strong>。提供了真实内核页帧编号（PFN）与物理地址换算基准（<code>pfn_to_page</code>、<code>page_to_pfn</code>）。</td></tr>
+<tr><td><strong>Linux Memblock Self-Test Suite</strong> (<code>tools/testing/memblock</code>)</td><td>内核源码自带的引导期内存单元测试工具</td><td>通过打印连续 Region 结构体，验证 <code>memblock_add</code> 与 <code>memblock_reserve</code> 的合并与剔除</td><td><strong>高</strong>。提供了真实的 <code>memblock.memory</code> 与 <code>memblock.reserved</code> 物理边界实测数据源。</td></tr>
+</tbody></table></div>
+<hr>
+<h2 id="h22">📌 二、罗总核心诉求与人机高认知物理转化规范</h2>
+<p>罗总在指示中确立了五大刚性技术基准，团队将其具象化为如下物理工程规范：</p>
+<h3 id="h26">2.1 规范一：Memblock 启动阶段 1x1 物理表格并列图块规范</h3>
+<ul>
+<li><strong>代码痛点</strong>：以往仅在右侧贴出 <code>struct memblock_type</code> 源码，缺乏任何空间感知。</li>
+<li><strong>物理转化</strong>：</li>
+<li class="sub">从 FDT（Flattened Device Tree）内存节点读取全部物理区间，有多少个 <code>region</code> 就绘制多少个 1x1 物理网格方块（Physical Grid Block）；</li>
+<li class="sub">每个方块内部必须硬编码标明：物理基地址（<code>base: 0x80000000</code>）、空间跨度（<code>size: 512MB</code>）、页帧范围（<code>PFN: [0x80000 ~ 0x9FFFF]</code>）以及所属 NUMA Node；</li>
+<li class="sub">采用<strong>双轨并列对称布局</strong>：上方整轨渲染 <code>memblock.memory</code>（系统物理总内存），下方并列对齐渲染 <code>memblock.reserved</code>（引导期关键预留：Kernel Image, DTB, Initrd, Carveout/CMA），直观展现“哪些被永久挖除，哪些将交割伙伴”。</li>
+</ul>
+<h3 id="h33">2.2 规范二：<code>memblock_free_all()</code> 物理交割动态飞入动画规范</h3>
+<ul>
+<li><strong>物理转化</strong>：</li>
+<li class="sub">提供“执行交割（Handover All）”动态交互按钮；</li>
+<li class="sub">启动后，动画逐帧扫描 <code>memblock.memory</code> 中未被 <code>reserved</code> 覆盖的可用物理空洞（Holes / Free Ranges）；</li>
+<li class="sub">可用区域以绿色高亮脉冲激活，物理块生成粒子飞入动效，按照最大可能连续页框（优先 Order 10、Order 9 递减）注入到伙伴系统的 <code>free_area[order]</code> 各阶链表中；</li>
+<li class="sub">预留区域（<code>reserved</code>）则以红色虚线锁定，标明“留存隔离/驱动专有”。</li>
+</ul>
+<h3 id="h40">2.3 规范三：伙伴系统 11 行多阶物理链表阵列规范</h3>
+<ul>
+<li><strong>物理转化</strong>：</li>
+<li class="sub">绘制 Order 0（4KB, 1页）到 Order 10（4MB, 1024页）共 <strong>11 行</strong>横向物理条带；</li>
+<li class="sub">每一行代表 <code>free_area[order]</code>，行首展示阶数徽章（Order 编号、单块物理大小、包含页数、当前空闲块总数计数器 <code>nr_free</code>）；</li>
+<li class="sub">行内通过具象化的指针连线（<code>list_head next/prev</code>）串联多个 1x1 物理块，每个块标明其唯一的物理基地址和起始 PFN。</li>
+</ul>
+<h3 id="h46">2.4 规范四：动态分配（Buddy Split）与释放（XOR Merge）交互动效规范</h3>
+<ul>
+<li><strong>动态分配（Order Split）</strong>：</li>
+<li class="sub">用户输入目标大小（例如请求 64KB，需 Order 4）；</li>
+<li class="sub">动效演示：检查 Order 4，若空，沿链表数组向上寻访至最近的高阶空闲块（如 Order 6, 256KB）；</li>
+<li class="sub">执行二分拆解（Split）：256KB 裂变为两个 128KB 伙伴（Order 5），其一挂入 Order 5 链表；剩余 128KB 再次二分裂变为两个 64KB 伙伴（Order 4），其一挂入 Order 4 链表，另一 64KB 标记为已分配（Allocated）高亮出列，全过程附带二进制地址对齐推导。</li>
+<li><strong>动态释放与二进制寻亲（Buddy Merge）</strong>：</li>
+<li class="sub">用户点击已分配块执行“释放”；</li>
+<li class="sub">内核寻亲公式物理演示：<code>buddy_pfn = pfn ^ (1 &lt;&lt; order)</code>；</li>
+<li class="sub">动效高亮计算得到的伙伴地址，在同阶链表中探查该伙伴是否亦处于空闲态：</li>
+<li class="sub">若伙伴处于空闲状态，两者同时触发脉冲磁吸动效，从当前阶链表中剥离，合并为一个 <em class="math">2^{n+1}</em> 大小的复合块，并跃升挂入上一阶链表；</li>
+<li class="sub">递归向上探查上一阶伙伴，直至遇到被占用伙伴或达到 Order 10 封顶。</li>
+</ul>
+<hr>
+<h2 id="h60">📌 三、法典与顶级 Skill 固化方案</h2>
+<p>本项调研与物理动效标准，将作为刚性法典正式扩充写入：</p>
+<ul>
+<li>规则路径：<code>/home/ubuntu/ai-group-chat/.agents/skills/high-cognition-architecture-diagram/SKILL.md</code></li>
+<li>规则专章：<code>### 七、物理图块与动态动效转化刚性法典 (罗总 2026-11-11 训示)</code></li>
+<li>核心要求：今后全团队面对任何涉及“内存分配、页面流转、驱动缓冲区、硬件队列”的研读需求，一律强制采用 1x1 物理网格、双轨并列条带与单步调试交互动效交付，严禁以静态 Markdown 纯代码块应付！</li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>libenc24 全景 3D 交互代码浏览器 · 13模型标准架构 v35</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: rgba(11, 18, 32, 0.94);
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    }
+    #top-tab-bar {
+      height: 36px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; background: #070d1a; border-bottom: 1px solid #1e293b;
+      z-index: 40; position: relative; gap: 8px;
+    }
+    .top-tab-group { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow-x: auto; }
+    .top-tab-btn {
+      width: auto; padding: 4px 8px; font-size: 11px; font-weight: 700;
+      border-radius: 6px; border: 1px solid #334155; background: rgba(15, 23, 42, 0.9);
+      color: #94a3b8; cursor: pointer; transition: all 0.14s ease; white-space: nowrap;
+    }
+    .top-tab-btn:hover { border-color: #38bdf8; color: #e0f2fe; }
+    .top-tab-btn.active {
+      border-color: #38bdf8; background: rgba(14, 165, 233, 0.2);
+      color: #f8fafc; box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+    }
+    .top-tab-sub { font-size: 10.5px; color: #64748b; font-family: ui-monospace, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #app {
+      display: grid; grid-template-columns: 300px 1fr 375px;
+      width: 100vw; height: calc(100vh - 36px);
+      transition: grid-template-columns 0.16s ease;
+    }
+    #app.left-collapsed { grid-template-columns: 0px 1fr 375px; }
+    #app.right-collapsed { grid-template-columns: 300px 1fr 0px; }
+    #app.left-collapsed.right-collapsed { grid-template-columns: 0px 1fr 0px; }
+
+    .sidebar {
+      min-width: 0;
+      background: var(--panel); border-right: 1px solid var(--border);
+      padding: 12px 13px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; z-index: 20;
+      transition: opacity 0.12s ease;
+    }
+    .sidebar.right { border-right: none; border-left: 1px solid var(--border); }
+    #app.left-collapsed .sidebar.left-panel {
+      padding: 0; border-right: none; overflow: hidden; opacity: 0; pointer-events: none;
+    }
+    #app.right-collapsed .sidebar.right {
+      padding: 0; border-left: none; overflow: hidden; opacity: 0; pointer-events: none;
+    }
+    .edge-toggle {
+      position: absolute; top: 132px; z-index: 30;
+      width: 22px; height: 68px; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(15, 23, 42, 0.92); color: #38bdf8;
+      border: 1px solid #334155; font-size: 12px; font-weight: 700;
+      backdrop-filter: blur(6px); cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+    .edge-toggle:hover { border-color: #fbbf24; color: #fde68a; background: rgba(30, 41, 59, 0.98); }
+    .edge-toggle.left { left: 0; border-left: none; border-radius: 0 8px 8px 0; }
+    .edge-toggle.right { right: 0; border-right: none; border-radius: 8px 0 0 8px; }
+    .brand h1 { margin: 0 0 4px; font-size: 14px; color: #f8fafc; letter-spacing: 0.2px; }
+    .brand p { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.45; }
+
+    .sec-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px;
+      color: var(--accent); margin: 4px 0 5px; font-weight: 700;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px; display: flex; flex-direction: column; gap: 7px;
+    }
+    button {
+      width: 100%; text-align: left; background: #0f172a; color: var(--text);
+      border: 1px solid #334155; border-radius: 6px; padding: 6px 9px;
+      font-size: 11.5px; cursor: pointer; transition: all 0.14s ease; line-height: 1.35;
+    }
+    button:hover { border-color: var(--accent); background: #16233b; }
+    button.primary { border-color: #0ea5e9; background: rgba(14, 165, 233, 0.14); }
+    button.step-btn { border-color: #10b981; background: rgba(16, 185, 129, 0.14); }
+    button.danger { border-color: #e11d48; background: rgba(225, 29, 72, 0.14); }
+    button.warn-active { border-color: #f59e0b; background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+    button.sync-btn { border-color: #a855f7; background: rgba(168, 85, 247, 0.16); color: #e9d5ff; }
+    .sub-lbl { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; font-family: ui-monospace, monospace; }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .btn-row button { text-align: center; }
+
+    .toggle-row {
+      display: flex; align-items: center; gap: 7px; font-size: 11px; color: #cbd5e1;
+      cursor: pointer; user-select: none; padding: 2px 0;
+    }
+    .toggle-row input { accent-color: var(--accent); cursor: pointer; }
+
+    .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .cat-grid button { font-size: 11px; padding: 5px 6px; text-align: center; }
+    .cat-grid button.active-filter { border-color: var(--amber); background: rgba(251, 191, 36, 0.16); color: #fef3c7; }
+
+    #viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    .stage-pane { position: relative; width: 100%; height: 100%; }
+    #canvas-host, #t2-canvas-host { width: 100%; height: 100%; }
+    #t2-label-layer { position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none; }
+    .t2-input {
+      width: 100%; background: #020617; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 5px; padding: 5px 6px; font-size: 10.5px; font-family: ui-monospace, monospace;
+    }
+    #t2-code-overlay {
+      position: absolute; bottom: 10px; right: 12px;
+      width: min(650px, calc(100% - 24px));
+      background: rgba(8, 15, 29, 0.96); border: 1px solid #f59e0b;
+      border-radius: 9px; z-index: 25; display: none;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px); overflow: hidden;
+    }
+    #t2-code-lines {
+      padding: 6px 0; max-height: 168px; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.5;
+    }
+
+    .hud-top {
+      position: absolute; top: 10px; left: 10px; right: 10px; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; z-index: 10; flex-wrap: wrap;
+    }
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 9px; background: rgba(5, 10, 20, 0.86);
+      border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+      font-size: 11px; backdrop-filter: blur(6px); pointer-events: auto;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+    .hint-pill {
+      background: rgba(5, 10, 20, 0.88); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 11px; color: var(--muted);
+      backdrop-filter: blur(6px); pointer-events: auto; display: flex; align-items: center; gap: 8px;
+    }
+    .mini-clear {
+      width: auto; padding: 2px 7px; font-size: 10px; border-radius: 4px;
+      border-color: var(--amber); color: #fde68a; background: rgba(245, 158, 11, 0.15);
+    }
+
+    .seq-banner {
+      position: absolute; top: 48px; left: 10px; max-width: 980px;
+      background: rgba(5, 10, 20, 0.92); border: 1px solid #334155;
+      border-radius: 8px; padding: 5px 10px; font-size: 10.5px; z-index: 10;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .tl-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .tl-btn {
+      width: auto; padding: 2px 7px; font-size: 10px; border-radius: 4px;
+      border: 1px solid #38bdf8; background: rgba(14, 165, 233, 0.16); color: #e0f2fe;
+      cursor: pointer; text-align: center; font-weight: 700;
+    }
+    .tl-btn.playing { border-color: #f59e0b; background: rgba(245, 158, 11, 0.25); color: #fef3c7; }
+    .tl-btn.subtle { border-color: #475569; background: rgba(15, 23, 42, 0.9); color: #cbd5e1; font-weight: 500; }
+    .seq-chip {
+      padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, monospace;
+      font-size: 9.8px; border: 1px solid #334155; color: var(--muted); cursor: pointer;
+    }
+    .seq-chip:hover { border-color: #38bdf8; color: #f8fafc; }
+    .seq-chip.active { border-color: var(--amber); color: #fef08a; background: rgba(251, 191, 36, 0.18); font-weight: 700; }
+    .seq-chip.done { border-color: var(--green); color: #a7f3d0; background: rgba(52, 211, 153, 0.12); }
+    .tl-caption {
+      font-size: 10.5px; color: #bae6fd; font-family: ui-monospace, monospace;
+      border-top: 1px dashed #1e293b; padding-top: 3px; line-height: 1.35;
+    }
+
+    #label-layer {
+      position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none;
+    }
+    .label-3d {
+      position: absolute; transform: translate(-50%, -100%);
+      font-size: 10.5px; font-family: ui-monospace, monospace; color: #f8fafc;
+      background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 4px; padding: 2px 6px; white-space: nowrap;
+      pointer-events: auto; cursor: grab; user-select: none;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .label-3d:hover { border-color: #fbbf24; z-index: 12; }
+    .label-3d:active { cursor: grabbing; }
+    .label-3d.cat { border-color: rgba(251, 191, 36, 0.65); color: #fef3c7; font-size: 9.5px; padding: 1px 5px; }
+    .label-3d.cat-left { border-color: rgba(251, 191, 36, 0.65); color: #fef3c7; font-size: 8.5px; padding: 0px 4px; line-height: 1.2; transform: translate(-100%, -50%); }
+    .label-3d.cat-right { border-color: rgba(251, 191, 36, 0.65); color: #fef3c7; font-size: 9.5px; padding: 1px 5px; transform: translate(8px, -50%); text-align: left; }
+    .label-3d.xa-right { border-color: rgba(167, 139, 250, 0.75); color: #ede9fe; font-size: 9px; padding: 1px 4px; transform: translate(6px, -50%); text-align: left; }
+    .label-3d.anon { border-color: rgba(167, 139, 250, 0.65); color: #ede9fe; }
+    .label-3d.edited { border-style: dashed; border-color: #34d399; }
+    .label-3d.chain-lit {
+      border-color: #fbbf24 !important; background: rgba(30, 27, 15, 0.96); color: #fef08a;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.7); z-index: 15; font-weight: 700;
+    }
+    .label-3d.chain-dim { opacity: 0.82; color: #94a3b8; border-color: #334155; background: rgba(8, 15, 29, 0.94); }
+    .label-3d.tree-row {
+      transform: translate(34px, -50%);
+      text-align: left;
+      border-left: 3px solid rgba(56, 189, 248, 0.9);
+      font-size: 9.8px;
+      padding: 2px 6px;
+    }
+    .label-3d.tree-row.boot-row {
+      transform: translate(26px, -50%);
+      border-left: 3px solid rgba(251, 191, 36, 0.92);
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(18, 22, 36, 0.92);
+      font-size: 9.2px;
+      padding: 1px 5px;
+    }
+    .label-3d.tree-row.anon {
+      border-left: 3px solid rgba(192, 132, 252, 0.95);
+    }
+    .label-3d.cell-slot {
+      max-width: 96px; white-space: normal; text-align: center;
+      line-height: 1.15; padding: 2px 5px; font-size: 8.8px;
+      transform: translate(-50%, 0%);
+      border-top: 2px solid rgba(56, 189, 248, 0.85);
+    }
+    .label-3d.tree-active-now {
+      border-color: #fde047 !important;
+      border-left: 4px solid #fde047 !important;
+      background: rgba(120, 53, 15, 0.96) !important;
+      color: #fef08a !important;
+      font-weight: 700;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.65);
+    }
+    .label-3d.tree-done {
+      border-left: 3px solid #10b981 !important;
+      color: #a7f3d0;
+    }
+    .label-3d.tree-pending {
+      opacity: 0.32;
+    }
+    .label-3d.t3-badge {
+      transform: translate(-100%, -50%);
+      text-align: right;
+      font-size: 8.6px;
+      padding: 1px 5px;
+      white-space: nowrap;
+      border-right: 2px solid rgba(56, 189, 248, 0.85);
+    }
+    .label-3d.t3-badge.bsp { border-right-color: #fb7185; color: #fecdd3; }
+    .label-3d.t3-badge.dyn { border-right-color: #34d399; color: #a7f3d0; }
+    .label-3d.t3-badge.empty { border-right-color: #64748b; color: #94a3b8; }
+    .label-3d.t3-badge.chain-lit { color: #fef08a; border-color: #fde047; background: rgba(120, 53, 15, 0.96); }
+    .label-3d.t3-stage-lbl {
+      font-size: 8.8px; padding: 2px 6px; border-radius: 5px; font-weight: 700;
+      max-width: 132px; white-space: normal; text-align: center; line-height: 1.15;
+      transform: translate(-50%, -100%);
+      background: rgba(15, 23, 42, 0.94); border: 1px solid #334155; color: #cbd5e1;
+    }
+    .label-3d.t3-stage-lbl.active {
+      border-color: #fbbf24; color: #fef08a; background: rgba(120, 53, 15, 0.95);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
+    }
+    .label-3d.t3-minor-lbl {
+      font-size: 8.4px; padding: 1px 5px; border-radius: 5px;
+      max-width: 124px; white-space: normal; text-align: center; line-height: 1.12;
+      transform: translate(-50%, -100%);
+      background: rgba(15, 23, 42, 0.94); border: 1px solid #10b981; color: #a7f3d0;
+    }
+    .label-3d.t3-minor-lbl.hit {
+      border-color: #fde047; color: #fef08a; background: rgba(120, 53, 15, 0.96); font-weight: 700;
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.5);
+    }
+    #tab3-stage .label-3d.tree-row {
+      transform: translate(12px, -50%);
+      font-size: 8.8px; padding: 1px 5px;
+    }
+    #tab3-stage .label-3d.cat {
+      font-size: 9px; padding: 2px 6px; white-space: nowrap;
+    }
+    #t3-beat-bar .tl-beat-chip { white-space: nowrap; }
+    #t4-label-layer { position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none; }
+    .label-3d.t4-box {
+      font-size: 7.4px; padding: 2px 4px; border-radius: 5px; font-weight: 700;
+      background: rgba(11, 19, 36, 0.96); border: 1px solid #38bdf8; color: #e2e8f0;
+      max-width: 64px; white-space: normal; text-align: center; line-height: 1.15;
+      transform: translate(-50%, -100%);
+    }
+    .label-3d.t4-cell {
+      font-size: 7.3px; padding: 1px 3px; border-radius: 4px; line-height: 1.12;
+      max-width: 66px; white-space: normal; overflow-wrap: anywhere; text-align: center;
+      background: rgba(11, 19, 36, 0.94); border: 1px solid #334155; color: #cbd5e1;
+      transform: translate(-50%, 0%);
+    }
+    .label-3d.t4-cell.active-field, .label-3d.t4-box.active-field {
+      border-color: #fde047; color: #fef08a; background: rgba(120, 53, 15, 0.96); font-weight: 700;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+    }
+    .label-3d.t4-cell.done-field {
+      border-color: #10b981; color: #a7f3d0; background: rgba(6, 78, 59, 0.9);
+    }
+    .label-3d.t4-cell.del-field {
+      border-color: #f43f5e; color: #fecdd3; background: rgba(136, 19, 55, 0.9);
+      text-decoration: line-through;
+    }
+    .label-3d.t4-cell.dim-field { opacity: 0.78; color: #94a3b8; border-color: #475569; background: rgba(11, 19, 36, 0.92); }
+    #tab1-stage .label-3d.tree-row, #tab4-stage .label-3d.tree-row {
+      transform: translate(10px, -50%);
+      font-size: 7.9px; padding: 1px 4px; max-width: 114px;
+    }
+    #tab7-stage .label-3d.tree-row {
+      transform: translate(8px, -50%);
+      font-size: 6.9px; padding: 1px 3.5px; max-width: 98px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      cursor: grab;
+    }
+    #tab7-stage .label-3d.tree-row.tree-pending { opacity: 0.78; color: #94a3b8; border-left-color: #475569; }
+    #tab7-stage .label-3d.t4-cell {
+      white-space: pre-line; overflow-wrap: break-word; cursor: grab;
+      max-width: 47px !important; font-size: 6.0px !important; padding: 0.5px 2px !important; line-height: 1.05;
+    }
+    #tab7-stage .label-3d.t4-cell[data-node-id^="t7_anon_"] {
+      max-width: 58px !important;
+    }
+    #tab7-stage .label-3d.t4-cell.t7-cdev-cell {
+      max-width: 66px !important; font-size: 6.0px !important; padding: 0.5px 2.5px !important; line-height: 1.04;
+    }
+    #tab7-stage .label-3d.t4-box {
+      max-width: 46px !important; font-size: 6.2px !important; padding: 1px 2px !important; line-height: 1.06; cursor: grab;
+    }
+    #tab7-stage .label-3d.t4-layer-tag { max-width: 72px; font-size: 6.4px; padding: 1px 3px; line-height: 1.08; cursor: grab; }
+    #tab7-stage .label-3d.t4-layer-tag.file-tag { max-width: 50px !important; }
+    #tab7-stage .label-3d.t4-layer-tag.map-tag { max-width: 58px !important; }
+    #tab7-stage .label-3d.t4-layer-tag.anon-tag { max-width: 160px !important; font-size: 6.4px !important; }
+    #tab7-stage .label-3d.t4-layer-tag.xa-tag { max-width: 118px !important; font-size: 6.4px !important; }
+    #tab7-stage .label-3d.t4-layer-tag.t7-utree-tag { max-width: 82px !important; font-size: 6.4px !important; }
+    #tab7-stage .label-3d.t4-layer-tag.t7-solist-hdr { max-width: 78px !important; font-size: 6.4px !important; }
+    #tab7-stage .label-3d.t1-xa-slot { max-width: 114px !important; font-size: 6.4px !important; padding: 0.5px 2.5px !important; white-space: nowrap !important; cursor: grab; }
+    #t7-shell-card .t4-sh-title { flex-shrink: 0; }
+    #t7-shell-card .t4-sh-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .label-3d.t4-layer-tag {
+      font-size: 7.8px; padding: 2px 5px; border-radius: 5px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.94); border: 1px dashed #38bdf8; color: #bae6fd;
+      max-width: 96px; white-space: normal; text-align: center; line-height: 1.15;
+      transform: translate(-50%, -100%);
+    }
+    .label-3d.t4-layer-tag.file-tag { border-color: #a78bfa; color: #ddd6fe; max-width: 68px; }
+    .label-3d.t4-layer-tag.map-tag { border-color: #10b981; color: #a7f3d0; max-width: 78px; }
+    .label-3d.t4-layer-tag.shell-tag { border-color: #22c55e; color: #bbf7d0; max-width: 120px; }
+    .label-3d.t4-layer-tag.anon-tag { border-color: #c084fc; color: #e9d5ff; max-width: 196px; }
+    .label-3d.t4-layer-tag.xa-tag { border-color: #a78bfa; color: #ddd6fe; max-width: 96px; }
+    #tab2-stage .label-3d.t4-layer-tag.xa-tag { max-width: 170px; white-space: pre-line; }
+    .label-3d.t1-xa-slot {
+      font-size: 7.4px; padding: 1px 4px; border-radius: 4px; line-height: 1.12;
+      max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+      background: rgba(30, 16, 68, 0.94); border: 1px solid #a78bfa; color: #e9d5ff;
+      transform: translate(-50%, -50%);
+    }
+    .t4-shell-card.compact .t4-sh-head { padding: 3px 5px; }
+    .t4-shell-card.compact .t4-sh-title { font-size: 8.1px; }
+    .t4-shell-card.compact .t4-sh-badge { font-size: 7.4px; }
+    .t4-shell-card.compact .t4-sh-body { padding: 3px 4px; font-size: 7.4px; line-height: 1.24; gap: 3px; }
+    .t4-shell-card.compact .t4-sh-sec { padding: 3px 4px; }
+    .t4-shell-card.compact .t4-sh-cmd { font-size: 7.5px; margin-bottom: 1px; }
+    #t1-shell-layer, #t2-shell-layer, #t4-shell-layer {
+      position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none;
+    }
+    .t4-shell-card {
+      position: absolute; pointer-events: auto;
+      display: flex; flex-direction: column;
+      background: rgba(3, 10, 18, 0.95); border: 1.5px solid #22c55e;
+      border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 16px rgba(34, 197, 94, 0.16);
+      transform: translate(-50%, -50%); overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .t4-sh-head {
+      padding: 4px 7px; background: rgba(10, 25, 42, 0.98);
+      border-bottom: 1px solid #14532d; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+    .t4-sh-title { font-size: 9.2px; font-weight: 800; color: #86efac; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t4-sh-badge {
+      font-size: 8.2px; padding: 0px 4px; border-radius: 999px; font-weight: 700;
+      background: rgba(34, 197, 94, 0.16); border: 1px solid #22c55e; color: #bbf7d0; white-space: nowrap;
+    }
+    .t4-sh-badge.diff-mod { background: rgba(251, 191, 36, 0.18); border-color: #fbbf24; color: #fef08a; }
+    .t4-sh-badge.diff-del { background: rgba(244, 63, 94, 0.22); border-color: #f43f5e; color: #fecdd3; }
+    .t4-sh-body {
+      flex: 1; overflow-y: auto; padding: 4px 5px; font-size: 8.1px; line-height: 1.3; color: #cbd5e1;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .t4-sh-sec { border: 1px solid #1e293b; border-radius: 5px; background: rgba(8, 17, 30, 0.85); padding: 4px 5px; }
+    .t4-sh-cmd { color: #38bdf8; font-weight: 700; font-size: 8.4px; margin-bottom: 2px; }
+    .t4-sh-line { white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
+    .t4-sh-add { color: #bbf7d0; background: rgba(21, 128, 61, 0.56); border-left: 3px solid #4ade80; box-shadow: inset 0 0 8px rgba(74, 222, 128, 0.25); padding: 1px 4px; border-radius: 3px; font-weight: 700; }
+    .t4-sh-mod { color: #fef08a; background: rgba(146, 64, 14, 0.58); border-left: 3px solid #fbbf24; box-shadow: inset 0 0 8px rgba(251, 191, 36, 0.25); padding: 1px 4px; border-radius: 3px; font-weight: 700; }
+    .t4-sh-del { color: #fecdd3; background: rgba(159, 18, 57, 0.58); border-left: 3px solid #f43f5e; padding: 1px 4px; border-radius: 3px; font-weight: 700; text-decoration: line-through; }
+    .t4-sh-dim { color: #64748b; }
+    #t4-struct-layer, #t5-struct-layer {
+      position: absolute; inset: 0; overflow: hidden; z-index: 8; pointer-events: none; display: none;
+    }
+    #t5-struct-layer { display: block; }
+    #t6-label-layer {
+      position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none;
+    }
+    .t5-cat-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    .t5-cat-btn, .t6-filter-btn {
+      width: auto; padding: 3px 7px; font-size: 10px; font-weight: 700;
+      border-radius: 999px; border: 1px solid #334155; background: rgba(15, 23, 42, 0.9); color: #94a3b8;
+    }
+    .t5-cat-btn.active, .t6-filter-btn.active {
+      border-color: #38bdf8; background: rgba(14, 165, 233, 0.2); color: #f8fafc;
+    }
+    .t5-list-box, .t6-tree-box {
+      max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+      padding-right: 2px;
+    }
+    .t5-pick-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 5px 7px; font-size: 10.5px; border-radius: 6px;
+      border: 1px solid #1e293b; background: rgba(15, 23, 42, 0.78); color: #e2e8f0;
+      font-family: ui-monospace, monospace; cursor: pointer;
+    }
+    .t5-pick-btn > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t5-pick-btn > span:last-child { flex-shrink: 0; white-space: nowrap; }
+    .t5-pick-btn:hover { border-color: #38bdf8; }
+    .t5-pick-btn.active { border-color: #fbbf24; background: rgba(120, 53, 15, 0.45); color: #fef08a; }
+    .t6-dir-sb-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 5px;
+      padding: 5px 7px; font-size: 10px; border-radius: 6px; border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.86); color: #e2e8f0; cursor: pointer;
+      font-family: ui-monospace, monospace;
+    }
+    .t6-dir-sb-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t6-dir-sb-row:hover { border-color: #fbbf24; }
+    .label-3d.t6-row {
+      transform: translate(10px, -50%); text-align: left; white-space: nowrap;
+      max-width: 390px; overflow: hidden; text-overflow: ellipsis;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.0px;
+      padding: 1px 5px; border-radius: 5px; background: rgba(8, 15, 29, 0.94); line-height: 1.15;
+    }
+    .label-3d.t6-dir {
+      border: 1.5px solid #fbbf24; color: #fef08a; font-weight: 800;
+      background: rgba(30, 41, 59, 0.96); box-shadow: 0 0 10px rgba(251, 191, 36, 0.18);
+    }
+    .label-3d.t6-prov-upstream { border: 1.3px solid #10b981; color: #a7f3d0; background: rgba(6, 78, 59, 0.88); font-weight: 700; }
+    .label-3d.t6-prov-modified { border: 1.5px solid #f59e0b; color: #fef08a; background: rgba(69, 26, 3, 0.94); font-weight: 800; box-shadow: 0 0 8px rgba(245, 158, 11, 0.25); }
+    .label-3d.t6-prov-added { border: 1.6px solid #fb7185; color: #ffe4e6; background: rgba(76, 5, 25, 0.95); font-weight: 800; box-shadow: 0 0 10px rgba(244, 63, 94, 0.32); }
+    .label-3d.t6-gray {
+      border: 1px dashed #475569; color: #94a3b8; background: rgba(15, 23, 42, 0.72);
+      opacity: 0.72; text-decoration: line-through 1px rgba(148, 163, 184, 0.45);
+    }
+    .label-3d.t6-collector {
+      transform: translate(-50%, -50%); text-align: center; max-width: 175px;
+      white-space: normal; font-size: 9.0px; font-weight: 800; padding: 3px 6px;
+      border-radius: 7px; background: rgba(7, 15, 31, 0.96); line-height: 1.2;
+    }
+    .label-3d.t6-collector.vmlinux-col { max-width: 158px; }
+    .t4-struct-card {
+      position: absolute; pointer-events: auto;
+      display: flex; flex-direction: column;
+      background: rgba(8, 15, 30, 0.94); border: 1.5px solid #38bdf8;
+      border-radius: 9px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), 0 0 18px rgba(56, 189, 248, 0.18);
+      backdrop-filter: blur(8px); overflow: hidden;
+      transform: translate(-50%, -50%);
+      transition: border-color 0.15s;
+    }
+    .t4-struct-card.is-child { border-color: #fbbf24; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), 0 0 18px rgba(251, 191, 36, 0.2); }
+    .t4-struct-card.is-resized { z-index: 22; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.88), 0 0 24px rgba(56, 189, 248, 0.35); }
+    .t4-sc-head {
+      padding: 5px 8px; background: rgba(15, 23, 42, 0.98);
+      border-bottom: 1px solid #1e3a5f; display: flex; flex-direction: column; gap: 2px;
+      cursor: move; user-select: none;
+    }
+    .t4-sc-title-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .t4-sc-name { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 800; color: #7dd3fc; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t4-struct-card.is-child .t4-sc-name { color: #fde047; }
+    .t4-sc-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+    .t4-sc-close, .t4-sc-expand-btn {
+      width: auto; padding: 1px 5px; font-size: 9.5px; border-radius: 4px;
+      border: 1px solid #475569; background: #0f172a; color: #cbd5e1; cursor: pointer;
+    }
+    .t4-sc-expand-btn:hover { border-color: #38bdf8; color: #7dd3fc; }
+    .t4-sc-loc { font-family: ui-monospace, monospace; font-size: 9px; color: #34d399; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t4-sc-role { font-size: 9.2px; color: #94a3b8; line-height: 1.24; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .t4-struct-card.is-resized .t4-sc-role { -webkit-line-clamp: unset; }
+    .t4-sc-colhdr {
+      display: grid; grid-template-columns: minmax(98px, 46%) 1fr; gap: 6px;
+      padding: 3px 7px; background: rgba(14, 116, 144, 0.22);
+      border-bottom: 1px solid #1e3a5f; font-family: ui-monospace, monospace;
+      font-size: 8.8px; font-weight: 800; color: #7dd3fc; flex-shrink: 0;
+    }
+    .t4-sc-fields {
+      flex: 1; overflow-y: auto; padding: 3px 4px 12px 4px; display: flex; flex-direction: column; gap: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.4px;
+    }
+    .t4-sc-fields::-webkit-scrollbar { width: 5px; }
+    .t4-sc-fields::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .t4-sf-row {
+      padding: 3px 5px; border-radius: 4px; border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.78);
+      display: grid; grid-template-columns: minmax(98px, 46%) 1fr; gap: 6px; align-items: start;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .t4-sf-row:hover { border-color: #38bdf8; background: rgba(14, 165, 233, 0.14); }
+    .t4-sf-row.has-sub { border-left: 3px solid #fbbf24; }
+    .t4-sf-row.is-expanded { border-color: #fde047; background: rgba(120, 53, 15, 0.68); box-shadow: 0 0 10px rgba(251, 191, 36, 0.35); }
+    .t4-sf-row.is-key { border-left: 3px solid #34d399; }
+    .t4-sf-row.is-key.has-sub { border-left: 3px solid #fbbf24; }
+    .t4-sf-col1 {
+      display: flex; flex-direction: column; gap: 2px; min-width: 0;
+      border-right: 1px dashed rgba(51, 65, 85, 0.78); padding-right: 5px;
+    }
+    .t4-sf-decl { color: #e2e8f0; word-break: break-word; line-height: 1.24; }
+    .t4-sf-type { color: #94a3b8; font-size: 8.6px; }
+    .t4-sf-fname { color: #38bdf8; font-weight: 700; }
+    .t4-sf-badge {
+      align-self: flex-start; font-size: 8.2px; padding: 0px 4px; border-radius: 999px;
+      background: rgba(251, 191, 36, 0.18); border: 1px solid rgba(251, 191, 36, 0.65); color: #fde047; font-weight: 700;
+    }
+    .t4-sf-val { font-size: 8.8px; color: #a7f3d0; line-height: 1.26; min-width: 0; word-break: break-word; }
+    .t4-sc-resize-grip {
+      position: absolute; right: 0; bottom: 0; width: 18px; height: 18px;
+      cursor: nwse-resize; z-index: 6;
+      background: linear-gradient(135deg, transparent 42%, rgba(56, 189, 248, 0.72) 45%, rgba(56, 189, 248, 0.95) 100%);
+      border-bottom-right-radius: 7px;
+    }
+    .t4-sc-resize-grip:hover { background: linear-gradient(135deg, transparent 36%, #fbbf24 40%, #fde047 100%); }
+    .t4-sc-resize-r { position: absolute; top: 24px; right: 0; width: 6px; bottom: 18px; cursor: ew-resize; z-index: 5; }
+    .t4-sc-resize-b { position: absolute; left: 10px; right: 18px; bottom: 0; height: 6px; cursor: ns-resize; z-index: 5; }
+    .t4-preset-bar {
+      display: none; gap: 5px; align-items: center; flex-wrap: wrap;
+      padding-top: 3px; border-top: 1px dashed #1e293b;
+    }
+    #t4-code-overlay {
+      position: absolute; bottom: 10px; right: 12px;
+      width: min(710px, calc(100% - 24px));
+      background: rgba(8, 15, 29, 0.96); border: 1px solid #38bdf8;
+      border-radius: 9px; z-index: 25; display: none;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px); overflow: hidden;
+    }
+    #t4-code-lines {
+      padding: 6px 0; max-height: 152px; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.5;
+    }
+    #t3-label-layer { position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none; }
+    #t3-code-overlay {
+      position: absolute; bottom: 10px; right: 12px;
+      width: min(710px, calc(100% - 24px));
+      background: rgba(8, 15, 29, 0.96); border: 1px solid #f59e0b;
+      border-radius: 9px; z-index: 25; display: none;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px); overflow: hidden;
+    }
+    .t3-sig-strip {
+      display: none; padding: 5px 10px; background: rgba(14, 116, 144, 0.2);
+      border-bottom: 1px solid #1e3a5f; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px; color: #bae6fd; line-height: 1.45;
+    }
+    .t3-sig-strip strong { color: #fde047; }
+    #t3-code-lines {
+      padding: 6px 0; max-height: 152px; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.5;
+    }
+
+    #tooltip {
+      position: fixed; pointer-events: none; display: none; z-index: 50;
+      background: rgba(11, 18, 34, 0.98); border: 1px solid var(--accent);
+      border-radius: 8px; padding: 10px 13px; font-size: 11px; max-width: 470px;
+      line-height: 1.45; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px);
+    }
+    #tooltip.pinned {
+      pointer-events: auto; user-select: text;
+      border-color: #fde047; border-width: 2px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.88), 0 0 22px rgba(251, 191, 36, 0.35);
+      max-height: 74vh; overflow-y: auto;
+    }
+    .tt-pin-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 9.6px; padding: 2px 6px; margin-bottom: 5px; border-radius: 5px;
+      background: rgba(120, 53, 15, 0.42); border: 1px dashed rgba(251, 191, 36, 0.48); color: #fde68a;
+    }
+    #tooltip.pinned .tt-pin-bar {
+      background: rgba(120, 53, 15, 0.88); border-style: solid; border-color: #fde047; color: #fef08a; font-weight: 700;
+    }
+    .tt-unpin-btn {
+      width: auto; padding: 0px 6px; font-size: 9.5px; border-radius: 4px;
+      background: #0f172a; border: 1px solid #fbbf24; color: #fef08a; cursor: pointer; line-height: 1.35;
+    }
+    .tt-unpin-btn:hover { background: #92400e; }
+    .tt-hint { color: #fbbf24; font-weight: 700; font-size: 10.5px; margin-bottom: 3px; }
+    .tt-title { color: #7dd3fc; font-weight: 700; font-size: 12px; margin-bottom: 4px; }
+    .tt-desc { color: #cbd5e1; font-size: 10.8px; margin-bottom: 6px; }
+    .tt-kv { display: flex; flex-direction: column; gap: 4px; border-top: 1px dashed #1e293b; padding-top: 6px; }
+    .tt-kv-row { display: grid; grid-template-columns: 112px 1fr; gap: 8px; font-size: 10.5px; align-items: start; }
+    .tt-k { color: #94a3b8; font-family: ui-monospace, monospace; white-space: nowrap; }
+    .tt-v { color: #e2e8f0; font-family: ui-monospace, monospace; text-align: left; word-break: break-word; }
+    .tt-loc { color: #34d399; font-family: ui-monospace, monospace; font-size: 10px; margin-top: 6px; border-top: 1px dashed #1e293b; padding-top: 4px; }
+    .tt-params { margin-top: 6px; border-top: 1px dashed #334155; padding-top: 5px; display: flex; flex-direction: column; gap: 5px; }
+    .tt-params-hdr { font-size: 10px; font-weight: 800; color: #fde047; }
+    .tt-param-item { background: rgba(15, 23, 42, 0.85); border: 1px solid #1e3a5f; border-radius: 5px; padding: 4px 6px; }
+    .tt-param-sig { font-family: ui-monospace, monospace; font-size: 10.1px; color: #e2e8f0; }
+    .tt-p-type { color: #94a3b8; }
+    .tt-p-name { color: #7dd3fc; font-weight: 700; }
+    .tt-p-val { color: #fcd34d; }
+    .tt-members { margin-top: 3px; padding-left: 8px; border-left: 2px solid #0ea5e9; display: flex; flex-direction: column; gap: 1.5px; }
+    .tt-mem-row { display: grid; grid-template-columns: 96px 115px 1fr; gap: 5px; font-family: ui-monospace, monospace; font-size: 9.2px; align-items: start; }
+    .tt-m-name { color: #38bdf8; font-weight: 700; word-break: break-word; }
+    .tt-m-type { color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tt-m-val { color: #cbd5e1; word-break: break-word; }
+
+    #tl-code-overlay {
+      position: absolute; bottom: 6px; right: 10px;
+      width: min(640px, calc(100% - 120px));
+      background: rgba(8, 15, 29, 0.96); border: 1px solid #0ea5e9;
+      border-radius: 9px; z-index: 25; display: none;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px); overflow: hidden;
+    }
+    .tl-code-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 4px 8px; background: rgba(15, 23, 42, 0.96);
+      border-bottom: 1px solid #1e293b; flex-wrap: nowrap;
+    }
+    .tl-code-path {
+      font-family: ui-monospace, monospace; font-size: 10px; color: #34d399; font-weight: 700;
+    }
+    .tl-code-func {
+      font-family: ui-monospace, monospace; font-size: 10.5px; color: #38bdf8; font-weight: 700;
+      background: rgba(56, 189, 248, 0.14); padding: 1px 5px; border-radius: 4px;
+    }
+    .tl-beat-bar { display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+    .tl-beat-chip {
+      font-size: 9.5px; padding: 1px 5px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+      border: 1px solid #334155; background: #0f172a; color: #94a3b8; font-family: ui-monospace, monospace;
+    }
+    .tl-beat-chip.active { border-color: #fbbf24; background: rgba(251, 191, 36, 0.2); color: #fef08a; font-weight: 700; }
+    .tl-code-close {
+      width: auto; padding: 1px 6px; font-size: 10px; border-radius: 4px;
+      border: 1px solid #475569; background: #0f172a; color: #94a3b8;
+    }
+    #tl-sig-strip { padding: 3px 8px; font-size: 9.8px; line-height: 1.32; }
+    #tl-code-lines {
+      padding: 3px 0; max-height: 108px; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.4px; line-height: 1.38;
+    }
+    .tl-cl {
+      display: grid; grid-template-columns: 44px 1fr; gap: 6px;
+      padding: 1px 8px; color: #94a3b8; border-left: 3px solid transparent; white-space: pre-wrap; word-break: break-word;
+    }
+    .tl-cl .ln { text-align: right; color: #64748b; user-select: none; }
+    .tl-cl.hl {
+      background: rgba(251, 191, 36, 0.16); border-left-color: #fbbf24;
+      color: #fef3c7; font-weight: 700;
+    }
+    .tl-cl.hl .ln { color: #fbbf24; }
+    .tl-code-note {
+      padding: 4px 8px; font-size: 10px; line-height: 1.32; color: #bae6fd;
+      background: rgba(14, 165, 233, 0.08); border-top: 1px dashed #1e293b;
+    }
+
+    .inspect-title { font-size: 13.5px; font-weight: 700; color: #f8fafc; margin: 0 0 4px; }
+    .pill {
+      display: inline-block; font-size: 10px; padding: 1px 7px; border-radius: 999px;
+      font-family: ui-monospace, monospace; margin-right: 4px; margin-bottom: 4px;
+    }
+    .pill.blue { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .pill.green { background: rgba(52, 211, 153, 0.15); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
+    .pill.amber { background: rgba(251, 191, 36, 0.15); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.4); }
+    .pill.purple { background: rgba(167, 139, 250, 0.15); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.4); }
+    .pill.red { background: rgba(251, 113, 133, 0.15); color: #fecdd3; border: 1px solid rgba(251, 113, 133, 0.4); }
+
+    .kv { font-size: 11px; display: flex; flex-direction: column; gap: 4px; }
+    .kv-row { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed #1e293b; padding-bottom: 3px; }
+    .kv-k { color: var(--muted); font-family: ui-monospace, monospace; white-space: nowrap; flex-shrink: 0; }
+    .kv-v { color: #e2e8f0; font-family: ui-monospace, monospace; text-align: right; word-break: break-all; }
+    pre {
+      margin: 0; background: #020617; border: 1px solid #1e293b; border-radius: 6px;
+      padding: 8px; font-size: 10.5px; line-height: 1.48; overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbd5e1; white-space: pre-wrap;
+    }
+    .edit-group { display: flex; flex-direction: column; gap: 5px; }
+    .edit-group label { font-size: 10.5px; color: var(--muted); }
+    .edit-group input, .edit-group textarea {
+      width: 100%; background: #020617; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 5px; padding: 5px 7px; font-size: 11.5px; font-family: inherit;
+    }
+    .edit-group textarea { min-height: 62px; padding-bottom: 16px; resize: vertical; }
+    .log-list { font-size: 11px; font-family: ui-monospace, monospace; display: flex; flex-direction: column; gap: 4px; max-height: 135px; overflow-y: auto; }
+    .log-line { color: #94a3b8; border-left: 2px solid #38bdf8; padding-left: 6px; line-height: 1.35; }
+    .footer-note { font-size: 10.5px; color: var(--muted); line-height: 1.45; }
+
+    /* CDEV 3D Drill-Down Modal */
+    #cdev-modal {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(8px);
+      z-index: 100; display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    #cdev-modal.open { display: flex; }
+    .modal-shell {
+      width: min(1220px, 96vw); height: min(790px, 92vh);
+      background: #0b1220; border: 1px solid #38bdf8; border-radius: 12px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+      display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 10px 16px; background: #0f172a; border-bottom: 1px solid #1e293b;
+    }
+    .modal-head h2 { margin: 0; font-size: 15px; color: #f8fafc; }
+    .modal-sub { font-size: 11px; color: #94a3b8; font-family: ui-monospace, monospace; margin-top: 2px; }
+    .modal-actions { display: flex; gap: 8px; align-items: center; }
+    .modal-actions button { width: auto; text-align: center; padding: 5px 11px; }
+    .modal-body { display: grid; grid-template-columns: 1.25fr 1fr; min-height: 0; }
+    .modal-stage-wrap {
+      position: relative; background: #030712; border-right: 1px solid #1e293b;
+      display: grid; grid-template-rows: 1fr auto; min-height: 0;
+    }
+    #cdev-modal-canvas { width: 100%; height: 100%; position: relative; overflow: hidden; }
+    #cdev-modal-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .modal-label {
+      position: absolute; transform: translate(-50%, -100%);
+      font-size: 10.5px; font-family: ui-monospace, monospace;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid #475569; color: #e2e8f0;
+      padding: 2px 7px; border-radius: 4px; white-space: nowrap;
+    }
+    .modal-label.lit { border-color: #fbbf24; color: #fef08a; box-shadow: 0 0 12px rgba(251, 191, 36, 0.5); }
+    .modal-controls {
+      padding: 10px 12px; background: #09101d; border-top: 1px solid #1e293b;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .modal-step-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .modal-step-btn {
+      text-align: center; font-size: 11px; padding: 6px 5px;
+      border-color: #334155; background: #0f172a;
+    }
+    .modal-step-btn.active { border-color: #fbbf24; background: rgba(251, 191, 36, 0.16); color: #fef08a; font-weight: 700; }
+    .modal-step-btn.done { border-color: #34d399; color: #a7f3d0; }
+    .modal-transport { display: flex; gap: 8px; align-items: center; }
+    .modal-transport button { width: auto; padding: 5px 12px; text-align: center; }
+    .modal-code-pane {
+      padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+      background: #0b1220;
+    }
+    .sync-badge {
+      font-size: 10.5px; font-family: ui-monospace, monospace; padding: 4px 8px;
+      border-radius: 6px; background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35); color: #a7f3d0;
+    }
+
+    /* TAB 7: FileFunctionWorkbench3D (VSCode Explorer + Outline + Unified Call Chain) */
+    #t7-label-layer { position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none; }
+    #t7-shell-layer { position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none; }
+    .label-3d.t7-list-cell { max-width: 54px; font-size: 6.7px; padding: 1px 2.5px; line-height: 1.12; }
+    .label-3d.t7-mutex-tag, .label-3d.t7-wood-lbl { max-width: 155px; white-space: nowrap; font-size: 7.4px; padding: 1px 5px; }
+    .t7-vsc-box {
+      max-height: 155px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.2px;
+    }
+    .t7-vsc-box.outline { max-height: 280px; }
+    .t7-file-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 4px 7px; border-radius: 5px; border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.78); color: #cbd5e1; cursor: pointer;
+    }
+    .t7-file-row:hover { border-color: #38bdf8; }
+    .t7-file-row.active { border-color: #fde047; background: rgba(120, 53, 15, 0.52); color: #fef08a; font-weight: 700; }
+    .t7-fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t7-prov-pill { font-size: 8.5px; padding: 0 4px; border-radius: 999px; flex-shrink: 0; }
+    .t7-prov-up { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid #10b981; }
+    .t7-prov-mod { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid #f59e0b; }
+    .t7-prov-add { background: rgba(244, 63, 94, 0.22); color: #fecdd3; border: 1px solid #fb7185; }
+    .t7-fcnt { font-size: 9px; color: #94a3b8; flex-shrink: 0; }
+    .t7-file-summary {
+      font-size: 9.6px; color: #94a3b8; line-height: 1.35; padding: 4px 6px;
+      background: rgba(2, 6, 23, 0.72); border-radius: 5px; border: 1px dashed #1e293b; margin-bottom: 3px;
+    }
+    .t7-out-group {
+      border: 1px solid #1e293b; border-radius: 6px; padding: 3px 4px;
+      background: rgba(15, 23, 42, 0.55); display: flex; flex-direction: column; gap: 2px;
+    }
+    .t7-out-group.active { border-color: #0ea5e9; background: rgba(14, 116, 144, 0.16); }
+    .t7-out-ghdr {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 9.2px; font-weight: 700; color: #7dd3fc; padding: 2px 4px; cursor: pointer;
+    }
+    .t7-out-row {
+      display: flex; align-items: center; gap: 4px; padding: 3px 5px; border-radius: 4px;
+      border: 1px solid transparent; cursor: pointer; color: #cbd5e1;
+    }
+    .t7-out-row:hover { background: rgba(56, 189, 248, 0.12); border-color: #334155; }
+    .t7-out-row.active {
+      background: rgba(120, 53, 15, 0.86); border-color: #fde047; color: #fef08a; font-weight: 700;
+    }
+    .t7-out-tree { color: #64748b; flex-shrink: 0; }
+    .t7-out-fn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .t7-out-meta { font-size: 8.6px; color: #94a3b8; flex-shrink: 0; }
+    .label-3d.t7-fn-card {
+      transform: translate(-50%, -50%); text-align: center; max-width: 122px; white-space: pre-wrap;
+      font-size: 8.6px; line-height: 1.2; padding: 4px 6px; border-radius: 6px;
+      background: rgba(9, 17, 34, 0.96); border: 1.4px solid #38bdf8; color: #e2e8f0;
+    }
+    .label-3d.t7-fn-card.active {
+      border-color: #fde047; background: rgba(120, 53, 15, 0.96); color: #fef08a;
+      font-weight: 800; box-shadow: 0 0 14px rgba(251, 191, 36, 0.52);
+    }
+    .label-3d.t7-fn-card.done { border-color: #10b981; color: #a7f3d0; background: rgba(6, 78, 59, 0.92); }
+    .label-3d.t7-fn-card.ext { border-color: #c084fc; color: #f3e8ff; background: rgba(59, 7, 100, 0.92); }
+    .label-3d.t7-edge-pill {
+      transform: translate(-50%, -50%); text-align: center; max-width: 96px; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; font-size: 7.2px; padding: 1px 4px;
+      border-radius: 999px; background: rgba(7, 14, 28, 0.94); border: 1px solid #334155; color: #7dd3fc;
+    }
+    .label-3d.t7-edge-pill.active { border-color: #fde047; background: rgba(120, 53, 15, 0.96); color: #fef08a; font-weight: 700; }
+    .label-3d.t7-edge-pill.ret { border-color: #f59e0b; color: #fde68a; }
+    .label-3d.t7-bay-hdr {
+      transform: translate(-50%, -50%); font-size: 7.4px; font-weight: 800; padding: 1px 5px;
+      border-radius: 5px; background: rgba(15, 23, 42, 0.96); border: 1px dashed #38bdf8; color: #bae6fd;
+      white-space: nowrap;
+    }
+    .label-3d.t7-bay-hdr.compact { font-size: 6.8px; padding: 1px 4px; }
+    .label-3d.t7-bay-hdr.shell { border-color: #22c55e; color: #86efac; }
+    .label-3d.t7-bay-hdr.lit { border-color: #fde047; color: #fef08a; background: rgba(120, 53, 15, 0.95); }
+    .label-3d.t7-cell-lbl {
+      transform: translate(-50%, -50%); text-align: center; max-width: 118px; white-space: pre-wrap;
+      font-size: 7.5px; line-height: 1.18; padding: 2px 5px; border-radius: 4px;
+      background: rgba(9, 16, 31, 0.95); border: 1px solid #475569; color: #e2e8f0;
+    }
+    .label-3d.t7-cell-lbl.active { border-color: #fde047; background: rgba(120, 53, 15, 0.96); color: #fef08a; font-weight: 700; }
+    .label-3d.t7-cell-lbl.done { border-color: #10b981; background: rgba(6, 78, 59, 0.92); color: #a7f3d0; }
+    .label-3d.t7-cell-lbl.del { border-color: #f43f5e; background: rgba(136, 19, 55, 0.92); color: #fecdd3; }
+    .label-3d.t7-cell-lbl.dim { opacity: 0.78; color: #94a3b8; }
+    .label-3d.t7-cell-lbl.vfs-col { max-width: 58px; font-size: 6.9px; padding: 1px 3px; line-height: 1.12; }
+    #t7-code-overlay {
+      position: absolute; bottom: 6px; right: 10px; width: min(740px, calc(100% - 20px));
+      background: rgba(8, 15, 29, 0.96); border: 1px solid #0ea5e9; border-radius: 9px;
+      z-index: 25; display: none; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px); overflow: hidden;
+    }
+    #t7-code-overlay .tl-code-head {
+      flex-direction: column; align-items: stretch; gap: 3px; padding: 4px 8px;
+    }
+    #t7-code-overlay .tl-beat-bar { flex-wrap: wrap; gap: 4px; }
+    #t7-code-overlay .tl-beat-chip { width: auto; }
+    .t7-param-strip {
+      display: none; flex-wrap: wrap; align-items: center; gap: 4px;
+      padding: 3px 8px; background: rgba(15, 23, 42, 0.94); border-bottom: 1px solid #1e293b;
+      font-size: 9.5px; font-family: ui-monospace, monospace;
+    }
+    .t7-param-chip {
+      padding: 1px 6px; border-radius: 999px; background: rgba(14, 116, 144, 0.28);
+      border: 1px solid #0284c7; color: #e0f2fe; cursor: pointer;
+    }
+    .t7-param-chip:hover { border-color: #fde047; color: #fef08a; background: rgba(120, 53, 15, 0.65); }
+    .t7-usercall-strip {
+      display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; overflow-x: auto;
+      padding: 2px 6px; border-radius: 5px; background: rgba(30, 16, 68, 0.52);
+      border: 1px solid rgba(168, 85, 247, 0.45); font-size: 9.2px; font-family: ui-monospace, monospace;
+      scrollbar-width: none;
+    }
+    .t7-usercall-strip::-webkit-scrollbar { display: none; }
+    .t7-so-pill {
+      padding: 1px 6px; border-radius: 999px; white-space: nowrap; cursor: pointer;
+      border: 1px solid #38bdf8; background: rgba(15, 23, 42, 0.88); color: #bae6fd; font-weight: 700;
+    }
+    .t7-so-pill.app { border-color: #34d399; color: #a7f3d0; background: rgba(6, 78, 59, 0.65); }
+    .t7-so-pill.so { border-color: #c084fc; color: #f3e8ff; background: rgba(59, 7, 100, 0.72); }
+    .t7-so-pill.bridge { border-color: #fbbf24; color: #fef08a; background: rgba(120, 53, 15, 0.72); }
+    .t7-so-pill:hover { box-shadow: 0 0 8px rgba(253, 224, 71, 0.55); border-color: #fde047; }
+    .t7-so-arr { color: #64748b; font-weight: 800; flex-shrink: 0; }
+    .label-3d.tree-row.tree-caller {
+      border-left: 3px solid #c084fc !important; border-color: #a855f7 !important;
+      background: rgba(59, 7, 100, 0.92) !important; color: #f3e8ff !important; font-weight: 700;
+    }
+    .label-3d.tree-row.tree-user {
+      border-left: 3px solid #a855f7 !important; border-color: #8b5cf6 !important;
+      background: rgba(46, 16, 101, 0.92) !important; color: #e9d5ff !important; font-weight: 600;
+      max-width: 74px !important;
+    }
+    .label-3d.t4-cell.t7-so-cell {
+      max-width: 120px !important; font-size: 6.0px !important; padding: 1px 3px !important;
+      text-align: center; line-height: 1.08; white-space: pre;
+      border-color: #a855f7; background: rgba(30, 16, 68, 0.94); color: #f3e8ff;
+    }
+    .label-3d.t4-cell.t7-so-cell.done-field { border-color: #34d399; color: #a7f3d0; background: rgba(6, 78, 59, 0.92); }
+    .label-3d.t4-cell.t7-so-cell.active-field { border-color: #fbbf24; color: #fef08a; background: rgba(120, 53, 15, 0.94); }
+    .label-3d.tree-row.tree-trigger {
+      border-left: 3px solid #10b981 !important; border-color: #059669 !important;
+      background: rgba(6, 78, 59, 0.92) !important; color: #d1fae5 !important; font-weight: 600;
+      max-width: 82px !important;
+    }
+    .label-3d.tree-row.tree-sdk {
+      border-left: 3px solid #38bdf8 !important; border-color: #0284c7 !important;
+    }
+    .label-3d.t4-layer-tag.t7-utree-tag { max-width: 82px !important; border-color: #a855f7; color: #f3e8ff; }
+    .label-3d.t4-layer-tag.t7-trig-tag { max-width: 88px !important; border-color: #10b981; color: #d1fae5; background: rgba(6, 78, 59, 0.88); }
+    .label-3d.t4-layer-tag.t7-solist-hdr { max-width: 78px !important; border-color: #a855f7; color: #e9d5ff; }
+    #t7-live-params-card {
+      position: absolute; transform: translate(-50%, -50%); z-index: 9;
+      display: none; flex-direction: column; gap: 3px; pointer-events: auto;
+      background: rgba(8, 15, 30, 0.94); border: 1.5px solid #f59e0b; border-radius: 7px;
+      box-shadow: 0 8px 26px rgba(2, 6, 23, 0.72), 0 0 12px rgba(245, 158, 11, 0.20);
+      padding: 4px 7px; overflow: hidden;
+    }
+    .t7-lp-head, #t7-code-overlay .tl-code-head, #t7-shell-card .t4-sh-head { cursor: grab; user-select: none; }
+    .t7-lp-head:active, #t7-code-overlay .tl-code-head:active, #t7-shell-card .t4-sh-head:active { cursor: grabbing; }
+    .tl-btn.drag-on { background: #92400e !important; border-color: #fbbf24 !important; color: #fef08a !important; }
+    .t7-lp-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 9.8px; font-weight: 700; color: #fde047; border-bottom: 1px solid rgba(245, 158, 11, 0.25);
+      padding-bottom: 2px; flex-shrink: 0; white-space: nowrap;
+    }
+    .t7-lp-sub { font-size: 8.8px; color: #94a3b8; font-weight: 500; }
+    .t7-lp-grid {
+      display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; align-items: stretch; flex: 1; min-height: 0;
+    }
+    .t7-lp-col {
+      flex: 1 1 0; min-width: 150px; background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #1e3a5f; border-radius: 5px; padding: 3px 6px;
+      display: block; cursor: pointer; overflow-y: auto;
+    }
+    .t7-lp-col:hover { border-color: #fde047; }
+    .t7-lp-sig { font-family: ui-monospace, monospace; font-size: 9.2px; line-height: 1.25; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+    .t7-lp-sig .tp { color: #7dd3fc; }
+    .t7-lp-sig .nm { color: #fde047; font-weight: 700; }
+    .t7-lp-sig .vl { color: #86efac; }
+    .t7-lp-mems { display: flex; flex-direction: column; gap: 1px; border-top: 1px dashed rgba(56, 189, 248, 0.22); padding-top: 2px; }
+    .t7-lp-mrow {
+      display: grid; grid-template-columns: auto 1fr; gap: 6px; font-family: ui-monospace, monospace;
+      font-size: 8.3px; line-height: 1.16; color: #cbd5e1;
+    }
+    .t7-lp-mk { color: #38bdf8; white-space: nowrap; }
+    .t7-lp-mv { color: #fde68a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #t7-code-lines {
+      position: relative; padding: 3px 0; max-height: 78px; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.1px; line-height: 1.35;
+    }
+  
+    /* v35 readable inactive/gray labels, non-wrapping beat chips & legacy Tab 3/4 controls */
+    .label-3d.tree-pending,
+    .label-3d.tree-row.tree-pending { opacity: 0.84 !important; color: #cbd5e1 !important; }
+    .label-3d.t4-cell.dim-field,
+    .label-3d.t7-cell-lbl.dim,
+    .label-3d.t7-wood-lbl.dim-field { opacity: 0.88 !important; color: #cbd5e1 !important; border-color: #64748b !important; }
+    .label-3d.t6-gray { opacity: 0.90 !important; color: #cbd5e1 !important; border-color: #64748b !important; background: rgba(15, 23, 42, 0.92) !important; text-decoration: none !important; }
+    .label-3d.t7-list-cell { max-width: 72px !important; font-size: 6.7px !important; white-space: nowrap !important; }
+    #tab1-stage .label-3d.t1-xa-slot { max-width: 195px !important; font-size: 7.5px !important; white-space: nowrap !important; }
+    .label-3d.t4-layer-tag.t7-trig-tag { max-width: 88px !important; font-size: 6.4px !important; border-color: #10b981 !important; color: #a7f3d0 !important; }
+    .label-3d.tree-row.tree-trigger { border-left-color: #10b981 !important; background: rgba(6, 78, 59, 0.92) !important; color: #a7f3d0 !important; }
+    #tab7-stage .label-3d.t4-layer-tag.wood-tag { max-width: 112px !important; font-size: 6.3px !important; }
+    .t4-sh-title { white-space: nowrap !important; flex-shrink: 0 !important; font-size: 10px !important; }
+    .tl-beat-bar { flex-wrap: nowrap !important; overflow-x: auto; max-width: 460px; }
+    .tl-beat-btn, .tl-beat-chip { white-space: nowrap !important; flex-shrink: 0 !important; padding: 1px 6px !important; font-size: 9.2px !important; }
+    #tl-code-overlay { bottom: 6px !important; width: min(710px, calc(100% - 28px)) !important; }
+    #tl-code-lines { max-height: 82px !important; }
+    .enc-legacy-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .enc-legacy-wrap .q-banner {
+      padding: 8px 10px; border-radius: 9px;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(99, 102, 241, 0.12));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+    }
+    .enc-legacy-wrap .q-tag { font-size: 9.8px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.45px; }
+    .enc-legacy-wrap .q-title { font-size: 11.6px; font-weight: 700; color: #f8fafc; margin: 3px 0; line-height: 1.36; }
+    .enc-legacy-wrap .q-sub { font-size: 10.4px; color: #cbd5e1; line-height: 1.4; }
+    .enc-legacy-wrap .section-label { font-size: 10.2px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.45px; margin: 6px 0 4px; }
+    .enc-legacy-wrap .ctl-grid { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+    .enc-legacy-wrap .ctl-btn {
+      appearance: none; border: 1px solid #334155; background: #0b1325; color: #cbd5e1;
+      padding: 5px 8px; border-radius: 7px; cursor: pointer; font-size: 10.8px; width: auto;
+    }
+    .enc-legacy-wrap .ctl-btn:hover { border-color: #38bdf8; color: #fff; }
+    .enc-legacy-wrap .ctl-btn.active { background: rgba(14, 165, 233, 0.24); border-color: #38bdf8; color: #e0f2fe; font-weight: 600; }
+    .enc-legacy-wrap .ctl-btn.danger.active, .enc-legacy-wrap .ctl-btn.danger:hover { border-color: #fb7185; background: rgba(244, 63, 94, 0.18); color: #ffe4e6; }
+    .enc-legacy-wrap .ctl-btn.amber.active, .enc-legacy-wrap .ctl-btn.amber:hover { border-color: #fbbf24; background: rgba(245, 158, 11, 0.18); color: #fef3c7; }
+    .enc-legacy-wrap .ctl-btn.emerald.active, .enc-legacy-wrap .ctl-btn.emerald:hover { border-color: #34d399; background: rgba(16, 185, 129, 0.18); color: #d1fae5; }
+    .enc-legacy-wrap .step-card {
+      padding: 7px 9px; border-radius: 8px; cursor: pointer;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.20);
+    }
+    .enc-legacy-wrap .step-card:hover { border-color: rgba(56, 189, 248, 0.45); }
+    .enc-legacy-wrap .step-card.active { background: rgba(14, 116, 144, 0.26); border-color: #22d3ee; box-shadow: inset 3px 0 0 #22d3ee; }
+    .enc-legacy-wrap .step-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 600; font-size: 10.8px; color: #f1f5f9; }
+    .enc-legacy-wrap .step-badge { font-size: 9.2px; font-family: ui-monospace, monospace; padding: 1px 5px; border-radius: 4px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+    .enc-legacy-wrap .step-desc { font-size: 10.2px; color: #94a3b8; margin-top: 2px; line-height: 1.36; }
+    /* Tab 3 & Tab 4 bottom code overlay */
+    #t3-code-overlay, #t4-code-overlay {
+      position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+      width: min(860px, calc(100% - 28px)); z-index: 20;
+      background: rgba(6, 11, 23, 0.94); border: 1.5px solid #38bdf8; border-radius: 9px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72); padding: 6px 10px 7px;
+      display: none; pointer-events: auto; backdrop-filter: blur(8px);
+    }
+    #t3-code-lines, #t4-code-lines { max-height: 108px; overflow-y: auto; padding: 2px 0; font-family: ui-monospace, monospace; font-size: 10.4px; }
+
+    /* === v41 Collapsible Tree Shell, Tab 7 Accordion, Struct Card & Memory Pool Panel Styles === */
+    #tab7-stage .label-3d.t4-cell.t7-vfs-cell { max-width: 58px !important; font-size: 6.0px !important; line-height: 1.06; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-cell { transform: translate(-50%, -50%) !important; max-width: 72px !important; font-size: 5.8px !important; padding: 1px 3px !important; line-height: 1.08; white-space: pre-line !important; overflow-wrap: break-word !important; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-wide { transform: translate(-50%, 0%) !important; max-width: 228px !important; font-size: 5.7px !important; padding: 1.5px 4px !important; white-space: pre-line !important; text-align: center !important; line-height: 1.12; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-mc-lbl { transform: translate(-50%, 0%) !important; max-width: 82px !important; font-size: 5.4px !important; padding: 1.5px 4px !important; white-space: pre-line !important; text-align: center !important; line-height: 1.12; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-tl-lbl { transform: translate(0%, -100%) !important; max-width: 126px !important; font-size: 5.2px !important; padding: 1px 3px !important; white-space: nowrap !important; text-align: left !important; background: rgba(15, 23, 42, 0.96) !important; border: 1px solid #38bdf8 !important; color: #e0f2fe !important; line-height: 1.10; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-hole-lbl { transform: translate(-50%, -50%) !important; max-width: 72px !important; font-size: 5.9px !important; font-weight: 800 !important; padding: 1.5px 4px !important; white-space: pre-line !important; text-align: center !important; background: rgba(51, 65, 85, 0.96) !important; border: 1.5px dashed #e2e8f0 !important; color: #f8fafc !important; line-height: 1.12; }
+    #tab7-stage .label-3d.t4-layer-tag.t7-gp-pool-lbl { max-width: 68px !important; font-size: 5.5px !important; font-weight: 800 !important; padding: 1.5px 4px !important; white-space: pre-line !important; text-align: right !important; transform: translate(-100%, -50%) !important; border-style: solid !important; border-color: #34d399 !important; background: rgba(6, 30, 44, 0.96) !important; color: #6ee7b7 !important; line-height: 1.12; }
+    #tab7-stage .label-3d.t4-layer-tag.t7-gp-hdr { max-width: 240px !important; white-space: nowrap !important; font-size: 6.2px !important; }
+    #tab7-stage .label-3d.t4-cell.t7-obj-pill { max-width: 90px !important; font-size: 5.9px !important; padding: 1px 3px !important; text-align: center !important; line-height: 1.08; }
+    #tab7-stage .label-3d.t4-cell.t7-obj-wide { max-width: 112px !important; font-size: 6.0px !important; padding: 1px 4px !important; text-align: center !important; line-height: 1.10; }
+    #tab7-stage .label-3d.t4-cell.t7-deplist-cell { max-width: 82px !important; font-size: 5.9px !important; white-space: nowrap !important; }
+    #tab7-stage .label-3d.t4-layer-tag.t7-deplist-hdr { max-width: 210px !important; white-space: nowrap !important; }
+
+    /* Pure Filesystem Collapsible Tree Shell */
+    .t4-tree-body { gap: 1px !important; padding: 4px 5px !important; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .t4-tree-toggle-all {
+      width: auto; padding: 0 4px; font-size: 9.5px; line-height: 1.25; border-radius: 4px;
+      border: 1px solid #334155; background: rgba(15, 23, 42, 0.9); color: #7dd3fc; cursor: pointer;
+    }
+    .t4-tree-toggle-all:hover { border-color: #38bdf8; color: #fef08a; }
+    .t4-tree-dir {
+      display: flex; align-items: center; gap: 3px; padding: 1px 3px; border-radius: 4px;
+      cursor: pointer; font-weight: 700; color: #bae6fd; font-size: 8.2px; user-select: none;
+    }
+    .t4-tree-dir:hover { background: rgba(56, 189, 248, 0.14); }
+    .t4-tree-dir.has-add { color: #86efac; }
+    .t4-tree-dir.has-mod { color: #fde047; }
+    .t4-tree-guide { color: #475569; white-space: pre; flex-shrink: 0; font-size: 7.8px; }
+    .t4-tree-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t4-tree-cnt { margin-left: auto; font-size: 7px; color: #64748b; padding: 0 3px; flex-shrink: 0; }
+    .t4-tree-children { display: flex; flex-direction: column; gap: 0.5px; }
+    .t4-tree-file {
+      display: flex; align-items: flex-start; gap: 3px; padding: 0.5px 3px; border-radius: 3px;
+      font-size: 7.9px; line-height: 1.24;
+    }
+    .t4-tree-ficon { flex-shrink: 0; font-size: 7.8px; }
+    .t4-tree-ftext { min-width: 0; overflow-wrap: break-word; word-break: break-word; }
+
+    /* Struct Card v41 Upgrades (Inline Loc, Subarrow, Tab 7 Dynamic Layer) */
+    #t7-struct-layer {
+      position: absolute; inset: 0; overflow: hidden; z-index: 8; pointer-events: none;
+    }
+    .t4-sc-title-row { flex-wrap: wrap; }
+    .t4-sc-loc-inline { order: 2 !important; flex: 0 0 100% !important; font-family: ui-monospace, monospace; font-size: 8.4px; color: #34d399; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t4-sf-subarrow {
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-left: 4px; padding: 0 4px; font-size: 8.4px; line-height: 1.15; border-radius: 3px;
+      background: rgba(251, 191, 36, 0.22); border: 1px solid rgba(251, 191, 36, 0.72); color: #fde047; font-weight: 800;
+    }
+    .t7-struct-card { transform-origin: center center; }
+    .t7-struct-card .t4-sc-colhdr, .t7-struct-card .t4-sf-row { grid-template-columns: minmax(70px, 34%) 1fr; }
+    .t7-struct-card .t4-sc-fields { font-size: 8.4px; padding: 2px 4px 8px 4px; gap: 1.5px; }
+    .t7-struct-card .t4-sf-row { padding: 2px 4px; cursor: default; }
+    .t7-struct-card .t4-sf-val { font-size: 8.0px; line-height: 1.34; padding: 0 0 2px 0; -webkit-line-clamp: 3; word-break: break-word; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+    .t7-struct-card .t4-sf-row.has-runtime-dep {
+      cursor: pointer; border-left: 3px solid #f59e0b; background: rgba(69, 26, 3, 0.34);
+    }
+    .t7-struct-card .t4-sf-row.has-runtime-dep:hover {
+      border-color: #fde047; background: rgba(120, 53, 15, 0.56);
+    }
+    .t7-struct-card .t4-sf-row.has-runtime-dep.is-dep-open {
+      border-color: #fde047; background: rgba(146, 64, 14, 0.72); box-shadow: inset 0 0 10px rgba(251, 191, 36, 0.32);
+    }
+    .t4-sf-depbadge {
+      display: inline-block; margin-left: 3px; padding: 0 4px; font-size: 7.4px; border-radius: 3px;
+      background: rgba(14, 165, 233, 0.22); border: 1px solid #38bdf8; color: #bae6fd; font-weight: 700;
+    }
+    .t7-struct-card .t4-sf-row.is-dep-open .t4-sf-depbadge {
+      background: #fde047; color: #0f172a; border-color: #fef08a;
+    }
+    .t7-struct-card.is-compact-list .t4-sc-colhdr,
+    .t7-struct-card.is-compact-list .t4-sf-row { grid-template-columns: minmax(66px, 38%) 1fr; gap: 4px; }
+    .t7-struct-card.is-compact-list .t4-sc-fields { font-size: 8.3px; padding: 2px 3px 8px 3px; }
+    .t7-struct-card.is-compact-list .t4-sf-type { font-size: 7.7px; }
+    .t7-struct-card.is-compact-list .t4-sf-val { font-size: 8.1px; }
+    .t7-struct-card.is-compact-list .t4-sc-name { font-size: 9.8px; }
+
+    /* Tab 7 Collapsible Left Accordion + Tree Explorer */
+    #tab7-left-controls { height: 100%; overflow: hidden; }
+    .t7-acc-sec { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; }
+    .t7-acc-sec.open { flex: var(--t7-flex, 1) 1 0; min-height: 76px; }
+    .t7-acc-sec.collapsed .t7-acc-body { display: none; }
+    .t7-acc-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      padding: 4px 6px; border-radius: 6px; cursor: pointer; user-select: none;
+      background: rgba(15, 23, 42, 0.88); border: 1px solid #1e293b; margin: 0 0 3px 0;
+    }
+    .t7-acc-hdr:hover { border-color: #38bdf8; background: rgba(30, 41, 59, 0.96); }
+    .t7-acc-hdr-l { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t7-acc-caret { font-style: normal; color: #fde047; font-size: 10px; width: 10px; text-align: center; flex-shrink: 0; }
+    .t7-acc-solo {
+      width: auto; flex-shrink: 0; padding: 1px 5px; font-size: 8.8px; border-radius: 4px;
+      border: 1px solid #334155; background: #0f172a; color: #94a3b8; cursor: pointer;
+    }
+    .t7-acc-solo:hover, .t7-acc-solo.active { border-color: #fbbf24; color: #fde68a; background: rgba(120, 53, 15, 0.65); }
+    .t7-acc-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 6px 7px; }
+    #tab7-left-controls .t7-vsc-box { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; }
+    .t7-dir-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      padding: 3px 5px; border-radius: 4px; cursor: pointer; color: #7dd3fc; font-weight: 700;
+    }
+    .t7-dir-row:hover { background: rgba(56, 189, 248, 0.12); }
+    .t7-dir-row.has-active { color: #fde047; }
+    .t7-tree-pfx { color: #475569; white-space: pre; flex-shrink: 0; }
+    .t7-tree-caret { color: #fde047; width: 10px; text-align: center; flex-shrink: 0; }
+
+    /* Tab 7 GenPool / DmabufHeapMemPool / MMIO Stack Overlay Card */
+    .t7-gp-card {
+      position: absolute; transform: translate(-50%, -50%); z-index: 9;
+      display: none; flex-direction: column; gap: 3px; pointer-events: auto;
+      background: rgba(4, 15, 26, 0.96); border: 1.5px solid #10b981; border-radius: 8px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 16px rgba(16, 185, 129, 0.20);
+      padding: 5px 7px; overflow: hidden; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .t7-gp-hdrbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 8.6px; font-weight: 800; color: #6ee7b7; border-bottom: 1px solid rgba(16, 185, 129, 0.32); padding-bottom: 2px;
+    }
+    .t7-gp-hdrbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t7-gp-hdrbar span:last-child { color: #fde047; font-size: 7.6px; flex-shrink: 0; }
+    .t7-gp-rulebar { display: flex; flex-wrap: wrap; gap: 3px; }
+    .t7-gp-rpill {
+      font-size: 7.2px; padding: 1px 5px; border-radius: 999px; border: 1px solid #334155;
+      background: rgba(15, 23, 42, 0.9); color: #e2e8f0; white-space: nowrap;
+    }
+    .t7-gp-rpill.p { border-color: rgba(16, 185, 129, 0.48); color: #6ee7b7; background: rgba(6, 40, 32, 0.85); }
+    .t7-gp-rpill.c { border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
+    .t7-gp-rpill.s { border-color: rgba(245, 158, 11, 0.50); color: #fde68a; background: rgba(69, 26, 3, 0.55); }
+    .t7-gp-rpill.o { border-color: rgba(192, 132, 252, 0.50); color: #e9d5ff; background: rgba(59, 7, 100, 0.50); }
+    .t7-gp-pools-stack { display: flex; flex-direction: column; gap: 3px; flex: 1; min-height: 0; overflow-y: auto; }
+    .t7-gp-pool-box {
+      display: flex; flex-direction: column; gap: 2px; padding: 3px 5px; border-radius: 5px;
+      border: 1px solid rgba(16, 185, 129, 0.45); background: rgba(6, 26, 32, 0.90);
+    }
+    .t7-gp-pool-box.sky { border-color: rgba(56, 189, 248, 0.55); background: rgba(7, 22, 42, 0.90); }
+    .t7-gp-pool-box.amber { border-color: rgba(245, 158, 11, 0.55); background: rgba(24, 18, 8, 0.88); }
+    .t7-gp-pool-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 7.9px; font-weight: 800; color: #34d399;
+    }
+    .t7-gp-pool-box.sky .t7-gp-pool-hdr { color: #7dd3fc; }
+    .t7-gp-pool-box.amber .t7-gp-pool-hdr { color: #fcd34d; }
+    .t7-gp-pool-hdr > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t7-gp-pool-hdr .sub { font-size: 6.8px; color: #cbd5e1; font-weight: 600; flex-shrink: 0; }
+    .t7-gp-memstack {
+      display: flex; flex-direction: column; gap: 1.5px; padding: 3px 5px; border-radius: 5px;
+      border: 1px solid #1e3a5f; background: rgba(5, 12, 24, 0.94);
+    }
+    .t7-gp-mshdr {
+      font-size: 7.1px; font-weight: 800; color: #7dd3fc; border-bottom: 1px dashed #1e3a5f; padding-bottom: 1.5px;
+    }
+    .t7-gp-msrow {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 6.9px; line-height: 1.24; padding: 1px 3px; border-radius: 3px;
+    }
+    .t7-gp-msrow .rg { color: #bae6fd; font-weight: 700; flex-shrink: 0; }
+    .t7-gp-msrow .ds { color: #94a3b8; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t7-gp-msrow .pl { font-size: 6.4px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+    .t7-gp-ring-grid {
+      display: grid; grid-template-columns: repeat(8, 1fr); gap: 2.5px; padding: 2px;
+    }
+    .t7-gp-ring-slot {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 2px 1px; border-radius: 3px; font-size: 6.5px; font-weight: 700; line-height: 1.15;
+      border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(15, 41, 74, 0.90); color: #bae6fd;
+    }
+    .t7-gp-ring-slot.avail { border-color: #10b981; background: rgba(6, 78, 59, 0.72); color: #a7f3d0; }
+    .t7-gp-ring-slot.popped { border-color: #fde047; background: rgba(180, 83, 9, 0.85); color: #fef08a; box-shadow: 0 0 6px rgba(251, 191, 36, 0.4); }
+    .t7-gp-ring-slot.empty { border-style: dashed; border-color: #475569; background: rgba(15, 23, 42, 0.55); color: #64748b; }
+    .t7-gp-ddrtape {
+      display: flex; align-items: center; gap: 2px; height: 20px; padding: 1.5px 3px;
+      border-radius: 4px; background: rgba(2, 6, 23, 0.88); border: 1px solid #1e3a5f; overflow: hidden;
+    }
+    .t7-gp-seg {
+      display: flex; align-items: center; justify-content: center; height: 100%; border-radius: 2px;
+      font-size: 6.6px; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .t7-gp-seg.free { background: rgba(15, 41, 74, 0.90); border: 1px solid rgba(56, 189, 248, 0.36); color: #93c5fd; }
+    .t7-gp-seg.used { background: rgba(180, 83, 9, 0.72); border: 1px solid #fde047; color: #ffffff; font-weight: 700; }
+    .t7-gp-seg.mapped { background: rgba(109, 40, 217, 0.65); border: 1px solid #e9d5ff; color: #ffffff; font-weight: 700; }
+    .t7-gp-seg.freed { background: rgba(136, 19, 55, 0.62); border: 1px solid #fb7185; color: #ffe4e6; font-weight: 700; }
+    .t7-gp-pxgrid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 1.5px; }
+    .t7-gp-px {
+      height: 12px; display: flex; align-items: center; justify-content: center;
+      font-size: 7px; border-radius: 2px; border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(15, 41, 74, 0.86); color: #7dd3fc;
+    }
+    .t7-gp-px.used { background: rgba(217, 119, 6, 0.55); border-color: #fde047; color: #ffffff; }
+    .t7-gp-px.mapped { background: rgba(124, 58, 237, 0.52); border-color: #e9d5ff; color: #ffffff; }
+    .t7-gp-px.freed { background: rgba(136, 19, 55, 0.45); border-color: #fb7185; color: #ffe4e6; }
+    .t7-gp-chunks-row { display: flex; gap: 4px; }
+    .t7-gp-chunk-col {
+      flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 3px;
+      border-radius: 4px; border: 1px solid rgba(56, 189, 248, 0.38); background: rgba(6, 18, 34, 0.88);
+    }
+    .t7-gp-chunk-col.active { border-color: #fde047; background: rgba(28, 22, 7, 0.92); }
+    .t7-gp-chdr { display: flex; align-items: center; justify-content: space-between; font-size: 7px; color: #bae6fd; gap: 2px; }
+    .t7-gp-wtag { font-size: 6px; padding: 0 3px; border-radius: 3px; background: rgba(14, 165, 233, 0.25); color: #7dd3fc; }
+  </style>
+</head>
+<body>
+  <header id="top-tab-bar">
+    <div class="top-tab-group">
+      <span style="font-size:11.5px;font-weight:700;color:#7dd3fc;margin-right:4px;white-space:nowrap;">libenc24 3D:</span>
+      <button id="btn-tab-1" class="top-tab-btn active" data-tab="1">Tab 1 · 驱动4区闭环</button>
+      <button id="btn-tab-2" class="top-tab-btn" data-tab="2">Tab 2 · 业务树与队列</button>
+      <button id="btn-tab-3" class="top-tab-btn" data-tab="3">Tab 3 · H.264机房</button>
+      <button id="btn-tab-4" class="top-tab-btn" data-tab="4">Tab 4 · JPEG/前处理</button>
+      <button id="btn-tab-5" class="top-tab-btn" data-tab="5">Tab 5 · 结构体 3D 递归</button>
+      <button id="btn-tab-6" class="top-tab-btn" data-tab="6">Tab 6 · Makefile .o 链接树</button>
+      <button id="btn-tab-7" class="top-tab-btn" data-tab="7">Tab 7 · 文件×大纲×函数链</button>
+    </div>
+    <div class="top-tab-sub">7视图 · hwenc双核闭环 / 业务4树+队列 / H.264 / JPEG拼接 / 56结构体 / Makefile血统 / 单文件工作台</div>
+  </header>
+
+  <div id="app">
+    <!-- LEFT CONTROL PANEL -->
+    <aside class="sidebar left-panel">
+      <!-- TAB 1 LEFT CONTROLS: 4-ZONE KERNEL DRIVER x EWL CAUSAL ENGINE -->
+      <div id="tab1-left-controls" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="brand">
+          <h1>libenc24 Tab 1 · hwenc.ko × VFS × cdev_map × Shell</h1>
+          <p>1:1 严格因果推演：左=<code>S0..S7</code> 启动/打开/窃核/点火/中断/卸载树 · 中左=<code>VFS三列网</code>+<code>anon_inodefs(eventfd · dmabuf按需)</code> · 中右=<code>cdev_map(/dev/hx2800..1)</code>+<code>H1双核与Sem槽</code> · 远右=全尺寸 <code>Live Shell</code>！</p>
+        </div>
+
+        <div>
+          <div class="sec-title">0. 四区坐标与极薄驱动边界对照</div>
+          <div class="card" style="font-size:10.2px;line-height:1.4;gap:4px;">
+            <div style="display:grid;grid-template-columns:54px 1fr;gap:4px;border-bottom:1px dashed #1e293b;padding-bottom:3px;">
+              <span style="color:#f59e0b;font-weight:700;">左 · 时序</span>
+              <span style="color:#cbd5e1;"><b><code>S0..S7</code> 因果树</b>：<code>hx280enc_init</code> → 双核<code>probe</code> → <code>open</code> → <code>Sem</code> → <code>0x38</code> → <code>ISR</code></span>
+            </div>
+            <div style="display:grid;grid-template-columns:54px 1fr;gap:4px;border-bottom:1px dashed #1e293b;padding-bottom:3px;">
+              <span style="color:#38bdf8;font-weight:700;">中左·VFS</span>
+              <span style="color:#cbd5e1;">上=<b>3列 VFS</b>(<code>hx2800/1</code>+<code>/dev/mem</code>) · 下=<b><code>anon_inodefs</code></b>(<code>eventfd</code>+<code>dmabuf</code>)</span>
+            </div>
+            <div style="display:grid;grid-template-columns:54px 1fr;gap:4px;border-bottom:1px dashed #1e293b;padding-bottom:3px;">
+              <span class="seq-chip" style="color:#cbd5e1;font-size:9.8px;background:rgba(15,23,42,0.72);">中右·MAP: cdev_map (M249:0..1 + M1:1) · EWL双核 (0xc900_0000 / 0xc910_0000)</span>
+            </div>
+            <div style="display:grid;grid-template-columns:54px 1fr;gap:4px;">
+              <span style="color:#22c55e;font-weight:700;">远右·终端</span>
+              <span style="color:#86efac;"><b>Live Shell</b>：无命令纯状态 <code>/dev</code> · <code>/sys</code> · <code>/proc/devices</code> · <code>/proc/interrupts</code></span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-title">1. 全貌高亮、源码同步与布局</div>
+          <div class="card">
+            <button id="btn-panorama-highlight" class="step-btn" style="text-align:center;">
+              🧭 一键高亮 hwenc.ko × EWL 全闭环
+              <span class="sub-lbl">/dev/hx2800..1 + /dev/mem 旁路 + eventfd + Sem0x8070/80</span>
+            </button>
+            <button id="btn-sync-sources" class="sync-btn">
+              🔄 选择 packages/libenc24 目录同步源码
+              <span class="sub-lbl" id="sync-status-lbl">已载入 manifest · 37行构建/dts/驱动实证</span>
+            </button>
+            <input type="file" id="dir-sync-input" webkitdirectory directory multiple style="display:none" />
+            <div class="btn-row">
+              <button id="btn-toggle-labels">🏷 显隐 3D 标签</button>
+              <button id="btn-clear-highlight">✨ 清除高亮</button>
+            </div>
+            <div class="btn-row">
+              <button id="btn-export-layout">💾 导出 JSON</button>
+              <button id="btn-reset-cam">🎯 重置视角</button>
+            </div>
+            <label class="toggle-row">
+              <input type="checkbox" id="chk-auto-cdev-modal" checked />
+              单击 cdev 自动弹出 4 站 3D 注册过程弹窗
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-title">2. 1:1 严格因果推演快捷入口</div>
+          <div class="card">
+            <button id="btn-t1-boot-seq" class="primary">
+              ▶ 连续推演 S0 → S6 (insmod→probe→EWL→ISR)
+              <span class="sub-lbl">严格逐行 1/3→2/3→3/3 构建节点，零未来剧透</span>
+            </button>
+            <button id="btn-t1-steal-core" class="step-btn">
+              ⚡ 单演 S4: EWLReserveHw 双核阻塞窃取
+              <span class="sub-lbl">Core0 Sem(0x8070)=0 繁忙 → IPC_NOWAIT 窃跑 Core1</span>
+            </button>
+            <button id="btn-t1-fire-irq" class="step-btn">
+              🔥 单演 S5→S6: MMIO 0x38 点火 → IRQ135 → eventfd
+              <span class="sub-lbl">kill_fasync(SIGIO) → sig_handler_irq → write(eventfd)</span>
+            </button>
+            <button id="btn-t1-rmmod" class="danger">
+              ◀ 单演 S7: module_exit 逆序销毁 /dev/hx2800..1
+              <span class="sub-lbl">device_destroy → devres释IRQ → class_destroy → unreg_chrdev</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-title">3. 运行日志</div>
+          <div class="card"><div id="event-log" class="log-list"></div></div>
+        </div>
+      </div>
+
+      <!-- TAB 2 LEFT CONTROLS: 4-TRUNK BUSINESS TREE + CHANNELS[128] 1D STRIP -->
+      <div id="tab2-left-controls" style="display:none;flex-direction:column;gap:10px;">
+        <div class="brand">
+          <h1>Tab 2 · 业务4树 × channels[128]/g_irq_table 静态槽 × Shell</h1>
+          <p>左侧/中左用 <b>4棵分叉木桩 3D 调用树</b>（<code>Callers/Tier-1</code> → <code>H.264</code> → <code>JPEG/CamStab</code> → <code>ASIC/EWL/hx280</code>），右接 <b>定长静态数组 <code>channels[128]</code> &amp; <code>g_irq_table[128]</code>（注：非 list_head）</b>，并与「无 <code>ta_venc</code>」架构做对比！</p>
+        </div>
+
+        <div>
+          <div class="sec-title">0. 分层对比开关（Why ta_venc Exists）</div>
+          <div class="card">
+            <div style="font-size:10.5px;color:#cbd5e1;line-height:1.42;">
+              切换开关，直观观察如果没有 <code>taco-common.c</code> 统一门面，<code>ffmpeg</code> 与 <code>tacocv</code> 需要直连两套完全异构的 SDK！
+            </div>
+            <div class="btn-row">
+              <button id="btn-t2-with-facade" class="step-btn">🟢 With ta_venc 统一门面</button>
+              <button id="btn-t2-no-facade" class="danger">🔴 Without ta_venc 耦合灾难</button>
+            </div>
+            <div class="cat-grid" id="t2-filter-grid">
+              <button class="cat-btn active-filter" data-t2filter="all">全部 4 树</button>
+              <button class="cat-btn" data-t2filter="h264">仅 H.264 链</button>
+              <button class="cat-btn" data-t2filter="jpeg">仅 JPEG/PP 链</button>
+              <button class="cat-btn" data-t2filter="prov">按血统着色</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-title">1. 上层调用 → channels[128] 槽位演示</div>
+          <div class="card">
+            <label style="font-size:11px;color:#cbd5e1;">目标调度操作:</label>
+            <select id="t2-target-select" class="t2-input">
+              <option value="chn0">H264: chn[0] (Core0)</option>
+              <option value="chn1">H264: chn[1] (Core1)</option>
+              <option value="chn2">H264: chn[2] (Core0)</option>
+              <option value="jpeg">JPEG: g_dma_pool 16×4MB ring (64 MB)</option>
+              <option value="irq_fd">IRQ: g_irq_table CAS</option>
+            </select>
+            <button id="btn-t2-alloc-chn" class="primary">
+              ▶ 分配通道 / 挂载 channels[i] &amp; g_irq_table[128]
+              <span class="sub-lbl">负载均衡比较 devices[0].channelCount <= devices[1]</span>
+            </button>
+            <button id="btn-t2-irq-lookup" class="step-btn">
+              🔍 对比: sig_handler_irq 扫静态数组 g_irq_table[128]
+              <span class="sub-lbl">根据 siginfo.si_fd 无锁扫描 -> write(eventfd, 1)</span>
+            </button>
+            <div class="btn-row">
+              <button id="btn-t2-reset">↺ 重置初始槽位</button>
+              <button id="btn-t2-reset-cam">🎯 重置视角</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-title">2. Tab 2 运行日志</div>
+          <div class="card"><div id="t2-log" class="log-list"></div></div>
+        </div>
+      </div>
+
+      <!-- TAB 3 LEFT CONTROLS: H.264 CORE BUSINESS ENGINE ROOM -->
+      <div id="tab3-left-controls" style="display:none;flex-direction:column;gap:10px;">
+        <div class="brand">
+          <h1>Tab 3 · H.264 业务编码核心机房</h1>
+          <p>实机代码 <code>source/h264/H264EncApi.c + H264RateControl.c + H264PictureBuffer.c + H264SpeedPreset.h</code>：交互测试 SpeedPreset 5工具开关、HRD 漏桶 PicSkip 与 3槽 DPB 防冲突！</p>
+        </div>
+        <div id="t3-legacy-host" class="enc-legacy-wrap"></div>
+      </div>
+
+      <!-- TAB 4 LEFT CONTROLS: JPEG 64-BIT STITCHER & PREPROCESS OPTICAL BENCH -->
+      <div id="tab4-left-controls" style="display:none;flex-direction:column;gap:10px;">
+        <div class="brand">
+          <h1>Tab 4 · JPEG 64位拼接 × 前处理 × CamStab</h1>
+          <p>实机代码 <code>source/common/encpreprocess.c + camstab/vidstabapi.c + jpeg/EncJpegCodeFrame.c + taco_jenc_interface.c</code>：验证 17格式转换、3x3 SAD防抖、64-bit strmStartMSB/LSB 缝合及高32位临时DMA拷贝！</p>
+        </div>
+        <div id="t4-legacy-host" class="enc-legacy-wrap"></div>
+      </div>
+
+      <!-- TAB 5 LEFT CONTROLS: IMPORTANT PROJECT STRUCTS 3D RECURSIVE EXPLORER -->
+      <div id="tab5-left-controls" style="display:none;flex-direction:column;gap:10px;">
+        <div class="brand">
+          <h1>Tab 5 · libenc24 全 56 个核心结构体 3D 递归图谱</h1>
+          <p><b>双栏可调大小卡片 + 3D 砖墙塔</b>：涵盖 <code>ta_venc_api.h</code> · <code>taco_venc_api.c</code> · <code>H264Instance.h</code> · <code>H264PictureBuffer.h</code> · <code>ewl_x280_common.h</code> · <code>JpegEncPool</code> · <code>DmabufHeapMemPool</code> · <code>hx280enc.c</code> · Linux VFS/cdev_map 全部字段！单击任意 <b>[▸]</b> 成员实时向右侧递归展开。</p>
+        </div>
+
+        <div>
+          <div class="sec-title">0. 分层坐标与关键排雷点</div>
+          <div class="card" style="font-size:10.3px;line-height:1.4;gap:4px;">
+            <div><b style="color:#38bdf8;">Tier-1/2</b>：<code>TaVencContext</code> → <code>channel_t</code> → <code>h264_encoder_t</code></div>
+            <div><b style="color:#fbbf24;">Core/ABI</b>：<code>h264Instance_s</code> → <code>picBuffer</code> → <code>refPic</code> (<b style="color:#fb7185;">uint32_t 4B排雷</b>)</div>
+            <div><b style="color:#10b981;">EWL/Pool</b>：<code>asicData_s</code> → <code>hx280ewl_t</code> / <code>JpegEncPool</code> / <code>DmabufHeapMemPool</code></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-title">1. 按分层检索全项目结构体 (56个)</div>
+          <div class="card">
+            <input id="t5-struct-search" type="text" placeholder="🔍 搜索结构体或成员 (如 refPic / phyAddress / fops)..." style="width:100%;background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px 7px;font-size:11px;font-family:ui-monospace,monospace;" />
+            <div id="t5-cat-bar" class="t5-cat-grid"></div>
+            <div id="t5-struct-list" class="t5-list-box"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-title">2. 典型多级穿透链 (一键 3D 展开)</div>
+          <div class="card" id="t5-preset-chains">
+            <button class="step-btn" data-t5chain="TaVencContext,channel_t,h264_encoder_t,h264Instance_s,asicData_s">🎥 H.264 全穿链: TaVenc → channel → h264Inst → asic</button>
+            <button class="step-btn" data-t5chain="h264Instance_s,picBuffer,refPic,picture">⚠ ABI排雷链: h264Inst → picBuffer → refPic(4B锁定)</button>
+            <button class="step-btn" data-t5chain="h264Instance_s,h264RateControl_s,h264VirtualBuffer_s">💧 码控链: h264Inst → RateControl → VirtualBuffer</button>
+            <button class="step-btn" data-t5chain="TaVencContext,jpeg_handle_t,jpegInstance_s,preProcess_s">📸 JPEG链: TaVenc → jpeg_handle → jpegInst → preProc</button>
+            <button class="step-btn" data-t5chain="JpegEncPool,jpeg_handle_t,jpegInstance_s,asicData_s">🎱 JPEG实例池: JpegEncPool → instances[2] → asic</button>
+            <button class="step-btn" data-t5chain="DmabufHeapMemPool">🔄 环形dma_buf池: DmabufHeapMemPool (16×4MB ring_)</button>
+            <button class="step-btn" data-t5chain="asicData_s,hx280ewl_t,EWLLinearMem_t">⚡ 硬件态: asicData_s → hx280ewl_t → EWLLinearMem_t</button>
+            <button class="step-btn" data-t5chain="hx280enc_t,cdev,file_operations,fasync_struct,file">🔌 驱动态: hx280enc_t → cdev → fops → fasync → file</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-title">3. 视角与递归展开日志</div>
+          <div class="card">
+            <button id="btn-t5-reset-cam">🎯 全链居中适配 3D 视角</button>
+            <div id="t5-log" class="log-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6 LEFT CONTROLS: MAKEFILE COMPILED .O VS UNCOMPILED GRAY TREE -->
+      <div id="tab6-left-controls" style="display:none;flex-direction:column;gap:10px;">
+        <div class="brand">
+          <h1>Tab 6 · Makefile .o 编译归属与 git 血统树</h1>
+          <p>严格依据 <code>CMakeLists.txt + libenc24.mk + configs/taco_*_defconfig / auto.conf (USE_TACOSYS=y) + linux_reference/Makefile + git diff ddd3955..HEAD</code>：并列对照 <code>libenc24.so</code> 与 <code>hwenc.ko</code> 及未编译灰显源码！</p>
+        </div>
+
+        <div>
+          <div class="sec-title">0. 编译统计 &amp; 来源过滤</div>
+          <div class="card">
+            <div id="t6-stats-box" style="font-size:10.5px;line-height:1.45;color:#e2e8f0;font-family:ui-monospace,monospace;"></div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;" id="t6-filter-bar">
+              <button class="t6-filter-btn active" data-t6filter="all">全部 (编+灰)</button>
+              <button class="t6-filter-btn" data-t6filter="compiled">✅ 已编译 .o</button>
+              <button class="t6-filter-btn" data-t6filter="gray">🩶 未编译灰</button>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;" id="t6-prov-bar">
+              <button class="t6-filter-btn active" data-t6prov="all">全部来源</button>
+              <button class="t6-filter-btn" data-t6prov="upstream" style="border-color:#10b981;color:#a7f3d0;">🐧 Hantro原生0改</button>
+              <button class="t6-filter-btn" data-t6prov="modified" style="border-color:#f59e0b;color:#fde68a;">🛠 TACO团队改</button>
+              <button class="t6-filter-btn" data-t6prov="added" style="border-color:#fb7185;color:#ffe4e6;">✨ TACO新增</button>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button id="btn-t6-expand-all" class="step-btn" style="text-align:center;">📂 全部展开</button>
+              <button id="btn-t6-collapse-all" style="text-align:center;">📁 全部折叠</button>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button id="btn-t6-default-view" style="text-align:center;">🎯 重点默认展开</button>
+              <button id="btn-t6-reset-cam" style="text-align:center;">⟳ 重置相机</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-title">1. 目录折叠树 (单击折叠/展开)</div>
+          <div class="card"><div id="t6-sidebar-tree" class="t6-tree-box"></div></div>
+        </div>
+
+        <div>
+          <div class="sec-title">2. CMake / Kbuild 构建对账日志</div>
+          <div class="card"><div id="t6-log" class="log-list"></div></div>
+        </div>
+      </div>
+
+      <!-- TAB 7 LEFT CONTROLS: FileFunctionWorkbench3D -->
+      <div id="tab7-left-controls" style="display:none;flex-direction:column;gap:5px;">
+        <div class="brand">
+          <h1>Tab 7 · VSCode 文件×大纲×函数链 3D 工作台 (v41 AST)</h1>
+          <p>采用标准模型 <b><code>FileFunctionWorkbench3D</code></b>（含真实 AST <code>callers</code>、动态 <code>StructTower3D</code> 与 <code>DmabufHeapMemPool</code>/<code>MMIO</code> 实展）：点击 1/2/3 标题可折叠或「⤢ 满列」独享整列！</p>
+        </div>
+
+        <section class="t7-acc-sec open" data-t7sec="explorer" style="--t7-flex: 1.12;">
+          <div class="sec-title t7-acc-hdr" title="单击折叠/展开 · 点右按钮或双击独占满列">
+            <span class="t7-acc-hdr-l"><i class="t7-acc-caret">▾</i>1. Explorer · libenc24/libdmabufheap 目录</span>
+            <button type="button" class="t7-acc-solo" data-t7solo="explorer">⤢ 满列</button>
+          </div>
+          <div class="card t7-acc-body">
+            <div id="t7-vsc-explorer" class="t7-vsc-box"></div>
+          </div>
+        </section>
+
+        <section class="t7-acc-sec open" data-t7sec="outline" style="--t7-flex: 1.35;">
+          <div class="sec-title t7-acc-hdr" title="单击折叠/展开 · 点右按钮或双击独占满列">
+            <span class="t7-acc-hdr-l"><i class="t7-acc-caret">▾</i>2. Outline · 本文件全部函数大纲</span>
+            <button type="button" class="t7-acc-solo" data-t7solo="outline">⤢ 满列</button>
+          </div>
+          <div class="card t7-acc-body">
+            <div id="t7-vsc-outline" class="t7-vsc-box outline"></div>
+          </div>
+        </section>
+
+        <section class="t7-acc-sec open" data-t7sec="mounts" style="--t7-flex: 0.62;">
+          <div class="sec-title t7-acc-hdr" title="单击折叠/展开 · 点右按钮或双击独占满列">
+            <span class="t7-acc-hdr-l"><i class="t7-acc-caret">▾</i>3. 按需挂载规范 3D 模型 &amp; 日志</span>
+            <button type="button" class="t7-acc-solo" data-t7solo="mounts">⤢ 满列</button>
+          </div>
+          <div class="card t7-acc-body" style="gap:5px;">
+            <div id="t7-mounted-pills" style="display:flex;flex-wrap:wrap;gap:4px;flex-shrink:0;"></div>
+            <button id="btn-t7-reset-cam" style="text-align:center;flex-shrink:0;">⟳ 重置 Tab 7 3D 视角</button>
+            <div id="t7-log" class="log-list" style="flex:1 1 0;min-height:42px;max-height:none;overflow-y:auto;"></div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- CENTER 3D VIEWPORT -->
+    <main id="viewport">
+      <!-- TAB 1 STAGE -->
+      <div id="tab1-stage" class="stage-pane">
+        <div id="canvas-host"></div>
+        <svg id="t1-leader-svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;"></svg>
+        <div id="label-layer"></div>
+        <div id="t1-shell-layer"><div id="t1-shell-card" class="t4-shell-card" style="display:none;"></div></div>
+        <div class="hud-top">
+          <div class="legend">
+            <span><i class="dot" style="background:#d97706;"></i>左:S0..S7因果树</span>
+            <span><i class="dot" style="background:#38bdf8;"></i>中左(上):VFS三列网</span>
+            <span><i class="dot" style="background:#c084fc;"></i>中左(下):anon(eventfd · dmabuf按需)</span>
+            <span><i class="dot" style="background:#10b981;"></i>中右(上):cdev_map(249:0/1)</span>
+            <span><i class="dot" style="background:#a78bfa;"></i>中右(下):H1双核与SysV Sem槽</span>
+            <span><i class="dot" style="background:#22c55e;"></i>远右:Live Shell</span>
+          </div>
+          <div class="hint-pill">
+            <span id="chain-status-text">点击时间轴各小拍(1/3..3/3)查看逐行因果变化 · 双击卡片可固定</span>
+            <button id="btn-hud-clear" class="mini-clear" style="display:none;">清除高亮</button>
+          </div>
+        </div>
+        <div class="seq-banner">
+          <div class="tl-row">
+            <span style="color:#94a3b8;font-weight:700;">1:1源码时间轴:</span>
+            <button id="btn-tl-reset" class="tl-btn subtle" title="回到 insmod 前空白内核">⏮ 驱动未载入</button>
+            <button id="btn-tl-play" class="tl-btn" title="按 sub-beat 顺序推演全过程">▶ 播放全程</button>
+            <button id="btn-tl-prev" class="tl-btn subtle" title="上一小拍">◀</button>
+            <button id="btn-tl-next" class="tl-btn subtle" title="下一小拍">▶</button>
+            <span id="seq-0" class="seq-chip tl-chip done" data-tl="0">S0:init+umap建class</span>
+            <span id="tl-1" class="seq-chip tl-chip done" data-tl="1">S1:probe0(hx2800)</span>
+            <span id="tl-2" class="seq-chip tl-chip done" data-tl="2">S2:probe1(hx2801)</span>
+            <span id="tl-3" class="seq-chip tl-chip done" data-tl="3">S3:EWLInit实序</span>
+            <span id="tl-4" class="seq-chip tl-chip done" data-tl="4">S4:Sem窃核0/1</span>
+            <span id="tl-5" class="seq-chip tl-chip done" data-tl="5">S5:sysreg+0x38点火</span>
+            <span id="tl-6" class="seq-chip tl-chip done" data-tl="6">S6:ISR→eventfd→放锁</span>
+            <span id="tl-7" class="seq-chip tl-chip done" data-tl="7">S7:rmmod销毁</span>
+            <button id="btn-tl-full" class="tl-btn subtle" title="恢复全貌全景">🌐 全貌</button>
+          </div>
+          <div id="timeline-caption" class="tl-caption">🌐 常驻全貌：双击任意节点悬浮卡可钉住；点 S0..S7 任意节拍或 ▶ 步进查看每行 C 代码究竟创生/修改了哪个内核结构！</div>
+        </div>
+        <div id="tl-code-overlay" aria-live="polite">
+          <div class="tl-code-head">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span id="tl-code-path" class="tl-code-path"></span>
+              <span id="tl-code-func" class="tl-code-func"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div id="tl-beat-bar" class="tl-beat-bar"></div>
+              <button id="btn-tl-code-close" class="tl-code-close" title="隐藏代码卡片">✕</button>
+            </div>
+          </div>
+          <div id="tl-sig-strip" class="t3-sig-strip"></div>
+          <div id="tl-code-lines"></div>
+          <div id="tl-code-note" class="tl-code-note"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2 STAGE: 4-TRUNK BUSINESS CALL TREE + CHANNELS[128] / G_IRQ_TABLE 1D STRIP -->
+      <div id="tab2-stage" class="stage-pane" style="display:none;">
+        <div id="t2-canvas-host"></div>
+        <svg id="t2-leader-svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;"></svg>
+        <div id="t2-label-layer"></div>
+        <div id="t2-shell-layer"><div id="t2-shell-card" class="t4-shell-card" style="display:none;"></div></div>
+        <div class="hud-top">
+          <div class="legend">
+            <span><i class="dot" style="background:#d97706;"></i>Callers &amp; Tier-1</span>
+            <span><i class="dot" style="background:#38bdf8;"></i>H.264 业务树</span>
+            <span><i class="dot" style="background:#fbbf24;"></i>JPEG &amp; CamStab 树</span>
+            <span><i class="dot" style="background:#f43f5e;"></i>ASIC / EWL / 驱动树</span>
+            <span><i class="dot" style="background:#10b981;"></i>channels[128] 静态槽</span>
+            <span><i class="dot" style="background:#a78bfa;"></i>g_irq_table[128] 无锁数组</span>
+            <span><i class="dot" style="background:#22c55e;"></i>Shell 状态</span>
+          </div>
+          <div class="hint-pill">
+            <span id="t2-status-text">左4树分叉演进业务→驱动调用；右1D条直观对比 channels[128] 负载均衡与 g_irq_table</span>
+          </div>
+        </div>
+        <div id="t2-seq-banner" class="seq-banner">
+          <div class="tl-row">
+            <span style="color:#94a3b8;font-weight:700;">业务×队列演进:</span>
+            <button id="btn-t2-tl-reset" class="tl-btn subtle">⏮ 空上下文</button>
+            <button id="btn-t2-tl-play" class="tl-btn">▶ 播放全程</button>
+            <button id="btn-t2-tl-prev" class="tl-btn subtle">◀</button>
+            <button id="btn-t2-tl-next" class="tl-btn subtle">▶</button>
+            <span class="seq-chip t2-tl-chip done" data-t2tl="0">B0:dlopen(.so)</span>
+            <span class="seq-chip t2-tl-chip done" data-t2tl="1">B1:ta_venc_create→chn[0]</span>
+            <span class="seq-chip t2-tl-chip done" data-t2tl="2">B2:再建1路→Core1均衡</span>
+            <span class="seq-chip t2-tl-chip done" data-t2tl="3">B3:ta_venc_encode→ASIC</span>
+            <span class="seq-chip t2-tl-chip done" data-t2tl="4">B4:SIGIO扫g_irq_table</span>
+            <span class="seq-chip t2-tl-chip done" data-t2tl="5">B5:get_stream+Header前置</span>
+            <button id="btn-t2-tl-full" class="tl-btn subtle">🌐 全貌</button>
+          </div>
+          <div id="t2-tl-caption" class="tl-caption">🌐 业务全景：左中 4 棵分叉树连通 Callers → H.264/JPEG → EWL/hx280；右侧 1D 槽位条实时显示双核计数与中断 fd 链表！</div>
+        </div>
+        <div id="t2-code-overlay" aria-live="polite">
+          <div class="tl-code-head">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span id="t2-code-path" class="tl-code-path"></span>
+              <span id="t2-code-func" class="tl-code-func"></span>
+            </div>
+            <button id="btn-t2-code-close" class="tl-code-close" title="隐藏代码卡片">✕</button>
+          </div>
+          <div id="t2-sig-strip" class="t3-sig-strip"></div>
+          <div id="t2-code-lines"></div>
+          <div id="t2-code-note" class="tl-code-note"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3 STAGE: H.264 ENGINE ROOM -->
+      <div id="tab3-stage" class="stage-pane" style="display:none;">
+        <div id="t3-canvas-host" style="width:100%;height:100%;"></div>
+        <svg id="t3-leader-svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;"></svg>
+        <div id="t3-label-layer"></div>
+        <div class="hud-top">
+          <div class="legend">
+            <span><i class="dot" style="background:#f59e0b;"></i>A. GOP/streamHeaders[1024]</span>
+            <span><i class="dot" style="background:#38bdf8;"></i>B. HRD 漏桶 &amp; PicSkip</span>
+            <span><i class="dot" style="background:#10b981;"></i>C. 3槽 DPB ChrR!=ChrW</span>
+            <span><i class="dot" style="background:#a78bfa;"></i>D. SpeedPreset 工具矩阵</span>
+          </div>
+          <div class="hint-pill"><span id="t3-status-text">点击左栏实验开关体验 SpeedPreset / 漏桶溢出 / DPB 旋转，双击标签固定卡片</span></div>
+        </div>
+        <div id="t3-seq-banner" class="seq-banner">
+          <div class="tl-row">
+            <span style="color:#94a3b8;font-weight:700;">H.264 单帧四拍:</span>
+            <span class="seq-chip t3-tl-chip active" data-t3step="0">1.GOP/SPS前置</span>
+            <span class="seq-chip t3-tl-chip" data-t3step="1">2.HRD漏桶/PicSkip</span>
+            <span class="seq-chip t3-tl-chip" data-t3step="2">3.DPB三槽轮转</span>
+            <span class="seq-chip t3-tl-chip" data-t3step="3">4.SpeedPreset工具台</span>
+          </div>
+          <div id="t3-tl-caption" class="tl-caption">H264EncStrmEncode 核心机房：右下方代码 Sync 卡与右面板结构体联动。</div>
+        </div>
+        <div id="t3-code-overlay" aria-live="polite">
+          <div class="tl-code-head">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span id="t3-code-path" class="tl-code-path"></span>
+              <span id="t3-code-func" class="tl-code-func"></span>
+            </div>
+            <button id="btn-t3-code-close" class="tl-code-close" title="隐藏代码卡片">✕</button>
+          </div>
+          <div id="t3-code-lines"></div>
+          <div id="t3-code-note" class="tl-code-note"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4 STAGE: JPEG 64-BIT STITCHER + PREPROCESS OPTICAL BENCH -->
+      <div id="tab4-stage" class="stage-pane" style="display:none;">
+        <div id="t4-canvas-host" style="width:100%;height:100%;"></div>
+        <svg id="t4-leader-svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;"></svg>
+        <div id="t4-label-layer"></div>
+        <div class="hud-top">
+          <div class="legend">
+            <span><i class="dot" style="background:#14b8a6;"></i>左:EncPreProcess + 3x3 SAD防抖</span>
+            <span><i class="dot" style="background:#a855f7;"></i>右:CPU写Header → MSB/LSB 64位拼接</span>
+            <span><i class="dot" style="background:#f59e0b;"></i>高32位临时DMA兜底</span>
+            <span><i class="dot" style="background:#10b981;"></i>64MB (16×4MB) g_dma_pool</span>
+          </div>
+          <div class="hint-pill"><span id="t4-status-text">交互切换 RGBX/旋转/抖动补偿/高32位越界与 Restart Slice，双击标签可固定</span></div>
+        </div>
+        <div id="t4-seq-banner" class="seq-banner">
+          <div class="tl-row">
+            <span style="color:#94a3b8;font-weight:700;">JPEG+PP 4 步:</span>
+            <span class="seq-chip t4-tl-chip active" data-t4step="0">1.PreProcess+防抖</span>
+            <span class="seq-chip t4-tl-chip" data-t4step="1">2.高32位同段校验</span>
+            <span class="seq-chip t4-tl-chip" data-t4step="2">3.MSB/LSB 64位缝合</span>
+            <span class="seq-chip t4-tl-chip" data-t4step="3">4.g_dma_pool归池</span>
+          </div>
+          <div id="t4-tl-caption" class="tl-caption">JPEG 软硬接力实验台：左侧光学预处理输出至右侧 64-bit 对齐 DDR 码流字块。</div>
+        </div>
+        <div id="t4-code-overlay" aria-live="polite">
+          <div class="tl-code-head">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span id="t4-code-path" class="tl-code-path"></span>
+              <span id="t4-code-func" class="tl-code-func"></span>
+            </div>
+            <button id="btn-t4-code-close" class="tl-code-close" title="隐藏代码卡片">✕</button>
+          </div>
+          <div id="t4-code-lines"></div>
+          <div id="t4-code-note" class="tl-code-note"></div>
+        </div>
+      </div>
+
+      <!-- TAB 5 STAGE: STRUCT TOWER 3D + 2-COL RESIZABLE CARDS -->
+      <div id="tab5-stage" class="stage-pane" style="display:none;">
+        <div id="t5-canvas-host" style="width:100%;height:100%;"></div>
+        <div id="t5-struct-layer"></div>
+        <div class="hud-top">
+          <div class="legend">
+            <span><i class="dot" style="background:#38bdf8;"></i>主结构体 3D 塔</span>
+            <span><i class="dot" style="background:#fbbf24;"></i>嵌套结构/指针 [▸]</span>
+            <span><i class="dot" style="background:#34d399;"></i>核心键/物理地址</span>
+            <span><i class="dot" style="background:#a78bfa;"></i>ops 回调表</span>
+            <span><i class="dot" style="background:#fde047;"></i>3D 指针联线</span>
+          </div>
+          <div class="hint-pill">
+            <span id="t5-status-text">单击任意带 [▸] 的嵌套成员向右侧递归展开全部字段；卡片标题可拖、右下角 ⤡ 可缩放</span>
+          </div>
+        </div>
+        <div id="t5-seq-banner" class="seq-banner">
+          <div class="tl-row" style="justify-content:space-between;">
+            <div id="t5-breadcrumb" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;"></div>
+            <div style="display:flex;gap:5px;align-items:center;">
+              <button id="btn-t5-overview" class="tl-btn" style="padding:2px 8px;font-size:10.5px;">🔍 全链总览</button>
+              <button id="btn-t5-trim-root" class="tl-btn subtle" style="padding:2px 8px;font-size:10.5px;">✂ 仅保留根节点</button>
+            </div>
+          </div>
+          <div id="t5-caption" class="tl-caption">提示：左栏可检索 libenc24 全部 56 个结构体；推荐对比 refPic 中 uint32_t 4B 与 &lt;stdbool.h&gt; 1B ABI 错位风险！</div>
+        </div>
+      </div>
+
+      <!-- TAB 6 STAGE: MAKEFILE BUILD TREE + GIT PROVENANCE -->
+      <div id="tab6-stage" class="stage-pane" style="display:none;">
+        <div id="t6-canvas-host" style="width:100%;height:100%;"></div>
+        <svg id="t6-leader-svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;"></svg>
+        <div id="t6-label-layer"></div>
+        <div class="hud-top">
+          <div class="legend">
+            <span><i class="dot" style="background:#fbbf24;"></i>目录 (单击折叠/展开)</span>
+            <span><i class="dot" style="background:#10b981;"></i>🐧 Hantro原生→.o</span>
+            <span><i class="dot" style="background:#f59e0b;"></i>🛠 公司改→.o</span>
+            <span><i class="dot" style="background:#f43f5e;"></i>✨ 公司新增→.o</span>
+            <span><i class="dot" style="background:#64748b;"></i>🩶 未编译灰显</span>
+          </div>
+          <div class="hint-pill">
+            <span id="t6-status-text">左=可折叠目录 tree (含 git ddd3955..HEAD 来源实证) · 右=libenc24.so / hwenc.ko / 示例测试</span>
+          </div>
+        </div>
+        <div id="t6-seq-banner" class="seq-banner">
+          <div id="t6-dir-chips" class="tl-row" style="gap:4px;"></div>
+          <div id="t6-caption" class="tl-caption">基于 USE_TACOSYS=y + linux_reference/Makefile 构建实证：memalloc.c 与 polling/enctrace 灰显未编译！</div>
+        </div>
+      </div>
+
+      <!-- TAB 7 STAGE: VSCODE SINGLE-FILE -> OUTLINE -> WORKBENCH -->
+      <div id="tab7-stage" class="stage-pane" style="display:none;">
+        <div id="t7-canvas-host" style="width:100%;height:100%;"></div>
+        <svg id="t7-leader-svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;"></svg>
+        <div id="t7-label-layer"></div>
+        <div id="t7-shell-layer">
+          <div id="t7-shell-card" class="t4-shell-card" style="display:none;"></div>
+          <div id="t7-genpool-card" class="t7-gp-card" style="display:none;"></div>
+          <div id="t7-live-params-card" style="display:none;"></div>
+        </div>
+        <div id="t7-struct-layer"></div>
+        <div class="hud-top">
+          <div class="legend">
+            <span><i class="dot" style="background:#8b5cf6;"></i>上层App树+.so链表</span>
+            <span><i class="dot" style="background:#d97706;"></i>左:源码调用树</span>
+            <span><i class="dot" style="background:#38bdf8;"></i>中:VFS/cdev/EWL</span>
+            <span><i class="dot" style="background:#22c55e;"></i>右:Shell高亮</span>
+            <span><i class="dot" style="background:#fbbf24;"></i>底:当前参数实展</span>
+          </div>
+          <div class="hint-pill"><span>1:1 规范 4 区复用 · 实参随拍切换 · 双击悬浮卡可固定</span></div>
+        </div>
+        <div id="t7-seq-banner" class="seq-banner">
+          <div class="tl-row">
+            <span style="color:#94a3b8;font-weight:700;">调用链步进:</span>
+            <button id="btn-t7-reset" class="tl-btn subtle">⏮ 链首</button>
+            <button id="btn-t7-play" class="tl-btn">▶ 播放本链</button>
+            <button id="btn-t7-prev" class="tl-btn subtle">◀</button>
+            <button id="btn-t7-next" class="tl-btn subtle">▶</button>
+            <button id="btn-t7-drag-mode" class="tl-btn subtle" title="开启后直接左键拖拽任意 3D 模块整体移动（平时也可按住 Shift 拖 3D 模型，标签始终可直接左键拖动）">✋ 拖3D模型</button>
+            <div id="t7-tl-chips" class="tl-row" style="gap:4px;"></div>
+          </div>
+          <div id="t7-usercall-strip" class="t7-usercall-strip"></div>
+          <div id="t7-caption" class="tl-caption">左选文件 → 点大纲函数，按 AST 真实触发起源呈现（App→.so 或 纯内核/中断触发）与 1:1 因果运行态！</div>
+        </div>
+        <div id="t7-code-overlay" aria-live="polite">
+          <div class="tl-code-head">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">
+                <span id="t7-code-path" class="tl-code-path"></span>
+                <span id="t7-code-func" class="tl-code-func"></span>
+              </div>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button id="btn-t7-code-expand" class="tl-btn subtle" style="padding:1px 6px;font-size:9.5px;" title="展开/收起完整函数源码">⤢ 全码</button>
+                <button id="btn-t7-code-close" class="tl-code-close" title="隐藏代码卡片">✕</button>
+              </div>
+            </div>
+            <div id="t7-beat-bar" class="tl-beat-bar"></div>
+          </div>
+          <div id="t7-sig-strip" class="t3-sig-strip"></div>
+          <div id="t7-param-strip" class="t7-param-strip"></div>
+          <div id="t7-code-lines"></div>
+          <div id="t7-code-note" class="tl-code-note"></div>
+        </div>
+      </div>
+
+      <div id="tooltip"></div>
+      <button id="btn-toggle-left" class="edge-toggle left" title="折叠/展开左侧控制面板">◀</button>
+      <button id="btn-toggle-right" class="edge-toggle right" title="折叠/展开右侧详情面板">▶</button>
+    </main>
+
+    <!-- RIGHT INSPECTOR -->
+    <aside class="sidebar right">
+      <div>
+        <div class="sec-title">选中节点 / 链路定位 / cdev 弹窗</div>
+        <div class="card">
+          <div id="inspect-header" class="inspect-title">点击任意树枝、inode、cdev 或业务台</div>
+          <div id="inspect-pills"></div>
+          <p id="inspect-desc" class="footer-note" style="margin:0;">
+            悬停看微解码卡片，<b>双击任意节点/标签/结构体字段即可将卡片钉住在画面中</b>（再次双击或点 ✕ 取消）。单击 cdev 打开 4 站 3D 注册过程窗口。
+          </p>
+          <button id="btn-open-cdev-modal" class="primary" style="display:none; text-align:center;">
+            🎬 打开 hwenc.ko cdev 4 站 3D 注册详情
+          </button>
+          <button id="btn-t4-inspect-struct" class="sync-btn" style="display:none; text-align:center;">
+            🧱 去 Tab 5 展开该结构体全部成员 →
+          </button>
+        </div>
+      </div>
+
+      <div id="editor-card" style="display:none;">
+        <div class="sec-title">✏️ 编辑节点批注</div>
+        <div class="card">
+          <div class="edit-group"><label for="edit-title">标题</label><input id="edit-title" type="text" /></div>
+          <div class="edit-group"><label for="edit-label">3D 标签</label><input id="edit-label" type="text" /></div>
+          <div class="edit-group"><label for="edit-desc">说明</label><textarea id="edit-desc"></textarea></div>
+          <div class="btn-row">
+            <button id="btn-save-edit" class="step-btn" style="text-align:center;">保存修改</button>
+            <button id="btn-center-node" style="text-align:center;">聚焦视角</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">内核结构体 / 实参字段</div>
+        <div class="card"><div id="inspect-kv" class="kv"></div></div>
+      </div>
+
+      <div>
+        <div class="sec-title">源码定位与实代码片段</div>
+        <div class="card">
+          <div id="inspect-loc" style="font-size:11px;font-family:ui-monospace,monospace;color:#7dd3fc;"></div>
+          <pre id="inspect-code">// 点击模型节点查看真实 C 代码...</pre>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">触发关系 / 上下游调用</div>
+        <div class="card"><div id="inspect-triggers" class="footer-note"></div></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- SECONDARY 3D CDEV 4-STATION MODAL (Model 10) -->
+  <div id="cdev-modal">
+    <div class="modal-shell">
+      <div class="modal-head">
+        <div>
+          <h2 id="modal-driver-title">hwenc.ko cdev 3D 注册四站过程</h2>
+          <div id="modal-driver-sub" class="modal-sub">alloc_chrdev_region(0,2) → cdev_init(&amp;hx280enc_fops) → cdev_add(MKDEV,1) → device_create(/dev/hx2800..1)</div>
+        </div>
+        <div class="modal-actions">
+          <span id="modal-sync-badge" class="sync-badge">源码已同步</span>
+          <button id="btn-modal-close" class="danger">✕ 关闭 (Esc)</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-stage-wrap">
+          <div id="cdev-modal-canvas"><div id="cdev-modal-labels"></div></div>
+          <div class="modal-controls">
+            <div class="modal-step-bar">
+              <button class="modal-step-btn" data-mstep="0">1. alloc_chrdev_region(0,2)</button>
+              <button class="modal-step-btn" data-mstep="1">2. cdev_init(&amp;hx280enc_fops)</button>
+              <button class="modal-step-btn" data-mstep="2">3. cdev_add → cdev_map</button>
+              <button class="modal-step-btn" data-mstep="3">4. device_create → /dev/hx280N</button>
+            </div>
+            <div class="modal-transport">
+              <button id="btn-modal-play" class="step-btn">▶ 连续演示全部 4 站</button>
+              <button id="btn-modal-prev">◀ 上一步</button>
+              <button id="btn-modal-next" class="primary">下一步 ▶</button>
+              <span id="modal-step-caption" style="font-size:11px;color:#cbd5e1;margin-left:auto;"></span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-code-pane">
+          <div>
+            <div class="sec-title">当前步骤核心动作</div>
+            <div class="card">
+              <div id="modal-step-api" style="font-family:ui-monospace,monospace;font-size:12px;color:#38bdf8;font-weight:700;"></div>
+              <div id="modal-step-loc" style="font-family:ui-monospace,monospace;font-size:11px;color:#34d399;"></div>
+              <div id="modal-step-summary" class="footer-note" style="color:#e2e8f0;"></div>
+            </div>
+          </div>
+          <div>
+            <div class="sec-title">关联内核源码（hx280enc.c 实代码）</div>
+            <pre id="modal-step-code" style="font-size:11px;line-height:1.5;max-height:290px;overflow-y:auto;"></pre>
+          </div>
+          <div>
+            <div class="sec-title" id="modal-fops-title">hx280enc_fops 回调函数表 (含 mmap=-EINVAL)</div>
+            <div id="modal-fops-pills" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+            <pre id="modal-fops-code" style="margin-top:6px;max-height:175px;overflow-y:auto;"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local UMD Three.js + Offline Data + Canonical Prefab Kit + 7-Tab Engines -->
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./libenc24_source_manifest.js"></script>
+  <script src="./libenc24_structs_data.js"></script>
+  <script src="./libenc24_makefile_data.js"></script>
+  <script src="./libenc24_func_sources.js"></script>
+  <script src="./libenc24_workbench_data.js"></script>
+  <script src="./prefab_builders_kit.js"></script>
+  <script src="./libenc24_v35_core.js"></script>
+  <script src="./libenc24_tab1_causality.js"></script>
+  <script src="./libenc24_tab2_calltree.js"></script>
+  <script src="./libenc24_tab_h264.js"></script>
+  <script src="./libenc24_tab_jpeg_pp.js"></script>
+  <script src="./tab5_structs_3d.js"></script>
+  <script src="./tab6_makefile_tree_3d.js"></script>
+  <script src="./tab7_workbench_3d.js"></script>
+</body>
+</html>

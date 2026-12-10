@@ -1,0 +1,3389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linux 内核 carveout_heap_init 启动时序与“表格一行多列”物理条带动效系统</title>
+<style>
+  :root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: #131b2e;
+    --bg-card: #182234;
+    --border-color: #27354f;
+    --text-primary: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent-blue: #3b82f6;
+    --accent-emerald: #10b981;
+    --accent-amber: #f59e0b;
+    --accent-purple: #8b5cf6;
+    --accent-rose: #f43f5e;
+    --code-bg: #070a12;
+    --code-highlight: rgba(245, 158, 11, 0.22);
+    --code-border-hl: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { background: var(--bg-primary); color: var(--text-primary); padding: 18px; line-height: 1.5; min-height: 100vh; }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 14px; margin-bottom: 16px; }
+  .title-area h1 { font-size: 19px; font-weight: 700; color: #60a5fa; display: flex; align-items: center; gap: 8px; }
+  .title-area .subtitle { font-size: 12px; color: var(--text-muted); margin-top: 4px; font-family: monospace; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 4px; font-weight: 600; background: #1e293b; border: 1px solid #334155; }
+  .badge-blue { background: #1d4ed833; color: #60a5fa; border-color: #1d4ed8; }
+  .badge-green { background: #065f4633; color: #34d399; border-color: #059669; }
+  .badge-amber { background: #78350f33; color: #fbbf24; border-color: #d97706; }
+  .badge-purple { background: #4c1d9533; color: #c084fc; border-color: #7c3aed; }
+  .badge-rose { background: #88133733; color: #fb7185; border-color: #e11d48; }
+
+  /* Metrics Grid */
+  .metrics-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 16px; }
+  .metric-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px 12px; }
+  .metric-card .label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+  .metric-card .value { font-size: 16px; font-weight: 700; color: #f1f5f9; margin-top: 2px; font-family: monospace; }
+  .metric-card .desc { font-size: 10px; color: #64748b; margin-top: 2px; }
+
+  /* Control Bar */
+  .control-bar { display: flex; justify-content: space-between; align-items: center; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 16px; margin-bottom: 16px; }
+  .btn-group { display: flex; gap: 8px; align-items: center; }
+  .btn { background: #1e293b; color: #f8fafc; border: 1px solid #334155; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { background: #334155; border-color: #475569; }
+  .btn-primary { background: #2563eb; border-color: #1d4ed8; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-danger { background: #991b1b; border-color: #b91c1c; }
+  .btn-danger:hover { background: #b91c1c; }
+  .slider-group { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-muted); }
+
+  /* Stepper Progress Bar */
+  .stepper-bar { display: flex; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px; margin-bottom: 16px; gap: 6px; overflow-x: auto; }
+  .step-node { flex: 1; min-width: 90px; padding: 6px 8px; border-radius: 6px; background: #131b2e; border: 1px solid #27354f; text-align: center; cursor: pointer; transition: all 0.2s; }
+  .step-node:hover { background: #1e293b; }
+  .step-node.active { background: #1e3a8a; border-color: #3b82f6; box-shadow: 0 0 10px rgba(59, 130, 246, 0.4); }
+  .step-node.passed { border-color: #059669; }
+  .step-node .node-idx { font-size: 10px; color: var(--text-muted); font-weight: 700; }
+  .step-node.active .node-idx { color: #93c5fd; }
+  .step-node .node-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+
+  /* SECTION 1: 表格一行多列物理内存池条带模型 */
+  .strip-section { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .section-title { font-size: 14px; font-weight: 700; color: #e2e8f0; display: flex; align-items: center; gap: 8px; }
+  .strip-legend { display: flex; gap: 12px; font-size: 11px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-color { width: 12px; height: 12px; border-radius: 3px; }
+
+  /* Pointer Cursor Indicator */
+  .pointer-axis { position: relative; width: 100%; height: 22px; margin-bottom: 4px; }
+  .pointer-cursor { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; transition: left 0.4s ease; pointer-events: none; }
+  .pointer-tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 3px; background: #f59e0b; color: #000; white-space: nowrap; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+  .pointer-arrow { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #f59e0b; }
+
+  /* Strip Container: One row, multiple columns */
+  .memory-strip-container {
+    width: 100%;
+    height: 90px;
+    background: #070a12;
+    border: 2px solid #27354f;
+    border-radius: 8px;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
+  }
+
+  .strip-chunk {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 10px;
+    position: relative;
+    border-right: 1px solid rgba(255, 255, 255, 0.15);
+    transition: all 0.4s ease;
+    overflow: hidden;
+    font-size: 11px;
+  }
+  .strip-chunk:last-child { border-right: none; }
+
+  /* Chunk States */
+  .chunk-free {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%);
+    border: 1px dashed #475569;
+    color: #94a3b8;
+  }
+  .chunk-allocated {
+    background: linear-gradient(135deg, #065f46 0%, #047857 100%);
+    border: 2px solid #34d399;
+    color: #ecfdf5;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+  }
+  .chunk-sub-sliced {
+    background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 100%);
+    border: 2px solid #a78bfa;
+    color: #f5f3ff;
+    box-shadow: 0 0 14px rgba(139, 92, 246, 0.35);
+  }
+  .chunk-released-hole {
+    background: repeating-linear-gradient(45deg, #881337, #881337 10px, #4c0519 10px, #4c0519 20px);
+    border: 2px solid #fb7185;
+    color: #ffe4e6;
+  }
+  .chunk-reserved {
+    background: repeating-linear-gradient(45deg, #78350f, #78350f 10px, #451a03 10px, #451a03 20px);
+    border: 1px solid #f59e0b;
+    color: #fef3c7;
+  }
+
+  .chunk-top { display: flex; justify-content: space-between; align-items: center; }
+  .chunk-addr { font-family: monospace; font-size: 10px; font-weight: 700; opacity: 0.9; }
+  .chunk-badge { font-size: 9px; padding: 1px 4px; border-radius: 3px; font-weight: 700; background: rgba(0, 0, 0, 0.4); }
+  .chunk-mid { font-size: 12px; font-weight: 700; text-align: center; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chunk-bot { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-family: monospace; opacity: 0.85; }
+
+  /* SECTION 2: 双栏展示：左侧代码逐行高亮 + 右侧状态解释与调用栈 */
+  .split-layout { display: grid; grid-template-columns: 58% 42%; gap: 16px; }
+
+  /* Code Panel */
+  .code-panel { background: var(--code-bg); border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+  .code-header { background: #131b2e; border-bottom: 1px solid var(--border-color); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
+  .code-file-title { display: flex; align-items: center; gap: 6px; font-family: monospace; color: #38bdf8; font-weight: 600; }
+  .code-container { padding: 10px 0; overflow-y: auto; max-height: 480px; font-family: "JetBrains Mono", Consolas, "Courier New", monospace; font-size: 12px; line-height: 1.6; }
+  .code-line { display: flex; padding: 2px 12px; border-left: 3px solid transparent; transition: all 0.2s; }
+  .code-line.highlight {
+    background: var(--code-highlight);
+    border-left-color: var(--code-border-hl);
+    box-shadow: inset 0 0 10px rgba(245, 158, 11, 0.2);
+  }
+  .line-num { width: 38px; color: #475569; user-select: none; text-align: right; margin-right: 14px; font-weight: 600; }
+  .code-line.highlight .line-num { color: #fbbf24; }
+  .line-text { color: #cbd5e1; white-space: pre; }
+  .code-line.highlight .line-text { color: #fff; font-weight: 600; }
+
+  /* Explanation & Stack Panel */
+  .explain-panel { display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; }
+  .card-title { font-size: 13px; font-weight: 700; color: #e2e8f0; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .card-desc { font-size: 12px; color: #cbd5e1; line-height: 1.6; }
+
+  /* Call Stack */
+  .stack-list { display: flex; flex-direction: column; gap: 4px; }
+  .stack-item { background: #131b2e; border: 1px solid #27354f; border-radius: 4px; padding: 5px 10px; font-size: 11px; font-family: monospace; display: flex; align-items: center; gap: 8px; }
+  .stack-item.active { border-color: #3b82f6; background: #1e3a8a33; color: #60a5fa; font-weight: 700; }
+  .stack-bullet { width: 6px; height: 6px; border-radius: 50%; background: #475569; }
+  .stack-item.active .stack-bullet { background: #3b82f6; box-shadow: 0 0 6px #3b82f6; }
+
+  /* Struct Table */
+  .struct-table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: monospace; margin-top: 6px; }
+  .struct-table th, .struct-table td { padding: 5px 8px; text-align: left; border-bottom: 1px solid #27354f; }
+  .struct-table th { color: #94a3b8; font-weight: 600; }
+
+  /* Footer Note */
+  .footer { margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 12px; font-size: 11px; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="title-area">
+    <h1 id="ui-title">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span id="title-text">代码逐行贴合与“表格一行多列”物理条带动效系统</span>
+    </h1>
+    <div class="subtitle" id="ui-subtitle">内核驱动与连续内存切片原子状态机模型 · 离线全量交互演进系统</div>
+  </div>
+  <div class="badges">
+    <span class="badge badge-blue" id="badge-lang">C / Kernel</span>
+    <span class="badge badge-green">物理条带 100% 连续</span>
+    <span class="badge badge-amber" id="badge-steps">10 步连续原子步进</span>
+  </div>
+</div>
+
+<!-- Metrics Dashboard -->
+<div class="metrics-grid">
+  <div class="metric-card">
+    <div class="label">内存池总容量</div>
+    <div class="value" id="val-total-size">4096 KB</div>
+    <div class="desc" id="desc-base-addr">基地址: 0x80000000</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">当前已分配容量</div>
+    <div class="value" style="color: #34d399;" id="val-allocated-size">0 KB</div>
+    <div class="desc" id="desc-alloc-count">活跃块: 0</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">剩余连续空闲</div>
+    <div class="value" style="color: #60a5fa;" id="val-free-size">4096 KB</div>
+    <div class="desc" id="desc-free-pct">空闲率: 100%</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">碎片/释放空洞</div>
+    <div class="value" style="color: #fb7185;" id="val-fragment-size">0 KB</div>
+    <div class="desc">外部碎片空洞</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">当前执行函数</div>
+    <div class="value" style="color: #fbbf24; font-size: 13px;" id="val-func-name">system_heap_alloc</div>
+    <div class="desc" id="desc-active-line">行号: 105</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">当前演进步进</div>
+    <div class="value" style="color: #c084fc;" id="val-step-progress">Step 1 / 10</div>
+    <div class="desc" id="desc-step-name">初始化内存池</div>
+  </div>
+</div>
+
+<!-- Control Bar -->
+<div class="control-bar">
+  <div class="btn-group">
+    <button class="btn" id="btn-prev">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2"/></svg>
+      上一步
+    </button>
+    <button class="btn btn-primary" id="btn-play-pause">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      自动播放
+    </button>
+    <button class="btn" id="btn-next">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2"/></svg>
+      下一步
+    </button>
+    <button class="btn" id="btn-reset">重置</button>
+    <button class="btn btn-danger" id="btn-rollback">异常回滚演示</button>
+  </div>
+  <div class="slider-group">
+    <span>步进间隔:</span>
+    <input type="range" id="speed-slider" min="600" max="3000" step="200" value="1400">
+    <span id="speed-val" style="font-family: monospace; color: #fff;">1.4s</span>
+  </div>
+</div>
+
+<!-- Stepper Progress Nodes -->
+<div class="stepper-bar" id="stepper-nodes"></div>
+
+<!-- SECTION 1: 表格一行多列物理内存池条带模型 -->
+<div class="strip-section">
+  <div class="section-header">
+    <div class="section-title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+      <span>【核心架构】“表格一行多列”物理连续内存池条带模型 (Continuous Memory Strip)</span>
+    </div>
+    <div class="strip-legend">
+      <div class="legend-item"><div class="legend-color" style="background: #1e293b; border: 1px dashed #475569;"></div><span>FREE (空闲)</span></div>
+      <div class="legend-item"><div class="legend-color" style="background: #065f46; border: 1px solid #34d399;"></div><span>ALLOCATED (已分配)</span></div>
+      <div class="legend-item"><div class="legend-color" style="background: #4c1d95; border: 1px solid #a78bfa;"></div><span>SUB_SLICED (细分切片)</span></div>
+      <div class="legend-item"><div class="legend-color" style="background: #881337; border: 1px solid #fb7185;"></div><span>RELEASED_HOLE (释放空洞)</span></div>
+      <div class="legend-item"><div class="legend-color" style="background: #78350f; border: 1px solid #f59e0b;"></div><span>RESERVED (系统保留)</span></div>
+    </div>
+  </div>
+
+  <!-- Dynamic Pointer Cursor Indicator -->
+  <div class="pointer-axis" id="pointer-axis-container">
+    <div class="pointer-cursor" id="dynamic-pointer" style="left: 0%;">
+      <span class="pointer-tag" id="pointer-tag-label">Alloc Ptr: 0x80000000</span>
+      <div class="pointer-arrow"></div>
+    </div>
+  </div>
+
+  <!-- Strip Container: One row, multiple columns -->
+  <div class="memory-strip-container" id="strip-container"></div>
+</div>
+
+<!-- SECTION 2: 双栏展示：左侧代码逐行高亮 + 右侧状态解释与调用栈 -->
+<div class="split-layout">
+  <!-- Left Column: Source Code Viewer -->
+  <div class="code-panel">
+    <div class="code-header">
+      <div class="code-file-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span id="code-file-path">drivers/dma-buf/heaps/system_heap.c</span>
+      </div>
+      <div style="color: var(--text-muted);" id="code-line-info">聚焦高亮代码段</div>
+    </div>
+    <div class="code-container" id="code-container"></div>
+  </div>
+
+  <!-- Right Column: Step Explanation & Struct Inspect -->
+  <div class="explain-panel">
+    <div class="card">
+      <div class="card-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span id="explain-title">当前微观物理步进解析</span>
+      </div>
+      <div class="card-desc" id="explain-desc">
+        解析文本载入中...
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>内核/硬件执行微观调用栈 (Call Stack)</span>
+      </div>
+      <div class="stack-list" id="stack-list-container"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
+        <span>物理实体与句柄观测状态 (Entity States)</span>
+      </div>
+      <table class="struct-table">
+        <thead>
+          <tr>
+            <th>变量 / 字段</th>
+            <th>当前物理值</th>
+            <th>状态标识</th>
+          </tr>
+        </thead>
+        <tbody id="struct-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <div>团队法定代码讲解标准引擎 · 《code-explainer-strip-video-skill》</div>
+  <div>支持 URL 参数：<code>?step=N</code> 逐帧离线抓取 ｜ <code>?data=xxx.json</code> 动态挂载</div>
+</div>
+
+<script>
+// DEFAULT DATASET (Kernel DMA-BUF Heap Continuous Memory Pool)
+const DEFAULT_DATA = {
+  "meta": {
+    "title": "Linux 内核 carveout_heap_init 启动时序与“表格一行多列”物理连续内存条带模型",
+    "subtitle": "start_kernel() -> memblock_reserve() -> device_initcall(carveout_heap_init) -> DMA-BUF Heaps 全生命周期",
+    "code_source_file": "drivers/dma-buf/heaps/carveout_heap.c & mm/memblock.c",
+    "start_line_number": 1,
+    "language": "c",
+    "memory_total_bytes": 4194304,
+    "memory_base_hex": "0x80000000"
+  },
+  "code_lines": [
+    "/* 01 */ // === 阶段一：引导期物理预留与伙伴系统隔离 (mm/memblock.c) ===",
+    "/* 02 */ void __init early_init_fdt_scan_reserved_mem(void) {",
+    "/* 03 */     node = fdt_path_offset(initial_boot_params, \"/reserved-memory\");",
+    "/* 04 */     for (child = fdt_first_subnode(initial_boot_params, node); ...) {",
+    "/* 05 */         fdt_get_mem_region(child, &base, &size); // base=0x80000000, size=4MB",
+    "/* 06 */         memblock_reserve(base, size); // 隔离物理内存，黑名单登记",
+    "/* 07 */     }",
+    "/* 08 */ }",
+    "/* 09 */ void __init memblock_free_all(void) {",
+    "/* 10 */     // 伙伴系统初始化：跳过 memblock.reserved 中的物理区间",
+    "/* 11 */     for_each_free_mem_range(...) __free_pages_core(page, order);",
+    "/* 12 */ }",
+    "/* 13 */ ",
+    "/* 14 */ // === 阶段二：驱动加载与字符设备暴露 (carveout_heap.c) ===",
+    "/* 15 */ static int __init carveout_heap_init(void) {",
+    "/* 16 */     rmem_node = of_find_node_by_path(\"/reserved-memory\");",
+    "/* 17 */     for_each_child_of_node(rmem_node, node) {",
+    "/* 18 */         if (!of_device_is_compatible(node, \"carved-out\")) continue;",
+    "/* 19 */         carveout_heap_setup(node); // 初始化 gen_pool 并注册 dma_heap",
+    "/* 20 */     }",
+    "/* 21 */     misc_register(&carveout_lookup_dev); // 暴露 /dev/carveout-lookup",
+    "/* 22 */     return 0;",
+    "/* 23 */ }",
+    "/* 24 */ module_init(carveout_heap_init); // Level 6: device_initcall",
+    "/* 25 */ ",
+    "/* 26 */ static int carveout_heap_setup(struct device_node *node) {",
+    "/* 27 */     struct reserved_mem *rmem = of_reserved_mem_lookup(node);",
+    "/* 28 */     priv->pool = gen_pool_create(PAGE_SHIFT, NUMA_NO_NODE);",
+    "/* 29 */     gen_pool_add(priv->pool, rmem->base, rmem->size, NUMA_NO_NODE);",
+    "/* 30 */     exp_info.name = \"carveout\";",
+    "/* 31 */     exp_info.ops = &carveout_heap_ops;",
+    "/* 32 */     dma_heap_add(&exp_info); // 创建 /dev/dma_heap/carveout",
+    "/* 33 */     return 0;",
+    "/* 34 */ }",
+    "/* 35 */ ",
+    "/* 36 */ // === 阶段三：用户态分配与物理切片 (carveout_heap.c & libdmabufheap) ===",
+    "/* 37 */ int heap_fd = open(\"/dev/dma_heap/carveout\", O_RDONLY | O_CLOEXEC);",
+    "/* 38 */ ioctl(heap_fd, DMA_HEAP_IOCTL_ALLOC, &heap_data); // 请求 len=1MB",
+    "/* 39 */ static struct dma_buf *carveout_heap_allocate(struct dma_heap *heap, ...) {",
+    "/* 40 */     paddr = gen_pool_alloc(priv->pool, len); // 位图扫描切片 Chunk #0..#3",
+    "/* 41 */     exp_info.ops = &carveout_heap_buf_ops;",
+    "/* 42 */     dmabuf = dma_buf_export(&exp_info); // 封装 DMA-BUF",
+    "/* 43 */     return dmabuf; // dma_buf_fd() 返回 dmabuf_fd=7",
+    "/* 44 */ }",
+    "/* 45 */ ",
+    "/* 46 */ // === 阶段四：虚拟映射、CPU读写与资源释放 ===",
+    "/* 47 */ void *ptr = mmap(NULL, len, PROT_READ|PROT_WRITE, MAP_SHARED, dmabuf_fd, 0);",
+    "/* 48 */ static int carveout_heap_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma) {",
+    "/* 49 */     remap_pfn_range(vma, vma->vm_start, PFN_DOWN(paddr), len, vma->vm_page_prot);",
+    "/* 50 */     return 0;",
+    "/* 51 */ }",
+    "/* 52 */ memset(ptr, 0xAA, len); // CPU 物理直写载荷",
+    "/* 53 */ munmap(ptr, len); close(dmabuf_fd); close(heap_fd); // gen_pool_free 归还"
+  ],
+  "steps": [
+    {
+      "step_id": 1,
+      "title": "Bootloader 探测物理 DDR 与设备树 DTB 保留节点定位",
+      "description": "系统冷启动，Bootloader 探测 4MB Carveout 连续保留节点 (/reserved-memory/carveout@80000000)。物理地址区间 0x80000000 ~ 0x80400000，此时为初始未托管状态。",
+      "highlight_lines": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "call_stack": [
+        "start_kernel()",
+        "setup_arch()",
+        "early_init_fdt_scan_reserved_mem()"
+      ],
+      "active_pointer": {
+        "name": "DTB Reg Base",
+        "offset_bytes": 0,
+        "hex_addr": "0x80000000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "FREE",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "FREE",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "FREE",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "FREE",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 待保留",
+          "owner": "Bootloader"
+        }
+      ],
+      "structs": [
+        {
+          "name": "rmem->base",
+          "val": "0x80000000",
+          "status": "物理基地址"
+        },
+        {
+          "name": "rmem->size",
+          "val": "4194304 (4MB)",
+          "status": "保留长度"
+        },
+        {
+          "name": "compatible",
+          "val": "\"carved-out\"",
+          "status": "匹配成功"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 0,
+        "free_bytes": 4096,
+        "utilization_pct": 0
+      }
+    },
+    {
+      "step_id": 2,
+      "title": "引导期 memblock_reserve 物理隔离与黑名单登记",
+      "description": "early_init_fdt_scan_reserved_mem() 解析 reg 属性，调用 memblock_reserve(0x80000000, 4MB)。16 个 Chunk 全部标记为 RESERVED，进入黑名单，杜绝被普通内存占用。",
+      "highlight_lines": [
+        5,
+        6,
+        7
+      ],
+      "call_stack": [
+        "early_init_fdt_scan_reserved_mem()",
+        "fdt_init_reserved_mem()",
+        "memblock_reserve()"
+      ],
+      "active_pointer": {
+        "name": "Memblock Reserved",
+        "offset_bytes": 0,
+        "hex_addr": "0x80000000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "RESERVED",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "RESERVED",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "RESERVED",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "RESERVED",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "RESERVED",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "RESERVED",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "RESERVED",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "RESERVED",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "RESERVED",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "RESERVED",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "RESERVED",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "RESERVED",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "RESERVED",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "RESERVED",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "RESERVED",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "RESERVED",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB memblock保留",
+          "owner": "memblock.reserved"
+        }
+      ],
+      "structs": [
+        {
+          "name": "memblock.reserved",
+          "val": "[0x80000000..0x80400000]",
+          "status": "物理黑名单锁定"
+        },
+        {
+          "name": "nomap_flag",
+          "val": "false",
+          "status": "允许创建页表"
+        },
+        {
+          "name": "isolation_status",
+          "val": "ISOLATED",
+          "status": "隔离完成"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 0,
+        "free_bytes": 4096,
+        "utilization_pct": 0
+      }
+    },
+    {
+      "step_id": 3,
+      "title": "伙伴系统 Buddy 初始化并绝对排除 Carveout 保留区",
+      "description": "start_kernel() 执行 mem_init() -> memblock_free_all()。伙伴系统遍历空闲区，精确定向跳过 memblock.reserved 区间！Carveout 物理页 100% 免疫伙伴系统外碎片影响。",
+      "highlight_lines": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "call_stack": [
+        "start_kernel()",
+        "mm_init()",
+        "mem_init()",
+        "memblock_free_all()"
+      ],
+      "active_pointer": {
+        "name": "Buddy Boundary",
+        "offset_bytes": 4096,
+        "hex_addr": "0x80400000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "RESERVED",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "RESERVED",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "RESERVED",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "RESERVED",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "RESERVED",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "RESERVED",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "RESERVED",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "RESERVED",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "RESERVED",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "RESERVED",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "RESERVED",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "RESERVED",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "RESERVED",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "RESERVED",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "RESERVED",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "RESERVED",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 伙伴系统隔离",
+          "owner": "Buddy-Bypass"
+        }
+      ],
+      "structs": [
+        {
+          "name": "free_area[order]",
+          "val": "EXCLUDED",
+          "status": "永不进入伙伴系统"
+        },
+        {
+          "name": "zone->lock",
+          "val": "BYPASS",
+          "status": "无锁竞争"
+        },
+        {
+          "name": "fragmentation_risk",
+          "val": "0%",
+          "status": "绝对无碎片"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 0,
+        "free_bytes": 4096,
+        "utilization_pct": 0
+      }
+    },
+    {
+      "step_id": 4,
+      "title": "内核 Level 6 device_initcall 触发 carveout_heap_init",
+      "description": "kernel_init() 进程遍历 initcalls，在 Level 6 (device_initcall) 准时调用 carveout_heap_init()。前置依赖（设备树、kmalloc、dma_heap核心）全部就绪，先于用户态挂载。",
+      "highlight_lines": [
+        15,
+        16,
+        17,
+        18
+      ],
+      "call_stack": [
+        "kernel_init()",
+        "do_basic_setup()",
+        "do_initcalls()",
+        "carveout_heap_init()"
+      ],
+      "active_pointer": {
+        "name": "Initcall L6",
+        "offset_bytes": 0,
+        "hex_addr": "0x80000000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "FREE",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "FREE",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "FREE",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "FREE",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 待池化",
+          "owner": "carveout_heap"
+        }
+      ],
+      "structs": [
+        {
+          "name": "initcall_level",
+          "val": "6 (device_initcall)",
+          "status": "时序硬约束满足"
+        },
+        {
+          "name": "kmem_cache",
+          "val": "ACTIVE",
+          "status": "SLUB 可用"
+        },
+        {
+          "name": "rootfs_mounted",
+          "val": "WAITING",
+          "status": "用户态未启动"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 0,
+        "free_bytes": 4096,
+        "utilization_pct": 0
+      }
+    },
+    {
+      "step_id": 5,
+      "title": "carveout_heap_setup 构建 gen_pool 4KB 独立位图池",
+      "description": "carveout_heap_setup() 调用 gen_pool_create(PAGE_SHIFT) 创建基于 4KB 页的独立位图分配器，并执行 gen_pool_add(0x80000000, 4MB)。16 个 Chunk 全部转为 FREE 状态进入内存池。",
+      "highlight_lines": [
+        26,
+        27,
+        28,
+        29
+      ],
+      "call_stack": [
+        "carveout_heap_init()",
+        "carveout_heap_setup()",
+        "gen_pool_create()",
+        "gen_pool_add()"
+      ],
+      "active_pointer": {
+        "name": "gen_pool Base",
+        "offset_bytes": 0,
+        "hex_addr": "0x80000000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "FREE",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "FREE",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "FREE",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "FREE",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 池化空闲",
+          "owner": "gen_pool"
+        }
+      ],
+      "structs": [
+        {
+          "name": "priv->pool",
+          "val": "0xffff88801234",
+          "status": "位图分配池创建"
+        },
+        {
+          "name": "chunk_count",
+          "val": "16 Chunks (1024 pages)",
+          "status": "4KB 位图就绪"
+        },
+        {
+          "name": "bitmap_bits",
+          "val": "0x0000000000000000",
+          "status": "全部标记空闲"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 0,
+        "free_bytes": 4096,
+        "utilization_pct": 0
+      }
+    },
+    {
+      "step_id": 6,
+      "title": "dma_heap_add 注册字符设备 /dev/dma_heap/carveout",
+      "description": "驱动调用 dma_heap_add() 注册字符设备，在 VFS 创建 /dev/dma_heap/carveout，并注册 /dev/carveout-lookup 杂项设备。初始化阶段大功告成，等待用户态请求。",
+      "highlight_lines": [
+        30,
+        31,
+        32,
+        33
+      ],
+      "call_stack": [
+        "carveout_heap_setup()",
+        "dma_heap_add()",
+        "misc_register()"
+      ],
+      "active_pointer": {
+        "name": "Dev Node",
+        "offset_bytes": 0,
+        "hex_addr": "0x80000000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "FREE",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "FREE",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "FREE",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "FREE",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 就绪",
+          "owner": "/dev/dma_heap/carveout"
+        }
+      ],
+      "structs": [
+        {
+          "name": "/dev/dma_heap/carveout",
+          "val": "cdev (major:minor)",
+          "status": "字符设备就绪"
+        },
+        {
+          "name": "/dev/carveout-lookup",
+          "val": "miscdevice 0600",
+          "status": "物理反查已注册"
+        },
+        {
+          "name": "ready_for_userland",
+          "val": "TRUE",
+          "status": "准出闭环"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 0,
+        "free_bytes": 4096,
+        "utilization_pct": 0
+      }
+    },
+    {
+      "step_id": 7,
+      "title": "用户态 BufferAllocator::Open 打开设备获取 heap_fd",
+      "description": "用户态多媒体服务通过 open(\"/dev/dma_heap/carveout\", O_RDONLY|O_CLOEXEC) 打开设备。内核 dma_heap_open() 校验次设备号并绑定 heap 实例，用户态返回 heap_fd = 3。",
+      "highlight_lines": [
+        37
+      ],
+      "call_stack": [
+        "BufferAllocator::Open()",
+        "sys_openat()",
+        "dma_heap_open()"
+      ],
+      "active_pointer": {
+        "name": "Heap Handle",
+        "offset_bytes": 0,
+        "hex_addr": "0x80000000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "FREE",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "FREE",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "FREE",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "FREE",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 监听中",
+          "owner": "heap_fd=3"
+        }
+      ],
+      "structs": [
+        {
+          "name": "heap_fd",
+          "val": "3",
+          "status": "用户态文件句柄"
+        },
+        {
+          "name": "file->private_data",
+          "val": "struct dma_heap*",
+          "status": "驱动句柄绑定"
+        },
+        {
+          "name": "open_count",
+          "val": "1",
+          "status": "会话激活"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 0,
+        "free_bytes": 4096,
+        "utilization_pct": 0
+      }
+    },
+    {
+      "step_id": 8,
+      "title": "ioctl(DMA_HEAP_IOCTL_ALLOC) 物理池切片 1MB 内存",
+      "description": "用户态发起 ioctl(3, DMA_HEAP_IOCTL_ALLOC, len=1MB)。carveout_heap_allocate() 调用 gen_pool_alloc()，位图搜索成功切下 Chunk #0~#3 (0x80000000..0x80100000)，状态迁跃为 ALLOCATED！",
+      "highlight_lines": [
+        38,
+        39,
+        40
+      ],
+      "call_stack": [
+        "ioctl(3, DMA_HEAP_IOCTL_ALLOC)",
+        "dma_heap_ioctl_allocate()",
+        "carveout_heap_allocate()",
+        "gen_pool_alloc()"
+      ],
+      "active_pointer": {
+        "name": "Alloc Ptr",
+        "offset_bytes": 1024,
+        "hex_addr": "0x80100000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "ALLOCATED",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB [Allocated]",
+          "owner": "Buffer 1MB"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "ALLOCATED",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB [Allocated]",
+          "owner": "Buffer 1MB"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "ALLOCATED",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB [Allocated]",
+          "owner": "Buffer 1MB"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "ALLOCATED",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB [Allocated]",
+          "owner": "Buffer 1MB"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        }
+      ],
+      "structs": [
+        {
+          "name": "alloc_len",
+          "val": "1048576 (1MB)",
+          "status": "4 Chunks 对齐"
+        },
+        {
+          "name": "paddr",
+          "val": "0x80000000",
+          "status": "物理起始地址"
+        },
+        {
+          "name": "gen_pool_bits",
+          "val": "0x000000000000000f",
+          "status": "前4位位置1"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 1024,
+        "free_bytes": 3072,
+        "utilization_pct": 25.0
+      }
+    },
+    {
+      "step_id": 9,
+      "title": "dma_buf_export 封装 DMA-BUF 并安装用户态 dmabuf_fd=7",
+      "description": "堆驱动构造 backing 结构 (kref=1)，调用核心层 dma_buf_export() 封装 struct dma_buf，挂载 carveout_heap_buf_ops。dma_buf_fd() 在进程文件表分配 dmabuf_fd = 7，标记为 DMA_BUF_EXP。",
+      "highlight_lines": [
+        41,
+        42,
+        43
+      ],
+      "call_stack": [
+        "carveout_heap_do_allocate()",
+        "dma_buf_export()",
+        "dma_buf_fd()",
+        "copy_to_user()"
+      ],
+      "active_pointer": {
+        "name": "DMA-BUF Boundary",
+        "offset_bytes": 1024,
+        "hex_addr": "0x80100000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "SUB_SLICED",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB [DMA-BUF fd:7]",
+          "owner": "dma_buf"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "SUB_SLICED",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB [DMA-BUF fd:7]",
+          "owner": "dma_buf"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "SUB_SLICED",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB [DMA-BUF fd:7]",
+          "owner": "dma_buf"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "SUB_SLICED",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB [DMA-BUF fd:7]",
+          "owner": "dma_buf"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        }
+      ],
+      "structs": [
+        {
+          "name": "dmabuf_fd",
+          "val": "7",
+          "status": "已返回应用层"
+        },
+        {
+          "name": "backing->kref",
+          "val": "1",
+          "status": "引用计数"
+        },
+        {
+          "name": "export_ops",
+          "val": "carveout_heap_buf_ops",
+          "status": "操作集挂载"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 1024,
+        "free_bytes": 3072,
+        "utilization_pct": 25.0
+      }
+    },
+    {
+      "step_id": 10,
+      "title": "mmap 虚拟内存映射与 remap_pfn_range 页表绑定",
+      "description": "用户态发起 mmap(NULL, 1MB, PROT_READ|PROT_WRITE, MAP_SHARED, 7, 0)。驱动执行 remap_pfn_range() 将 PFN 0x80000 映射至用户虚拟地址 0x7f9a2000，状态迁跃为 VMA_MAPPED。",
+      "highlight_lines": [
+        47,
+        48,
+        49,
+        50
+      ],
+      "call_stack": [
+        "mmap(7, 1MB)",
+        "dma_buf_mmap()",
+        "carveout_heap_mmap()",
+        "remap_pfn_range()"
+      ],
+      "active_pointer": {
+        "name": "VMA PFN Map",
+        "offset_bytes": 0,
+        "hex_addr": "0x80000000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "ALLOCATED",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB [VMA Mapped]",
+          "owner": "vaddr=0x7f9a2000"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "ALLOCATED",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB [VMA Mapped]",
+          "owner": "vaddr=0x7f9a2000"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "ALLOCATED",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB [VMA Mapped]",
+          "owner": "vaddr=0x7f9a2000"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "ALLOCATED",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB [VMA Mapped]",
+          "owner": "vaddr=0x7f9a2000"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        }
+      ],
+      "structs": [
+        {
+          "name": "vaddr (用户虚拟地址)",
+          "val": "0x7f9a2000",
+          "status": "PROT_READ|WRITE"
+        },
+        {
+          "name": "PFN (物理页框号)",
+          "val": "0x80000",
+          "status": "恒等页表映射"
+        },
+        {
+          "name": "vm_page_prot",
+          "val": "pgprot_writecombine",
+          "status": "写合并无Cache"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 1024,
+        "free_bytes": 3072,
+        "utilization_pct": 25.0
+      }
+    },
+    {
+      "step_id": 11,
+      "title": "CPU 物理直写载荷与硬件外设 DMA 零拷贝流转",
+      "description": "用户态 CPU memset(ptr, 0xAA, 1MB) 写入图像载荷。DMA-BUF 传递给 VPU 硬件，VPU 通过 map_dma_buf() 建立总线访问通道，实现零拷贝超低延迟编解码。",
+      "highlight_lines": [
+        52
+      ],
+      "call_stack": [
+        "memset(ptr, 0xAA)",
+        "dma_buf_attach()",
+        "dma_map_sgtable()",
+        "VPU Hardware DMA"
+      ],
+      "active_pointer": {
+        "name": "DMA Channel",
+        "offset_bytes": 1024,
+        "hex_addr": "0x80100000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "SUB_SLICED",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB [Payload Written]",
+          "owner": "CPU/VPU Active"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "SUB_SLICED",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB [Payload Written]",
+          "owner": "CPU/VPU Active"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "SUB_SLICED",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB [Payload Written]",
+          "owner": "CPU/VPU Active"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "SUB_SLICED",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB [Payload Written]",
+          "owner": "CPU/VPU Active"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        }
+      ],
+      "structs": [
+        {
+          "name": "payload_pattern",
+          "val": "0xAA",
+          "status": "物理内存已验证"
+        },
+        {
+          "name": "dma_direction",
+          "val": "DMA_BIDIRECTIONAL",
+          "status": "双向硬件直通"
+        },
+        {
+          "name": "zero_copy",
+          "val": "100% PASS",
+          "status": "零内存拷贝"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 1024,
+        "free_bytes": 3072,
+        "utilization_pct": 25.0
+      }
+    },
+    {
+      "step_id": 12,
+      "title": "munmap 解除映射、close(fd) 引用归零与 gen_pool 完美回收",
+      "description": "业务完成，用户态执行 munmap(ptr) 与 close(7)。dma_buf_release() 回调 carveout_heap_backing_release()，调用 gen_pool_free() 将 Chunk #0~#3 归还内存池，内存泄露为 0！",
+      "highlight_lines": [
+        53
+      ],
+      "call_stack": [
+        "munmap()",
+        "close(7)",
+        "dma_buf_release()",
+        "gen_pool_free()"
+      ],
+      "active_pointer": {
+        "name": "Reclaim Head",
+        "offset_bytes": 0,
+        "hex_addr": "0x80000000"
+      },
+      "memory_chunks": [
+        {
+          "id": "chunk_0",
+          "name": "Chunk #0",
+          "state": "RELEASED_HOLE",
+          "offset_start": 0,
+          "size": 256,
+          "hex_start": "0x80000000",
+          "hex_end": "0x80040000",
+          "label": "256 KB [回收完毕]",
+          "owner": "gen_pool_free"
+        },
+        {
+          "id": "chunk_1",
+          "name": "Chunk #1",
+          "state": "RELEASED_HOLE",
+          "offset_start": 256,
+          "size": 256,
+          "hex_start": "0x80040000",
+          "hex_end": "0x80080000",
+          "label": "256 KB [回收完毕]",
+          "owner": "gen_pool_free"
+        },
+        {
+          "id": "chunk_2",
+          "name": "Chunk #2",
+          "state": "RELEASED_HOLE",
+          "offset_start": 512,
+          "size": 256,
+          "hex_start": "0x80080000",
+          "hex_end": "0x800c0000",
+          "label": "256 KB [回收完毕]",
+          "owner": "gen_pool_free"
+        },
+        {
+          "id": "chunk_3",
+          "name": "Chunk #3",
+          "state": "RELEASED_HOLE",
+          "offset_start": 768,
+          "size": 256,
+          "hex_start": "0x800c0000",
+          "hex_end": "0x80100000",
+          "label": "256 KB [回收完毕]",
+          "owner": "gen_pool_free"
+        },
+        {
+          "id": "chunk_4",
+          "name": "Chunk #4",
+          "state": "FREE",
+          "offset_start": 1024,
+          "size": 256,
+          "hex_start": "0x80100000",
+          "hex_end": "0x80140000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_5",
+          "name": "Chunk #5",
+          "state": "FREE",
+          "offset_start": 1280,
+          "size": 256,
+          "hex_start": "0x80140000",
+          "hex_end": "0x80180000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_6",
+          "name": "Chunk #6",
+          "state": "FREE",
+          "offset_start": 1536,
+          "size": 256,
+          "hex_start": "0x80180000",
+          "hex_end": "0x801c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_7",
+          "name": "Chunk #7",
+          "state": "FREE",
+          "offset_start": 1792,
+          "size": 256,
+          "hex_start": "0x801c0000",
+          "hex_end": "0x80200000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_8",
+          "name": "Chunk #8",
+          "state": "FREE",
+          "offset_start": 2048,
+          "size": 256,
+          "hex_start": "0x80200000",
+          "hex_end": "0x80240000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_9",
+          "name": "Chunk #9",
+          "state": "FREE",
+          "offset_start": 2304,
+          "size": 256,
+          "hex_start": "0x80240000",
+          "hex_end": "0x80280000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_10",
+          "name": "Chunk #10",
+          "state": "FREE",
+          "offset_start": 2560,
+          "size": 256,
+          "hex_start": "0x80280000",
+          "hex_end": "0x802c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_11",
+          "name": "Chunk #11",
+          "state": "FREE",
+          "offset_start": 2816,
+          "size": 256,
+          "hex_start": "0x802c0000",
+          "hex_end": "0x80300000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_12",
+          "name": "Chunk #12",
+          "state": "FREE",
+          "offset_start": 3072,
+          "size": 256,
+          "hex_start": "0x80300000",
+          "hex_end": "0x80340000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_13",
+          "name": "Chunk #13",
+          "state": "FREE",
+          "offset_start": 3328,
+          "size": 256,
+          "hex_start": "0x80340000",
+          "hex_end": "0x80380000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_14",
+          "name": "Chunk #14",
+          "state": "FREE",
+          "offset_start": 3584,
+          "size": 256,
+          "hex_start": "0x80380000",
+          "hex_end": "0x803c0000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        },
+        {
+          "id": "chunk_15",
+          "name": "Chunk #15",
+          "state": "FREE",
+          "offset_start": 3840,
+          "size": 256,
+          "hex_start": "0x803c0000",
+          "hex_end": "0x80400000",
+          "label": "256 KB 空闲",
+          "owner": "gen_pool"
+        }
+      ],
+      "structs": [
+        {
+          "name": "kref_count",
+          "val": "0",
+          "status": "引用计数归零"
+        },
+        {
+          "name": "gen_pool_free()",
+          "val": "0x80000000, 1MB",
+          "status": "物理块全量归还"
+        },
+        {
+          "name": "leak_bytes",
+          "val": "0 Bytes",
+          "status": "100% 闭环无泄漏"
+        }
+      ],
+      "stats": {
+        "allocated_bytes": 0,
+        "free_bytes": 4096,
+        "utilization_pct": 0.0
+      }
+    }
+  ]
+};
+
+// RUNTIME ENGINE
+let activeData = window.CODE_STRIP_DATA || DEFAULT_DATA;
+let currentStepIdx = 1;
+let isPlaying = false;
+let playTimer = null;
+let playSpeed = 1400;
+
+// DOM Elements
+const uiTitle = document.getElementById("title-text");
+const uiSubtitle = document.getElementById("ui-subtitle");
+const badgeLang = document.getElementById("badge-lang");
+const badgeSteps = document.getElementById("badge-steps");
+const valTotalSize = document.getElementById("val-total-size");
+const descBaseAddr = document.getElementById("desc-base-addr");
+const valAllocatedSize = document.getElementById("val-allocated-size");
+const descAllocCount = document.getElementById("desc-alloc-count");
+const valFreeSize = document.getElementById("val-free-size");
+const descFreePct = document.getElementById("desc-free-pct");
+const valFragmentSize = document.getElementById("val-fragment-size");
+const valFuncName = document.getElementById("val-func-name");
+const descActiveLine = document.getElementById("desc-active-line");
+const valStepProgress = document.getElementById("val-step-progress");
+const descStepName = document.getElementById("desc-step-name");
+
+const btnPrev = document.getElementById("btn-prev");
+const btnPlayPause = document.getElementById("btn-play-pause");
+const btnNext = document.getElementById("btn-next");
+const btnReset = document.getElementById("btn-reset");
+const btnRollback = document.getElementById("btn-rollback");
+const speedSlider = document.getElementById("speed-slider");
+const speedVal = document.getElementById("speed-val");
+
+const stepperContainer = document.getElementById("stepper-nodes");
+const stripContainer = document.getElementById("strip-container");
+const dynamicPointer = document.getElementById("dynamic-pointer");
+const pointerTagLabel = document.getElementById("pointer-tag-label");
+
+const codeFilePath = document.getElementById("code-file-path");
+const codeContainer = document.getElementById("code-container");
+const explainTitle = document.getElementById("explain-title");
+const explainDesc = document.getElementById("explain-desc");
+const stackListContainer = document.getElementById("stack-list-container");
+const structTbody = document.getElementById("struct-tbody");
+
+function escapeHtml(str) {
+  if (typeof str !== "string") return String(str);
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function initData(data) {
+  activeData = data;
+  uiTitle.textContent = data.meta.title;
+  uiSubtitle.textContent = data.meta.subtitle || data.meta.description || "";
+  badgeLang.textContent = (data.meta.language || "c").toUpperCase();
+  badgeSteps.textContent = `${data.steps.length} 步原子步进`;
+  codeFilePath.textContent = data.meta.code_source_file;
+  valTotalSize.textContent = `${Math.round(data.meta.memory_total_bytes / 1024)} KB`;
+  descBaseAddr.textContent = `基地址: ${data.meta.memory_base_hex}`;
+
+  initStepper();
+  renderCodeLines();
+  goToStep(currentStepIdx);
+}
+
+function initStepper() {
+  stepperContainer.innerHTML = "";
+  activeData.steps.forEach((st, idx) => {
+    const node = document.createElement("div");
+    node.className = `step-node ${idx + 1 === currentStepIdx ? "active" : ""}`;
+    node.id = `step-node-${idx + 1}`;
+    node.innerHTML = `
+      <div class="node-idx">STEP ${idx + 1}</div>
+      <div class="node-name" title="${escapeHtml(st.title)}">${escapeHtml(st.title)}</div>
+    `;
+    node.onclick = () => {
+      if (isPlaying) togglePlay();
+      goToStep(idx + 1);
+    };
+    stepperContainer.appendChild(node);
+  });
+}
+
+function renderCodeLines() {
+  codeContainer.innerHTML = "";
+  activeData.code_lines.forEach((lineText, idx) => {
+    const lineDiv = document.createElement("div");
+    const lineNum = (activeData.meta.start_line_number || 100) + idx;
+    lineDiv.className = "code-line";
+    lineDiv.id = `code-line-${lineNum}`;
+    lineDiv.innerHTML = `
+      <div class="line-num">${lineNum}</div>
+      <div class="line-text">${escapeHtml(lineText)}</div>
+    `;
+    codeContainer.appendChild(lineDiv);
+  });
+}
+
+function renderStep(step) {
+  valStepProgress.textContent = `Step ${step.step_id} / ${activeData.steps.length}`;
+  descStepName.textContent = step.title;
+  explainTitle.textContent = `Step ${step.step_id}: ${step.title}`;
+  explainDesc.textContent = step.description;
+
+  // Update Stepper Nodes
+  activeData.steps.forEach((st, idx) => {
+    const node = document.getElementById(`step-node-${idx + 1}`);
+    if (node) {
+      node.className = `step-node ${idx + 1 === step.step_id ? "active" : (idx + 1 < step.step_id ? "passed" : "")}`;
+    }
+  });
+
+  // Highlight Code Lines
+  document.querySelectorAll(".code-line").forEach(el => el.classList.remove("highlight"));
+  if (step.highlight_lines && step.highlight_lines.length > 0) {
+    step.highlight_lines.forEach(num => {
+      const el = document.getElementById(`code-line-${num}`);
+      if (el) el.classList.add("highlight");
+    });
+    const firstEl = document.getElementById(`code-line-${step.highlight_lines[0]}`);
+    if (firstEl) {
+      firstEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      descActiveLine.textContent = `行号: ${step.highlight_lines.join(", ")}`;
+    }
+  }
+
+  // Update Metrics
+  if (step.stats) {
+    valAllocatedSize.textContent = `${step.stats.allocated_bytes || 0} KB`;
+    valFreeSize.textContent = `${step.stats.free_bytes || 0} KB`;
+    descFreePct.textContent = `空闲率: ${100 - (step.stats.utilization_pct || 0)}%`;
+  }
+
+  // Render Horizontal Memory Strip
+  renderMemoryStrip(step);
+
+  // Render Dynamic Pointer
+  if (step.active_pointer) {
+    const totalBytes = activeData.meta.memory_total_bytes / 1024;
+    const pct = Math.min(100, Math.max(0, (step.active_pointer.offset_bytes / totalBytes) * 100));
+    dynamicPointer.style.left = `${pct}%`;
+    pointerTagLabel.textContent = `${step.active_pointer.name}: ${step.active_pointer.hex_addr}`;
+  }
+
+  // Render Call Stack
+  stackListContainer.innerHTML = "";
+  if (step.call_stack) {
+    step.call_stack.forEach((frame, idx) => {
+      const item = document.createElement("div");
+      const isTop = idx === step.call_stack.length - 1;
+      item.className = `stack-item ${isTop ? "active" : ""}`;
+      item.innerHTML = `
+        <div class="stack-bullet"></div>
+        <span>${escapeHtml(frame)}</span>
+        ${isTop ? '<span class="badge badge-blue" style="margin-left:auto; font-size:9px;">Active</span>' : ''}
+      `;
+      stackListContainer.appendChild(item);
+    });
+  }
+
+  // Render Structs Table
+  structTbody.innerHTML = "";
+  if (step.structs) {
+    step.structs.forEach(st => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td style="color:#38bdf8; font-weight:600;">${escapeHtml(st.name)}</td>
+        <td>${escapeHtml(st.val)}</td>
+        <td><span class="badge badge-blue">${escapeHtml(st.status)}</span></td>
+      `;
+      structTbody.appendChild(tr);
+    });
+  }
+}
+
+function renderMemoryStrip(step) {
+  stripContainer.innerHTML = "";
+  const totalKb = activeData.meta.memory_total_bytes / 1024;
+  let fragKb = 0;
+  let allocCount = 0;
+
+  step.memory_chunks.forEach(chunk => {
+    const chunkDiv = document.createElement("div");
+    const widthPct = ((chunk.size / totalKb) * 100).toFixed(2);
+    chunkDiv.style.width = `${widthPct}%`;
+
+    let stateClass = "chunk-free";
+    let badgeClass = "badge-blue";
+    if (chunk.state === "ALLOCATED") {
+      stateClass = "chunk-allocated";
+      badgeClass = "badge-green";
+      allocCount++;
+    } else if (chunk.state === "SUB_SLICED") {
+      stateClass = "chunk-sub-sliced";
+      badgeClass = "badge-purple";
+      allocCount++;
+    } else if (chunk.state === "RELEASED_HOLE") {
+      stateClass = "chunk-released-hole";
+      badgeClass = "badge-rose";
+      fragKb += chunk.size;
+    } else if (chunk.state === "RESERVED") {
+      stateClass = "chunk-reserved";
+      badgeClass = "badge-amber";
+    }
+
+    chunkDiv.className = `strip-chunk ${stateClass}`;
+    chunkDiv.innerHTML = `
+      <div class="chunk-top">
+        <span class="chunk-addr">${escapeHtml(chunk.hex_start)}</span>
+        <span class="chunk-badge ${badgeClass}">${escapeHtml(chunk.owner || chunk.state)}</span>
+      </div>
+      <div class="chunk-mid">${escapeHtml(chunk.name)}</div>
+      <div class="chunk-bot">
+        <span>${escapeHtml(chunk.label || chunk.size + ' KB')}</span>
+        <span class="chunk-addr">${escapeHtml(chunk.hex_end)}</span>
+      </div>
+    `;
+    stripContainer.appendChild(chunkDiv);
+  });
+
+  valFragmentSize.textContent = `${fragKb} KB`;
+  descAllocCount.textContent = `活跃块: ${allocCount}`;
+}
+
+function goToStep(idx) {
+  if (idx < 1) idx = 1;
+  if (idx > activeData.steps.length) idx = activeData.steps.length;
+  currentStepIdx = idx;
+  renderStep(activeData.steps[currentStepIdx - 1]);
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  if (isPlaying) {
+    btnPlayPause.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      暂停
+    `;
+    playTimer = setInterval(() => {
+      if (currentStepIdx < activeData.steps.length) {
+        goToStep(currentStepIdx + 1);
+      } else {
+        goToStep(1); // loop
+      }
+    }, playSpeed);
+  } else {
+    btnPlayPause.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      自动播放
+    `;
+    clearInterval(playTimer);
+  }
+}
+
+function triggerRollback() {
+  if (isPlaying) togglePlay();
+  const rbStep = {
+    step_id: currentStepIdx,
+    title: "【异常分支】连续物理块分配失败与原子回滚 (OOM Rollback)",
+    description: "当物理池剩余连续空间不足以满足 PAGE_ALIGN 请求时，gen_pool_alloc 返回 0。驱动立即执行 kfree(buffer) 释放管理结构，并抛出 -ENOMEM 保证零内存泄漏。",
+    highlight_lines: [117, 118],
+    call_stack: ["carveout_heap_allocate()", "gen_pool_alloc() -> 0", "kfree()"],
+    active_pointer: { name: "OOM Fault", offset_bytes: 0, hex_addr: "0x00000000" },
+    memory_chunks: [
+      { id: "rb", name: "连续物理块申请失败！[OOM 红色警告]", state: "RELEASED_HOLE", offset_start: 0, size: 4096, hex_start: "0x80000000", hex_end: "0x80400000", label: "ENOMEM 回滚", owner: "Kernel Fault" }
+    ],
+    structs: [
+      { name: "paddr", val: "0x0 (NULL)", status: "分配失败" },
+      { name: "return code", val: "-ENOMEM (12)", status: "安全回滚" },
+      { name: "buffer", val: "已 kfree 销毁", status: "无泄漏" }
+    ],
+    stats: { allocated_bytes: 0, free_bytes: 4096, utilization_pct: 0 }
+  };
+  renderStep(rbStep);
+}
+
+// Event Bindings
+btnPlayPause.onclick = togglePlay;
+btnPrev.onclick = () => { if (isPlaying) togglePlay(); goToStep(currentStepIdx - 1); };
+btnNext.onclick = () => { if (isPlaying) togglePlay(); goToStep(currentStepIdx + 1); };
+btnReset.onclick = () => { if (isPlaying) togglePlay(); goToStep(1); };
+btnRollback.onclick = triggerRollback;
+
+speedSlider.oninput = (e) => {
+  playSpeed = parseInt(e.target.value);
+  speedVal.textContent = (playSpeed / 1000).toFixed(1) + "s";
+  if (isPlaying) {
+    clearInterval(playTimer);
+    playTimer = setInterval(() => {
+      if (currentStepIdx < activeData.steps.length) goToStep(currentStepIdx + 1);
+      else goToStep(1);
+    }, playSpeed);
+  }
+};
+
+// URL Query Param Support: ?step=N or ?data=data.json
+const urlParams = new URLSearchParams(window.location.search);
+const paramStep = parseInt(urlParams.get("step"));
+const paramDataUrl = urlParams.get("data") || urlParams.get("data_url");
+
+if (paramDataUrl) {
+  fetch(paramDataUrl)
+    .then(res => res.json())
+    .then(data => {
+      initData(data);
+      if (!isNaN(paramStep) && paramStep >= 1 && paramStep <= activeData.steps.length) {
+        goToStep(paramStep);
+      }
+    })
+    .catch(err => {
+      console.warn("Failed to load external data, fallback to default:", err);
+      initData(DEFAULT_DATA);
+      if (!isNaN(paramStep) && paramStep >= 1 && paramStep <= DEFAULT_DATA.steps.length) {
+        goToStep(paramStep);
+      }
+    });
+} else {
+  initData(DEFAULT_DATA);
+  if (!isNaN(paramStep) && paramStep >= 1 && paramStep <= DEFAULT_DATA.steps.length) {
+    goToStep(paramStep);
+  }
+}
+</script>
+</body>
+</html>

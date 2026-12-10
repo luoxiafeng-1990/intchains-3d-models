@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Viplite-9200o 全景交互式 3D 驱动架构与代码导览 (Skill 13模型 · 7标签页)</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: #0b1322;
+      --panel-2: #0f172a;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --purple: #a78bfa;
+      --red: #f43f5e;
+      --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 12.5px; }
+
+    /* Top Header & 7-Tab Switcher */
+    #top-header {
+      height: auto; min-height: 44px; background: linear-gradient(90deg, #070f1d, #0d192d); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; padding: 4px 10px; gap: 8px; z-index: 60;
+    }
+    #brand { display: flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; }
+    #brand .b-title { font-weight: 800; font-size: 13px; color: #f8fafc; letter-spacing: .2px; }
+    #brand .b-badge { font-size: 10px; background: rgba(56,189,248,.16); color: var(--blue); border: 1px solid rgba(56,189,248,.38); padding: 2px 6px; border-radius: 99px; font-weight: 700; }
+    #top-tab-bar { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; padding: 2px 0; }
+    .top-tab-btn {
+      background: rgba(15,23,42,.85); color: #94a3b8; border: 1px solid #334155; border-radius: 6px;
+      padding: 4px 7px; font-size: 10.8px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: all .15s; flex-shrink: 0;
+    }
+    .top-tab-btn:hover { color: #e2e8f0; border-color: var(--blue); }
+    .top-tab-btn.active { background: linear-gradient(135deg, rgba(14,165,233,.28), rgba(16,185,129,.2)); color: #fff; border-color: var(--blue); box-shadow: 0 0 12px rgba(56,189,248,.22); }
+    #top-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .hdr-btn {
+      background: rgba(30,41,59,.8); color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 4px 9px;
+      font-size: 11px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .hdr-btn:hover { border-color: var(--blue); color: #fff; }
+
+    /* Main 3-Column Workspace */
+    #main-wrap { display: flex; width: 100%; height: calc(100vh - 44px); position: relative; }
+    #left-panel {
+      width: 286px; min-width: 240px; max-width: 340px; background: var(--panel); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden; transition: width .18s; z-index: 20;
+    }
+    #left-panel.collapsed { width: 0 !important; min-width: 0 !important; border-right: none; overflow: hidden; }
+    .left-tab-pane { display: none; flex-direction: column; height: 100%; overflow-y: auto; padding: 10px; gap: 8px; }
+    .left-tab-pane.active { display: flex; }
+
+    #canvas-wrap { flex: 1; position: relative; overflow: hidden; background: var(--bg); }
+    .stage-pane { position: absolute; inset: 0; display: none; overflow: hidden; }
+    .stage-pane.active { display: block; }
+    .gl-host, .gl-host > canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+    svg.leader-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+    .label-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
+
+    #right-panel {
+      width: 318px; min-width: 260px; background: var(--panel); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow-y: auto; padding: 10px; gap: 8px; z-index: 20; transition: width .18s;
+    }
+    #right-panel.collapsed { width: 0 !important; min-width: 0 !important; padding: 0 !important; border-left: none; overflow: hidden; }
+
+    /* Common Cards & Controls */
+    .sec-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .sec-title { font-size: 11.5px; font-weight: 800; color: var(--blue); display: flex; align-items: center; justify-content: space-between; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip-btn {
+      background: #132036; color: #cbd5e1; border: 1px solid #334155; border-radius: 6px;
+      padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all .14s;
+    }
+    .chip-btn:hover { border-color: var(--blue); color: #fff; }
+    .chip-btn.active { background: rgba(56,189,248,.22); border-color: var(--blue); color: #fff; }
+    .chip-btn.green { border-color: rgba(16,185,129,.45); color: #6ee7b7; }
+    .chip-btn.amber { border-color: rgba(245,158,11,.45); color: #fcd34d; }
+    .chip-btn.red { border-color: rgba(244,63,94,.45); color: #fda4af; }
+    .log-box { background: #040812; border: 1px solid #1e293b; border-radius: 6px; padding: 6px; font-family: var(--mono); font-size: 10.5px; max-height: 112px; overflow-y: auto; color: #94a3b8; }
+    .log-line { padding: 2px 0; border-bottom: 1px dashed rgba(51,65,85,.4); }
+
+    /* Shared Stage Banner & Shell Layer (Tabs 1..4) */
+    .seq-banner {
+      position: absolute; top: 8px; left: 10px; right: 274px; z-index: 15;
+      background: rgba(9,16,32,.92); border: 1px solid rgba(56,189,248,.38); border-radius: 8px;
+      padding: 6px 12px; font-size: 12px; font-weight: 700; color: #e0f2fe; backdrop-filter: blur(8px);
+      pointer-events: auto;
+    }
+    #t14-shell-layer {
+      position: absolute; top: 8px; right: 10px; width: 256px; z-index: 16; pointer-events: auto;
+    }
+    .t14-shell-box {
+      background: rgba(6,11,22,.94); border: 1px solid #334155; border-radius: 8px; padding: 8px;
+      font-family: var(--mono); font-size: 10.5px; color: #cbd5e1; max-height: calc(100vh - 70px); overflow-y: auto;
+      box-shadow: 0 8px 24px rgba(0,0,0,.55);
+    }
+    .sh-hdr { font-weight: 800; color: #38bdf8; border-bottom: 1px solid #1e293b; padding-bottom: 4px; margin-bottom: 6px; font-family: sans-serif; font-size: 11px; }
+    .sh-sec { margin-bottom: 7px; }
+    .sh-sec b { color: #94a3b8; font-size: 10px; display: block; margin-bottom: 2px; }
+    .sh-line { padding: 1px 4px; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; line-height: 1.38; }
+
+    /* Standardized 3D Label Pills */
+    .label-3d {
+      position: absolute; transform: translate(-50%, -50%); white-space: pre-wrap; text-align: center;
+      font-family: var(--mono); font-size: 10.5px; line-height: 1.28; border-radius: 5px; user-select: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .t4-layer-tag {
+      background: rgba(15,23,42,.92); color: #7dd3fc; border: 1px solid rgba(56,189,248,.48);
+      padding: 1px 6px; font-weight: 800; font-size: 9px; line-height: 1.1; border-radius: 5px;
+    }
+    .chrono-tag { border-color: #38bdf8; color: #bae6fd; }
+    .vfs-tag { border-color: #34d399; color: #a7f3d0; }
+    .map-tag { border-color: #a78bfa; color: #ddd6fe; }
+    .xa-tag { border-color: #c084fc; color: #e9d5ff; }
+    .anon-tag { border-color: #f472b6; color: #fbcfe8; }
+    .t4-box { background: #0f172a; color: #e2e8f0; border: 1px solid #475569; padding: 1px 5px; font-weight: 700; font-size: 8.6px; line-height: 1.08; }
+    #t14-label-layer .t4-cell.t7-vfs-empty { max-width: 145px; font-size: 8.2px; white-space: pre-line; }
+    #t14-label-layer .t4-layer-tag.t7-gp-hdr { max-width: 170px; font-size: 8.2px; }
+    #t14-label-layer .t4-cell.t7-gp-cell { max-width: 118px; font-size: 7.5px; line-height: 1.08; white-space: pre-line; }
+    #t14-label-layer .t4-cell.t7-gp-wide { max-width: 210px; font-size: 7.8px; }
+    .t4-cell { background: #091020; color: #cbd5e1; border: 1px solid #334155; padding: 2px 6px; font-size: 9.2px; line-height: 1.14; }
+    .t1-xa-slot { background: #1e1038; color: #e9d5ff; border: 1px solid #8b5cf6; padding: 1px 6px; font-size: 8.8px; line-height: 1.1; white-space: nowrap; }
+    .t1-xa-slot.chain-lit { background: #78350f !important; border-color: #fde047 !important; color: #fef08a !important; font-weight: 800; }
+    .active-field { background: #0c4a6e !important; border-color: #38bdf8 !important; color: #ffffff !important; box-shadow: 0 0 10px rgba(56,189,248,.35); font-weight: 700; }
+    .done-field { background: #064e3b !important; border-color: #10b981 !important; color: #a7f3d0 !important; }
+    .dim-field { background: rgba(15,23,42,.72) !important; border-color: #334155 !important; color: #94a3b8 !important; }
+    .del-field { background: #4c0519 !important; border-color: #f43f5e !important; color: #fda4af !important; font-weight: 700; }
+    .t4-sh-add { color: #34d399 !important; font-weight: 700; }
+    .t4-sh-del { color: #fb7185 !important; text-decoration: line-through; }
+    .t4-sh-mod { color: #fbbf24 !important; font-weight: 600; }
+    .t4-sh-sec { border: 1px solid #1e293b; border-radius: 5px; background: rgba(8, 17, 30, 0.85); padding: 4px 5px; }
+    .t4-sh-cmd { color: #7dd3fc; font-weight: 800; font-size: 8.6px; margin-bottom: 2px; }
+    .t4-sh-line { white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; font-size: 9.0px; line-height: 1.28; color: #cbd5e1; }
+    .t4-sh-add { color: #bbf7d0 !important; background: rgba(21, 128, 61, 0.52); border-left: 3px solid #4ade80; box-shadow: inset 0 0 8px rgba(74, 222, 128, 0.22); padding: 1px 4px; border-radius: 3px; font-weight: 700; }
+    .t4-sh-mod { color: #fef08a !important; background: rgba(146, 64, 14, 0.52); border-left: 3px solid #fbbf24; box-shadow: inset 0 0 8px rgba(251, 191, 36, 0.22); padding: 1px 4px; border-radius: 3px; font-weight: 700; }
+    .t4-sh-del { color: #fecdd3 !important; background: rgba(159, 18, 57, 0.52); border-left: 3px solid #f43f5e; padding: 1px 4px; border-radius: 3px; font-weight: 700; text-decoration: line-through; }
+    .t4-tree-body { gap: 1px !important; padding: 4px 5px !important; font-family: var(--mono); }
+    .t4-tree-toggle-all {
+      width: auto !important; padding: 0 4px !important; font-size: 8.5px !important; line-height: 1.2 !important;
+      border-radius: 3px; border: 1px solid #1e3a5f; background: rgba(15, 23, 42, 0.9); color: #7dd3fc; cursor: pointer;
+    }
+    .t4-tree-dir {
+      display: flex; align-items: center; gap: 3px; padding: 1.5px 3px; border-radius: 3px;
+      cursor: pointer; user-select: none; color: #93c5fd; font-weight: 700; white-space: nowrap; font-size: 9.0px;
+    }
+    .t4-tree-dir:hover { background: rgba(56, 189, 248, 0.14); }
+    .t4-tree-dir.has-add { color: #86efac; }
+    .t4-tree-dir.has-mod { color: #fde047; }
+    .t4-tree-guide { color: #475569; white-space: pre; flex-shrink: 0; font-size: 7.8px; }
+    .t4-tree-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .t4-tree-cnt { margin-left: auto; font-size: 7px; color: #64748b; padding: 0 3px; flex-shrink: 0; }
+    .t4-tree-file {
+      display: flex; align-items: flex-start; gap: 3px; padding: 1px 3px; border-radius: 3px;
+      line-height: 1.24; overflow-wrap: break-word; font-size: 8.8px; color: #cbd5e1;
+    }
+    .t4-tree-ficon { flex-shrink: 0; font-size: 7.8px; }
+    .t4-tree-ftext { min-width: 0; overflow-wrap: break-word; word-break: break-word; }
+
+    /* Shared Struct2ColCard3D & Tab 5 / Tab 7 Floating Cards */
+    #t5-struct-layer, #t7-struct-layer { position: absolute; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
+    .t4-struct-card {
+      position: absolute; pointer-events: auto;
+      display: flex; flex-direction: column; gap: 2px;
+      background: rgba(8, 15, 30, 0.94); border: 1.5px solid #38bdf8;
+      border-radius: 9px; padding: 0 0 10px 0;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), 0 0 18px rgba(56, 189, 248, 0.18);
+      backdrop-filter: blur(8px); overflow: hidden;
+      transform: translate(-50%, -50%); transform-origin: center center;
+      transition: border-color 0.15s;
+    }
+    .t4-struct-card.t5-struct-card { min-width: 170px; min-height: 196px; }
+    .t4-struct-card.is-child { border-color: #fbbf24; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), 0 0 18px rgba(251, 191, 36, 0.2); }
+    .t4-struct-card.is-ellipsis {
+      border: 1.5px dashed #64748b; background: rgba(10, 17, 32, 0.92);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72), 0 0 14px rgba(56, 189, 248, 0.14);
+    }
+    .t4-struct-card.is-ellipsis .t4-sc-name { color: #cbd5e1; }
+    .t4-struct-card.is-resized { z-index: 22; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.88), 0 0 24px rgba(56, 189, 248, 0.35); }
+    .t4-sc-head {
+      padding: 4px 7px; background: rgba(15, 23, 42, 0.98);
+      border-bottom: 1px solid #1e3a5f; display: flex; flex-direction: column; gap: 1px;
+      cursor: move; user-select: none; flex-shrink: 0;
+    }
+    .t4-sc-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 5px; }
+    .t4-sc-name { font-family: var(--mono); font-size: 10.8px; font-weight: 800; color: #7dd3fc; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; order: 0; }
+    .t4-struct-card.is-child .t4-sc-name { color: #fde047; }
+    .t4-sc-actions { display: contents; }
+    .t4-sc-actions > * { order: 1; flex-shrink: 0; }
+    .t4-sc-loc-inline { order: 2 !important; flex: 0 0 100% !important; font-family: var(--mono); font-size: 8.4px; color: #34d399; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t4-sc-close, .t4-sc-expand-btn {
+      width: auto; padding: 1px 5px; font-size: 9.5px; border-radius: 4px;
+      border: 1px solid #475569; background: #0f172a; color: #cbd5e1; cursor: pointer;
+    }
+    .t4-sc-expand-btn:hover { border-color: #38bdf8; color: #7dd3fc; }
+    .t4-sc-loc { font-family: var(--mono); font-size: 9px; color: #34d399; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t4-sc-role { font-size: 9.2px; color: #94a3b8; line-height: 1.24; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .t4-struct-card.is-resized .t4-sc-role { -webkit-line-clamp: unset; }
+    .t4-sc-colhdr {
+      display: grid; grid-template-columns: minmax(98px, 44%) 1fr; gap: 6px;
+      padding: 2.5px 7px; background: rgba(14, 116, 144, 0.22);
+      border-bottom: 1px solid #1e3a5f; font-family: var(--mono);
+      font-size: 8.6px; font-weight: 800; color: #7dd3fc; flex-shrink: 0;
+    }
+    .t4-sc-colhdr span { white-space: nowrap; }
+    .t4-sc-fields {
+      flex: 1; overflow-y: auto; padding: 3px 4px 12px 4px; display: flex; flex-direction: column; gap: 1.5px;
+      font-family: var(--mono); font-size: 9.1px;
+    }
+    .t4-sc-fields::-webkit-scrollbar { width: 5px; }
+    .t4-sc-fields::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .t4-sf-row {
+      padding: 2px 5px; border-radius: 4px; border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.78);
+      display: grid; grid-template-columns: minmax(98px, 44%) 1fr; gap: 6px; align-items: start;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .t4-sf-row:hover { border-color: #38bdf8; background: rgba(14, 165, 233, 0.14); }
+    .t4-sf-row.has-sub { border-left: 3px solid #fbbf24; }
+    .t4-sf-row.is-expanded { border-color: #fde047; background: rgba(120, 53, 15, 0.68); box-shadow: 0 0 10px rgba(251, 191, 36, 0.35); }
+    .t4-sf-row.is-key { border-left: 3px solid #34d399; }
+    .t4-sf-row.is-key.has-sub { border-left: 3px solid #fbbf24; }
+    .t4-sf-col1 {
+      display: flex; flex-direction: column; gap: 1px; min-width: 0;
+      border-right: 1px dashed rgba(51, 65, 85, 0.78); padding-right: 5px;
+      word-break: break-word; overflow-wrap: anywhere;
+    }
+    .t4-sf-decl { color: #e2e8f0; word-break: break-word; line-height: 1.22; }
+    .t4-sf-type { color: #94a3b8; font-size: 8.4px; overflow-wrap: anywhere; }
+    .t4-sf-fname { color: #38bdf8; font-weight: 700; overflow-wrap: anywhere; }
+    .t4-sf-subarrow {
+      display: inline-block; margin-left: 4px; padding: 0 3px; border-radius: 3px;
+      background: rgba(251, 191, 36, 0.20); color: #fde047; font-size: 8.5px; font-weight: 800;
+    }
+    .t4-sf-badge {
+      align-self: flex-start; font-size: 8.0px; padding: 0 4px; border-radius: 999px;
+      background: rgba(251, 191, 36, 0.18); border: 1px solid rgba(251, 191, 36, 0.65); color: #fde047; font-weight: 700;
+    }
+    .t4-sf-val {
+      font-size: 8.6px; color: #a7f3d0; line-height: 1.22; min-width: 0; word-break: break-word; overflow-wrap: anywhere;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .t4-struct-card.is-resized .t4-sf-val, .t4-sf-row:hover .t4-sf-val { -webkit-line-clamp: unset; }
+    .t4-sc-resize-grip {
+      position: absolute; right: 0; bottom: 0; width: 18px; height: 18px;
+      cursor: nwse-resize; z-index: 6;
+      background: linear-gradient(135deg, transparent 42%, rgba(56, 189, 248, 0.72) 45%, rgba(56, 189, 248, 0.95) 100%);
+      border-bottom-right-radius: 7px;
+    }
+    .t4-sc-resize-grip:hover { background: linear-gradient(135deg, transparent 36%, #fbbf24 40%, #fde047 100%); }
+    .t4-sc-resize-r { position: absolute; top: 24px; right: 0; width: 6px; bottom: 18px; cursor: ew-resize; z-index: 5; }
+    .t4-sc-resize-b { position: absolute; left: 10px; right: 18px; bottom: 0; height: 6px; cursor: ns-resize; z-index: 5; }
+    .t7-struct-card .t4-sc-colhdr, .t7-struct-card .t4-sf-row { grid-template-columns: minmax(94px, 47%) 1fr; }
+    .t7-struct-card .t4-sc-fields { font-size: 8.4px; padding: 2px 4px 8px 4px; gap: 1.5px; }
+    .t7-struct-card .t4-sf-row { padding: 2px 4px; cursor: default; }
+    .t7-struct-card .t4-sf-val { font-size: 8.0px; line-height: 1.34; padding: 0 0 2px 0; -webkit-line-clamp: 3; }
+    .t7-struct-card.is-compact-list .t4-sc-colhdr, .t7-struct-card.is-compact-list .t4-sf-row { grid-template-columns: minmax(78px, 44%) 1fr; gap: 4px; }
+    .t7-struct-card.is-compact-list .t4-sc-fields { font-size: 8.3px; padding: 2px 3px 8px 3px; }
+    .t7-struct-card.is-compact-list .t4-sf-type { font-size: 7.7px; }
+    .t7-struct-card.is-compact-list .t4-sf-val { font-size: 8.1px; }
+    .t7-struct-card.is-compact-list .t4-sc-name { font-size: 9.8px; }
+    .t7-struct-card .t4-sf-row.has-runtime-dep { border-left: 3px solid #34d399; background: rgba(6, 78, 59, 0.24); cursor: pointer; }
+    .t7-struct-card .t4-sf-row.has-runtime-dep:hover { border-color: #fde047; background: rgba(16, 185, 129, 0.22); }
+    .t7-struct-card .t4-sf-row.has-runtime-dep.is-dep-open { border-color: #34d399; background: rgba(6, 95, 70, 0.52); box-shadow: 0 0 12px rgba(52, 211, 153, 0.36); }
+    .t4-sf-depbadge {
+      display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; padding: 0 3px;
+      border-radius: 999px; font-size: 6.5px; font-weight: 800; line-height: 1.25; white-space: nowrap;
+      background: rgba(16, 185, 129, 0.22); border: 1px solid #34d399; color: #6ee7b7; vertical-align: middle;
+    }
+    .t7-struct-card .t4-sf-row.is-dep-open .t4-sf-depbadge { background: rgba(251, 191, 36, 0.24); border-color: #fbbf24; color: #fef08a; }
+    .t7-sc-depbanner {
+      padding: 2.5px 6px; font-size: 7.6px; line-height: 1.25; font-weight: 700;
+      color: #a7f3d0; background: rgba(6, 78, 59, 0.45);
+      border-bottom: 1px solid rgba(52, 211, 153, 0.35);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .t7-sc-depbanner.is-listnode { color: #bae6fd; background: rgba(12, 74, 110, 0.52); border-bottom-color: rgba(56, 189, 248, 0.42); }
+    .t7-sc-ellipsis-body {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; padding: 10px 8px; text-align: center;
+      background: repeating-linear-gradient(135deg, rgba(15, 23, 42, 0.90), rgba(15, 23, 42, 0.90) 6px, rgba(30, 41, 59, 0.55) 6px, rgba(30, 41, 59, 0.55) 12px);
+      font-family: var(--mono);
+    }
+    .t7-sc-el-dots { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #7dd3fc; background: rgba(14, 116, 144, 0.25); border: 1px dashed rgba(56, 189, 248, 0.58); }
+    .t7-sc-el-count { font-size: 10.5px; font-weight: 800; color: #f8fafc; }
+    .t7-sc-el-note { font-size: 8.6px; line-height: 1.35; color: #94a3b8; max-width: 178px; }
+    .t7-sc-el-ptr { padding: 3px 6px; border-radius: 5px; font-size: 7.8px; color: #fde047; background: rgba(120, 53, 15, 0.32); border: 1px solid rgba(251, 191, 36, 0.35); }
+
+    /* GenPoolBitmap3D + Multi-Pool/Chunk + Memory Layout Stack */
+    .t7-gp-card {
+      position: absolute; pointer-events: auto; display: flex; flex-direction: column; justify-content: space-between;
+      gap: 3px; padding: 4px 6px; border-radius: 8px;
+      background: rgba(4, 15, 24, 0.96); border: 1.5px solid #10b981;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.78), 0 0 16px rgba(16, 185, 129, 0.18);
+      transform: translate(-50%, -50%); transform-origin: center center; overflow: hidden;
+      font-family: var(--mono); color: #e2e8f0;
+    }
+    .t7-gp-hdrbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; max-width: 100%; overflow: hidden;
+      font-size: 8.2px; font-weight: 700; color: #6ee7b7; border-bottom: 1px solid rgba(16, 185, 129, 0.28);
+      padding-bottom: 2px; white-space: nowrap;
+    }
+    .t7-gp-hdrbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .t7-gp-hdrbar span:last-child { color: #fde047; font-size: 7.6px; flex-shrink: 0; }
+    .t7-gp-rulebar { display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow: hidden; flex-shrink: 0; }
+    .t7-gp-rpill {
+      flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      text-align: center; font-size: 5.9px; font-weight: 800; line-height: 1.2; padding: 1px 3px; border-radius: 3px;
+      border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(8, 25, 44, 0.92); color: #bae6fd; cursor: help;
+    }
+    .t7-gp-rpill.p { border-color: rgba(16, 185, 129, 0.48); color: #6ee7b7; background: rgba(6, 40, 32, 0.85); }
+    .t7-gp-rpill.c { border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
+    .t7-gp-rpill.s { border-color: rgba(245, 158, 11, 0.50); color: #fde68a; background: rgba(69, 26, 3, 0.55); }
+    .t7-gp-rpill.o { border-color: rgba(192, 132, 252, 0.50); color: #e9d5ff; background: rgba(59, 7, 100, 0.50); }
+    .t7-gp-pool-box.sky { border-color: rgba(56, 189, 248, 0.55); background: rgba(7, 22, 42, 0.90); }
+    .t7-gp-pool-box.sky .t7-gp-pool-hdr { color: #7dd3fc; }
+    .t7-gp-card.threepool { padding: 2px 4px; gap: 1.5px; }
+    .t7-gp-card.threepool .t7-gp-hdrbar { font-size: 6.9px; padding-bottom: 1px; }
+    .t7-gp-card.threepool .t7-gp-rpill { font-size: 5.5px; padding: 0.5px 2px; }
+    .t7-gp-card.threepool .t7-gp-pools-stack { gap: 1.5px; }
+    .t7-gp-card.threepool .t7-gp-pool-box { padding: 1.5px 3px; gap: 1px; }
+    .t7-gp-card.threepool .t7-gp-pool-hdr { font-size: 6.4px; }
+    .t7-gp-card.threepool .t7-gp-pool-hdr .sub { font-size: 6.0px; }
+    .t7-gp-card.threepool .t7-gp-chunk-col { padding: 1.5px 3px; gap: 1px; }
+    .t7-gp-card.threepool .t7-gp-chdr { font-size: 6.0px; gap: 2px; }
+    .t7-gp-card.threepool .t7-gp-chdr .st { font-size: 5.8px; }
+    .t7-gp-card.threepool .t7-gp-chdr .t7-gp-wtag { font-size: 5.3px; padding: 0 2px; }
+    .t7-gp-card.threepool .t7-gp-px { height: 8.5px; font-size: 6.2px; }
+    .t7-gp-card.threepool .t7-gp-ddrtape { height: 13px; }
+    .t7-gp-card.threepool .t7-gp-seg { font-size: 5.6px; }
+    .t7-gp-pxgrid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 1.5px; flex: 1; align-content: center; min-width: 0; }
+    .t7-gp-px {
+      height: 15px; border-radius: 3px; border: 1px solid #065f46; min-width: 0;
+      background: rgba(16, 185, 129, 0.18); color: #a7f3d0;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 8.0px; cursor: pointer; user-select: none;
+    }
+    .t7-gp-px.used { background: rgba(217, 119, 6, 0.55); border-color: #fde047; color: #ffffff; }
+    .t7-gp-px.mapped { background: rgba(124, 58, 237, 0.52); border-color: #e9d5ff; color: #ffffff; }
+    .t7-gp-px.freed { background: rgba(136, 19, 55, 0.45); border-color: #fb7185; color: #ffe4e6; }
+    .t7-gp-px:hover { outline: 1.5px solid #ffffff; z-index: 2; }
+    .t7-gp-bwrap { display: flex; align-items: stretch; gap: 3px; flex: 1; min-width: 0; min-height: 0; }
+    .t7-gp-pxwin { display: flex; flex-direction: column; justify-content: center; gap: 1.5px; min-width: 0; border: 1px dashed rgba(56, 189, 248, 0.48); border-radius: 4px; padding: 1.5px 2.5px; background: rgba(8, 47, 73, 0.28); }
+    .t7-gp-pxwin .t7-gp-px { height: 12.5px; font-size: 7.2px; }
+    .t7-gp-pxwin-lbl { font-size: 5.4px; font-weight: 800; color: #7dd3fc; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; justify-content: space-between; gap: 1px; }
+    .t7-gp-fold {
+      flex: 1 1 0; min-width: 0; border: 1px dashed rgba(148, 163, 184, 0.55); border-radius: 4px;
+      background: repeating-linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.92) 4px, rgba(30, 41, 59, 0.72) 4px, rgba(30, 41, 59, 0.72) 8px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1px 3px; gap: 1px; overflow: hidden;
+    }
+    .t7-gp-fold.used-tail { border-color: rgba(245, 158, 11, 0.62); background: repeating-linear-gradient(135deg, rgba(69, 26, 3, 0.76), rgba(69, 26, 3, 0.76) 4px, rgba(120, 53, 15, 0.52) 4px, rgba(120, 53, 15, 0.52) 8px); }
+    .t7-gp-fold-top { font-size: 6.4px; font-weight: 800; color: #fde68a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .t7-gp-fold-sub { font-size: 5.9px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .t7-gp-wtag { font-size: 6.0px; font-weight: 800; padding: 0 3px; border-radius: 3px; flex-shrink: 0; white-space: nowrap; border: 1px solid rgba(56, 189, 248, 0.55); background: rgba(14, 116, 144, 0.25); color: #7dd3fc; }
+    .t7-gp-wtag.full11 { border-color: rgba(16, 185, 129, 0.65); background: rgba(6, 78, 59, 0.45); color: #6ee7b7; }
+    .t7-gp-ddrwin { display: flex; align-items: stretch; gap: 1.5px; min-width: 0; border-right: 1.5px dashed #7dd3fc; padding-right: 2px; margin-right: 1px; }
+    .t7-gp-ddrtail {
+      flex: 1 1 0; min-width: 0; border-radius: 3px; border: 1px dashed rgba(100, 116, 139, 0.65);
+      background: repeating-linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(15, 23, 42, 0.88) 4px, rgba(30, 41, 59, 0.68) 4px, rgba(30, 41, 59, 0.68) 8px);
+      color: #94a3b8; font-size: 6.7px; font-weight: 700; padding: 0 3px;
+      display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .t7-gp-ddrtail.used-tail { border-color: rgba(245, 158, 11, 0.65); color: #fcd34d; background: repeating-linear-gradient(135deg, rgba(69, 26, 3, 0.72), rgba(69, 26, 3, 0.72) 4px, rgba(120, 53, 15, 0.52) 4px, rgba(120, 53, 15, 0.52) 8px); }
+    .t7-gp-arrow { text-align: center; font-size: 8.4px; color: #7dd3fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t7-gp-ddrtape { height: 22px; width: 100%; border: 1.5px solid #2563eb; border-radius: 5px; background: #071224; display: flex; align-items: stretch; padding: 2px; gap: 2px; overflow: hidden; }
+    .t7-gp-seg { border-radius: 3px; display: flex; align-items: center; justify-content: center; padding: 0 5px; font-size: 8.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t7-gp-seg.free { background: rgba(15, 41, 74, 0.90); border: 1px solid rgba(56, 189, 248, 0.36); color: #93c5fd; }
+    .t7-gp-seg.used { background: rgba(180, 83, 9, 0.72); border: 1px solid #fde047; color: #ffffff; font-weight: 700; }
+    .t7-gp-seg.mapped { background: rgba(109, 40, 217, 0.65); border: 1px solid #e9d5ff; color: #ffffff; font-weight: 700; }
+    .t7-gp-seg.freed { background: rgba(136, 19, 55, 0.62); border: 1px solid #fb7185; color: #ffe4e6; font-weight: 700; }
+    .t7-gp-chunks-row { display: flex; align-items: stretch; gap: 3px; flex: 1; min-height: 0; }
+    .t7-gp-chunk-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 3px 4px; border-radius: 5px; border: 1px solid rgba(56, 189, 248, 0.34); background: rgba(7, 20, 34, 0.88); }
+    .t7-gp-chunk-col.active { border-color: #fde047; background: rgba(28, 22, 7, 0.92); box-shadow: inset 0 0 8px rgba(250, 204, 21, 0.16); }
+    .t7-gp-chunk-col.full { border-color: rgba(245, 158, 11, 0.55); opacity: 0.92; }
+    .t7-gp-chunk-col.freed { border-color: #fb7185; }
+    .t7-gp-chdr { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0; font-size: 7.4px; font-weight: 800; color: #bae6fd; white-space: nowrap; overflow: hidden; }
+    .t7-gp-chdr > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+    .t7-gp-chdr .t7-gp-wtag, .t7-gp-chdr .st { flex-shrink: 0; }
+    .t7-gp-chunk-col.active .t7-gp-chdr { color: #fde047; }
+    .t7-gp-chdr .st { font-size: 6.8px; color: #6ee7b7; }
+    .t7-gp-chunk-col.full .t7-gp-chdr .st { color: #fbbf24; }
+    .t7-gp-chunk-col.freed .t7-gp-chdr .st { color: #fda4af; }
+    .t7-gp-chunk-col .t7-gp-pxgrid { gap: 1.5px; }
+    .t7-gp-chunk-col .t7-gp-px { height: 12px; font-size: 7.2px; min-width: 0; }
+    .t7-gp-chunk-col .t7-gp-ddrtape { height: 17px; padding: 1px 2px; }
+    .t7-gp-chunk-col .t7-gp-seg { font-size: 6.0px; padding: 0 1.5px; min-width: 15px; }
+    .t7-gp-chunk-col .t7-gp-ddrtail { font-size: 6.2px; padding: 0 2px; }
+    .t7-gp-link { display: flex; align-items: center; justify-content: center; width: 10px; flex-shrink: 0; font-size: 8.2px; font-weight: 900; color: #fde047; }
+    .t7-gp-pools-stack { display: flex; flex-direction: column; gap: 3px; flex: 1; min-height: 0; }
+    .t7-gp-pool-box { display: flex; flex-direction: column; gap: 2px; padding: 2.5px 4px; border-radius: 5px; border: 1px solid rgba(16, 185, 129, 0.45); background: rgba(5, 18, 28, 0.88); flex: 1; min-height: 0; }
+    .t7-gp-pool-box.amber { border-color: rgba(245, 158, 11, 0.55); background: rgba(24, 18, 8, 0.88); }
+    .t7-gp-pool-hdr { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0; max-width: 100%; font-size: 7.3px; font-weight: 800; color: #6ee7b7; white-space: nowrap; overflow: hidden; }
+    .t7-gp-pool-hdr > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .t7-gp-pool-box.amber .t7-gp-pool-hdr { color: #fcd34d; }
+    .t7-gp-pool-hdr .sub { font-size: 6.7px; color: #cbd5e1; font-weight: 600; flex-shrink: 0; }
+    .t7-gp-memstack { border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 4px; min-width: 0; max-width: 100%; overflow: hidden; background: rgba(4, 10, 20, 0.94); padding: 2px 4px; display: flex; flex-direction: column; gap: 1px; flex-shrink: 0; }
+    .t7-gp-mshdr { display: flex; justify-content: space-between; align-items: center; min-width: 0; font-size: 6.6px; font-weight: 800; color: #7dd3fc; border-bottom: 1px solid rgba(56, 189, 248, 0.22); padding-bottom: 1px; }
+    .t7-gp-msrow { display: flex; justify-content: space-between; align-items: center; gap: 3px; min-width: 0; max-width: 100%; overflow: hidden; font-size: 6.2px; line-height: 1.15; color: #cbd5e1; white-space: nowrap; }
+    .t7-gp-msrow .rg { color: #bae6fd; font-weight: 700; flex-shrink: 0; }
+    .t7-gp-msrow .ds { color: #94a3b8; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .t7-gp-msrow .pl { font-size: 5.7px; font-weight: 800; padding: 0 3px; border-radius: 3px; flex-shrink: 0; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(148, 163, 184, 0.35); }
+    .t7-gp-card.multipool { padding: 3px 5px; gap: 2px; }
+    .t7-gp-card.multipool .t7-gp-hdrbar { font-size: 7.4px; padding-bottom: 1px; }
+    .t7-gp-card.multipool .t7-gp-pool-box { padding: 2px 3px; gap: 1px; }
+    .t7-gp-card.multipool .t7-gp-pool-hdr { font-size: 7.0px; }
+    .t7-gp-card.multipool .t7-gp-chunk-col { padding: 2px 3px; gap: 1px; }
+    .t7-gp-card.multipool .t7-gp-chdr { font-size: 6.8px; }
+    .t7-gp-card.multipool .t7-gp-px { height: 10px; font-size: 6.8px; }
+    .t7-gp-card.multipool .t7-gp-memstack { padding: 1.5px 3px; gap: 0.5px; }
+    .t7-gp-card.multipool .t7-gp-mshdr { font-size: 6.2px; padding-bottom: 0.5px; }
+    .t7-gp-card.multipool .t7-gp-msrow { font-size: 5.9px; line-height: 1.1; }
+    .t7-gp-card.multipool .t7-gp-msrow .pl { font-size: 5.6px; }
+    #tab7-stage .label-3d.t7-list-cell.t7-deplist-cell { max-width: 156px !important; white-space: nowrap !important; font-size: 8.4px !important; padding: 1.5px 6px !important; font-weight: 800; }
+    #tab7-stage .label-3d.t7-list-cell.t7-deplist-cell.dim-field { opacity: 1 !important; color: #f8fafc !important; border: 1.5px dashed #38bdf8 !important; background: rgba(15, 23, 42, 0.98) !important; }
+    .label-3d.t7-mutex-tag, .label-3d.t7-wood-lbl { max-width: 155px; white-space: nowrap; font-size: 7.4px; padding: 1px 5px; }
+    #tab7-left-controls { flex: 1 1 0; min-height: 0; overflow: hidden; }
+    .t7-acc-sec { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; }
+    .t7-acc-sec.open { flex: var(--t7-flex, 1) 1 0; min-height: 84px; }
+    .t7-acc-sec.collapsed .t7-acc-body { display: none; }
+    .t7-acc-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 4px 7px; margin: 0 0 3px; border-radius: 5px; cursor: pointer; user-select: none;
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #1e3a5f; transition: all 0.12s ease;
+    }
+    .t7-acc-hdr:hover { border-color: #38bdf8; background: rgba(30, 41, 59, 0.96); }
+    .t7-acc-hdr-l { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t7-acc-caret { font-style: normal; color: #fde047; font-size: 10px; width: 10px; text-align: center; flex-shrink: 0; }
+    .t7-acc-solo {
+      width: auto; flex-shrink: 0; padding: 1px 6px; font-size: 9px; font-weight: 700;
+      border-radius: 999px; border: 1px solid #334155; background: rgba(2, 6, 23, 0.78); color: #94a3b8; cursor: pointer;
+    }
+    .t7-acc-solo:hover, .t7-acc-solo.active { border-color: #fbbf24; color: #fde68a; background: rgba(120, 53, 15, 0.65); }
+    .t7-acc-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 6px 7px; gap: 5px; }
+    .t7-vsc-box {
+      flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden;
+      display: flex; flex-direction: column; gap: 1.5px;
+      font-family: var(--mono); font-size: 9.8px;
+      scrollbar-width: thin; scrollbar-color: #334155 transparent;
+    }
+    .t7-vsc-box.outline { flex: 1 1 0; min-height: 0; max-height: none; gap: 3px; }
+    .t7-vsc-box::-webkit-scrollbar, #t7-log::-webkit-scrollbar { width: 5px; height: 5px; }
+    .t7-vsc-box::-webkit-scrollbar-thumb, #t7-log::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .t7-dir-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 3px;
+      padding: 1.5px 5px; border-radius: 4px; border: 1px solid rgba(51, 65, 85, 0.72);
+      background: rgba(15, 23, 42, 0.52); color: #93c5fd; cursor: pointer; font-weight: 700;
+    }
+    .t7-dir-row:hover { border-color: #38bdf8; background: rgba(30, 58, 138, 0.28); }
+    .t7-dir-row.has-active { border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
+    .t7-tree-pfx { color: #64748b; white-space: pre; flex-shrink: 0; font-size: 9.2px; user-select: none; letter-spacing: -0.3px; }
+    .t7-tree-caret { color: #7dd3fc; font-size: 8.5px; width: 8px; text-align: center; flex-shrink: 0; }
+    .t5-cat-btn { background: #132036; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 3px 7px; font-size: 10.5px; cursor: pointer; }
+    .t5-cat-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .t5-pick-btn { width: 100%; text-align: left; background: #0f172a; color: #cbd5e1; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 8px; font-size: 11px; cursor: pointer; display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .t5-pick-btn.active, .t5-pick-btn:hover { border-color: var(--blue); background: rgba(56,189,248,.14); color: #fff; }
+    #t5-status-bar { position: absolute; left: 10px; bottom: 10px; right: 10px; z-index: 15; background: rgba(6,11,22,.92); border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; gap: 10px; }
+    #t5-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: #e2e8f0; }
+    #t5-breadcrumb .seq-chip, #t5-breadcrumb button, #t5-breadcrumb span { background: #132036; color: #7dd3fc; border: 1px solid #38bdf8; border-radius: 5px; padding: 2px 7px; font-size: 10.5px; font-weight: 700; }
+
+    /* Tab 6: MakefileBuildTree3D (left-attached rows must NOT use -50% X centering!) */
+    .t6-row {
+      transform: translate(0, -50%) !important; text-align: left !important; font-family: var(--mono);
+      font-size: 9.6px; line-height: 1.15; padding: 1px 6px; border-radius: 4px;
+      background: rgba(6,11,22,.92); border: 1px solid #334155; color: #e2e8f0; white-space: pre;
+    }
+    .t6-dir { font-weight: 800; background: rgba(15,23,42,.96); border-color: #f59e0b; color: #fde68a; }
+    .t6-up, .t6-upstream { border-color: #10b981; color: #a7f3d0; }
+    .t6-mod, .t6-modified { border-color: #f59e0b; color: #fde68a; }
+    .t6-add, .t6-added { border-color: #a855f7; color: #e9d5ff; }
+    .t6-gray { border-color: #475569; color: #64748b; background: rgba(15,23,42,.55); }
+    .t6-collector { background: rgba(15,23,42,.95); border: 1.5px solid #38bdf8; color: #fff; font-weight: 800; padding: 4px 8px; font-size: 10px; }
+    .t6-dir-sb-row, .t6-sfile-row { font-family: var(--mono); font-size: 10.5px; padding: 3px 6px; border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
+    .t6-dir-sb-row { background: #132036; color: #fde68a; font-weight: 700; margin-top: 4px; }
+    .seq-chip { background: #132036; border: 1px solid #334155; border-radius: 5px; padding: 2px 6px; font-size: 10px; cursor: pointer; }
+
+    /* Tab 7: FileFunctionWorkbench3D */
+    .diff-add { color: #34d399; font-weight: 700; }
+    .diff-mod { color: #fbbf24; font-weight: 700; }
+    .diff-del { color: #fb7185; text-decoration: line-through; }
+
+    /* Tab 7: FileFunctionWorkbench3D (v38 origin-gated + drag parity + ActiveParamsRack3D) */
+    #t7-top-hud {
+      position: absolute; top: 8px; left: 10px; right: 245px; z-index: 15;
+      display: flex; flex-direction: column; gap: 5px; pointer-events: none;
+    }
+    #t7-top-hud > * { position: static !important; pointer-events: auto; }
+    #t7-usercall-strip {
+      background: rgba(9,16,32,.92); border: 1px solid #334155; border-radius: 7px; padding: 4px 8px;
+      display: none; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 10.5px;
+    }
+    .t7-so-pill { padding: 2px 6px; border-radius: 5px; font-weight: 700; font-size: 10px; cursor: pointer; border: 1px solid #38bdf8; background: rgba(56,189,248,.14); color: #e0f2fe; }
+    .t7-so-pill.app { border-color: #f59e0b; background: rgba(245,158,11,.16); color: #fde68a; }
+    #t7-tl-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .chip-btn.drag-on { border-color: #fbbf24; background: rgba(245,158,11,.24); color: #fef08a; }
+    .tl-beat-chip, .seq-chip.tl-chip {
+      background: #132036; color: #94a3b8; border: 1px solid #334155; border-radius: 5px;
+      padding: 2px 7px; font-size: 10px; cursor: pointer; font-weight: 600; white-space: nowrap;
+    }
+    .tl-beat-chip.active, .seq-chip.tl-chip.active { background: #0ea5e9; color: #fff; border-color: #38bdf8; }
+    #tab7-stage .label-3d.tree-row { transform: translate(6px, -50%) !important; text-align: left !important; max-width: 82px; padding: 1px 3.5px; font-size: 5.8px; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #tab7-stage .tree-row.tree-user { transform: translate(calc(-100% - 6px), -50%) !important; text-align: right !important; max-width: 86px; border-color: #c084fc; background: rgba(76,29,149,.92); color: #f3e8ff; font-size: 5.9px; }
+    #tab7-stage .tree-row.tree-trigger { transform: translate(5px, -50%) !important; text-align: left !important; max-width: 88px; border-color: #34d399; background: rgba(6,78,59,.92); color: #d1fae5; font-size: 5.9px; }
+    #tab7-stage .label-3d.t4-layer-tag { transform: translate(-50%, -100%) !important; max-width: 58px; padding: 1px 2.5px; font-size: 5.5px; line-height: 1.03; }
+    #tab7-stage .label-3d.t4-layer-tag.file-tag { max-width: 42px !important; font-size: 4.8px !important; }
+    #tab7-stage .label-3d.t1-xa-slot { max-width: 72px !important; font-size: 4.7px !important; padding: 0 2px !important; line-height: 1.0 !important; white-space: nowrap !important; }
+    .t7-utree-tag { border-color: #a855f7 !important; color: #f3e8ff !important; background: rgba(76,29,149,.92) !important; max-width: 76px !important; font-size: 5.8px !important; }
+    .t7-trig-tag { border-color: #34d399 !important; color: #d1fae5 !important; }
+    .t7-so-cell { max-width: 68px !important; font-size: 4.6px !important; padding: 0 2px !important; line-height: 1.0 !important; white-space: nowrap !important; }
+    .t7-solist-hdr { max-width: 68px !important; font-size: 5.4px !important; border-color: #a855f7 !important; color: #e9d5ff !important; }
+    .t7-mutex-tag { transform: translate(-50%, -100%) !important; max-width: 100px !important; font-size: 5.7px !important; }
+    #tab7-stage .t4-cell { max-width: 26px; font-size: 4.3px; padding: 0.5px 1.5px; line-height: 1.02; }
+    #tab7-stage .t4-cell.t7-vfs-empty { transform: translate(-50%, -50%) !important; max-width: 118px !important; font-size: 6.0px !important; white-space: pre-line !important; line-height: 1.08 !important; padding: 2px 4px !important; }
+    #tab7-stage .t4-cell.t7-cdev-cell { max-width: 76px; font-size: 5.3px; padding: 1px 2px; line-height: 1.02; }
+    #tab7-stage .t4-cell.t7-list-cell { max-width: 34px; font-size: 4.3px; padding: 0.5px 1.5px; line-height: 1.0; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-cell { transform: translate(-50%, -50%) !important; max-width: 44px !important; font-size: 4.3px !important; padding: 0.5px 1.5px !important; line-height: 1.02; white-space: pre-line !important; overflow-wrap: break-word !important; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-wide { transform: translate(-50%, 0%) !important; max-width: 220px !important; font-size: 5.6px !important; padding: 1.5px 4px !important; white-space: pre-line !important; text-align: center !important; line-height: 1.10; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-mc-lbl { transform: translate(-50%, 0%) !important; max-width: 82px !important; font-size: 5.4px !important; padding: 1.5px 4px !important; white-space: pre-line !important; text-align: center !important; line-height: 1.12; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-tl-lbl { transform: translate(0%, -100%) !important; max-width: 126px !important; font-size: 5.2px !important; padding: 1px 3px !important; white-space: nowrap !important; text-align: left !important; background: rgba(15, 23, 42, 0.96) !important; border: 1px solid #38bdf8 !important; color: #e0f2fe !important; line-height: 1.10; }
+    #tab7-stage .label-3d.t4-cell.t7-gp-hole-lbl { transform: translate(-50%, -50%) !important; max-width: 72px !important; font-size: 5.8px !important; font-weight: 800 !important; padding: 1.5px 4px !important; white-space: pre-line !important; text-align: center !important; background: rgba(51, 65, 85, 0.96) !important; border: 1.5px dashed #e2e8f0 !important; color: #f8fafc !important; line-height: 1.12; }
+    #tab7-stage .label-3d.t4-layer-tag.t7-gp-pool-lbl { max-width: 68px !important; font-size: 5.5px !important; font-weight: 800 !important; padding: 1.5px 4px !important; white-space: pre-line !important; text-align: right !important; transform: translate(-100%, -50%) !important; border-style: solid !important; border-color: #34d399 !important; background: rgba(6, 30, 44, 0.96) !important; color: #6ee7b7 !important; line-height: 1.12; }
+    #tab7-stage .label-3d.t4-layer-tag.t7-gp-hdr { max-width: 240px !important; white-space: nowrap !important; font-size: 6.2px !important; }
+    #tab7-stage .label-3d.t4-layer-tag.t7-deplist-hdr { max-width: 440px !important; white-space: nowrap !important; font-size: 8.4px !important; padding: 2px 9px !important; border-color: #38bdf8 !important; background: rgba(6, 22, 46, 0.97) !important; color: #e0f2fe !important; font-weight: 800; }
+    #tab7-stage .t4-cell.t7-obj-pill { transform: translate(-50%, -50%) !important; max-width: 106px !important; font-size: 5.7px !important; white-space: pre-line !important; line-height: 1.06 !important; padding: 1px 3px !important; text-align: center !important; }
+    #tab7-stage .t4-cell.t7-obj-wide { max-width: 62px !important; font-size: 6.0px !important; padding: 1px 3px !important; line-height: 1.08; }
+    #tab7-stage .t4-box { transform: translate(-50%, -100%) !important; max-width: 26px; font-size: 4.3px; padding: 0.5px 1.5px; line-height: 1.02; }
+    #tl-code-overlay {
+      position: absolute; left: 10px; right: 274px; bottom: 10px; z-index: 18;
+      background: rgba(6,11,22,.94); border: 1px solid rgba(56,189,248,.45); border-radius: 8px;
+      padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 8px 26px rgba(0,0,0,.6);
+    }
+    .tl-code-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; }
+    .tl-code-lines { font-family: var(--mono); font-size: 11px; background: #030712; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 8px; max-height: 98px; overflow-y: auto; line-height: 1.42; color: #94a3b8; }
+    .tl-cl { white-space: pre; padding: 1px 4px; border-radius: 3px; }
+    .tl-cl.hl { background: rgba(245,158,11,.22); color: #fde68a; font-weight: 700; }
+    .tl-beat-bar { display: flex; gap: 4px; flex-wrap: wrap; }
+    .t7-beat-btn { background: #132036; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 2px 7px; font-size: 10.5px; cursor: pointer; font-weight: 600; }
+    .t7-beat-btn.active { background: #0ea5e9; color: #fff; border-color: #38bdf8; }
+
+    #t7-shell-layer { position: absolute; inset: 0; pointer-events: none; z-index: 11; overflow: hidden; }
+    #t7-shell-card {
+      position: absolute; transform: translate(-50%, -50%); pointer-events: auto; background: rgba(6,11,22,.95);
+      border: 1px solid #334155; border-radius: 8px; padding: 7px; font-family: var(--mono); font-size: 9.8px;
+      display: flex; flex-direction: column; gap: 4px; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.6);
+    }
+    .t4-sh-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; border-bottom: 1px solid #1e293b; padding-bottom: 3px; flex-shrink: 0; cursor: grab; }
+    .t4-sh-title { font-weight: 800; color: #38bdf8; font-family: sans-serif; font-size: 9.8px; white-space: nowrap; flex-shrink: 0; }
+    .t4-sh-badge { font-size: 8.8px; padding: 1px 4px; border-radius: 4px; background: #132036; border: 1px solid #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 118px; }
+    .t4-sh-body { display: flex; flex-direction: column; gap: 4px; }
+    .t4-sh-sec { border-top: 1px solid #1e293b; padding-top: 3px; }
+    .t4-sh-cmd { font-weight: 800; color: #7dd3fc; font-size: 9.0px; margin-bottom: 1px; }
+    .t4-sh-line { white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; font-size: 9.0px; line-height: 1.28; color: #cbd5e1; }
+    .t4-sh-dim { color: #64748b !important; }
+    #t7-shell-card.compact .t4-sh-line { font-size: 8.4px; line-height: 1.22; }
+    #t7-live-params-card {
+      position: absolute; transform: translate(-50%, -50%); z-index: 17; display: none; flex-direction: column; gap: 3px;
+      background: rgba(6,11,22,.96); border: 1.5px solid #f59e0b; border-radius: 8px; padding: 4px 7px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.65); pointer-events: auto; overflow: hidden;
+    }
+    .t7-lp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 9.5px; font-weight: 700; color: #fde68a; border-bottom: 1px solid #1e293b; padding-bottom: 2px; cursor: grab; flex-shrink: 0; }
+    .t7-lp-sub { font-size: 8.8px; color: #94a3b8; font-weight: 500; white-space: nowrap; }
+    .t7-lp-main { display: flex; gap: 6px; flex: 1; min-height: 0; align-items: stretch; }
+    .t7-lp-grid { display: flex; gap: 5px; overflow-x: auto; overflow-y: hidden; flex: 1 1 0; min-width: 0; align-items: stretch; }
+    .t7-lp-col { display: block; flex: 1 1 0; min-width: 110px; background: #0b1322; border: 1px solid #334155; border-radius: 5px; padding: 3px 6px; cursor: pointer; overflow-y: auto; }
+    .t7-lp-col:hover { border-color: #fbbf24; }
+    .t7-lp-sig { font-family: var(--mono); font-size: 9.0px; color: #e2e8f0; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t7-lp-sig .tp { color: #7dd3fc; } .t7-lp-sig .nm { color: #fde047; font-weight: 700; } .t7-lp-sig .vl { color: #6ee7b7; }
+    .t7-lp-mems { display: flex; flex-direction: column; gap: 1px; }
+    .t7-lp-mrow { display: flex; justify-content: space-between; gap: 6px; font-family: var(--mono); font-size: 8.3px; line-height: 1.18; color: #94a3b8; border-top: 1px dashed rgba(51,65,85,.35); }
+    .t7-lp-mk { color: #93c5fd; flex-shrink: 0; } .t7-lp-mv { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t7-lp-col.t7-lp-fx { flex: 0 0 258px; max-width: 272px; border-color: rgba(16,185,129,.55); background: rgba(6,26,36,.95); overflow-y: auto; }
+    .t7-fx-hdr { font-family: var(--mono); font-size: 8.6px; font-weight: 700; color: #6ee7b7; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t7-fx-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 5px; border-top: 1px dashed rgba(52,211,153,.25); padding-top: 2px; }
+    .t7-fx-row { display: flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 7.9px; line-height: 1.08; color: #e2e8f0; }
+    .t7-fx-op { font-weight: 800; padding: 0 3px; border-radius: 3px; flex-shrink: 0; font-size: 7.7px; }
+    .t7-fx-op.add { background: rgba(16,185,129,.24); color: #6ee7b7; border: 1px solid #10b981; }
+    .t7-fx-op.mod { background: rgba(245,158,11,.24); color: #fde68a; border: 1px solid #f59e0b; }
+    .t7-fx-op.qry { background: rgba(56,189,248,.22); color: #7dd3fc; border: 1px solid #38bdf8; }
+    .t7-fx-op.del { background: rgba(244,63,94,.24); color: #fecdd3; border: 1px solid #f43f5e; }
+    .t7-fx-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sh-section { margin-bottom: 4px; display: flex; flex-direction: column; gap: 1px; }
+    .sh-sec-t { font-weight: 800; color: #94a3b8; font-size: 9.6px; margin-bottom: 1px; }
+    .sh-row { padding: 1px 3px; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; line-height: 1.28; }
+    #t7-code-overlay {
+      position: absolute; left: 10px; right: 245px; bottom: 8px; z-index: 18;
+      background: rgba(6,11,22,.96); border: 1px solid rgba(56,189,248,.48); border-radius: 8px; padding: 6px 10px;
+      display: flex; flex-direction: column; gap: 4px; box-shadow: 0 10px 28px rgba(0,0,0,.65);
+    }
+    #t7-code-overlay.expanded #t7-code-lines { max-height: 250px; }
+    #t7-code-lines { font-family: var(--mono); font-size: 10.5px; background: #030712; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 8px; max-height: 90px; overflow-y: auto; line-height: 1.38; color: #cbd5e1; }
+    .tl-cl .ln { display: inline-block; min-width: 38px; margin-right: 10px; color: #64748b; text-align: right; user-select: none; }
+    #t7-param-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+    .t7-param-chip { background: #1e293b; border: 1px solid #475569; border-radius: 5px; padding: 2px 7px; font-family: var(--mono); font-size: 10.5px; color: #7dd3fc; cursor: pointer; }
+    .t7-file-row { padding: 4px 7px; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 10.5px; border: 1px solid transparent; margin-bottom: 2px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .t7-fname { color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t7-fcnt { color: #38bdf8; font-size: 9.5px; flex-shrink: 0; }
+    .t7-prov-pill { font-size: 8.5px; padding: 0 4px; border-radius: 4px; font-weight: 700; flex-shrink: 0; border: 1px solid transparent; }
+    .t7-prov-up { color: #6ee7b7; border-color: rgba(16,185,129,.5); background: rgba(16,185,129,.15); }
+    .t7-prov-mod { color: #fcd34d; border-color: rgba(245,158,11,.5); background: rgba(245,158,11,.15); }
+    .t7-prov-add { color: #e9d5ff; border-color: rgba(168,85,247,.5); background: rgba(168,85,247,.18); }
+    .t7-file-summary { font-size: 9.6px; color: #94a3b8; line-height: 1.32; padding: 3px 4px; border-bottom: 1px solid #1e293b; margin-bottom: 4px; overflow-wrap: break-word; }
+    .t7-out-row { padding: 3px 6px; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 10.2px; border: 1px solid transparent; margin-bottom: 2px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .t7-out-tree { color: #64748b; flex-shrink: 0; }
+    .t7-out-fn { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .t7-out-meta { flex-shrink: 0; margin-left: auto; font-size: 9.0px; color: #94a3b8; }
+    .t7-out-row.in-chain { background: rgba(56,189,248,.07); }
+    .t7-file-row:hover, .t7-out-row:hover { border-color: rgba(56,189,248,.4); background: rgba(56,189,248,.12); }
+    .t7-file-row.active, .t7-out-row.active { border-color: var(--blue); background: rgba(56,189,248,.22); color: #fff; font-weight: 700; }
+    .t7-out-ghdr { font-size: 10.2px; font-weight: 800; color: var(--amber); margin: 5px 0 3px; cursor: pointer; display: flex; justify-content: space-between; white-space: nowrap; }
+
+    /* Global Tooltip & Pinned Mode */
+    #tooltip {
+      position: fixed; display: none; z-index: 120; max-width: 360px; background: rgba(6,11,22,.97);
+      border: 1px solid var(--blue); border-radius: 8px; padding: 9px 11px; color: var(--text);
+      font-size: 11.5px; box-shadow: 0 12px 32px rgba(0,0,0,.7); pointer-events: none;
+    }
+    #tooltip.pinned { pointer-events: auto !important; border-color: #fbbf24 !important; box-shadow: 0 0 0 2px rgba(251,191,36,.35), 0 14px 34px rgba(0,0,0,.8); }
+    .tt-title { font-weight: 800; font-size: 12.5px; color: #fff; }
+    .tt-pin-hint { font-size: 10px; color: #fbbf24; }
+    .tt-pills { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+    .pill { font-size: 10px; padding: 1px 6px; border-radius: 99px; font-weight: 700; }
+    .pill.green { background: rgba(16,185,129,.22); color: #6ee7b7; border: 1px solid #10b981; }
+    .pill.blue, .pill.cyan { background: rgba(56,189,248,.2); color: #7dd3fc; border: 1px solid #38bdf8; }
+    .pill.amber { background: rgba(245,158,11,.22); color: #fcd34d; border: 1px solid #f59e0b; }
+    .pill.purple { background: rgba(167,139,250,.22); color: #ddd6fe; border: 1px solid #a78bfa; }
+    .pill.red { background: rgba(244,63,94,.22); color: #fda4af; border: 1px solid #f43f5e; }
+    .tt-desc { color: #cbd5e1; margin-bottom: 5px; line-height: 1.45; }
+    .kv { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .tt-loc { font-family: var(--mono); font-size: 10.5px; color: #38bdf8; margin-top: 5px; }
+    .tt-code { margin-top: 6px; background: #020617; border: 1px solid #1e293b; border-radius: 5px; padding: 6px; font-family: var(--mono); font-size: 10.5px; color: #a7f3d0; white-space: pre-wrap; max-height: 140px; overflow-y: auto; }
+
+    /* Cdev4StationModal3D Modal (#cdev-modal) */
+    #cdev-modal {
+      position: fixed; inset: 0; background: rgba(2,6,23,.82); z-index: 110; display: none;
+      align-items: center; justify-content: center; backdrop-filter: blur(4px);
+    }
+    .cdev-modal-card {
+      width: min(860px, 92vw); background: #0b1322; border: 1.5px solid #38bdf8; border-radius: 12px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.75);
+    }
+    .cdev-stations { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .cdev-st { background: #060b16; border: 1px solid #334155; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 5px; }
+    .cdev-st h4 { color: #38bdf8; font-size: 12px; }
+    .cdev-st code { font-family: var(--mono); font-size: 10.5px; color: #a7f3d0; white-space: pre-wrap; }
+
+    /* Right Inspector & Inline Source Viewer */
+    #insp-code { background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 7px; font-family: var(--mono); font-size: 10.5px; color: #a7f3d0; max-height: 220px; overflow-y: auto; white-space: pre-wrap; }
+    #src-preview { background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 7px; font-family: var(--mono); font-size: 10.5px; color: #cbd5e1; max-height: 260px; overflow-y: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <header id="top-header">
+    <div id="brand">
+      <span class="b-title">Viplite-9200o 全栈 3D 代码导览</span>
+      <span class="b-badge">16标准模型 · M199 default · 源码1:1实证</span>
+    </div>
+    <nav id="top-tab-bar">
+      <button class="top-tab-btn active" id="btn-tab-1" onclick="switchSceneTab(1)">Tab1 全景&amp;M199</button>
+      <button class="top-tab-btn" id="btn-tab-2" onclick="switchSceneTab(2)">Tab2 CV&amp;AcuityLLM</button>
+      <button class="top-tab-btn" id="btn-tab-3" onclick="switchSceneTab(3)">Tab3 TCB队列&amp;PM</button>
+      <button class="top-tab-btn" id="btn-tab-4" onclick="switchSceneTab(4)">Tab4 TPS·40VA·Bug树</button>
+      <button class="top-tab-btn" id="btn-tab-5" onclick="switchSceneTab(5)">Tab5 结构体图谱</button>
+      <button class="top-tab-btn" id="btn-tab-6" onclick="switchSceneTab(6)">Tab6 Makefile&amp;Git</button>
+      <button class="top-tab-btn" id="btn-tab-7" onclick="switchSceneTab(7)">Tab7 VSCode四区台</button>
+    </nav>
+    <div id="top-actions">
+      <button class="hdr-btn" onclick="document.getElementById('left-panel').classList.toggle('collapsed')">◧ 左侧</button>
+      <button class="hdr-btn" onclick="document.getElementById('right-panel').classList.toggle('collapsed')">◨ 右栏</button>
+      <label class="hdr-btn" title="一键导入本地 viplite-9200o 源码目录开启完整编辑" style="cursor:pointer;">
+        📂 载入源码目录<input id="src-dir-picker" type="file" webkitdirectory directory multiple style="display:none" />
+      </label>
+      <a class="hdr-btn" href="./index.html">🏠 导航首页</a>
+    </div>
+  </header>
+
+  <main id="main-wrap">
+    <!-- LEFT SIDEBAR -->
+    <aside id="left-panel">
+      <!-- Tab 1 Controls -->
+      <div id="tab1-left-controls" class="left-tab-pane active">
+        <div class="sec-card">
+          <div class="sec-title"><span>⏱ Tab 1 · 1:1 因果剧场</span><span style="color:#6ee7b7">Zero-Spoiler</span></div>
+          <div class="btn-row">
+            <button class="chip-btn active" data-t1var="chr199" onclick="VipliteTabs1To4.setTab1Variant('chr199')">默认 drvType=0 (M199)</button>
+            <button class="chip-btn" data-t1var="misc10" onclick="VipliteTabs1To4.setTab1Variant('misc10')">对比 drvType=1 (M10 Misc)</button>
+          </div>
+          <div class="btn-row">
+            <button class="chip-btn" id="btn-t1-play" onclick="VipliteTabs1To4.togglePlayTab1()">▶ 播放</button>
+            <button class="chip-btn" onclick="VipliteTabs1To4.stepTab1Beat(-1)">◀ 上拍</button>
+            <button class="chip-btn" onclick="VipliteTabs1To4.stepTab1Beat(1)">下拍 ▶</button>
+            <button class="chip-btn" onclick="VipliteTabs1To4.resetTab1()">↺ 重置</button>
+          </div>
+          <div class="btn-row" id="t1-tl-chips"></div>
+          <button class="chip-btn green" onclick="VipliteTabs1To4.openCdevModal()">🔬 打开 M199 四站寻址弹窗 (Cdev4StationModal)</button>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title"><span>📐 四区因果说明</span></div>
+          <p style="font-size:11px;color:#94a3b8;line-height:1.45;">
+            <b>Zone 1(左):</b> 时间顺序调用树<br/>
+            <b>Zone 2(中左):</b> VFS 三元组(上) + dma_buf_get/40VA显存池(下)<br/>
+            <b>Zone 3(中右):</b> cdev_map M199/M10(上) + 28路 switch ioctl 造物台(下)<br/>
+            <b>Zone 4(右):</b> 无命令行纯状态 LiveKernelStateShell3D
+          </p>
+        </div>
+      </div>
+
+      <!-- Tab 2 Controls -->
+      <div id="tab2-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>🧠 Tab 2 · 核心业务逻辑模式</span></div>
+          <div class="btn-row">
+            <button class="chip-btn active" data-t2mode="contrast" onclick="VipliteTabs1To4.setTab2Mode('contrast')">方案前后对比 (Weight-Tie/KV)</button>
+            <button class="chip-btn" data-t2mode="cv" onclick="VipliteTabs1To4.setTab2Mode('cv')">CV .nb (VPMN+Y型分流)</button>
+            <button class="chip-btn" data-t2mode="llm" onclick="VipliteTabs1To4.setTab2Mode('llm')">AcuityLLM 5模态引擎</button>
+          </div>
+          <div class="btn-row">
+            <button class="chip-btn" onclick="VipliteTabs1To4.stepTab2Beat(-1)">◀ 上步</button>
+            <button class="chip-btn" onclick="VipliteTabs1To4.stepTab2Beat(1)">下步 ▶</button>
+          </div>
+          <div class="btn-row" id="t2-tl-chips"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3 Controls -->
+      <div id="tab3-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>⛓ Tab 3 · tskTCB_queue (max_heap 优先级队列)</span></div>
+          <div class="btn-row">
+            <button class="chip-btn green" onclick="VipliteTabs1To4.triggerTab3ListAdd()">➕ queue_write() 插入 max_heap</button>
+            <button class="chip-btn amber" onclick="VipliteTabs1To4.replayTab3FromEmpty()">⏮ 从空队列重放</button>
+          </div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title"><span>⚡ PM 六态电源状态机</span></div>
+          <div class="btn-row">
+            <button class="chip-btn" onclick="VipliteTabs1To4.setTab3PmState('OFF')">OFF (0x8)</button>
+            <button class="chip-btn" onclick="VipliteTabs1To4.setTab3PmState('IDLE')">IDLE (200ms)</button>
+            <button class="chip-btn" onclick="VipliteTabs1To4.setTab3PmState('READY')">READY (0x2)</button>
+            <button class="chip-btn green" onclick="VipliteTabs1To4.setTab3PmState('RUN')">RUN (0x4)</button>
+            <button class="chip-btn" onclick="VipliteTabs1To4.setTab3PmState('SUSPEND')">SUSPEND</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4 Controls -->
+      <div id="tab4-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>🗺 Tab 4 · 40VA MTLB→STLB 步进</span></div>
+          <div class="btn-row">
+            <button class="chip-btn" onclick="VipliteTabs1To4.setTab4WalkLevel(0)">Step 0: VA[39:22] MTLB</button>
+            <button class="chip-btn" onclick="VipliteTabs1To4.setTab4WalkLevel(1)">Step 1: STLB 二级页表</button>
+            <button class="chip-btn green" onclick="VipliteTabs1To4.setTab4WalkLevel(2)">Step 2: 物理 PFN + gen校验</button>
+          </div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title"><span>🩺 真实 Bug 归因树 (ChronoCallTree)</span></div>
+          <div class="btn-row">
+            <button class="chip-btn red" onclick="VipliteTabs1To4.setTab4BugMode('tlb_bug')">① 单页 TLB 漏刷 (76ed7fe)</button>
+            <button class="chip-btn amber" onclick="VipliteTabs1To4.setTab4BugMode('hang_dump')">② NPU Hang (hang_dump)</button>
+            <button class="chip-btn" onclick="VipliteTabs1To4.setTab4BugMode('oom_40va')">③ OOM / 4GB 越界归因</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 5 Controls (Drop-in contract for tab5_structs_3d.js) -->
+      <div id="tab5-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>🧱 结构体 3D 递归链</span></div>
+          <input id="t5-struct-search" type="text" placeholder="搜索结构体 / 字段名..." style="width:100%;padding:5px 8px;border-radius:6px;border:1px solid #334155;background:#040812;color:#e2e8f0;font-size:11px;" />
+          <div id="t5-cat-bar" class="btn-row"></div>
+          <div id="t5-preset-chains" class="btn-row"></div>
+          <div class="btn-row">
+            <button class="chip-btn" id="btn-t5-overview">🔭 全景框选</button>
+            <button class="chip-btn" id="btn-t5-reset-cam">↺ 复位相机</button>
+            <button class="chip-btn" id="btn-t5-trim-root">✂ 收敛为根</button>
+          </div>
+        </div>
+        <div id="t5-struct-list" style="flex:1;overflow-y:auto;"></div>
+        <div id="t5-log" class="log-box"></div>
+      </div>
+
+      <!-- Tab 6 Controls (Drop-in contract for tab6_makefile_tree_3d.js) -->
+      <div id="tab6-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>🌲 编译视图 &amp; Git 溯源筛选</span></div>
+          <div id="t6-stats-box" style="font-size:11px;color:#94a3b8;"></div>
+          <div id="t6-filter-bar" class="btn-row">
+            <button class="chip-btn active" data-t6filter="all">全部文件</button>
+            <button class="chip-btn green" data-t6filter="compiled">只看已编译</button>
+            <button class="chip-btn" data-t6filter="gray">只看未编对比(灰)</button>
+          </div>
+          <div id="t6-prov-bar" class="btn-row">
+            <button class="chip-btn active" data-t6prov="all">全部来源</button>
+            <button class="chip-btn green" data-t6prov="upstream">🐧 原生</button>
+            <button class="chip-btn amber" data-t6prov="modified">🛠 公司改</button>
+            <button class="chip-btn" data-t6prov="added">✨ 公司新增</button>
+          </div>
+          <div class="btn-row">
+            <button class="chip-btn" id="btn-t6-expand-all">全部展开</button>
+            <button class="chip-btn" id="btn-t6-collapse-all">全部折叠</button>
+            <button class="chip-btn" id="btn-t6-default-view">推荐展开</button>
+            <button class="chip-btn" id="btn-t6-reset-cam">↺ 相机</button>
+          </div>
+          <div id="t6-dir-chips" class="btn-row"></div>
+        </div>
+        <div id="t6-sidebar-tree" style="flex:1;overflow-y:auto;"></div>
+        <div id="t6-log" class="log-box"></div>
+      </div>
+
+      <!-- Tab 7 Controls (Drop-in contract for tab7_workbench_3d.js) -->
+      <div id="tab7-left-controls" class="left-tab-pane">
+        <section class="t7-acc-sec open" data-t7sec="explorer" style="--t7-flex: 1.12;">
+          <div class="sec-title t7-acc-hdr" title="单击折叠/展开 · 点右按钮或双击独占满列">
+            <span class="t7-acc-hdr-l"><i class="t7-acc-caret">▾</i>📁 Explorer · 代码文件目录</span>
+            <button type="button" class="t7-acc-solo" data-t7solo="explorer">⤢ 满列</button>
+          </div>
+          <div class="sec-card t7-acc-body">
+            <div id="t7-vsc-explorer" class="t7-vsc-box"></div>
+          </div>
+        </section>
+
+        <section class="t7-acc-sec open" data-t7sec="outline" style="--t7-flex: 1.35;">
+          <div class="sec-title t7-acc-hdr" title="单击折叠/展开 · 点右按钮或双击独占满列">
+            <span class="t7-acc-hdr-l"><i class="t7-acc-caret">▾</i>🧩 Outline · 本文件全部函数大纲</span>
+            <button type="button" class="t7-acc-solo" data-t7solo="outline">⤢ 满列</button>
+          </div>
+          <div class="sec-card t7-acc-body">
+            <div id="t7-vsc-outline" class="t7-vsc-box outline"></div>
+          </div>
+        </section>
+
+        <section class="t7-acc-sec open" data-t7sec="mounts" style="--t7-flex: 0.62;">
+          <div class="sec-title t7-acc-hdr" title="单击折叠/展开 · 点右按钮或双击独占满列">
+            <span class="t7-acc-hdr-l"><i class="t7-acc-caret">▾</i>🔗 按需挂载原语槽位 &amp; 日志</span>
+            <button type="button" class="t7-acc-solo" data-t7solo="mounts">⤢ 满列</button>
+          </div>
+          <div class="sec-card t7-acc-body">
+            <div id="t7-mounted-pills" class="btn-row" style="flex-shrink:0;"></div>
+            <div id="t7-log" class="log-box" style="flex:1 1 0;min-height:42px;max-height:none;"></div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- CENTER 3D STAGE WRAP -->
+    <section id="canvas-wrap">
+      <!-- Shared Stage for Tabs 1..4 -->
+      <div id="stage-tabs-14" class="stage-pane active">
+        <canvas id="t14-canvas-host" class="gl-host"></canvas>
+        <svg id="t14-leader-svg" class="leader-svg"></svg>
+        <div id="t14-label-layer" class="label-layer"></div>
+        <div id="t14-seq-banner" class="seq-banner">Viplite-9200o 全栈 3D 导览</div>
+        <div id="t14-shell-layer">
+          <div id="tab1-shell-card" class="t14-shell-box"></div>
+          <div id="tab3-shell-card" class="t14-shell-box" style="display:none;"></div>
+          <div id="tab4-shell-card" class="t14-shell-box" style="display:none;"></div>
+        </div>
+        <div id="tl-code-overlay" style="display:none;">
+          <div class="tl-code-hdr">
+            <span><b id="tl-code-path" style="color:#38bdf8;">file.c</b> <span id="tl-code-badge" class="pill blue">S0</span></span>
+            <div class="tl-beat-bar" id="tl-beat-bar"></div>
+          </div>
+          <div id="tl-code-lines" class="tl-code-lines"></div>
+          <div id="tl-code-note" style="font-size:11px;color:#cbd5e1;"></div>
+        </div>
+      </div>
+
+      <!-- Tab 5 Stage -->
+      <div id="tab5-stage" class="stage-pane">
+        <div id="t5-canvas-host" class="gl-host"></div>
+        <div id="t5-struct-layer"></div>
+        <div id="t5-status-bar">
+          <span id="t5-breadcrumb" style="color:#38bdf8;font-weight:700;"></span>
+          <span id="t5-status-text" style="color:#94a3b8;">拖拽卡片标题栏移动 · 拖拽右下角 ⤢ / 左下角 ⤡ 缩放 · 双击节点钉住</span>
+        </div>
+      </div>
+
+      <!-- Tab 6 Stage -->
+      <div id="tab6-stage" class="stage-pane">
+        <canvas id="t6-canvas-host" class="gl-host"></canvas>
+        <svg id="t6-leader-svg" class="leader-svg"></svg>
+        <div id="t6-label-layer" class="label-layer"></div>
+        <div id="t6-seq-banner" class="seq-banner" style="right:10px;">Tab 6 · Kbuild/Makefile × .o/.ko/.so &amp; Git 实证溯源树</div>
+      </div>
+
+      <!-- Tab 7 Stage -->
+      <div id="tab7-stage" class="stage-pane">
+        <canvas id="t7-canvas-host" class="gl-host"></canvas>
+        <svg id="t7-leader-svg" class="leader-svg"></svg>
+        <div id="t7-label-layer" class="label-layer"></div>
+        <div id="t7-top-hud">
+          <div id="t7-seq-banner" class="seq-banner">Tab 7 · VSCode 文件→大纲→1:1 成熟四区因果台</div>
+          <div id="t7-usercall-strip"></div>
+          <div id="t7-tl-bar">
+            <button class="chip-btn" id="btn-t7-play">▶ 播放</button>
+            <button class="chip-btn" id="btn-t7-prev">◀</button>
+            <button class="chip-btn" id="btn-t7-next">▶</button>
+            <button class="chip-btn" id="btn-t7-reset">↺</button>
+            <button class="chip-btn" id="btn-t7-reset-cam">📷 相机</button>
+            <button class="chip-btn" id="btn-t7-drag-mode">✋ 拖3D模型</button>
+            <div id="t7-tl-chips" class="btn-row"></div>
+          </div>
+        </div>
+        <div id="t7-caption" style="display:none;"></div>
+        <div id="t7-shell-layer">
+          <div id="t7-shell-card"></div>
+          <div id="t7-genpool-card" class="t7-gp-card" style="display:none;"></div>
+        </div>
+        <div id="t7-struct-layer"></div>
+        <div id="t7-live-params-card"></div>
+        <div id="t7-code-overlay">
+          <div class="tl-code-hdr tl-code-head">
+            <span>📄 <b id="t7-code-path" style="color:#38bdf8;">file</b> · <b id="t7-code-func" style="color:#fbbf24;">func</b></span>
+            <div style="display:flex;gap:4px;">
+              <button class="chip-btn" id="btn-t7-code-expand">⤢ 展开</button>
+              <button class="chip-btn" id="btn-t7-code-close">✕</button>
+            </div>
+          </div>
+          <div id="t7-beat-bar" class="tl-beat-bar"></div>
+          <div id="t7-sig-strip" style="font-family:var(--mono);font-size:10.5px;color:#a7f3d0;"></div>
+          <div id="t7-param-strip"></div>
+          <div id="t7-code-lines"></div>
+          <div id="t7-code-note" style="font-size:11px;color:#cbd5e1;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT INSPECTOR PANEL -->
+    <aside id="right-panel">
+      <div class="sec-card">
+        <div class="sec-title"><span>🔍 当前选中对象详情</span><button class="chip-btn" onclick="bridgeUnpin()">取消钉住</button></div>
+        <div id="insp-title" style="font-weight:800;font-size:13px;color:#fff;">点击任意 3D 模型或标签查看源码定位</div>
+        <div id="insp-loc" style="font-family:var(--mono);font-size:10.5px;color:var(--blue);">vip_drv_vipcore_device.c · major=199</div>
+        <div id="insp-desc" style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">
+          双击任意 3D 标签、树行、函数大纲行或芯片即可将其悬浮窗 <b>📌 钉住</b> 并保留；单击即可在右侧展开源码并一键跳转 Tab 5 结构体链路！
+        </div>
+        <div id="insp-actions" class="btn-row"></div>
+        <pre id="insp-code">// 单击任意节点后在此显示对应源码片段</pre>
+      </div>
+      <div class="sec-card" style="flex:1;">
+        <div class="sec-title"><span>📜 本地源码目录绑定状态</span><span id="src-sync-badge" class="pill green">内置实证切片</span></div>
+        <p style="font-size:10.5px;color:#94a3b8;line-height:1.4;">
+          支持通过顶部「📂 载入源码目录」直接挂载本地 <code>viplite-9200o</code> 目录以在线全文浏览与跳转验证。
+        </p>
+        <div id="src-preview">// 尚末选定本地全量文件；当前已预置 189 个真实 AST 函数与 Git Diff 实证。</div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="tooltip"></div>
+
+  <!-- Cdev4StationModal3D Popup (#cdev-modal) -->
+  <div id="cdev-modal" onclick="if(event.target===this)VipliteTabs1To4.closeCdevModal()">
+    <div class="cdev-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="color:#f8fafc;font-size:15px;">🔬 Cdev4StationModal3D · /dev/vipcore [199:0] 字符设备四站寻址全景</h3>
+        <button class="chip-btn red" onclick="VipliteTabs1To4.closeCdevModal()">✕ 关闭 (ESC)</button>
+      </div>
+      <div class="cdev-stations">
+        <div class="cdev-st">
+          <h4>① chrdevs[199] 主号占位</h4>
+          <p style="font-size:11px;color:#94a3b8;">register_chrdev(199, "vipcore", &amp;file_operations) 默认 drvType=0；只在 /proc/devices 占主号 199，不生成 /dev。</p>
+          <code>__register_chrdev(199, 0, 256, "vipcore", fops)</code>
+        </div>
+        <div class="cdev-st">
+          <h4>② cdev_map->probes[199]</h4>
+          <p style="font-size:11px;color:#94a3b8;">内核哈希桶 probes[199] 插入 struct probe，cdev->ops 直接指向静态 &amp;file_operations（vs drvType=1 走 M10）。</p>
+          <code>kobj_lookup(cdev_map, MKDEV(199,0), &amp;idx)</code>
+        </div>
+        <div class="cdev-st">
+          <h4>③ class + device_create</h4>
+          <p style="font-size:11px;color:#94a3b8;">class_create("vipcore_class") + device_create() 唤醒 devtmpfsd，创建 inode(199:0) 与 /dev/vipcore (0666)。</p>
+          <code>vip_devnode() -&gt; mode=0666</code>
+        </div>
+        <div class="cdev-st">
+          <h4>④ open() 换表 → 28 ioctl</h4>
+          <p style="font-size:11px;color:#94a3b8;">首次 open 走 &amp;def_chr_fops 命中 probes[199]，replace_fops 换成 &amp;file_operations，后续 .unlocked_ioctl=drv_ioctl 路由 28 路命令。</p>
+          <code>replace_fops(file, &amp;file_operations)</code>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (Offline Local Vendor + Verified Viplite Data + Reusable Prefab Skill Assets) -->
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./viplite_structs_data.js"></script>
+  <script src="./viplite_makefile_tree_data.js"></script>
+  <script src="./viplite_tab7_sources.js"></script>
+  <script src="./viplite_tab7_workbench_data.js"></script>
+
+  <script>
+    (function () {
+      const tooltipEl = document.getElementById('tooltip');
+      const ttPin = { active: false, key: null };
+
+      function escHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+      function unpinTooltip() {
+        ttPin.active = false;
+        ttPin.key = null;
+        if (tooltipEl) { tooltipEl.classList.remove('pinned'); tooltipEl.style.display = 'none'; }
+      }
+      function togglePinTooltip(key, renderFn) {
+        if (ttPin.active && ttPin.key === key) { unpinTooltip(); return; }
+        ttPin.active = true;
+        ttPin.key = key;
+        if (renderFn) renderFn();
+        if (tooltipEl) { tooltipEl.classList.add('pinned'); tooltipEl.style.display = 'block'; }
+      }
+      function isObjVisible(obj) {
+        let cur = obj;
+        while (cur) { if (cur.visible === false) return false; cur = cur.parent; }
+        return true;
+      }
+      function inspectMeta(meta) {
+        if (!meta) return;
+        document.getElementById('insp-title').textContent = meta.title || '对象信息';
+        document.getElementById('insp-loc').textContent = meta.loc || 'viplite-9200o';
+        document.getElementById('insp-desc').textContent = meta.desc || '';
+        document.getElementById('insp-code').textContent = meta.code || '// (无附加代码片段)';
+        const act = document.getElementById('insp-actions');
+        act.innerHTML = '';
+        if (meta.structId && window.PROJECT_STRUCT_DB && window.PROJECT_STRUCT_DB[meta.structId]) {
+          const btn = document.createElement('button');
+          btn.className = 'chip-btn active';
+          btn.textContent = `🧱 在 Tab 5 中 3D 展开 ${meta.structId}`;
+          btn.onclick = () => {
+            window.switchSceneTab(5);
+            if (window._t5OpenStructChain) window._t5OpenStructChain([meta.structId]);
+          };
+          act.appendChild(btn);
+        }
+      }
+      function attachStructCardResize(cardEl, twRec, getBounds) {
+        if (!cardEl || !twRec || cardEl._t5ResizeWired) return;
+        cardEl._t5ResizeWired = true;
+        const head = cardEl.querySelector('.t4-sc-head');
+        const grip = cardEl.querySelector('.t4-sc-resize-grip');
+        const edgeR = cardEl.querySelector('.t4-sc-resize-r');
+        const edgeB = cardEl.querySelector('.t4-sc-resize-b');
+        const expBtn = cardEl.querySelector('.t4-sc-expand-btn');
+
+        const startOp = (ev, mode) => {
+          if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          try { if (ev.currentTarget && ev.currentTarget.setPointerCapture) ev.currentTarget.setPointerCapture(ev.pointerId); } catch (_) {}
+          const sx = ev.clientX, sy = ev.clientY;
+          const sw = twRec.userW || cardEl.offsetWidth || cardEl.getBoundingClientRect().width || 290;
+          const sh = twRec.userH || cardEl.offsetHeight || cardEl.getBoundingClientRect().height || 380;
+          const sdx = twRec.userDx || 0;
+          const sdy = twRec.userDy || 0;
+          const startWorld = { x: twRec.worldX || 0, y: twRec.worldY || 0 };
+          const onMove = mv => {
+            const dx = mv.clientX - sx, dy = mv.clientY - sy;
+            const zK = (twRec && twRec.lastZoomK) || 1;
+            const ldx = dx / zK, ldy = dy / zK;
+            const vp = typeof getBounds === 'function' ? (getBounds() || {}) : {};
+            const maxW = vp.w ? Math.max(240, vp.w - 16) : 640;
+            const maxH = vp.h ? Math.max(240, vp.h - 132) : 720;
+            if (mode === 'move') {
+              if (typeof twRec.onDragWorld === 'function') {
+                twRec.onDragWorld(dx, dy, startWorld);
+              } else {
+                twRec.userDx = sdx + dx;
+                twRec.userDy = sdy + dy;
+                cardEl.classList.add('is-resized');
+              }
+              return;
+            }
+            if (mode === 'r' || mode === 'both') {
+              const nw = Math.max(195, Math.min(maxW, sw + ldx));
+              twRec.userW = nw;
+              twRec.userDx = sdx + (nw - sw) * 0.5 * zK;
+            }
+            if (mode === 'b' || mode === 'both') {
+              const nh = Math.max(196, Math.min(maxH, sh + ldy));
+              twRec.userH = nh;
+              twRec.userDy = sdy + (nh - sh) * 0.5 * zK;
+            }
+            cardEl.classList.add('is-resized');
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        };
+
+        if (head) head.addEventListener('pointerdown', ev => startOp(ev, 'move'));
+        if (grip) grip.addEventListener('pointerdown', ev => startOp(ev, 'both'));
+        if (edgeR) edgeR.addEventListener('pointerdown', ev => startOp(ev, 'r'));
+        if (edgeB) edgeB.addEventListener('pointerdown', ev => startOp(ev, 'b'));
+        if (expBtn) {
+          expBtn.addEventListener('click', ev => {
+            ev.stopPropagation();
+            if (twRec.userW || twRec.userH || twRec.userDx || twRec.userDy) {
+              twRec.userW = null; twRec.userH = null; twRec.userDx = 0; twRec.userDy = 0;
+              cardEl.classList.remove('is-resized');
+              expBtn.textContent = '⤢';
+            } else {
+              const vp = typeof getBounds === 'function' ? (getBounds() || {}) : {};
+              twRec.userW = vp.w ? Math.min(580, vp.w - 28) : 440;
+              twRec.userH = vp.h ? Math.min(640, vp.h - 142) : 540;
+              twRec.userDx = 0; twRec.userDy = 0;
+              cardEl.classList.add('is-resized');
+              expBtn.textContent = '↺';
+            }
+          });
+        }
+      }
+
+      window.bridgeUnpin = unpinTooltip;
+      window.CODE_EXPLAINER_3D_BRIDGE = window.DMA_HEAP_3D_BRIDGE = {
+        inspectMeta, escHtml, isObjVisible, tooltipEl, attachStructCardResize, ttPin, togglePinTooltip, unpinTooltip
+      };
+    })();
+  </script>
+
+  <script src="./assets/prefab_builders_kit.js"></script>
+  <script src="./viplite_tabs_1to4.js"></script>
+  <script src="./assets/tab5_structs_3d.js"></script>
+  <script src="./assets/tab6_makefile_tree_3d.js"></script>
+  <script src="./assets/tab7_workbench_3d.js"></script>
+
+  <script>
+    (function () {
+      let currentTab = 1;
+
+      function populateTab5Presets() {
+        const host = document.getElementById('t5-preset-chains');
+        if (!host || !window.PROJECT_STRUCT_PRESETS) return;
+        host.innerHTML = window.PROJECT_STRUCT_PRESETS.map(p =>
+          `<button class="chip-btn" data-t5chain="${p.chain.join(',')}">${window.DMA_HEAP_3D_BRIDGE.escHtml(p.label)}</button>`
+        ).join('');
+      }
+
+      window.switchSceneTab = function (n) {
+        currentTab = n;
+        window.DMA_HEAP_3D_BRIDGE.unpinTooltip();
+        for (let i = 1; i <= 7; i++) {
+          const btn = document.getElementById('btn-tab-' + i);
+          const ctrl = document.getElementById(`tab${i}-left-controls`);
+          if (btn) btn.classList.toggle('active', i === n);
+          if (ctrl) ctrl.classList.toggle('active', i === n);
+        }
+        const st14 = document.getElementById('stage-tabs-14');
+        const st5 = document.getElementById('tab5-stage');
+        const st6 = document.getElementById('tab6-stage');
+        const st7 = document.getElementById('tab7-stage');
+        if (st14) st14.classList.toggle('active', n >= 1 && n <= 4);
+        if (st5) st5.classList.toggle('active', n === 5);
+        if (st6) st6.classList.toggle('active', n === 6);
+        if (st7) st7.classList.toggle('active', n === 7);
+
+        if (n >= 1 && n <= 4) {
+          window.VipliteTabs1To4.activateTab(n);
+        } else if (n === 5) {
+          if (window._initTab5IfNeeded) window._initTab5IfNeeded();
+          if (window._t5SyncSize) window._t5SyncSize();
+        } else if (n === 6) {
+          if (window._initTab6IfNeeded) window._initTab6IfNeeded();
+          if (window._t6SyncSize) window._t6SyncSize();
+        } else if (n === 7) {
+          if (window._initTab7IfNeeded) window._initTab7IfNeeded();
+          if (window._t7SyncSize) window._t7SyncSize();
+        }
+      };
+
+      // Keyboard ESC unpin & modal close
+      window.addEventListener('keydown', ev => {
+        if (ev.key === 'Escape') {
+          window.DMA_HEAP_3D_BRIDGE.unpinTooltip();
+          window.VipliteTabs1To4.closeCdevModal();
+        }
+      });
+      window.addEventListener('resize', () => {
+        if (currentTab <= 4) window.VipliteTabs1To4.syncSize();
+        else if (currentTab === 5 && window._t5SyncSize) window._t5SyncSize();
+        else if (currentTab === 6 && window._t6SyncSize) window._t6SyncSize();
+        else if (currentTab === 7 && window._t7SyncSize) window._t7SyncSize();
+      });
+
+      // Local directory loader for offline full-source preview
+      const picker = document.getElementById('src-dir-picker');
+      if (picker) {
+        picker.addEventListener('change', async () => {
+          const files = Array.from(picker.files || []);
+          if (!files.length) return;
+          document.getElementById('src-sync-badge').textContent = `已挂载 ${files.length} 个源码文件`;
+          const sample = files.find(f => f.name.includes('vip_drv_vipcore_device.c')) || files[0];
+          const txt = await sample.text();
+          document.getElementById('src-preview').textContent = `// ${sample.webkitRelativePath || sample.name}\n` + txt.slice(0, 3200);
+        });
+      }
+
+      // Main Animation Loop
+      function animate() {
+        requestAnimationFrame(animate);
+        if (currentTab <= 4) window.VipliteTabs1To4.tickFrame();
+        else if (currentTab === 5 && window._t5TickFrame) window._t5TickFrame();
+        else if (currentTab === 6 && window._t6TickFrame) window._t6TickFrame();
+        else if (currentTab === 7 && window._t7TickFrame) window._t7TickFrame();
+      }
+
+      populateTab5Presets();
+      const params = new URLSearchParams(window.location.search);
+      const initialTab = Math.max(1, Math.min(7, parseInt(params.get('tab') || '1', 10) || 1));
+      window.switchSceneTab(initialTab);
+      animate();
+    })();
+  </script>
+</body>
+</html>

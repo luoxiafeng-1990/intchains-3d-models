@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TPS EA6530 &amp; Linux 6.6 全系统内存管理交互探索器</title>
+<style>
+  :root {
+    --bg: #0b101b;
+    --panel: #131b2e;
+    --panel-2: #18233a;
+    --border: #253453;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --purple: #a78bfa;
+    --pink: #f472b6;
+    --red: #fb7185;
+    --cyan: #22d3ee;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.55;
+    padding: 18px;
+  }
+  .container { max-width: 1380px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+    background: linear-gradient(135deg, #131b2e 0%, #0f172a 100%);
+    border: 1px solid var(--border); border-radius: 14px; padding: 16px 22px; margin-bottom: 16px;
+  }
+  h1 { font-size: 1.35rem; font-weight: 700; color: #f8fafc; }
+  .subline { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab-btn {
+    background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+    padding: 8px 13px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+  .tab-btn.active { background: rgba(56,189,248,0.16); color: var(--accent); border-color: var(--accent); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 1.04rem; color: #f1f5f9; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    font-size: 0.72rem; font-family: var(--mono); padding: 2px 8px; border-radius: 999px;
+    background: rgba(56,189,248,0.15); color: var(--accent); border: 1px solid rgba(56,189,248,0.35);
+  }
+  .badge.green { background: rgba(52,211,153,0.15); color: var(--green); border-color: rgba(52,211,153,0.35); }
+  .badge.amber { background: rgba(251,191,36,0.15); color: var(--amber); border-color: rgba(251,191,36,0.35); }
+  .badge.purple { background: rgba(167,139,250,0.15); color: var(--purple); border-color: rgba(167,139,250,0.35); }
+  .badge.red { background: rgba(251,113,133,0.15); color: var(--red); border-color: rgba(251,113,133,0.35); }
+
+  .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 980px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+  .ctrl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .btn {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.active { background: var(--accent); color: #0b101b; border-color: var(--accent); }
+  .btn.green { border-color: rgba(52,211,153,0.5); color: var(--green); }
+  .btn.green:hover { background: rgba(52,211,153,0.15); }
+  .btn.red { border-color: rgba(251,113,133,0.5); color: var(--red); }
+  .btn.red:hover { background: rgba(251,113,133,0.15); }
+
+  .stack-box { display: flex; flex-direction: column; gap: 5px; }
+  .mem-row {
+    display: grid; grid-template-columns: 205px 1fr 125px; align-items: center; gap: 10px;
+    padding: 7px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border);
+    font-size: 0.8rem; transition: all 0.2s;
+  }
+  @media (max-width: 680px) { .mem-row { grid-template-columns: 1fr; gap: 4px; } }
+  .mem-row.highlight { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56,189,248,0.35); background: #1a2946; }
+  .mem-row.dim { opacity: 0.42; }
+  .addr { font-family: var(--mono); color: var(--cyan); font-size: 0.74rem; }
+  .size-tag { font-family: var(--mono); color: var(--muted); text-align: right; font-size: 0.74rem; }
+  .bar-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .bar-pill { height: 10px; border-radius: 4px; flex-shrink: 0; }
+  .c-blue { background: var(--accent); }
+  .c-green { background: var(--green); }
+  .c-amber { background: var(--amber); }
+  .c-purple { background: var(--purple); }
+  .c-pink { background: var(--pink); }
+  .c-red { background: var(--red); }
+  .c-muted { background: #64748b; }
+
+  .step-list { display: flex; flex-direction: column; gap: 6px; max-height: 540px; overflow-y: auto; padding-right: 4px; }
+  .step-item {
+    padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2);
+    cursor: pointer; font-size: 0.81rem;
+  }
+  .step-item:hover { border-color: var(--accent); }
+  .step-item.active { border-color: var(--accent); background: rgba(56,189,248,0.12); }
+  .step-title { font-weight: 700; color: #f8fafc; }
+  .step-sub { font-family: var(--mono); font-size: 0.73rem; color: var(--muted); margin-top: 2px; }
+
+  .info-box {
+    background: #0d1424; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    font-size: 0.84rem;
+  }
+  .code-ref { font-family: var(--mono); font-size: 0.77rem; color: var(--amber); background: rgba(251,191,36,0.1); padding: 1px 6px; border-radius: 4px; }
+  code { font-family: var(--mono); font-size: 0.81em; color: var(--cyan); }
+
+  .graph-node-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 8px; }
+  .g-node {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+    cursor: pointer; transition: 0.15s;
+  }
+  .g-node:hover, .g-node.active { border-color: var(--accent); background: #1a2946; }
+  .g-name { font-family: var(--mono); font-size: 0.81rem; font-weight: 700; color: #f8fafc; word-break: break-all; }
+  .g-file { font-family: var(--mono); font-size: 0.71rem; color: var(--muted); margin-top: 2px; }
+  .g-edges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .edge-chip {
+    font-family: var(--mono); font-size: 0.73rem; padding: 3px 8px; border-radius: 6px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+  }
+  .edge-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  .vaddr-bar { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0; }
+  .vaddr-seg {
+    flex: 1; min-width: 78px; padding: 7px 6px; border-radius: 7px; text-align: center;
+    background: var(--panel-2); border: 1px solid var(--border); font-family: var(--mono); font-size: 0.75rem;
+  }
+  .vaddr-seg strong { display: block; color: var(--accent); font-size: 0.84rem; margin-top: 2px; }
+
+  .buddy-orders { display: flex; flex-direction: column; gap: 6px; }
+  .order-row {
+    display: grid; grid-template-columns: 118px 1fr 120px; align-items: center; gap: 10px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+  .blocks { display: flex; flex-wrap: wrap; gap: 4px; }
+  .blk {
+    font-family: var(--mono); font-size: 0.71rem; padding: 2px 7px; border-radius: 5px;
+    background: rgba(52,211,153,0.18); border: 1px solid rgba(52,211,153,0.45); color: var(--green);
+  }
+  .blk.used { background: rgba(251,113,133,0.14); border-color: rgba(251,113,133,0.4); color: var(--red); }
+
+  .kconfig-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+  .kconfig-table th, .kconfig-table td {
+    text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); vertical-align: top;
+  }
+  .kconfig-table th { color: var(--muted); font-weight: 600; background: rgba(255,255,255,0.02); }
+  input[type=text], input[type=range] { accent-color: var(--accent); }
+  .search-input {
+    width: 100%; max-width: 380px; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 11px; font-size: 0.84rem;
+  }
+  .meter-track { height: 14px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin: 8px 0; }
+  .meter-fill { height: 100%; transition: width 0.25s, background 0.25s; }
+  .metric-box {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+  }
+  .metric-k { font-size: 0.72rem; color: var(--muted); }
+  .metric-v { font-family: var(--mono); font-size: 0.86rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  a.ext { color: var(--accent); text-decoration: none; border-bottom: 1px dashed rgba(56,189,248,0.5); }
+  a.ext:hover { color: #7dd3fc; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>TPS EA6530 &amp; Linux 6.6 全系统内存管理交互探索器</h1>
+      <div class="subline">基于真实 EA6530 硅片 (Xuantie C920 / Sv48) + <code>workshop-debian</code> 代码 · 实测 <code>192.168.59.207</code> (MES20-16A) + 飞书板池 (31 块) + QEMU (C906 / Sv39) · CodeGraph (7,456 nodes / 18,672 edges)</div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="boot">1. 启动演进与物理栈</button>
+      <button class="tab-btn" data-tab="graph">2. CodeGraph 调用图谱</button>
+      <button class="tab-btn" data-tab="vma">3. 虚存 Sv48/Sv39 与缺页</button>
+      <button class="tab-btn" data-tab="buddy">4. Buddy / Zone / 回收</button>
+      <button class="tab-btn" data-tab="sync">5. 实测硬件与飞书板池</button>
+    </div>
+  </header>
+
+  <!-- TAB 1: BOOT & PHYSICAL STACK -->
+  <section class="tab-panel active" id="tab-boot">
+    <div class="card">
+      <h2>
+        EA6530 硬件 SKU 切换器 &amp; 上电到运行全链路演进 (T0 BootROM → L7 Runtime)
+        <span class="badge" id="skuBadge">EA6530 16G 非交织实测</span>
+        <span class="badge green" id="satpBadge">Sv48 (4 级页表)</span>
+      </h2>
+      <div class="ctrl-row" id="skuSelect">
+        <button class="btn active" data-sku="16g_ni">EA6530 16G 非交织 (MES20-16A 实测)</button>
+        <button class="btn" data-sku="16g_int">EA6530 16G 交织 (Interleave)</button>
+        <button class="btn" data-sku="8g_ni">EA6530 8G 非交织 (MES20-8A)</button>
+        <button class="btn" data-sku="4g_ni">EA6530 4G 非交织 (MES15-4A)</button>
+        <button class="btn" data-sku="qemu_2g">本地 QEMU 2G (C906 / Sv39)</button>
+      </div>
+      <div class="grid-4" id="skuMetrics" style="margin-bottom:14px;"></div>
+
+      <div class="ctrl-row">
+        <button class="btn" id="bootPrev">◀ 上一步</button>
+        <button class="btn active" id="bootNext">下一步 ▶</button>
+        <button class="btn green" id="bootReset">重置到 T0</button>
+        <span class="badge" id="bootCounter">步骤 1 / 12</span>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div class="step-list" id="bootSteps"></div>
+        </div>
+        <div>
+          <div class="info-box" id="bootDetail" style="margin-bottom:12px;"></div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:6px; font-weight:600;">
+            当前 SKU 物理地址栈视图（从高地址到低地址，含片上 SRAM + 多 Bank DRAM + Carveout/NPU）
+          </div>
+          <div class="stack-box" id="physStack"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: CODEGRAPH EXPLORER -->
+  <section class="tab-panel" id="tab-graph">
+    <div class="card">
+      <h2>
+        CodeGraph &amp; Graphify 真实源码调用图谱
+        <span class="badge">CodeGraph: 7,456 nodes · 18,672 edges · 102 C/C++ files</span>
+        <span class="badge purple">Graphify: 6,642 nodes · 18,799 edges · 179 communities</span>
+      </h2>
+      <div class="ctrl-row">
+        <input type="text" class="search-input" id="graphSearch" placeholder="过滤函数名或文件（如 spl_board_init, set_satp_mode, carveout_heap, dma_proxy, __alloc_pages）">
+        <button class="btn active" data-cat="all">全部核心节点</button>
+        <button class="btn" data-cat="boot_hw">BootROM/SPL/OpenSBI</button>
+        <button class="btn" data-cat="init">Linux 启动与 Memblock</button>
+        <button class="btn" data-cat="alloc">Buddy &amp; SLUB &amp; CMA</button>
+        <button class="btn" data-cat="vma">VMA 与缺页</button>
+        <button class="btn" data-cat="reclaim">回收与 OOM</button>
+        <button class="btn" data-cat="hetero">NPU/Carveout/DMAC</button>
+        <a class="btn green ext" href="linux-mm-src/graphify-out/graph.html" target="_blank">打开 Graphify 全局交互图 ↗</a>
+      </div>
+      <div class="grid-2">
+        <div class="graph-node-list" id="graphNodes"></div>
+        <div class="info-box" id="graphInspector">
+          点击左侧任意核心函数，查看基于真实 <code>.codegraph/codegraph.db</code> 验证的文件行号、语义职责、直接调用方（Callers）与被调方（Callees）。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: VMA, SV48/SV39 & FAULT -->
+  <section class="tab-panel" id="tab-vma">
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          RISC-V Sv48（C920 实片）vs Sv39（QEMU C906）虚址拆分与 T-Head PBMT
+          <span class="badge" id="vaModeBadge">Sv48 · 4 级页表</span>
+        </h2>
+        <div class="ctrl-row" id="vaModeCtrl">
+          <button class="btn active" data-vamode="sv48">EA6530 实片 Sv48 (4 级 PGD→PUD→PMD→PTE)</button>
+          <button class="btn" data-vamode="sv39">QEMU Sv39 (3 级 PGD→PMD→PTE)</button>
+        </div>
+        <div class="ctrl-row">
+          <input type="text" class="search-input" id="vaInput" value="0xffffaf8040201000" style="max-width:250px;">
+          <button class="btn active" id="vaDecode">解析 VPN &amp; 高半区角色</button>
+          <button class="btn" data-va="0x0000003f8a4b2108">用户态堆</button>
+          <button class="btn" data-va="0xffffaf8040201000">Sv48 线性映射</button>
+          <button class="btn" data-va="0xffff8d8000000040">Sv48 vmemmap</button>
+          <button class="btn" data-va="0xffffffff80000000">内核镜像 _start</button>
+        </div>
+        <div class="vaddr-bar" id="vaSegments"></div>
+        <div class="info-box" id="vaExplain"></div>
+
+        <h3 style="font-size:0.9rem; margin:14px 0 8px; color:#f1f5f9;">玄铁 C920 / C906 T-Head 自定义 PTE 属性位 <code>[63:59]</code></h3>
+        <div class="ctrl-row">
+          <button class="btn active pte-preset" data-mode="normal">普通内存 PAGE_KERNEL (PMA=01110 SO=0, C=1, B=1, SH=1, T=0)</button>
+          <button class="btn pte-preset" data-mode="nc">非缓存 carveout (NC=00000 SO=0, C=0, B=0, SH=0, T=0)</button>
+          <button class="btn pte-preset" data-mode="io">MMIO 设备寄存器 (IO=10000 SO=1, C=0, B=0, SH=0, T=0)</button>
+        </div>
+        <div class="info-box" id="pteExplain"></div>
+      </div>
+
+      <div class="card">
+        <h2>缺页异常 (Page Fault)、Per-VMA 锁与异构 DMA 检查模拟</h2>
+        <div class="ctrl-row">
+          <button class="btn active fault-btn" data-case="anon">1. 匿名页首次写缺页</button>
+          <button class="btn fault-btn" data-case="cow">2. fork 后写时复制 (CoW)</button>
+          <button class="btn fault-btn" data-case="file">3. 文件映射 Page Cache</button>
+          <button class="btn fault-btn" data-case="carveout">4. carveout-heap + dma_proxy</button>
+          <button class="btn red fault-btn" data-case="segv">5. 越界访问 (SIGSEGV)</button>
+        </div>
+        <div class="info-box" id="faultFlow" style="min-height:360px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: BUDDY & RECLAIM -->
+  <section class="tab-panel" id="tab-buddy">
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          Buddy 分裂 / 合并模拟器 (<code>MAX_ORDER=10</code> · <code>pagetypeinfo</code> Pageblock=Order 9 / 2 MiB)
+          <span class="badge green" id="buddyFreeBadge">空闲: 1024 Pages (4096 KiB)</span>
+        </h2>
+        <div class="ctrl-row">
+          <button class="btn active" data-alloc="1">分配 Order 0 (4 KiB)</button>
+          <button class="btn" data-alloc="4">分配 Order 2 (16 KiB)</button>
+          <button class="btn" data-alloc="16">分配 Order 4 (64 KiB)</button>
+          <button class="btn" data-alloc="256">分配 Order 8 (1 MiB)</button>
+          <button class="btn" data-alloc="512">分配 Order 9 (2 MiB Pageblock)</button>
+          <button class="btn green" id="buddyFreeOne">释放最早块 (观察合并)</button>
+          <button class="btn" id="buddyReset">重置 Buddy</button>
+        </div>
+        <div class="buddy-orders" id="buddyOrders"></div>
+        <div class="info-box" id="buddyLog" style="margin-top:10px; font-size:0.8rem;"></div>
+      </div>
+
+      <div class="card">
+        <h2>
+          实机 Zone 水位 / 双链 LRU 回收 / MemCG &amp; OOM 演化
+          <span class="badge amber">实测 MES20-16A: DMA32 + Normal</span>
+        </h2>
+        <div class="grid-2" style="gap:8px; margin-bottom:10px;">
+          <div class="metric-box">
+            <div class="metric-k">ZONE_DMA32 (<code>0x4020_0000..0xFFFF_FFFF</code>)</div>
+            <div class="metric-v" style="font-size:0.78rem;">spanned 785,920 | present 261,632 | managed 240,716 | CMA 32,768 (128 MiB)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-k">ZONE_NORMAL (<code>0x1_0000_0000..0x6_FFFF_FFFF</code>)</div>
+            <div class="metric-v" style="font-size:0.78rem;">spanned 6,291,456 | present 3,932,160 | managed 2,282,931 | CMA 0</div>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <label for="freeSlider" style="font-size:0.82rem; font-weight:600;">调整 Zone 剩余空闲页比例：</label>
+          <input type="range" id="freeSlider" min="1" max="100" value="72" style="width:210px;">
+          <span class="badge" id="freePct">72%</span>
+        </div>
+        <div class="meter-track"><div class="meter-fill" id="wmFill"></div></div>
+        <div class="grid-3" style="margin-bottom:10px; font-size:0.77rem;">
+          <div class="info-box"><code>WMARK_HIGH</code> = 30%<br><span style="color:var(--muted);">kswapd 休眠线</span></div>
+          <div class="info-box"><code>WMARK_LOW</code> = 18%<br><span style="color:var(--muted);">唤醒 <code>kswapd()</code></span></div>
+          <div class="info-box"><code>WMARK_MIN</code> = 8%<br><span style="color:var(--muted);"><code>__GFP_DIRECT_RECLAIM</code> / OOM</span></div>
+        </div>
+        <div class="info-box" id="reclaimState"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: REAL HARDWARE & BOARD POOL & KCONFIG -->
+  <section class="tab-panel" id="tab-sync">
+    <div class="grid-2">
+      <div class="card">
+        <h2>真实 EA6530 (Sv48) vs 本地 QEMU (Sv39) &amp; 飞书板池 (31 块) 实测对照</h2>
+        <table class="kconfig-table">
+          <thead><tr><th>维度</th><th>EA6530 真实硅片 (192.168.59.207 实测)</th><th>本地 QEMU (<code>tps_ea65xx.c</code>)</th></tr></thead>
+          <tbody>
+            <tr><td>CPU 与页表模式</td><td>Xuantie C920 · <code>Sv48</code> (4 级页表)</td><td>THEAD C906 · <code>Sv39</code> (3 级页表)</td></tr>
+            <tr><td>线性映射基址</td><td><code>0xFFFF_AF80_0000_0000 .. 0xFFFF_AF86_BFE0_0000</code></td><td><code>Sv39</code> 线性基址（2 GiB 单段）</td></tr>
+            <tr><td>vmemmap 基址</td><td><code>0xFFFF_8D80_0000_0000</code> (256 MiB 覆盖 128 Sections)</td><td>32 MiB 覆盖 16 Sections</td></tr>
+            <tr><td>物理 DRAM Bank</td><td>3 段非连续：<code>4020_0000</code>, <code>1_4000_0000</code>, <code>5_0000_0000</code></td><td>1 段连续：<code>4000_0000..C000_0000</code></td></tr>
+            <tr><td>前 2 MiB 跳过方式</td><td>DTS <code>memory</code> 直接从 <code>0x4020_0000</code> 起算</td><td>DTS 从 <code>0x4000_0000</code>，OpenSBI 运行时保留</td></tr>
+            <tr><td>Zone 分区</td><td><code>ZONE_DMA32</code> + <code>ZONE_NORMAL</code></td><td>仅 <code>ZONE_DMA32</code>（无 NORMAL）</td></tr>
+            <tr><td>异构堆与 DMA</td><td><code>carveout-heap</code> + <code>linux,npu</code> (无 <code>no-map</code>) + <code>dma_proxy</code></td><td>仅 <code>linux,cma</code> (128 MiB) + <code>system</code></td></tr>
+            <tr><td>内核可用统计</td><td><code>9,937,464K / 16,775,168K</code> (<code>MemTotal: 10,094,540 kB</code>)</td><td><code>1,720,120K / 2,097,152K</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>飞书板池（31 块板子）与真实采集状态</h2>
+        <div class="info-box" style="margin-bottom:10px;">
+          <b>飞书多维表格 <code>tblbDCLJWAoQUGtT</code> 实时状态摘要：</b>
+          <ul style="padding-left:18px; margin-top:6px;">
+            <li><b>安全实测采集（空闲 <code>WHO=0</code>, <code>load&lt;0.2</code>）：</b><code>192.168.59.207</code> (<code>MES20-16A</code>)、<code>192.168.58.135</code> (<code>MES20-16A</code>)，严格只读采集 <code>/proc/iomem</code>、<code>/proc/zoneinfo</code>、<code>/proc/pagetypeinfo</code>、<code>/proc/meminfo</code>、<code>/proc/device-tree</code>、<code>journalctl -k</code>。</li>
+            <li><b>忙碌跳过（<code>SKIP_BUSY</code>）：</b><code>192.168.56.102</code> (<code>EM20-DK-16A</code>)、<code>192.168.59.88</code> (<code>MES20-8A</code>)、<code>192.168.59.123</code> (<code>MES20-8A</code>) 检测到登录会话或高负载（<code>LOAD&gt;1.2</code>），已安全跳过未打扰。</li>
+            <li><b>参考历史压测基线（<code>em20_retest_20261119</code>）：</b><code>EM20-DK-16A</code> (<code>9.6Gi</code> 可用 Mem) 与 <code>MES15-8A</code> (<code>1.8Gi</code> 可用 Mem)。</li>
+          </ul>
+        </div>
+        <h2 style="margin-top:8px;">已验证 Kconfig &amp; 衍生资料链接</h2>
+        <table class="kconfig-table" style="margin-bottom:10px;">
+          <tbody>
+            <tr><td><code>CONFIG_SPARSEMEM_EXTREME</code></td><td><code>y</code> · <code>SECTION_SIZE_BITS=27</code> (128 MiB)</td></tr>
+            <tr><td><code>CONFIG_SPARSEMEM_VMEMMAP</code></td><td><code>y</code> · <code>struct page</code> 连续虚拟数组 (64 B/page)</td></tr>
+            <tr><td><code>CONFIG_ZONE_DMA32</code></td><td><code>y</code> · &lt;4 GiB 物理内存分配给 32-bit DMA 外设</td></tr>
+            <tr><td><code>CONFIG_CMA</code> / <code>CONFIG_DMA_CMA</code></td><td><code>y</code> · 128 MiB (32,768 pages / 64 pageblocks)</td></tr>
+            <tr><td><code>CONFIG_DMABUF_HEAPS_TPS_CARVEOUT</code></td><td><code>y</code> · 提供 <code>carveout-heap</code> &amp; <code>carveout-heap-cacheable</code></td></tr>
+          </tbody>
+        </table>
+        <div class="ctrl-row">
+          <a class="btn active ext" href="LINUX_MEMORY_SYSTEM_DEEP_DIVE.md" target="_blank">阅读 EA6530 全景深度解析文档 (MD) ↗</a>
+          <a class="btn ext" href="index.html">返回门户总览 ↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ================= TAB 1: SKU + 12 BOOT STEPS =================
+const SKU_CONFIGS = {
+  '16g_ni': {
+    badge: 'EA6530 16G 非交织 (MES20-16A 实测)',
+    satp: 'Sv48 (satp[63:60]=9)',
+    metrics: [
+      { k: '可用 MemTotal / 总DRAM', v: '9,857 MiB / 16 GiB' },
+      { k: '物理地址跨度 / Sections', v: '27.00 GiB span · 128 Sec' },
+      { k: 'vmemmap / Zone 分区', v: '256 MiB · DMA32 + Normal' },
+      { k: '异构保留区 (6g.dtbo 无 no-map)', v: 'carveout (~4G) + npu (2G)' }
+    ],
+    stack: [
+      { id: 'bank2hi', addr: '0x0006_0000_0000 .. 0x0006_FFFF_FFFF', name: 'Bank2 高半段 → ZONE_NORMAL 主体 (FREE → Buddy)', size: '4.00 GiB', color: 'c-green', stepMin: 1 },
+      { id: 'carveout', addr: '0x0005_0000_1000 .. 0x0005_FFFF_FFFF', name: 'tacosysmem (carveout-heap · 无 no-map) + dma_proxy 校验窗', size: '4 GiB - 4 KiB', color: 'c-pink', stepMin: 6 },
+      { id: 'pad4k', addr: '0x0005_0000_0000 .. 0x0005_0000_0FFF', name: 'Bank2 首 4K 页（硬件避开编码器低 32 位为 0 约束）', size: '4.00 KiB', color: 'c-green', stepMin: 6 },
+      { id: 'hole2', addr: '0x0003_0000_0000 .. 0x0004_FFFF_FFFF', name: '非交织双通道物理空洞（SPARSEMEM 不分配实体页）', size: '8.00 GiB Empty', color: 'c-muted', stepMin: 8 },
+      { id: 'bank1hi', addr: '0x0002_0000_0000 .. 0x0002_FFFF_FFFF', name: 'Bank1 高 4G → ZONE_NORMAL + 顶部 256M vmemmap', size: '4.00 GiB', color: 'c-green', stepMin: 1 },
+      { id: 'npu', addr: '0x0001_8000_0000 .. 0x0001_FFFF_FFFF', name: 'npumem (linux,npu · 6g.dtbo · 无 no-map)', size: '2.00 GiB', color: 'c-pink', stepMin: 6 },
+      { id: 'bank1lo', addr: '0x0001_4000_0000 .. 0x0001_7FFF_FFFF', name: 'Bank1 起始 1G → ZONE_NORMAL (FREE → Buddy)', size: '1.00 GiB', color: 'c-green', stepMin: 1 },
+      { id: 'hole1', addr: '0x0000_8000_0000 .. 0x0001_3FFF_FFFF', name: '外设 MMIO 与系统留白空洞（3 GiB）', size: '3.00 GiB Empty', color: 'c-muted', stepMin: 8 },
+      { id: 'cma', addr: '0x0000_77E0_0000 .. 0x0000_7FDF_FFFF', name: 'linux,cma (32,768 pages / 64 pageblocks in DMA32)', size: '128.00 MiB', color: 'c-purple', stepMin: 6 },
+      { id: 'uboot', addr: '0x0000_7000_0000 .. 0x0000_77DF_FFFF', name: 'U-Boot M-mode 重定位与暂存区 → 启动后归还 DMA32', size: '126.00 MiB', color: 'c-amber', stepMin: 2 },
+      { id: 'kernel', addr: '0x0000_4020_0000 .. 0x0000_4140_376F', name: 'Bank0 起点：Linux Kernel Image + initrd + DMA32', size: '1022.00 MiB', color: 'c-blue', stepMin: 4 },
+      { id: 'sbi', addr: '0x0000_4000_0000 .. 0x0000_401F_FFFF', name: 'OpenSBI fw_jump + DTB (DT 起点跳过该 2 MiB + PMP)', size: '2.00 MiB', color: 'c-red', stepMin: 3 },
+      { id: 'sram', addr: '0x0000_0C00_0000 / 0x1420_0000', name: '片上 E906 SRAM (128K) / DBGRAM (512K)：Boot.fr & sapboot', size: '片上 SRAM', color: 'c-purple', stepMin: 0 }
+    ]
+  },
+  '16g_int': {
+    badge: 'EA6530 16G 交织 (Interleave + 8g.dtbo)',
+    satp: 'Sv48 (satp[63:60]=9)',
+    metrics: [
+      { k: 'DDR 拓扑', v: '双通道硬件交织 (0xC2F0_87F4=1)' },
+      { k: '物理地址跨度 / Sections', v: '19.00 GiB span · 128 Sec (8..159)' },
+      { k: 'vmemmap / Zone 分区', v: '256 MiB · DMA32 + Normal' },
+      { k: '异构保留区 (8g.dtbo)', v: 'carveout (~4G) + npu (4G)' }
+    ],
+    stack: [
+      { id: 'npu', addr: '0x0004_0000_0000 .. 0x0004_FFFF_FFFF', name: 'npumem (linux,npu · 交织 8g.dtbo · 无 no-map)', size: '4.00 GiB', color: 'c-pink', stepMin: 6 },
+      { id: 'normal_hi', addr: '0x0003_0000_0000 .. 0x0003_FFFF_FFFF', name: '连续 High DRAM 空余段 → ZONE_NORMAL (FREE)', size: '4.00 GiB', color: 'c-green', stepMin: 1 },
+      { id: 'carveout', addr: '0x0002_0000_1000 .. 0x0002_FFFF_FFFF', name: 'tacosysmem (carveout-heap · 交织 8g.dtbo)', size: '4 GiB - 4 KiB', color: 'c-pink', stepMin: 6 },
+      { id: 'normal_lo', addr: '0x0001_4000_0000 .. 0x0002_0000_0FFF', name: '连续 High DRAM 低 3G → ZONE_NORMAL (FREE)', size: '3.00 GiB + 4K', color: 'c-green', stepMin: 1 },
+      { id: 'hole1', addr: '0x0000_8000_0000 .. 0x0001_3FFF_FFFF', name: '外设 MMIO 物理空洞（3 GiB）', size: '3.00 GiB Empty', color: 'c-muted', stepMin: 8 },
+      { id: 'dma32', addr: '0x0000_4020_0000 .. 0x0000_7FFF_FFFF', name: 'Bank0 DRAM → Kernel + CMA (128M) + ZONE_DMA32', size: '1022.00 MiB', color: 'c-blue', stepMin: 4 },
+      { id: 'sbi', addr: '0x0000_4000_0000 .. 0x0000_401F_FFFF', name: 'OpenSBI fw_jump + DTB + ddr_interleave_16g.dtbo', size: '2.00 MiB', color: 'c-red', stepMin: 3 },
+      { id: 'sram', addr: '0x0000_0C00_0000 / 0x1420_0000', name: '片上 SRAM / DBGRAM：Boot.fr → E906 → C920 SPL', size: '片上 SRAM', color: 'c-purple', stepMin: 0 }
+    ]
+  },
+  '8g_ni': {
+    badge: 'EA6530 8G 非交织 (MES20-8A / MES15-8A)',
+    satp: 'Sv48 (satp[63:60]=9)',
+    metrics: [
+      { k: '总物理 DRAM / 模式', v: '8 GiB - 2 MiB · 非交织 3 Bank' },
+      { k: '物理地址跨度 / Sections', v: '23.00 GiB span · 64 Sec' },
+      { k: 'vmemmap / Zone 分区', v: '128 MiB · DMA32 + Normal' },
+      { k: 'MemTotal (6g.dtbo 实测)', v: '~1.8 GiB (MES7_59.78 复测一致)' }
+    ],
+    stack: [
+      { id: 'bank2', addr: '0x0005_0000_1000 .. 0x0005_FFFF_FFFF', name: 'Bank2 (4 GiB) 几乎全划给 carveout-heap (6g.dtbo)', size: '4 GiB - 4 KiB', color: 'c-pink', stepMin: 6 },
+      { id: 'hole2', addr: '0x0002_0000_0000 .. 0x0004_FFFF_FFFF', name: '8G 配置高段控制器地址空洞 (SPARSEMEM 跳过)', size: '12.00 GiB Empty', color: 'c-muted', stepMin: 8 },
+      { id: 'npu', addr: '0x0001_8000_0000 .. 0x0001_FFFF_FFFF', name: 'Bank1 高 2 GiB → npumem (linux,npu)', size: '2.00 GiB', color: 'c-pink', stepMin: 6 },
+      { id: 'bank1', addr: '0x0001_4000_0000 .. 0x0001_7FFF_FFFF', name: 'Bank1 低 1 GiB → ZONE_NORMAL (FREE → Buddy)', size: '1.00 GiB', color: 'c-green', stepMin: 1 },
+      { id: 'bank0', addr: '0x0000_4020_0000 .. 0x0000_7FFF_FFFF', name: 'Bank0 DRAM → Kernel + CMA (128M) + ZONE_DMA32', size: '1022.00 MiB', color: 'c-blue', stepMin: 1 },
+      { id: 'sbi', addr: '0x0000_4000_0000 .. 0x0000_401F_FFFF', name: 'OpenSBI fw_jump + DTB (2 MiB)', size: '2.00 MiB', color: 'c-red', stepMin: 3 },
+      { id: 'sram', addr: '0x0000_0C00_0000 / 0x1420_0000', name: '片上 SRAM：BootROM / Preboot / SPL', size: '片上 SRAM', color: 'c-purple', stepMin: 0 }
+    ]
+  },
+  '4g_ni': {
+    badge: 'EA6530 4G 非交织 (MES15-4A)',
+    satp: 'Sv48 (satp[63:60]=9)',
+    metrics: [
+      { k: '总物理 DRAM / 模式', v: '4 GiB · 非交织多 Bank' },
+      { k: '物理地址跨度 / Sections', v: '21.00 GiB span · 32 Sec (8..175)' },
+      { k: 'vmemmap / Zone 分区', v: '64 MiB · DMA32 + Normal' },
+      { k: '已知 DTS 勘误点', v: '4a-w-v20.dts 曾见 0x400000000 9 位笔误' }
+    ],
+    stack: [
+      { id: 'bank2', addr: '0x0005_0000_0000 .. 0x0005_7FFF_FFFF', name: 'Bank2 DRAM (2 GiB · ZONE_NORMAL / 保留区)', size: '2.00 GiB', color: 'c-pink', stepMin: 6 },
+      { id: 'bank1', addr: '0x0001_4000_0000 .. 0x0001_7FFF_FFFF', name: 'Bank1 DRAM (1 GiB · ZONE_NORMAL)', size: '1.00 GiB', color: 'c-green', stepMin: 1 },
+      { id: 'bank0', addr: '0x0000_4020_0000 .. 0x0000_7FFF_FFFF', name: 'Bank0 DRAM (1022 MiB · ZONE_DMA32 + CMA)', size: '1022.00 MiB', color: 'c-blue', stepMin: 1 },
+      { id: 'sbi', addr: '0x0000_4000_0000 .. 0x0000_401F_FFFF', name: 'OpenSBI fw_jump + DTB (2 MiB)', size: '2.00 MiB', color: 'c-red', stepMin: 3 },
+      { id: 'sram', addr: '0x0000_0C00_0000 / 0x1420_0000', name: '片上 SRAM：BootROM / Preboot / SPL', size: '1 MiB SRAM', color: 'c-purple', stepMin: 0 }
+    ]
+  },
+  'qemu_2g': {
+    badge: '本地 QEMU 2G (C906 模拟)',
+    satp: 'Sv39 (satp[63:60]=8)',
+    metrics: [
+      { k: '可用 / 总模拟 RAM', v: '1,720,120 KiB / 2.00 GiB' },
+      { k: '物理地址跨度 / Sections', v: '2.00 GiB span · 16 Sec (8..23)' },
+      { k: 'vmemmap / Zone 分区', v: '32 MiB · 仅 ZONE_DMA32 (无 NORMAL)' },
+      { k: '与实片核心差异', v: '无 carveout-heap、无 npumem、默认 C906' }
+    ],
+    stack: [
+      { id: 'ramoops', addr: '0x0000_7FE0_0000 .. 0x0000_7FFF_FFFF', name: 'ramoops (tps-ea65xx-evb-fast.dts 中 disabled)', size: '2.00 MiB', color: 'c-muted', stepMin: 6 },
+      { id: 'cma', addr: '0x0000_7800_0000 .. 0x0000_7FFF_FFFF', name: 'linux,cma 连续分配区', size: '128.00 MiB', color: 'c-purple', stepMin: 6 },
+      { id: 'initrd', addr: '0x0000_4400_0000+', name: 'initramfs + QEMU fw_cfg → 启动后 free_initrd', size: '动态长度', color: 'c-amber', stepMin: 11 },
+      { id: 'kernel', addr: '0x0000_4020_0000 .. 0x0000_412B_EA30', name: 'Linux Image (_start=0xFFFFFFFF80000000, +0x200000)', size: '~16.7 MiB', color: 'c-blue', stepMin: 4 },
+      { id: 'sbi', addr: '0x0000_4000_0000 .. 0x0000_401F_FFFF', name: 'OpenSBI fw_jump (memblock 保留 + PMP)', size: '2.00 MiB', color: 'c-red', stepMin: 3 },
+      { id: 'sram', addr: '0x0000_1420_0000', name: 'TPS_EA65XX_SRAM (TPS_SPL_HANDOFF)', size: 'SRAM', color: 'c-purple', stepMin: 0 }
+    ]
+  }
+};
+
+const BOOT_STEPS = [
+  {
+    title: 'T0: BootROM & SAPOS E906 Preboot',
+    sub: 'Boot.fr -> 0x1420_0200 (E906 SRAM) · sysm.c',
+    refs: ['preboot.ld.S:1-56', 'rom-main.c:1-28', 'sysm.c:204-224'],
+    desc: '片上 BootROM 解析 <code>Boot.fr</code>（<code>512B</code> ISI 头 + <code>7,680 B</code> <code>boot-pre.bin</code> + <code>u-boot-spl.bin</code>）。E906 小核首先在片上 SRAM (<code>0x1420_0200</code>) 运行预启动代码，通过 <code>itcs_sysm_switch_bram</code> 切换总线与 SYSMAP，为 C920 大核准备启动环境（此时外部 LPDDR4X 尚未可用）。'
+  },
+  {
+    title: 'T1: C920 U-Boot SPL & LPDDR4X 物理训练',
+    sub: '0x1420_2000 SRAM -> cdns_ddr_probe() -> 2G~16G DRAM 就绪',
+    refs: ['board_common.c:671-709', 'lpddr4_4x.c:3899-3927'],
+    desc: 'E906 释放 C920 后，U-Boot SPL 在 SRAM <code>0x1420_2000</code> 执行 <code>spl_board_init</code> → <code>cdns_ddr_probe</code>：读取双控制器 MR5/MR8 容量与拓扑，配置 <code>0xC2F0_87F4</code>（交织或非交织），完成 LPDDR4X ZQ/Read/Write 训练，外部 4G/8G/16G 物理 DRAM 正式打通。'
+  },
+  {
+    title: 'T2: U-Boot M-mode、dtenvapply 与 SAPOS 加载',
+    sub: '0x7000_0000 · DTBO/config.txt + sapboot.fr @ 0x0C00_0000',
+    refs: ['cmd_dtenv.c:71-153', 'board_common.c:554-574', 'cmd_bootsap.c:1-60'],
+    desc: 'U-Boot 重定位到 DRAM <code>0x7000_0000</code>，在启动内核前：1) 通过 <code>choose_ddr_interleave_dtbo</code> 与 <code>apply_memory_overrides</code> 解析 <code>/boot/firmware/config.txt</code> 与 DTBO 动态覆写 <code>/memory</code> 与 <code>/reserved-memory</code>；2) 将实时 OS <code>sapboot.fr</code> 加载至 <code>0x0C00_0000</code> 启动。'
+  },
+  {
+    title: 'T3: OpenSBI fw_jump 与 PMP 硬件隔离',
+    sub: '0x4000_0000..0x4020_0000 (2 MiB) · fdt_reserved_memory_fixup()',
+    refs: ['fdt_fixup.c:283-386', 'sbi_domain.c:755-820', 'bootm.c:81-109'],
+    desc: 'U-Boot <code>boot_jump_linux</code> 跳转到 S-mode 前，OpenSBI（驻留 <code>0x4000_0000</code>）写入 <code>mmode_resv0/1</code> (<code>no-map</code>) 并配置 RISC-V PMP 寄存器从硬件阻止 S-mode 访问 M-mode 物理内存；真实 EA6530 DTS 更直接让 <code>memory</code> 从 <code>0x4020_0000</code> 起算以让出前 2 MiB。'
+  },
+  {
+    title: 'L0: Linux head.S 与 Sv48/Sv39 运行时探测',
+    sub: '0x4020_0000 -> set_satp_mode() -> setup_vm()',
+    refs: ['arch/riscv/mm/init.c:785-840', 'init.c:1048-1218'],
+    desc: '<code>kernel.itb</code> 将 <code>Image</code> 解压到 <code>0x4020_0000</code>。<code>set_satp_mode()</code> 不盲信 DT <code>mmu-type</code>，而是直接向 <code>CSR_SATP</code> 写模式位硬件探测：<b>真实 C920 通过 <code>SATP_MODE_48</code> 启用 Sv48</b>；而<b>本地 QEMU 默认 <code>THEAD_C906</code> 回落为 Sv39</b>。随后 <code>setup_vm()</code> 建立早期临时页表。'
+  },
+  {
+    title: 'L1: DT 扫描与 Memblock 双链表建立',
+    sub: 'early_init_dt_scan_memory() & early_init_fdt_scan_reserved_mem()',
+    refs: ['drivers/of/fdt.c:1098-1151', 'fdt.c:630-650', 'memblock.c:727-735'],
+    desc: '内核遍历 <code>/memory</code> 节点的全部 Bank（如 16G 非交织的 3 个不连续区间）调用 <code>memblock_add</code> 写入 <code>memblock.memory</code>；接着扫描 <code>/reserved-memory</code>（<code>linux,cma</code>、<code>carveout-heap</code>、<code>linux,npu</code>）并按属性写入 <code>memblock.reserved</code>。'
+  },
+  {
+    title: 'L2: setup_bootmem 与异构保留区（无 no-map 关键）',
+    sub: 'fdt_init_reserved_mem() -> carveout-heap (~4G) & linux,npu (2G/4G)',
+    refs: ['init.c:196-280', 'of_reserved_mem.c:309-357', 'memblock.c:871-986'],
+    desc: '实片 EA6530 的 <code>carveout-heap</code> 与 <code>linux,npu</code> <b>刻意不写 <code>no-map</code></b>（保留在系统映射但标记 reserved）。因此 <code>pfn_to_page</code> 与 <code>vmemmap</code> 始终有效，<code>carveout_heap_mmap</code> 与 <code>dma_proxy</code> 可安全校验页框；而仅当存在 <code>no-map</code> 时才会调 <code>memblock_mark_nomap</code>。'
+  },
+  {
+    title: 'L3: setup_vm_final 切换到全量内核页表',
+    sub: 'Sv48 linear @ 0xFFFF_AF80_0000_0000 · T-Head PBMT',
+    refs: ['init.c:1298-1337', 'pgtable-64.h:260-360'],
+    desc: '<code>setup_vm_final()</code> 将物理可映射 RAM 全部建立线性直接映射（<code>MES20-16A</code> 实测为 <code>0xFFFF_AF80_0000_0000 .. 0xFFFF_AF86_BFE0_0000</code>，含 T-Head <code>[63:59]</code> PBMT 属性），替换引导期临时页表并刷新全部 TLB。'
+  },
+  {
+    title: 'L4: sparse_init 与 vmemmap 结构体数组生成',
+    sub: 'SECTION_SIZE_BITS=27 (128 MiB) · 64 B/struct page · 256 MiB vmemmap',
+    refs: ['sparsemem.h:1-15', 'sparse.c:240-340', 'sparse-vmemmap.c:380-473'],
+    desc: '因 EA6530 非交织存在数 GiB 物理空洞，启用 <code>SPARSEMEM_EXTREME</code>：每 <code>128 MiB</code>（<code>32,768</code> 页）为 1 个 Section，仅对实际存在的 Section 分配 <code>2 MiB</code> <code>vmemmap</code>（16G 共 <code>128</code> 个有效 Section = <code>256 MiB</code>；空洞不浪费任何结构体内存）。'
+  },
+  {
+    title: 'L5: zone_sizes_init 划定 DMA32 与 Normal',
+    sub: 'DMA32 (< 4 GiB) + Normal (>= 4 GiB) vs QEMU 无 Normal',
+    refs: ['init.c:74-84', 'mm_init.c:1770-1870'],
+    desc: '实测 <code>192.168.59.207</code>：<code>ZONE_DMA32</code> 管理 <code>[0x4020_0000, 0xFFFF_FFFF]</code>（<code>present 261,632</code>、<code>managed 240,716</code>、<code>CMA 32,768</code>）；<code>ZONE_NORMAL</code> 管理 <code>>= 4 GiB</code> 地址（<code>present 3,932,160</code>、<code>managed 2,282,931</code>）。QEMU 只有 <code>2 GiB</code> 因此无 <code>ZONE_NORMAL</code>。'
+  },
+  {
+    title: 'L6: memblock_free_all 向 Buddy 移交控制权',
+    sub: 'free_low_memory_core_early() -> __free_pages_core() -> __free_one_page()',
+    refs: ['memblock.c:2174-2183', 'page_alloc.c:1287-1321', 'cma.c:429-529'],
+    desc: '遍历 <code>memblock.memory \\ memblock.reserved</code> 的全部可用区间，按最大 2 的幂对齐拆块并释放进各 Zone 的 Buddy <code>free_area[0..10]</code>。此前 <code>U-Boot</code>、内核代码、<code>carveout-heap</code> 与 <code>npu</code> 等仍处于 <code>reserved</code> 状态。'
+  },
+  {
+    title: 'L7: free_initrd 与异构堆 / VIP NPU / DMAC 就绪',
+    sub: 'initrd 25644K + initmem 408K 释放 · /dev/dma_heap/* 上线',
+    refs: ['init.c:165-175', 'carveout_heap.c:755-781', 'vip_drv_device_platform.c:278-404', 'dma-proxy.c:94-120'],
+    desc: '启动后释放 <code>initrd (25644K)</code> 与 <code>initmem (408K)</code>；<code>carveout_heap_init</code> 注册 <code>/dev/dma_heap/carveout-heap[-cacheable]</code>；<code>vip_drv</code> 绑定 <code>linux,npu</code>；<code>dma_proxy</code> 绑定 <code>[0x5_0000_1000, 0x6_0000_0000)</code> 零拷贝校验区，全系统稳定在 <code>MemTotal: 10,094,540 kB</code>。'
+  }
+];
+
+let currentSku = '16g_ni';
+let currentBootStep = 0;
+
+function renderBootTab() {
+  const sku = SKU_CONFIGS[currentSku];
+  document.getElementById('skuBadge').textContent = sku.badge;
+  document.getElementById('satpBadge').textContent = sku.satp;
+  document.getElementById('skuMetrics').innerHTML = sku.metrics.map(m =>
+    `<div class="metric-box"><div class="metric-k">${m.k}</div><div class="metric-v">${m.v}</div></div>`
+  ).join('');
+
+  document.getElementById('bootCounter').textContent = `步骤 ${currentBootStep + 1} / ${BOOT_STEPS.length}`;
+  document.getElementById('bootSteps').innerHTML = BOOT_STEPS.map((st, idx) =>
+    `<div class="step-item ${idx === currentBootStep ? 'active' : ''}" data-step="${idx}">
+      <div class="step-title">${st.title}</div>
+      <div class="step-sub">${st.sub}</div>
+    </div>`
+  ).join('');
+  document.querySelectorAll('.step-item').forEach(el => {
+    el.addEventListener('click', () => { currentBootStep = Number(el.dataset.step); renderBootTab(); });
+  });
+
+  const st = BOOT_STEPS[currentBootStep];
+  document.getElementById('bootDetail').innerHTML = `
+    <div style="font-weight:700; color:#f8fafc; margin-bottom:6px;">${st.title}</div>
+    <div style="margin-bottom:8px;">${st.desc}</div>
+    <div style="display:flex; flex-wrap:wrap; gap:6px;">${st.refs.map(r => `<span class="code-ref">${r}</span>`).join('')}</div>
+  `;
+
+  document.getElementById('physStack').innerHTML = sku.stack.map(row => {
+    const active = currentBootStep >= row.stepMin;
+    const isFocused = (currentBootStep === row.stepMin || (row.id === 'sram' && currentBootStep <= 1) || (row.id === 'sbi' && currentBootStep === 3));
+    return `<div class="mem-row ${isFocused ? 'highlight' : ''} ${active ? '' : 'dim'}">
+      <div class="addr">${row.addr}</div>
+      <div class="bar-wrap"><span class="bar-pill ${row.color}" style="width:14px;"></span><span>${row.name}</span></div>
+      <div class="size-tag">${row.size}</div>
+    </div>`;
+  }).join('');
+}
+
+document.querySelectorAll('#skuSelect .btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#skuSelect .btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    currentSku = b.dataset.sku;
+    renderBootTab();
+  });
+});
+document.getElementById('bootPrev').onclick = () => { if (currentBootStep > 0) { currentBootStep--; renderBootTab(); } };
+document.getElementById('bootNext').onclick = () => { if (currentBootStep < BOOT_STEPS.length - 1) { currentBootStep++; renderBootTab(); } };
+document.getElementById('bootReset').onclick = () => { currentBootStep = 0; renderBootTab(); };
+renderBootTab();
+
+// ================= TAB 2: CODEGRAPH =================
+const GRAPH_NODES = [
+  { id: 'itcs_sysm_switch_bram', cat: 'boot_hw', file: 'boot_ea6530/sapos/sysm.c:204-224', summary: 'E906 Preboot 切换片上 SRAM/BRAM 与 SYSMAP 总线路由，为 C920 SPL 启动准备环境。', callers: ['rom_main'], callees: ['sysm_config_map'] },
+  { id: 'spl_board_init', cat: 'boot_hw', file: 'boot_ea6530/uboot/board_common.c:671-709', summary: 'C920 SPL 板级入口：在 SRAM (0x1420_2000) 协调 DDR 探测与初始化，完成后使能外部 DRAM。', callers: ['board_init_r'], callees: ['cdns_ddr_probe', 'choose_ddr_interleave_dtbo'] },
+  { id: 'cdns_ddr_probe', cat: 'boot_hw', file: 'boot_ea6530/uboot/lpddr4_4x.c:3899-3927', summary: 'LPDDR4X 双控制器探测与训练：读取 MR5/MR8，配置 0xC2F0_87F4 交织位。', callers: ['spl_board_init'], callees: ['ddr_ctrl_init', 'ddr_phy_train'] },
+  { id: 'choose_ddr_interleave_dtbo', cat: 'boot_hw', file: 'boot_ea6530/uboot/board_common.c:554-574', summary: '根据 LPDDR4X 是否开启交织选择对应的设备树叠加片（DTBO）修复 memory 与保留区。', callers: ['spl_board_init', 'board_late_init'], callees: ['apply_memory_overrides'] },
+  { id: 'apply_memory_overrides', cat: 'boot_hw', file: 'boot_ea6530/uboot/cmd_dtenv.c:71-153', summary: '解析 /boot/firmware/config.txt 中的动态内存参数并修改 FDT memory/reserved-memory。', callers: ['do_dtenvapply'], callees: ['fdt_setprop'] },
+  { id: 'fdt_reserved_memory_fixup', cat: 'boot_hw', file: 'boot_ea6530/opensbi/fdt_fixup.c:283-386', summary: 'OpenSBI 在跳转到 Linux 前写入 mmode_resv0/1 (no-map) 并配合 PMP 完成物理硬件隔离。', callers: ['fw_platform_init'], callees: ['sbi_domain_memregion_init'] },
+  { id: 'boot_jump_linux', cat: 'boot_hw', file: 'boot_ea6530/uboot/bootm.c:81-109', summary: 'U-Boot M-mode 关闭中断并传入修正后 FDT，经 OpenSBI fw_jump 进入 Linux head.S。', callers: ['do_bootm_states'], callees: ['sbi_hart_switch_mode'] },
+
+  { id: 'set_satp_mode', cat: 'init', file: 'arch/riscv/mm/init.c:785-840', summary: '在运行时向 CSR_SATP 试探性写入 Sv57/Sv48/Sv39 模式位：实片 C920 选定 Sv48，QEMU C906 回退到 Sv39。', callers: ['setup_vm'], callees: ['csr_write_satp'] },
+  { id: 'setup_vm', cat: 'init', file: 'arch/riscv/mm/init.c:1048-1218', summary: '内核汇编过渡期的早期的虚拟内存构建：映射 kernel 文本及 DTB，开启 MMU。', callers: ['_start_kernel'], callees: ['set_satp_mode', 'create_pgd_mapping'] },
+  { id: 'early_init_dt_scan_memory', cat: 'init', file: 'drivers/of/fdt.c:1098-1151', summary: '遍历设备树 /memory 节点全部分段 Bank，并向 memblock.memory 登记可用 DRAM。', callers: ['early_init_dt_scan_nodes'], callees: ['memblock_add'] },
+  { id: 'early_init_fdt_scan_reserved_mem', cat: 'init', file: 'drivers/of/fdt.c:630-650', summary: '扫描 /reserved-memory 节点（cma、carveout-heap、npu、opensbi 等）登记保留物理域。', callers: ['setup_bootmem'], callees: ['memblock_reserve', 'memblock_mark_nomap', 'fdt_init_reserved_mem'] },
+  { id: 'setup_bootmem', cat: 'init', file: 'arch/riscv/mm/init.c:196-280', summary: '确定物理内存上限与 DMA 边界，调用保留内存扫描与连续分配器早期预留。', callers: ['setup_arch'], callees: ['early_init_fdt_scan_reserved_mem', 'dma_contiguous_reserve'] },
+  { id: 'setup_vm_final', cat: 'init', file: 'arch/riscv/mm/init.c:1298-1337', summary: '为全部有效物理页建立 Sv48/Sv39 线性直接映射（lowmem）与 vmemmap/vmalloc 页表。', callers: ['paging_init'], callees: ['create_linear_mapping_range'] },
+  { id: 'zone_sizes_init', cat: 'init', file: 'arch/riscv/mm/init.c:74-84', summary: '依据 4 GiB 物理界线划定 ZONE_DMA32 与 ZONE_NORMAL（QEMU 2G 不触发 NORMAL）。', callers: ['paging_init'], callees: ['free_area_init'] },
+  { id: 'memblock_free_all', cat: 'init', file: 'mm/memblock.c:2174-2183', summary: '在 mem_init 阶段将未保留物理内存从 memblock 正式移交 Buddy 伙伴系统。', callers: ['mem_init'], callees: ['free_low_memory_core_early'] },
+
+  { id: '__alloc_pages', cat: 'alloc', file: 'mm/page_alloc.c:4390-4452', summary: '物理页分配总核心（快速路径 freelist + 慢速路径 kswapd/direct reclaim/compaction/OOM）。', callers: ['alloc_pages', 'do_anonymous_page'], callees: ['get_page_from_freelist', '__alloc_pages_slowpath'] },
+  { id: 'get_page_from_freelist', cat: 'alloc', file: 'mm/page_alloc.c:3047-3206', summary: '按 zonelist 与 migrate type（Movable/Unmovable/CMA）检查水位并抓取物理页块。', callers: ['__alloc_pages'], callees: ['rmqueue', 'zone_watermark_ok'] },
+  { id: '__free_one_page', cat: 'alloc', file: 'mm/page_alloc.c:763-842', summary: '按 XOR 伙伴 PFN 递归向高阶（直到 MAX_ORDER=10）合并释放的物理页。', callers: ['free_one_page', '__free_pages_core'], callees: ['add_to_free_list'] },
+  { id: 'cma_alloc', cat: 'alloc', file: 'mm/cma.c:429-529', summary: '从 ZONE_DMA32 中划定的 128 MiB CMA 位图查找并迁移物理页以分配大块连续物理内存。', callers: ['dma_alloc_contiguous'], callees: ['alloc_contig_range'] },
+  { id: 'compact_zone', cat: 'alloc', file: 'mm/compaction.c:2380-2616', summary: '双指针扫描（底部迁移扫描 + 顶部空闲扫描）合并高阶物理连续块。', callers: ['try_to_compact_pages'], callees: ['isolate_migratepages_block', 'migrate_pages'] },
+  { id: 'slab_alloc_node', cat: 'alloc', file: 'mm/slub.c:3453-3481', summary: 'SLUB kmalloc 小对象核心分配（无锁 per-CPU kmem_cache_cpu 快速路径 + 慢速冻结链表）。', callers: ['kmalloc', 'kmem_cache_alloc'], callees: ['___slab_alloc'] },
+  { id: '__vmalloc_node_range', cat: 'alloc', file: 'mm/vmalloc.c:3235-3361', summary: '在 Sv48 vmalloc 区 (0xFFFF_8F80_0000_0000..) 拼装离散物理页形成连续虚拟内核地址。', callers: ['vmalloc', 'vzalloc'], callees: ['__get_vm_area_node', 'vmap_pages_range'] },
+
+  { id: 'mmap_region', cat: 'vma', file: 'mm/mmap.c:2662-2916', summary: '建立新 vm_area_struct 并以 Maple Tree 插入进程的 mm->mm_mt；仅预留虚址不立刻分配物理页。', callers: ['do_mmap'], callees: ['mas_store_prealloc', 'vma_merge'] },
+  { id: 'handle_page_fault', cat: 'vma', file: 'arch/riscv/mm/fault.c:233-388', summary: 'RISC-V 缺页异常入口，先后尝试无锁 RCU/VMA 读取与完整 mmap_lock 查找。', callers: ['do_page_fault'], callees: ['lock_vma_under_rcu', 'handle_mm_fault'] },
+  { id: 'lock_vma_under_rcu', cat: 'vma', file: 'mm/memory.c:5431-5476', summary: 'Linux 6.6 Per-VMA Lock 无全局 mmap_lock 并发查找，极大消除多线程缺页锁争抢。', callers: ['handle_page_fault'], callees: ['mas_walk', 'vma_start_read'] },
+  { id: 'handle_pte_fault', cat: 'vma', file: 'mm/memory.c:4947-5023', summary: '按 PTE 存在位与写权限分发匿名缺页、文件缺页或 CoW 写时复制。', callers: ['handle_mm_fault'], callees: ['do_anonymous_page', 'do_wp_page', 'filemap_fault'] },
+  { id: 'do_anonymous_page', cat: 'vma', file: 'mm/memory.c:4067-4174', summary: '处理私有匿名映射：读共享 ZERO_PAGE，首次写通过 MemCG 记账后向 Buddy 分配零页并设 PTE。', callers: ['handle_pte_fault'], callees: ['folio_zero_user', 'try_charge_memcg', 'set_pte_at'] },
+  { id: 'do_wp_page', cat: 'vma', file: 'mm/memory.c:3338-3453', summary: '写时复制：若物理页引用计数 > 1 则拷贝新页，若为最后持有者则直接复用清只读位。', callers: ['handle_pte_fault'], callees: ['wp_page_copy', 'wp_page_reuse'] },
+  { id: 'filemap_fault', cat: 'vma', file: 'mm/filemap.c:3255-3400', summary: '查找或回读磁盘文件到内核 Page Cache folio，减少后续读盘 I/O。', callers: ['do_fault'], callees: ['filemap_get_folio', 'page_cache_sync_readahead'] },
+
+  { id: 'kswapd', cat: 'reclaim', file: 'mm/vmscan.c:7713-7790', summary: '每 NUMA 节点后台页回收守护线程，当可用页跌破 WMARK_LOW 时唤醒。', callers: ['kthread'], callees: ['balance_pgdat'] },
+  { id: 'shrink_lruvec', cat: 'reclaim', file: 'mm/vmscan.c:6273-6389', summary: '按比例扫描并老化双链 LRU（Active/Inactive Anon & File），配合 rmap 判断页引用热度。', callers: ['balance_pgdat'], callees: ['shrink_inactive_list', 'folio_referenced', 'try_to_unmap'] },
+  { id: 'try_charge_memcg', cat: 'reclaim', file: 'mm/memcontrol.c:2637-2825', summary: 'Cgroup v2 内存记账，超过 memory.max 时先触发 cgroup 内回收，无效则唤醒 cgroup OOM。', callers: ['do_anonymous_page'], callees: ['try_to_free_mem_cgroup_pages', 'mem_cgroup_out_of_memory'] },
+  { id: 'out_of_memory', cat: 'reclaim', file: 'mm/oom_kill.c:1103-1172', summary: '依据 oom_score_adj 结合 RSS + swap 计算坏分并向目标进程发 SIGKILL 拯救全局可用页。', callers: ['__alloc_pages_may_oom'], callees: ['select_bad_process', 'oom_kill_process'] },
+
+  { id: 'carveout_heap_init', cat: 'hetero', file: 'drivers_ea6530/carveout_heap.c:755-781', summary: '注册 TPS /dev/dma_heap/carveout-heap 与 cacheable 版本，直接管理高段保留 NPU/显示缓冲池。', callers: ['device_initcall'], callees: ['dma_heap_add', 'carveout_heap_backing_alloc'] },
+  { id: 'carveout_heap_mmap', cat: 'hetero', file: 'drivers_ea6530/carveout_heap.c:338-353', summary: '将 carveout 物理缓冲映射到用户态进程空间；因 DT 无 no-map，vmemmap struct page 有效支持页框校验。', callers: ['dma_buf_mmap'], callees: ['remap_pfn_range'] },
+  { id: 'vendor_adjust_param', cat: 'hetero', file: 'packages/viplite-9200o/vip_drv_device_platform.c:278-404', summary: 'VIP NPU 驱动读取 DTS linux,npu (2G/4G) 保留区，设置 NPU AXI 可见地址窗口与堆管理结构。', callers: ['vip_drv_platform_init'], callees: ['of_reserved_mem_lookup'] },
+  { id: 'dma_proxy_check_carveout', cat: 'hetero', file: 'drivers_ea6530/dma-proxy.c:94-120', summary: '验证用户传入 VA/物理页是否在安全 carveout 区间 ([0x5_0000_1000, 0x6_0000_0000)) 内并下发 AXI DMAC。', callers: ['dma_proxy_ioctl'], callees: ['dma_proxy_uva_to_phys'] },
+  { id: 'dma_proxy_uva_to_phys', cat: 'hetero', file: 'drivers_ea6530/dma-proxy.c:81-92', summary: '通过 pin_user_pages_fast + page_to_phys 反解并固定用户虚拟地址物理页框，严防非法 DMA 越界写。', callers: ['dma_proxy_check_carveout'], callees: ['pin_user_pages_fast'] }
+];
+
+let graphCat = 'all';
+let graphQuery = '';
+let selectedGraphId = 'set_satp_mode';
+
+function renderGraphTab() {
+  const filtered = GRAPH_NODES.filter(n =>
+    (graphCat === 'all' || n.cat === graphCat) &&
+    (n.id.toLowerCase().includes(graphQuery) || n.file.toLowerCase().includes(graphQuery) || n.summary.toLowerCase().includes(graphQuery))
+  );
+  document.getElementById('graphNodes').innerHTML = filtered.map(n =>
+    `<div class="g-node ${n.id === selectedGraphId ? 'active' : ''}" data-id="${n.id}">
+      <div class="g-name">${n.id}</div>
+      <div class="g-file">${n.file}</div>
+    </div>`
+  ).join('') || '<div style="color:var(--muted);">无匹配函数节点</div>';
+
+  document.querySelectorAll('.g-node').forEach(el => {
+    el.onclick = () => { selectedGraphId = el.dataset.id; renderGraphTab(); };
+  });
+
+  const cur = GRAPH_NODES.find(n => n.id === selectedGraphId) || filtered[0];
+  if (!cur) return;
+  document.getElementById('graphInspector').innerHTML = `
+    <div style="font-family:var(--mono); font-size:1rem; font-weight:700; color:var(--accent);">${cur.id}()</div>
+    <div style="font-family:var(--mono); font-size:0.78rem; color:var(--amber); margin:4px 0 10px;">${cur.file}</div>
+    <div style="margin-bottom:12px;">${cur.summary}</div>
+    <div style="font-size:0.78rem; color:var(--muted); font-weight:600;">Callers（上游调用）</div>
+    <div class="g-edges">${cur.callers.map(c => `<span class="edge-chip" data-jump="${c}">↖ ${c}</span>`).join('')}</div>
+    <div style="font-size:0.78rem; color:var(--muted); font-weight:600; margin-top:12px;">Callees（下游被调）</div>
+    <div class="g-edges">${cur.callees.map(c => `<span class="edge-chip" data-jump="${c}">↘ ${c}</span>`).join('')}</div>
+  `;
+  document.querySelectorAll('[data-jump]').forEach(el => {
+    el.onclick = () => {
+      const target = GRAPH_NODES.find(x => x.id === el.dataset.jump);
+      if (target) { selectedGraphId = target.id; graphCat = 'all'; graphQuery = ''; document.getElementById('graphSearch').value = ''; renderGraphTab(); }
+    };
+  });
+}
+
+document.querySelectorAll('#tab-graph [data-cat]').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#tab-graph [data-cat]').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    graphCat = b.dataset.cat;
+    renderGraphTab();
+  };
+});
+document.getElementById('graphSearch').oninput = e => { graphQuery = e.target.value.trim().toLowerCase(); renderGraphTab(); };
+renderGraphTab();
+
+// ================= TAB 3: SV48 / SV39 + PBMT + FAULTS =================
+let currentVaMode = 'sv48';
+
+function decodeVA() {
+  const raw = document.getElementById('vaInput').value.trim();
+  let val;
+  try { val = BigInt(raw); } catch { document.getElementById('vaExplain').innerHTML = '<span style="color:var(--red);">无效 64-bit 十六进制地址。</span>'; return; }
+  const offset = Number(val & 0xFFFn);
+  const vpn0 = Number((val >> 12n) & 0x1FFn);
+  const vpn1 = Number((val >> 21n) & 0x1FFn);
+  const vpn2 = Number((val >> 30n) & 0x1FFn);
+  const vpn3 = Number((val >> 39n) & 0x1FFn);
+
+  let htmlSegs = '';
+  let exp = '';
+  if (currentVaMode === 'sv48') {
+    const bit47 = (val >> 47n) & 1n;
+    const canon = (val >> 48n) === (bit47 ? 0xFFFFn : 0n);
+    const segs = [
+      { label: 'Canonical [63:48]', val: canon ? (bit47 ? 'Kernel 0xFFFF' : 'User 0x0000') : 'NON-CANON!' },
+      { label: 'VPN[3] PGD [47:39]', val: vpn3 },
+      { label: 'VPN[2] PUD [38:30]', val: vpn2 },
+      { label: 'VPN[1] PMD [29:21]', val: vpn1 },
+      { label: 'VPN[0] PTE [20:12]', val: vpn0 },
+      { label: 'Offset [11:0]', val: '0x' + offset.toString(16).padStart(3, '0') }
+    ];
+    htmlSegs = segs.map(s => `<div class="vaddr-seg"><div>${s.label}</div><strong>${s.val}</strong></div>`).join('');
+
+    let region = '未知或用户/内核混合虚址';
+    if (val < 0x0000800000000000n) region = '用户态低半区地址空间 (<code>TASK_SIZE_64</code> 下界以内)，由进程 Maple Tree VMA 管理';
+    else if (val >= 0xFFFF8D7FFEA00000n && val < 0xFFFF8D7FFF000000n) region = '<code>fixmap</code> (6144 KiB · 早期 DTB 与内核固定临时映射)';
+    else if (val >= 0xFFFF8D8000000000n && val < 0xFFFF8F8000000000n) region = '<code>vmemmap</code> (2048 GiB 区 · 映射实测 128 个 Section 的 256 MiB struct page 数组)';
+    else if (val >= 0xFFFF8F8000000000n && val < 0xFFFFAF8000000000n) region = '<code>vmalloc</code> (32 TiB · 非连续物理页拼装的连续内核虚拟区)';
+    else if (val >= 0xFFFFAF8000000000n && val < 0xFFFFAF86BFE00000n) region = '<code>lowmem</code> 直接线性映射区（实测 <code>192.168.59.207</code>：覆盖约 26 GiB 跨度内物理页）';
+    else if (val >= 0xFFFFFFFF01204000n && val < 0xFFFFFFFF80000000n) region = '<code>modules</code> 内核可加载驱动模块区 (2029 MiB)';
+    else if (val >= 0xFFFFFFFF80000000n) region = '<code>kernel</code> 主代码段与数据段 (<code>_start = 0xFFFFFFFF80000000</code>, 与 <code>phys_base 0x4020_0000</code> 建立映射)';
+    exp = `<b>Sv48 (4 级 PGD → PUD → PMD → PTE) 解码：</b> ${region}`;
+  } else {
+    const bit38 = (val >> 38n) & 1n;
+    const canon = (val >> 39n) === (bit38 ? 0x1FFFFFFn : 0n);
+    const segs = [
+      { label: 'Canonical [63:39]', val: canon ? (bit38 ? 'Kernel SignExt' : 'User ZeroExt') : 'NON-CANON (Sv39 仅支持 39 位!)' },
+      { label: 'VPN[2] PGD [38:30]', val: vpn2 },
+      { label: 'VPN[1] PMD [29:21]', val: vpn1 },
+      { label: 'VPN[0] PTE [20:12]', val: vpn0 },
+      { label: 'Offset [11:0]', val: '0x' + offset.toString(16).padStart(3, '0') }
+    ];
+    htmlSegs = segs.map(s => `<div class="vaddr-seg"><div>${s.label}</div><strong>${s.val}</strong></div>`).join('');
+    exp = `<b>QEMU Sv39 (3 级 PGD → PMD → PTE)：</b> 虚址上限仅 ±256 GiB，无法原生容纳 16 GiB 大型非交织虚址段，因此在真实 EA6530 (C920) 上改由 Sv48 接管。`;
+  }
+  document.getElementById('vaSegments').innerHTML = htmlSegs;
+  document.getElementById('vaExplain').innerHTML = exp;
+}
+
+document.querySelectorAll('#vaModeCtrl .btn').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#vaModeCtrl .btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    currentVaMode = b.dataset.vamode;
+    document.getElementById('vaModeBadge').textContent = currentVaMode === 'sv48' ? 'Sv48 · 4 级页表' : 'Sv39 · 3 级页表';
+    decodeVA();
+  };
+});
+document.getElementById('vaDecode').onclick = decodeVA;
+document.querySelectorAll('[data-va]').forEach(b => {
+  b.onclick = () => { document.getElementById('vaInput').value = b.dataset.va; decodeVA(); };
+});
+decodeVA();
+
+const PTE_PRESETS = {
+  normal: '<code>bits[63:59] = 0b01110 (_PAGE_PMA_THEAD: SO=0, C=1, B=1, SH=1, T=0)</code><br>开启 L1/L2 D-Cache、支持硬件写回与多核一致性监听，支持 RISC-V 原子指令（C920 实片普通 RAM <code>PAGE_KERNEL</code>，<code>pgtable-64.h:128-137</code>）。',
+  nc: '<code>bits[63:59] = 0b00000 (_PAGE_NOCACHE_THEAD: SO=0, C=0, B=0, SH=0, T=0)</code><br>关闭 CPU 数据缓存并弱序直透写合并（<code>pgprot_writecombine</code>）；用于 <code>carveout-heap</code> 启用 <code>force-uncacheable</code> 时（注意不可在其上执行 atomic/futex）。',
+  io: '<code>bits[63:59] = 0b10000 (_PAGE_IO_THEAD: SO=1, C=0, B=0, SH=0, T=0)</code><br>强序（Strongly Ordered）不缓存不重排，专用于 LPDDR4X 控制器、VIP NPU、AXI DMAC 等外设 MMIO 寄存器映射。'
+};
+document.querySelectorAll('.pte-preset').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.pte-preset').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById('pteExplain').innerHTML = PTE_PRESETS[b.dataset.mode];
+  };
+});
+document.getElementById('pteExplain').innerHTML = PTE_PRESETS.normal;
+
+const FAULT_CASES = {
+  anon: '<b>1. 匿名页首次写缺页（<code>malloc / mmap(MAP_ANONYMOUS)</code>）：</b><ol style="padding-left:18px; margin-top:6px;"><li>用户代码写虚址触发 RISC-V Store Page Fault → <code>handle_page_fault()</code> (<code>fault.c:233</code>)；</li><li><code>lock_vma_under_rcu()</code> (<code>memory.c:5431</code>) 走 Linux 6.6 Per-VMA 锁 + Maple Tree 快速查出所属 VMA（避免多核争抢 <code>mmap_lock</code>）；</li><li><code>handle_pte_fault()</code> 见 <code>!pte_present</code> 调用 <code>do_anonymous_page()</code> (<code>memory.c:4067</code>)；</li><li>调用 <code>try_charge_memcg()</code> 为所在 Cgroup 记账 → <code>__alloc_pages(GFP_HIGHUSER_MOVABLE)</code> 从高段 <code>ZONE_NORMAL</code> 取物理页、清零并建立可写 PTE。</li></ol>',
+  cow: '<b>2. <code>fork()</code> 后写时复制（CoW）：</b><ol style="padding-left:18px; margin-top:6px;"><li>父子进程共享匿名页且双方 PTE 均去掉写权限；任一方尝试写入触发写保护缺页；</li><li><code>handle_pte_fault()</code> 判定 <code>pte_present && !pte_write && (vma->vm_flags & VM_WRITE)</code> → 调用 <code>do_wp_page()</code> (<code>memory.c:3338</code>)；</li><li>若 <code>page_count > 1</code>，调用 <code>wp_page_copy()</code> 申请新物理页并 memcpy 4 KiB，再更新当前进程 PTE 放开写权限并 <code>sfence.vma</code>。</li></ol>',
+  file: '<b>3. 文件映射 Page Cache 缺页：</b><ol style="padding-left:18px; margin-top:6px;"><li>读取 <code>mmap</code> 文件时触发 <code>handle_pte_fault()</code> → <code>do_fault()</code> → <code>filemap_fault()</code> (<code>filemap.c:3255</code>)；</li><li>查询文件基数树 <code>XArray</code> 是否已在 Page Cache 命中，命中则直接零拷贝建表；未命中则同步预读（<code>page_cache_sync_readahead</code>）后映射。</li></ol>',
+  carveout: '<b>4. EA6530 实片特有：<code>carveout-heap</code> 用户映射与 <code>dma_proxy</code> 安全核查：</b><ol style="padding-left:18px; margin-top:6px;"><li>用户向 <code>/dev/dma_heap/carveout-heap</code> 申请缓冲，物理落在 <code>0x5_0000_0000</code> 保留段；</li><li><code>carveout_heap_mmap()</code> (<code>carveout_heap.c:338</code>) 直接调用 <code>remap_pfn_range()</code>（带不缓存或可缓存 T-Head PTE 属性）绑定给用户虚址，不走缺页分配；</li><li>发起 AXI DMA 搬运时，<code>dma_proxy_check_carveout()</code> (<code>dma-proxy.c:94</code>) 先调用 <code>dma_proxy_uva_to_phys()</code>，借助 DTS <b>未设 <code>no-map</code></b> 而存在的有效 <code>vmemmap</code> 校验物理地址落在 <code>[0x5_0000_1000, 0x6_0000_0000)</code> 内才放行硬件。</li></ol>',
+  segv: '<b>5. 越界或权限冲突访问（<code>SIGSEGV</code>）：</b><ol style="padding-left:18px; margin-top:6px;"><li><code>handle_page_fault()</code> 找不到任何覆盖目标虚址的 VMA，或 <code>vma->vm_flags</code> 不允许读/写/执行；</li><li>走入 <code>bad_area_nosemaphore()</code> → 向当前进程发送 <code>SIGSEGV</code> 终止程序或交由用户信号处理器处理。</li></ol>'
+};
+document.querySelectorAll('.fault-btn').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.fault-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById('faultFlow').innerHTML = FAULT_CASES[b.dataset.case];
+  };
+});
+document.getElementById('faultFlow').innerHTML = FAULT_CASES.anon;
+
+// ================= TAB 4: BUDDY & RECLAIM =================
+// MAX_ORDER=10 -> 1024 pages (4 MiB) top block for interactive visual clarity
+let freeMap = []; // blocks: { start, size, used }
+function resetBuddy() {
+  freeMap = [{ start: 0, size: 1024, used: false }];
+  renderBuddy('初始化：单个 Order 10 (1024 Pages = 4 MiB) 空闲块就绪，匹配 MAX_ORDER=10。');
+}
+function buddyAlloc(reqPages) {
+  let targetIdx = -1;
+  let bestSize = Infinity;
+  for (let i = 0; i < freeMap.length; i++) {
+    if (!freeMap[i].used && freeMap[i].size >= reqPages && freeMap[i].size < bestSize) {
+      bestSize = freeMap[i].size; targetIdx = i;
+    }
+  }
+  if (targetIdx === -1) {
+    renderBuddy(`分配 ${reqPages} Pages 失败：缺少足够连续阶，触发 compact_zone() 物理紧缩！`);
+    return;
+  }
+  let splitCount = 0;
+  while (freeMap[targetIdx].size > reqPages) {
+    const blk = freeMap[targetIdx];
+    const half = blk.size / 2;
+    freeMap.splice(targetIdx, 1,
+      { start: blk.start, size: half, used: false },
+      { start: blk.start + half, size: half, used: false }
+    );
+    splitCount++;
+  }
+  freeMap[targetIdx].used = true;
+  renderBuddy(`分配成功 ${reqPages} Pages (PFN+${freeMap[targetIdx].start})：经历 ${splitCount} 次高阶分裂（expand）。`);
+}
+function buddyFreeOldest() {
+  const idx = freeMap.findIndex(b => b.used);
+  if (idx === -1) { renderBuddy('无已分配块可释放。'); return; }
+  freeMap[idx].used = false;
+  let merges = 0;
+  let merged = true;
+  while (merged) {
+    merged = false;
+    freeMap.sort((a, b) => a.start - b.start);
+    for (let i = 0; i < freeMap.length - 1; i++) {
+      const a = freeMap[i], b = freeMap[i + 1];
+      if (!a.used && !b.used && a.size === b.size && ((a.start ^ a.size) === b.start)) {
+        freeMap.splice(i, 2, { start: Math.min(a.start, b.start), size: a.size * 2, used: false });
+        merges++; merged = true; break;
+      }
+    }
+  }
+  renderBuddy(`释放并完成 ${merges} 次 XOR 伙伴合并 (__free_one_page)。`);
+}
+function renderBuddy(msg) {
+  const freePages = freeMap.filter(b => !b.used).reduce((s, b) => s + b.size, 0);
+  document.getElementById('buddyFreeBadge').textContent = `空闲: ${freePages} Pages (${freePages * 4} KiB)`;
+  let html = '';
+  for (let o = 10; o >= 0; o--) {
+    const sz = 1 << o;
+    const blks = freeMap.filter(b => b.size === sz);
+    html += `<div class="order-row">
+      <div><code>Order ${o}</code> (${sz}p)</div>
+      <div class="blocks">${blks.map(b => `<span class="blk ${b.used ? 'used' : ''}">${b.used ? '已用' : '空'}@${b.start}</span>`).join('') || '<span style="color:#475569;">—</span>'}</div>
+      <div class="size-tag">${blks.filter(b => !b.used).length} 空闲</div>
+    </div>`;
+  }
+  document.getElementById('buddyOrders').innerHTML = html;
+  document.getElementById('buddyLog').textContent = msg;
+}
+document.querySelectorAll('[data-alloc]').forEach(b => { b.onclick = () => buddyAlloc(Number(b.dataset.alloc)); });
+document.getElementById('buddyFreeOne').onclick = buddyFreeOldest;
+document.getElementById('buddyReset').onclick = resetBuddy;
+resetBuddy();
+
+function updateReclaim(pct) {
+  document.getElementById('freePct').textContent = pct + '%';
+  const fill = document.getElementById('wmFill');
+  fill.style.width = pct + '%';
+  let text = '';
+  if (pct >= 30) {
+    fill.style.background = 'var(--green)';
+    text = `<b>空闲充足 (≥ WMARK_HIGH 30%)：</b>分配直接在 <code>get_page_from_freelist()</code> 快速路径返回；<code>kswapd</code> 睡眠；双链 Active/Inactive LRU 安稳缓存干净文件页。`;
+  } else if (pct >= 18) {
+    fill.style.background = 'var(--amber)';
+    text = `<b>低于 WMARK_HIGH，逼近 LOW (18%~29%)：</b>文件页在 Inactive File 链表缓慢老化淘汰，系统接近唤醒后台 <code>kswapd()</code> 的临界点。`;
+  } else if (pct >= 8) {
+    fill.style.background = '#fb923c';
+    text = `<b>跌破 WMARK_LOW (8%~17%) → 唤醒 <code>kswapd()</code>：</b>后台多线程执行 <code>balance_pgdat()</code> → <code>shrink_lruvec()</code>：优先释放 Inactive Clean Page Cache；必要时使用 <code>folio_referenced()</code> 与 <code>try_to_unmap()</code> 换出/回写脏页。`;
+  } else {
+    fill.style.background = 'var(--red)';
+    text = `<b>严重告急 (＜ WMARK_MIN 8%) → Direct Reclaim &amp; OOM：</b>业务分配线程被阻塞卡入 <code>__alloc_pages_direct_reclaim()</code>；若紧缩和直接回收均无法腾出页框，内核进入 <code>out_of_memory()</code>，按 <code>oom_score_adj</code> 与 RSS 杀进程自救！（注意：EA6530 上 <code>carveout-heap</code> 与 <code>linux,npu</code> 永不参与内核回收。）`;
+  }
+  document.getElementById('reclaimState').innerHTML = text;
+}
+document.getElementById('freeSlider').oninput = e => updateReclaim(Number(e.target.value));
+updateReclaim(72);
+</script>
+</body>
+</html>

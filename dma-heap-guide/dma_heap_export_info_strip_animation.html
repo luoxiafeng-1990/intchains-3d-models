@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>dma_heap_export_info 左代码右条带讲解</title>
+<style>
+:root {
+  --bg:#0f172a; --card:#182234; --bd:#334155; --tx:#f8fafc; --mu:#94a3b8;
+  --blue:#3b82f6; --em:#10b981; --am:#f59e0b; --pu:#8b5cf6; --rose:#f43f5e;
+  --code:#090d16; --hl:rgba(245,158,11,.28);
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--tx); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; padding:18px; line-height:1.5; }
+h1 { font-size:20px; color:#60a5fa; }
+.sub { color:var(--mu); font-size:13px; margin:6px 0 14px; }
+.verdict { background:#102a43; border:1px solid #1d4ed8; border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:14px; }
+.verdict b { color:#93c5fd; }
+.controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:var(--card); border:1px solid var(--bd); border-radius:8px; padding:10px 12px; margin-bottom:12px; }
+.btn { background:#334155; color:#fff; border:1px solid #475569; border-radius:6px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+.btn.primary { background:#2563eb; border-color:#1d4ed8; }
+.btn.danger { background:#991b1b; border-color:#b91c1c; }
+.stepper { display:flex; gap:4px; overflow-x:auto; margin-bottom:12px; }
+.step-node { min-width:92px; flex:1; background:var(--card); border:1px solid var(--bd); border-radius:6px; padding:6px; text-align:center; cursor:pointer; font-size:11px; }
+.step-node.active { background:#1e3a8a; border-color:#3b82f6; box-shadow:0 0 10px rgba(59,130,246,.35); }
+.strip-box { background:var(--card); border:1px solid var(--bd); border-radius:8px; padding:14px; margin-bottom:12px; }
+.strip-title { font-size:14px; font-weight:700; margin-bottom:8px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.legend { display:flex; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--mu); }
+.dot { width:10px; height:10px; border-radius:2px; display:inline-block; margin-right:4px; }
+.strip { display:flex; height:88px; background:var(--code); border:2px solid #334155; border-radius:8px; overflow:hidden; }
+.cell { position:relative; display:flex; flex-direction:column; justify-content:space-between; padding:6px; border-right:1px solid #1f2937; min-width:0; }
+.cell .top { font-size:10px; font-family:ui-monospace,monospace; color:#e2e8f0; }
+.cell .bot { font-size:10px; font-family:ui-monospace,monospace; color:#cbd5e1; }
+.FREE { background:#1e293b; border-top:2px dashed #475569; }
+.ALLOCATED { background:linear-gradient(180deg,#065f46,#10b981); border-top:2px solid #34d399; }
+.RESERVED { background:repeating-linear-gradient(45deg,#78350f,#78350f 6px,#f59e0b 6px,#f59e0b 12px); border-top:2px dashed #fbbf24; }
+.ROLLBACK { background:repeating-linear-gradient(45deg,#881337,#881337 6px,#f43f5e 6px,#f43f5e 12px); border-top:2px solid #fb7185; }
+.meta-line { margin-top:8px; font-size:12px; color:var(--mu); font-family:ui-monospace,monospace; }
+.split { display:grid; grid-template-columns:1.2fr .8fr; gap:12px; }
+@media (max-width:900px) { .split { grid-template-columns:1fr; } }
+.panel { background:var(--card); border:1px solid var(--bd); border-radius:8px; overflow:hidden; }
+.ph { padding:10px 12px; border-bottom:1px solid var(--bd); font-size:13px; font-weight:700; display:flex; justify-content:space-between; gap:8px; }
+.code { background:var(--code); max-height:420px; overflow:auto; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
+.ln { display:flex; gap:10px; padding:1px 10px; white-space:pre; }
+.ln.hl { background:var(--hl); border-left:3px solid var(--am); }
+.ln .n { width:42px; color:#64748b; text-align:right; flex:none; }
+.ln .t { color:#e2e8f0; }
+.side { padding:12px; }
+.stack { background:#0b1220; border:1px solid var(--bd); border-radius:6px; padding:8px; font-family:ui-monospace,monospace; font-size:12px; color:#c4b5fd; margin-bottom:10px; }
+.desc { font-size:13px; color:#e2e8f0; margin-bottom:10px; }
+.watch { width:100%; border-collapse:collapse; font-size:12px; }
+.watch th,.watch td { border-bottom:1px solid var(--bd); padding:6px 4px; text-align:left; }
+.watch th { color:var(--mu); font-weight:600; }
+.badge { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid #d97706; color:#fbbf24; background:#78350f33; }
+</style>
+</head>
+<body>
+  <h1>dma_heap_export_info：注册内存池（不是导出 buffer）</h1>
+  <p class="sub">按队长 skill：左代码逐行高亮 · 右物理条带演进 · 5 维源码绑定 · repo 46abde03e</p>
+  <div class="verdict"><b>一句话：</b> <code>dma_heap_export_info</code> 是开机给框架的「开店申请表」（name/ops/priv），用来挂出 <code>/dev/dma_heap/&lt;name&gt;</code>；真正切物理内存并变成 fd 的是后面的 <code>dma_buf_export_info</code>。</div>
+
+  <div class="controls">
+    <button class="btn primary" id="btnPlay">自动播放</button>
+    <button class="btn" id="btnPrev">上一步</button>
+    <button class="btn" id="btnNext">下一步</button>
+    <button class="btn" id="btnReset">重置</button>
+    <button class="btn danger" id="btnErr">模拟重名失败回滚</button>
+    <span style="color:var(--mu);font-size:12px;">示意条带 64MB @ 0x200001000（真实 DTS ~4GB-4KB）</span>
+  </div>
+  <div class="stepper" id="stepper"></div>
+
+  <div class="strip-box">
+    <div class="strip-title">
+      <span>物理保留内存条带（表格一行多列）</span>
+      <div class="legend">
+        <span><i class="dot" style="background:#1e293b;border:1px dashed #475569"></i>FREE</span>
+        <span><i class="dot" style="background:#10b981"></i>ALLOCATED</span>
+        <span><i class="dot" style="background:#f59e0b"></i>RESERVED</span>
+        <span><i class="dot" style="background:#f43f5e"></i>ROLLBACK</span>
+      </div>
+    </div>
+    <div class="strip" id="strip"></div>
+    <div class="meta-line" id="stripMeta"></div>
+  </div>
+
+  <div class="split">
+    <div class="panel">
+      <div class="ph"><span>源码视窗</span><span id="fileMeta" style="color:var(--mu);font-weight:500;font-size:12px;"></span></div>
+      <div class="code" id="code"></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span>调用栈 / 机理</span><span class="badge" id="stepBadge">STEP 1/10</span></div>
+      <div class="side">
+        <div class="stack" id="stack"></div>
+        <div class="desc" id="desc"></div>
+        <table class="watch"><thead><tr><th>观察点</th><th>值</th><th>含义</th></tr></thead><tbody id="watch"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+<script>
+const BASE = 0x200001000n;
+const MB = 0x100000n;
+const STEPS = [{"id": 1, "name": "定义挂牌三件套", "file": "include/linux/dma-heap.h", "range": "L31-L43", "symbol": "dma_heap_export_info", "stack": "compile-time", "desc": "内核规定：注册一个内存池，只交 name / ops / priv。这还不是分配 buffer。", "sha": "b974a1fa48380776", "lines": [{"n": 31, "t": "/**"}, {"n": 32, "t": " * struct dma_heap_export_info - information needed to export a new dmabuf heap"}, {"n": 33, "t": " * @name:\tused for debugging/device-node name"}, {"n": 34, "t": " * @ops:\tops struct for this heap"}, {"n": 35, "t": " * @priv:\theap exporter private data"}, {"n": 36, "t": " *"}, {"n": 37, "t": " * Information needed to export a new dmabuf heap."}, {"n": 38, "t": " */"}, {"n": 39, "t": "struct dma_heap_export_info {"}, {"n": 40, "t": "\tconst char *name;"}, {"n": 41, "t": "\tconst struct dma_heap_ops *ops;"}, {"n": 42, "t": "\tvoid *priv;"}, {"n": 43, "t": "};"}], "hl": [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42], "strip": {"cells": [{"state": "RESERVED", "label": "DTS 未接管", "off": 0, "size": 64}], "cursor": null, "dev": ""}}, {"id": 2, "name": "读 reserved-memory", "file": "drivers/dma-buf/heaps/carveout_heap.c", "range": "L564-L579", "symbol": "carveout_heap_setup", "stack": "init -> carveout_heap_setup", "desc": "开机 setup：从 DT 节点找到 reserved_mem（物理基址+大小）。用户态还看不到。", "sha": "5b5aacf377de12ae", "lines": [{"n": 564, "t": "static int __init carveout_heap_setup(struct device_node *node)"}, {"n": 565, "t": "{"}, {"n": 566, "t": "\tstruct dma_heap_export_info exp_info = {};"}, {"n": 567, "t": "\tconst struct reserved_mem *rmem;"}, {"n": 568, "t": "\tstruct carveout_heap_priv *priv;"}, {"n": 569, "t": "\tstruct dma_heap *heap;"}, {"n": 570, "t": "\tstruct gen_pool *pool;"}, {"n": 571, "t": "\tchar *cacheable_heap_name;"}, {"n": 572, "t": "\tconst char *heap_name;"}, {"n": 573, "t": "\tbool cacheable_heap_enabled;"}, {"n": 574, "t": "\tbool force_uncacheable;"}, {"n": 575, "t": "\tint ret;"}, {"n": 576, "t": ""}, {"n": 577, "t": "\trmem = of_reserved_mem_lookup(node);"}, {"n": 578, "t": "\tif (!rmem)"}, {"n": 579, "t": "\t\treturn -EINVAL;"}], "hl": [564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575], "strip": {"cells": [{"state": "RESERVED", "label": "rmem 已找到", "off": 0, "size": 64}], "cursor": "rmem", "dev": ""}}, {"id": 3, "name": "建 gen_pool 账本", "file": "drivers/dma-buf/heaps/carveout_heap.c", "range": "L581-L594", "symbol": "gen_pool_create/add", "stack": "carveout_heap_setup -> gen_pool_add", "desc": "创建 gen_pool，把整段保留物理内存放进账本。条带变成 FREE，但仍无 /dev 节点。", "sha": "a74fefa9241af9d7", "lines": [{"n": 581, "t": "\tpriv = kzalloc(sizeof(*priv), GFP_KERNEL);"}, {"n": 582, "t": "\tif (!priv)"}, {"n": 583, "t": "\t\treturn -ENOMEM;"}, {"n": 584, "t": ""}, {"n": 585, "t": "\tpool = gen_pool_create(PAGE_SHIFT, NUMA_NO_NODE);"}, {"n": 586, "t": "\tif (!pool) {"}, {"n": 587, "t": "\t\tret = -ENOMEM;"}, {"n": 588, "t": "\t\tgoto err_cleanup_heap;"}, {"n": 589, "t": "\t}"}, {"n": 590, "t": "\tpriv->pool = pool;"}, {"n": 591, "t": ""}, {"n": 592, "t": "\tret = gen_pool_add(pool, rmem->base, rmem->size, NUMA_NO_NODE);"}, {"n": 593, "t": "\tif (ret)"}, {"n": 594, "t": "\t\tgoto err_release_mem_region;"}], "hl": [581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591, 592], "strip": {"cells": [{"state": "FREE", "label": "FREE 64MB", "off": 0, "size": 64}], "cursor": "pool", "dev": ""}}, {"id": 4, "name": "填 exp_info.name", "file": "drivers/dma-buf/heaps/carveout_heap.c", "range": "L598-L601", "symbol": "exp_info.name", "stack": "carveout_heap_setup", "desc": "店名来自 DT heap-name（示例 carveout-heap）。此时仍 0 字节分配。", "sha": "8a51d114675a69b8", "lines": [{"n": 598, "t": "\tif (!of_property_read_string(node, \"heap-name\", &heap_name))"}, {"n": 599, "t": "\t\texp_info.name = heap_name;"}, {"n": 600, "t": "\telse"}, {"n": 601, "t": "\t\texp_info.name = node->full_name;"}], "hl": [598, 599, 600, 601], "strip": {"cells": [{"state": "FREE", "label": "FREE 64MB", "off": 0, "size": 64}], "cursor": "name", "dev": ""}}, {"id": 5, "name": "填 ops 与 priv", "file": "drivers/dma-buf/heaps/carveout_heap.c", "range": "L614-L617", "symbol": "exp_info.ops/priv + dma_heap_add", "stack": "carveout_heap_setup -> dma_heap_add", "desc": "ops 告诉框架怎么切内存；priv 挂着 gen_pool。然后把表格交给 dma_heap_add。", "sha": "ffc2dc1b722202d5", "lines": [{"n": 614, "t": "\texp_info.ops = &carveout_heap_ops;"}, {"n": 615, "t": "\texp_info.priv = priv;"}, {"n": 616, "t": ""}, {"n": 617, "t": "\theap = dma_heap_add(&exp_info);"}], "hl": [614, 615, 616, 617], "strip": {"cells": [{"state": "FREE", "label": "FREE 64MB", "off": 0, "size": 64}], "cursor": "add", "dev": ""}}, {"id": 6, "name": "框架创建 dma_heap", "file": "drivers/dma-buf/dma-heap.c", "range": "L399-L432", "symbol": "dma_heap_add", "stack": "dma_heap_add -> cdev_add -> device_create", "desc": "框架拷贝三件套，建 cdev，device_create 挂出 /dev/dma_heap/carveout-heap。内存仍全空闲。", "sha": "d9bb2781769190c5", "lines": [{"n": 399, "t": "\theap = kzalloc(sizeof(*heap), GFP_KERNEL);"}, {"n": 400, "t": "\tif (!heap)"}, {"n": 401, "t": "\t\treturn ERR_PTR(-ENOMEM);"}, {"n": 402, "t": ""}, {"n": 403, "t": "\tkref_init(&heap->refcount);"}, {"n": 404, "t": "\theap->name = exp_info->name;"}, {"n": 405, "t": "\theap->ops = exp_info->ops;"}, {"n": 406, "t": "\theap->priv = exp_info->priv;"}, {"n": 407, "t": ""}, {"n": 408, "t": "\t/* Find unused minor number */"}, {"n": 409, "t": "\tret = xa_alloc(&dma_heap_minors, &minor, heap,"}, {"n": 410, "t": "\t\t       XA_LIMIT(0, NUM_HEAP_MINORS - 1), GFP_KERNEL);"}, {"n": 411, "t": "\tif (ret < 0) {"}, {"n": 412, "t": "\t\tpr_err(\"dma_heap: Unable to get minor number for heap\\n\");"}, {"n": 413, "t": "\t\terr_ret = ERR_PTR(ret);"}, {"n": 414, "t": "\t\tgoto err0;"}, {"n": 415, "t": "\t}"}, {"n": 416, "t": ""}, {"n": 417, "t": "\t/* Create device */"}, {"n": 418, "t": "\theap->heap_devt = MKDEV(MAJOR(dma_heap_devt), minor);"}, {"n": 419, "t": ""}, {"n": 420, "t": "\tcdev_init(&heap->heap_cdev, &dma_heap_fops);"}, {"n": 421, "t": "\tret = cdev_add(&heap->heap_cdev, heap->heap_devt, 1);"}, {"n": 422, "t": "\tif (ret < 0) {"}, {"n": 423, "t": "\t\tpr_err(\"dma_heap: Unable to add char device\\n\");"}, {"n": 424, "t": "\t\terr_ret = ERR_PTR(ret);"}, {"n": 425, "t": "\t\tgoto err1;"}, {"n": 426, "t": "\t}"}, {"n": 427, "t": ""}, {"n": 428, "t": "\theap->heap_dev = device_create(dma_heap_class,"}, {"n": 429, "t": "\t\t\t\t       NULL,"}, {"n": 430, "t": "\t\t\t\t       heap->heap_devt,"}, {"n": 431, "t": "\t\t\t\t       NULL,"}, {"n": 432, "t": "\t\t\t\t       heap->name);"}], "hl": [399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410], "strip": {"cells": [{"state": "FREE", "label": "FREE 64MB", "off": 0, "size": 64}], "cursor": "device", "dev": "/dev/dma_heap/carveout-heap"}}, {"id": 7, "name": "可选第二家店", "file": "drivers/dma-buf/heaps/carveout_heap.c", "range": "L624-L629", "symbol": "dma_heap_add(cacheable)", "stack": "carveout_heap_setup -> dma_heap_add", "desc": "同一物理池可再挂 *-cacheable 节点。仍未切业务 buffer。", "sha": "121d070b8598547b", "lines": [{"n": 624, "t": "\tif (cacheable_heap_enabled) {"}, {"n": 625, "t": "\t\texp_info.name = cacheable_heap_name;"}, {"n": 626, "t": "\t\texp_info.ops = force_uncacheable ? &carveout_heap_ops"}, {"n": 627, "t": "\t\t\t\t\t\t : &carveout_heap_cacheable_ops;"}, {"n": 628, "t": ""}, {"n": 629, "t": "\t\theap = dma_heap_add(&exp_info);"}], "hl": [624, 625, 626, 627, 628, 629], "strip": {"cells": [{"state": "FREE", "label": "FREE 64MB", "off": 0, "size": 64}], "cursor": "device2", "dev": "/dev/dma_heap/carveout-heap-cacheable"}}, {"id": 8, "name": "用户 ioctl 分配", "file": "drivers/dma-buf/dma-heap.c", "range": "L214-L235", "symbol": "dma_heap_ioctl_allocate", "stack": "open -> ioctl ALLOC -> ops->allocate", "desc": "用户 open 设备后 ioctl。框架回调第5步登记的 ops->allocate。现在才开始切物理块。", "sha": "353e34b083a67a23", "lines": [{"n": 214, "t": "static long dma_heap_ioctl_allocate(struct file *file, void *data)"}, {"n": 215, "t": "{"}, {"n": 216, "t": "\tstruct dma_heap_allocation_data *heap_allocation = data;"}, {"n": 217, "t": "\tstruct dma_heap *heap = file->private_data;"}, {"n": 218, "t": "\tint fd;"}, {"n": 219, "t": ""}, {"n": 220, "t": "\tif (heap_allocation->fd)"}, {"n": 221, "t": "\t\treturn -EINVAL;"}, {"n": 222, "t": ""}, {"n": 223, "t": "\tif (heap_allocation->fd_flags & ~DMA_HEAP_VALID_FD_FLAGS)"}, {"n": 224, "t": "\t\treturn -EINVAL;"}, {"n": 225, "t": ""}, {"n": 226, "t": "\tif (heap_allocation->heap_flags & ~DMA_HEAP_VALID_HEAP_FLAGS)"}, {"n": 227, "t": "\t\treturn -EINVAL;"}, {"n": 228, "t": ""}, {"n": 229, "t": "\tfd = dma_heap_buffer_alloc_internal(heap, heap_allocation->len,"}, {"n": 230, "t": "\t\t\t\t\t    heap_allocation->fd_flags,"}, {"n": 231, "t": "\t\t\t\t\t    heap_allocation->heap_flags);"}, {"n": 232, "t": "\tif (fd < 0)"}, {"n": 233, "t": "\t\treturn fd;"}, {"n": 234, "t": ""}, {"n": 235, "t": "\theap_allocation->fd = fd;"}], "hl": [214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225], "strip": {"cells": [{"state": "FREE", "label": "FREE 64MB", "off": 0, "size": 64}], "cursor": "ioctl", "dev": "heap_fd"}}, {"id": 9, "name": "从池里切物理块", "file": "drivers/dma-buf/heaps/carveout_heap.c", "range": "L125-L145", "symbol": "gen_pool_alloc", "stack": "carveout_heap_do_allocate -> gen_pool_alloc", "desc": "gen_pool_alloc 切出连续物理地址（示例切 16MB）。条带出现 ALLOCATED。", "sha": "d67aba1d77c57b87", "lines": [{"n": 125, "t": "\tint ret;"}, {"n": 126, "t": ""}, {"n": 127, "t": "\tbacking = kzalloc(sizeof(*backing), GFP_KERNEL);"}, {"n": 128, "t": "\tif (!backing)"}, {"n": 129, "t": "\t\treturn ERR_PTR(-ENOMEM);"}, {"n": 130, "t": ""}, {"n": 131, "t": "\tpaddr = gen_pool_alloc(heap_priv->pool, size);"}, {"n": 132, "t": "\tif (!paddr) {"}, {"n": 133, "t": "\t\tkfree(backing);"}, {"n": 134, "t": "\t\treturn ERR_PTR(-ENOMEM);"}, {"n": 135, "t": "\t}"}, {"n": 136, "t": ""}, {"n": 137, "t": "\tkref_init(&backing->refcount);"}, {"n": 138, "t": "\tbacking->heap = heap_priv;"}, {"n": 139, "t": "\tbacking->paddr = paddr;"}, {"n": 140, "t": "\tbacking->size = size;"}, {"n": 141, "t": "\tdma_resv_init(&backing->resv);"}, {"n": 142, "t": "\t/* cacheable attribute is fixed at allocation time; all views (incl."}, {"n": 143, "t": "\t * LOOKUP_BY_PHYS re-exports) must share it so cross-process mappings"}, {"n": 144, "t": "\t * have identical cache attributes (RISC-V: futex/atomic ops fault on"}, {"n": 145, "t": "\t * uncacheable memory)."}], "hl": [125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136], "strip": {"cells": [{"state": "ALLOCATED", "label": "fd? 16MB", "off": 0, "size": 16}, {"state": "FREE", "label": "FREE 48MB", "off": 16, "size": 48}], "cursor": "alloc", "dev": "backing"}}, {"id": 10, "name": "dma_buf_export 出 fd", "file": "drivers/dma-buf/heaps/carveout_heap.c", "range": "L171-L199", "symbol": "DEFINE_DMA_BUF_EXPORT_INFO / dma_buf_export", "stack": "export_view -> dma_buf_export", "desc": "注意：这里是 dma_buf_export_info，不是 dma_heap_export_info。把这块内存封装成可共享 dmabuf fd。", "sha": "202519cdb54cfff1", "lines": [{"n": 171, "t": "\tDEFINE_DMA_BUF_EXPORT_INFO(exp_info);"}, {"n": 172, "t": ""}, {"n": 173, "t": "\tview = kzalloc(sizeof(*view), GFP_KERNEL);"}, {"n": 174, "t": "\tif (!view)"}, {"n": 175, "t": "\t\treturn ERR_PTR(-ENOMEM);"}, {"n": 176, "t": ""}, {"n": 177, "t": "\tmutex_init(&view->lock);"}, {"n": 178, "t": "\tINIT_LIST_HEAD(&view->attachments);"}, {"n": 179, "t": "\tview->backing = backing;"}, {"n": 180, "t": "\tview->heap = heap;"}, {"n": 181, "t": "\tview->parent = parent;"}, {"n": 182, "t": "\tview->offset = offset;"}, {"n": 183, "t": "\tview->size = size;"}, {"n": 184, "t": "\tview->pagecount = size >> PAGE_SHIFT;"}, {"n": 185, "t": "\tview->cacheable = cacheable;"}, {"n": 186, "t": ""}, {"n": 187, "t": "\tif (parent)"}, {"n": 188, "t": "\t\tget_dma_buf(parent);"}, {"n": 189, "t": ""}, {"n": 190, "t": "\tkref_get(&backing->refcount);"}, {"n": 191, "t": ""}, {"n": 192, "t": "\texp_info.exp_name = dma_heap_get_name(heap);"}, {"n": 193, "t": "\texp_info.ops = &carveout_heap_buf_ops;"}, {"n": 194, "t": "\texp_info.size = size;"}, {"n": 195, "t": "\texp_info.flags = fd_flags;"}, {"n": 196, "t": "\texp_info.resv = &backing->resv;"}, {"n": 197, "t": "\texp_info.priv = view;"}, {"n": 198, "t": ""}, {"n": 199, "t": "\tbuf = dma_buf_export(&exp_info);"}], "hl": [171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182], "strip": {"cells": [{"state": "ALLOCATED", "label": "dmabuf_fd 16MB", "off": 0, "size": 16}, {"state": "FREE", "label": "FREE 48MB", "off": 16, "size": 48}], "cursor": "fd", "dev": "dmabuf_fd"}}];
+const ERR = {
+  id: 'E', name: '重名注册失败回滚',
+  file: 'drivers/dma-buf/dma-heap.c', range: 'L442-L451', symbol: 'dma_heap_add name clash',
+  stack: 'dma_heap_add -> list_for_each_entry',
+  desc: '若同名 heap 已存在，dma_heap_add 返回 -EINVAL 并销毁刚建的 device。条带物理内存不变，设备节点不落地。',
+  sha: 'c153cfa0b075f983',
+  lines: [{"n": 442, "t": "\tmutex_lock(&heap_list_lock);"}, {"n": 443, "t": "\t/* check the name is unique */"}, {"n": 444, "t": "\tlist_for_each_entry(h, &heap_list, list) {"}, {"n": 445, "t": "\t\tif (!strcmp(h->name, exp_info->name)) {"}, {"n": 446, "t": "\t\t\tmutex_unlock(&heap_list_lock);"}, {"n": 447, "t": "\t\t\tpr_err(\"dma_heap: Already registered heap named %s\\n\","}, {"n": 448, "t": "\t\t\t       exp_info->name);"}, {"n": 449, "t": "\t\t\terr_ret = ERR_PTR(-EINVAL);"}, {"n": 450, "t": "\t\t\tput_device(heap->heap_dev);"}, {"n": 451, "t": "\t\t\tgoto err3;"}],
+  hl: [445,446,447,448,449],
+  strip: {'cells':[{'state':'ROLLBACK','label':'注册失败','off':0,'size':64}], 'cursor':'err', 'dev':'(无节点)'}
+};
+
+let idx = 0, playing = false, timer = null, errMode = false;
+
+function addr(offMB) {
+  const a = BASE + BigInt(offMB) * MB;
+  return '0x' + a.toString(16);
+}
+
+function renderStrip(step) {
+  const el = document.getElementById('strip');
+  el.innerHTML = '';
+  step.strip.cells.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'cell ' + c.state;
+    d.style.flex = String(c.size);
+    d.innerHTML = `<div class="top">${addr(c.off)}</div><div class="bot">+${c.off}MB [${c.size}MB] ${c.label}</div>`;
+    el.appendChild(d);
+  });
+  document.getElementById('stripMeta').textContent =
+    `cursor=${step.strip.cursor || '-'} | device=${step.strip.dev || '-'} | sha256=${step.sha}...`;
+}
+
+function renderCode(step) {
+  document.getElementById('fileMeta').textContent = `${step.file} ${step.range} · ${step.symbol}`;
+  const box = document.getElementById('code');
+  box.innerHTML = '';
+  const hl = new Set(step.hl || []);
+  let firstHl = null;
+  step.lines.forEach(L => {
+    const row = document.createElement('div');
+    row.className = 'ln' + (hl.has(L.n) ? ' hl' : '');
+    row.innerHTML = `<span class="n">${L.n}</span><span class="t"></span>`;
+    row.querySelector('.t').textContent = L.t;
+    box.appendChild(row);
+    if (hl.has(L.n) && !firstHl) firstHl = row;
+  });
+  if (firstHl) firstHl.scrollIntoView({block:'center', behavior:'smooth'});
+}
+
+function renderSide(step) {
+  document.getElementById('stepBadge').textContent = errMode ? '异常回滚' : `STEP ${step.id}/10`;
+  document.getElementById('stack').textContent = step.stack;
+  document.getElementById('desc').textContent = step.desc;
+  const watch = [
+    ['结构体', step.id <= 7 ? 'dma_heap_export_info' : (step.id >= 10 || errMode ? 'dma_buf_export_info / 回滚' : 'ioctl 路径'), step.id <= 7 ? '注册池' : '运行时'],
+    ['设备节点', step.strip.dev || '(无)', '用户态可见性'],
+    ['条带占用', step.strip.cells.filter(c=>c.state==='ALLOCATED').reduce((s,c)=>s+c.size,0)+' MB', '已切业务块'],
+    ['关键符号', step.symbol, step.range],
+  ];
+  document.getElementById('watch').innerHTML = watch.map(r => `<tr><td>${r[0]}</td><td><code>${r[1]}</code></td><td>${r[2]}</td></tr>`).join('');
+}
+
+function renderStepper() {
+  const s = document.getElementById('stepper');
+  s.innerHTML = '';
+  STEPS.forEach((st,i) => {
+    const n = document.createElement('div');
+    n.className = 'step-node' + (!errMode && i===idx ? ' active' : '');
+    n.innerHTML = `<div style="color:#94a3b8">S${st.id}</div><div>${st.name}</div>`;
+    n.onclick = () => { errMode=false; idx=i; stop(); show(); };
+    s.appendChild(n);
+  });
+}
+
+function current() { return errMode ? ERR : STEPS[idx]; }
+function show() {
+  renderStepper();
+  const st = current();
+  renderStrip(st); renderCode(st); renderSide(st);
+  const url = new URL(location.href); url.searchParams.set('step', errMode ? 'E' : String(idx+1)); history.replaceState(null,'',url);
+}
+function stop() { playing=false; clearInterval(timer); timer=null; document.getElementById('btnPlay').textContent='自动播放'; }
+function play() {
+  if (playing) { stop(); return; }
+  playing=true; document.getElementById('btnPlay').textContent='暂停';
+  timer=setInterval(() => {
+    if (errMode) { errMode=false; }
+    if (idx >= STEPS.length-1) { stop(); return; }
+    idx++; show();
+  }, 1600);
+}
+
+document.getElementById('btnPlay').onclick = play;
+document.getElementById('btnPrev').onclick = () => { errMode=false; stop(); idx=Math.max(0,idx-1); show(); };
+document.getElementById('btnNext').onclick = () => { errMode=false; stop(); idx=Math.min(STEPS.length-1,idx+1); show(); };
+document.getElementById('btnReset').onclick = () => { errMode=false; stop(); idx=0; show(); };
+document.getElementById('btnErr').onclick = () => { stop(); errMode=true; show(); };
+
+const q = new URLSearchParams(location.search).get('step');
+if (q === 'E') errMode = true;
+else if (q && !Number.isNaN(+q)) idx = Math.min(STEPS.length-1, Math.max(0, (+q)-1));
+show();
+</script>
+</body>
+</html>

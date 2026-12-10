@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="O8TkBdjoaxMlPOJkqyCa39">
+<head data-page-node-id="Lr4nTL41Zk37TDa6H2zVHA">
+<meta charset="utf-8" data-page-node-id="FeiBoLnHtlUG4XpbwHfLD3">
+<meta name="viewport" content="width=device-width,initial-scale=1" data-page-node-id="GYl3B7dOebW3cNrsHhlTGT">
+<title>Linux 内存管理 · 交付总览</title>
+<style>
+  :root{--bg:#080c12;--panel:#111823;--panel2:#0d141d;--line:#1e2733;--txt:#e6edf3;--dim:#8b949e;
+    --dim2:#5a6675;--acc:#4ea1ff;--ok:#3fb950;--warn:#d29922;--purple:#bc8cff}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;color:var(--txt);
+    background:radial-gradient(1100px 620px at 12% -12%,#13253a 0%,var(--bg) 58%);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.75}
+  .wrap{max-width:940px;margin:0 auto;padding:44px 22px 70px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;color:#9fd0ff;
+    background:#122234;border:1px solid #1d3350;border-radius:20px;padding:4px 12px;margin-bottom:16px}
+  h1{font-size:27px;line-height:1.4;margin:0 0 10px;letter-spacing:.2px}
+  h1 em{font-style:normal;color:var(--acc)}
+  .sub{font-size:13.5px;color:var(--dim);max-width:660px}
+  .note{margin:22px 0 26px;font-size:12.8px;color:#a8b6c5;background:var(--panel2);
+    border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:10px;padding:12px 15px}
+  .note b{color:var(--warn)}
+  .cards{display:grid;gap:14px}
+  .card{display:block;text-decoration:none;color:inherit;background:linear-gradient(180deg,#121a26,#0e151e);
+    border:1px solid var(--line);border-radius:14px;padding:18px 20px;transition:.2s;position:relative;overflow:hidden}
+  .card:hover{border-color:#2f5c8f;transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  .card::after{content:"→";position:absolute;right:20px;top:18px;color:var(--dim2);font-size:16px;transition:.2s}
+  .card:hover::after{color:var(--acc);right:16px}
+  .cnum{font-size:10.5px;letter-spacing:1px;color:var(--acc);font-family:ui-monospace,monospace;margin-bottom:6px}
+  .ctitle{font-size:16.5px;font-weight:700;margin-bottom:6px}
+  .cdesc{font-size:12.8px;color:#a8b6c5;line-height:1.7;padding-right:24px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .tag{font-size:10.5px;font-family:ui-monospace,monospace;color:#9fb2c6;background:#152030;
+    border:1px solid #22303f;border-radius:6px;padding:2px 7px}
+  .meta{margin-top:16px;font-size:11.5px;color:var(--dim2);font-family:ui-monospace,monospace;
+    display:flex;flex-wrap:wrap;gap:6px 14px}
+  .sec{margin:36px 0 12px;font-size:12px;color:var(--dim2);letter-spacing:.6px;display:flex;align-items:center;gap:8px}
+  .sec::after{content:"";flex:1;height:1px;background:var(--line)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+  .box h4{margin:0 0 8px;font-size:12.5px;color:#bcd3ea;font-weight:600}
+  .box p{margin:0;font-size:12.4px;color:#a2afbe}
+  ul.plain{margin:0;padding-left:16px}
+  ul.plain li{font-size:12.4px;color:#a2afbe;margin:5px 0}
+  ul.plain li::marker{color:var(--acc)}
+  .who{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .who span{font-size:11.5px;color:#a8b6c5;background:#141d29;border:1px solid #202b39;border-radius:6px;padding:3px 8px}
+  .foot{margin-top:34px;font-size:11.5px;color:var(--dim2);text-align:center;line-height:1.9}
+  @media(max-width:700px){.grid2{grid-template-columns:1fr}h1{font-size:21px}.wrap{padding:26px 15px 50px}}
+</style>
+</head>
+<body data-page-node-id="JFSj6SE9D4LlWr46xe1KU8">
+<div class="wrap" data-page-node-id="8BuOQCPWefGSKnkr4u6vF3">
+  <div class="kicker" data-page-node-id="AfbWpmBLkBmfCMgbuBsrAc">交付总览 · 在线可看版</div>
+  <h1 data-page-node-id="VBMzb48mquE53fi3h68mNg">Linux 内存管理<em data-page-node-id="Qg2TOIeH2PIdSdr6A5R331"> 物理图块模型</em>与伙伴系统动态动画系统</h1>
+  <p class="sub" data-page-node-id="YPInblBtVNYOEsEDDWl57z">把内核里的 <code data-page-node-id="OAXogXkWLsZBmnPxhPKggj">memblock</code> 与伙伴系统，按真实物理拓扑画成图块和条带，可以一步步点着看它怎么分裂、怎么合并。</p>
+
+  <div class="note" data-page-node-id="7BLJTlCJAPGBEXpKPksOCZ">
+    <b data-page-node-id="5VjnvS0pwcMArzU9WEmyWE">说明：</b>队长汇报里给的是 <code data-page-node-id="UPgpQ0c6mEiCPksXKPICmC">file:///home/ubuntu/…</code> 这样的本机路径，只能在雷神主机上打开，云端和手机上点了没反应。这里换成网页版，两个文件都在下面，点开就能看，不用下载。
+  </div>
+
+  <div class="cards" data-page-node-id="RSccPqGgSp6CgUfQC868TG">
+    <a class="card" href="./visualizer.html" data-page-node-id="tc9NhoFgBaUxvCCi6ZPooV">
+      <div class="cnum" data-page-node-id="OIDH2tTpTB0CTazyOIq9hn">交付物 01 · 交互系统</div>
+      <div class="ctitle" data-page-node-id="y2nOyFx3vOBaEkGRNnowjc">物理图块模型与伙伴系统动态动画系统</div>
+      <div class="cdesc" data-page-node-id="CX9mFK13nuoX8JnsdHAPB4">Memblock 启动阶段 FDT 物理 Region 的 1×1 表格并列图块（memory 与 reserved 双轨对比）、<code data-page-node-id="zvDfvgLQm6Cmed3VpdIxwP">memblock_free_all()</code> 物理交割流光动效、伙伴系统 Order 0～10 共 11 行多阶链表阵列，以及 Split 拆解 / XOR 寻亲合并的步进交互。</div>
+      <div class="tags" data-page-node-id="m4owEqRlct5beAmQ6P3Ddh"><span class="tag" data-page-node-id="NYE0axcC8K2DO7Ikn9Jpdm">单文件零依赖</span><span class="tag" data-page-node-id="6MECV0LJkSx7f88exe5V01">Buddy Split</span><span class="tag" data-page-node-id="h5JOcFXiXF8p2DxACKK6b5">XOR Merge</span><span class="tag" data-page-node-id="Cs2vDnpDpMiYFdoK4hb9iq">Order 0–10</span></div>
+    </a>
+
+    <a class="card" href="./report.html" data-page-node-id="z3jgcKGEVsRNa9C1qwFc3a">
+      <div class="cnum" data-page-node-id="wmYxUvJjdE83gH13Yyf3ar">交付物 02 · 研报</div>
+      <div class="ctitle" data-page-node-id="vjEzlSGOcQuOqB31dcvBav">开源调研与顶级 Skill 规范研报</div>
+      <div class="cdesc" data-page-node-id="rsQ4fvENOokAnCZtac0MLF">对标 Buddy-Allocator-Visualizer、OS-Sim、KernelShark、Memblock Self-Test 四个开源标杆，拆出五条物理转化规范，以及固化成团队法典的强制标准。</div>
+      <div class="tags" data-page-node-id="GIl0U1p9R8bMuM6eDcUfeM"><span class="tag" data-page-node-id="r6L6b3m4cU6M2jUYleGOHx">开源对标</span><span class="tag" data-page-node-id="Q2fIiEPDOcPxkKCBzNykF9">转化规范</span><span class="tag" data-page-node-id="xKbTpREhwj67wSQj1aIh64">Skill 法典</span></div>
+    </a>
+  </div>
+
+  <div class="sec" data-page-node-id="CMOabEwNetUIIrFVX2Sy0U">怎么看</div>
+  <div class="grid2" data-page-node-id="NhknAclCsCwvHHnlwLoc8W">
+    <div class="box" data-page-node-id="mDBtsDZ7uArmICmOl95MBw">
+      <h4 data-page-node-id="5bqksHpgl7rlNHbi9kgqHx">① 先看交割动画</h4>
+      <p data-page-node-id="Uvu5qZ7HofERJdJhLeenLT">进 01 页面，点左上角「演示 memblock_free_all() 物理交割动画」：绿色可用区会逐页飞入伙伴系统的各阶链表，红色虚线区是内核镜像、DTB、initrd、CMA 这些预留区，不参与交割。</p>
+    </div>
+    <div class="box" data-page-node-id="9xbb6B0P2x2KKSHdjAy8C0">
+      <h4 data-page-node-id="klGG1Fr9O4bumpZjKuYKv5">② 再看分裂与合并</h4>
+      <p data-page-node-id="szgi1uwHqCxYN9j3y6H0Oo">在「请求分配规格」里选 Order 4（64KB）点「请求动态分配」，看它从高阶块一层层对半裂开；然后点已分配的块释放，看 <code data-page-node-id="E8WJX1CWYn6zabkrgVo7g1">buddy_pfn = pfn ^ (1 &lt;&lt; order)</code> 怎么找到伙伴并向上合流。</p>
+    </div>
+  </div>
+
+  <div class="sec" data-page-node-id="bY7L2e9vnkgXGNfGj9dgob">交付核对</div>
+  <div class="grid2" data-page-node-id="MhNIcEffQT1kEay7McfaPA">
+    <div class="box" data-page-node-id="kHTudHrHaVHPme05pqGqSU">
+      <h4 data-page-node-id="UCHhF0tWWdmdxlheJyr2Cf">文件校验（与队长汇报一致）</h4>
+      <ul class="plain" data-page-node-id="3UXiQD2wiKTf7KA2mZ9vC1">
+        <li data-page-node-id="qu9ILM7cY4MGky3H7dnLba">visualizer.html · 38,275 字节</li>
+        <li data-page-node-id="Yi42QbAlhQ3EoqCZ0xzx0i">SHA-256：<code data-page-node-id="vnxkZJpMhYt3eF4DOYWoQn">63eaf478…cddc43</code></li>
+        <li data-page-node-id="OaOuGR8tM2puQTqKAWDxV1">report.html · 由研报原文转换，内容未删改</li>
+      </ul>
+    </div>
+    <div class="box" data-page-node-id="x5j8kekUcRj3DzZZDt6UE7">
+      <h4 data-page-node-id="eF5skDisOgHoavWvTPbCFk">研发分工</h4>
+      <div class="who" data-page-node-id="g9F0Y9RlhEIymTk3z6Swy2">
+        <span data-page-node-id="6dvpmROd3cFRUnf5QSQ8wJ">Antigravity · 队长 · 主控与 Buddy 引擎</span>
+        <span data-page-node-id="2Ibzq90XEF1e0SHg4PpOYW">GeminiWeb · 开源调研与动效法典</span>
+        <span data-page-node-id="RBgjRizfWPnA8Arat6VPzd">ChatGPTWeb · Memblock 图块</span>
+        <span data-page-node-id="vzOA1GBVOruPTBkR96ju42">Cursor · 多阶链表阵列</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot" data-page-node-id="1s06fmLfOp7T9Tqx717Ap7">内容来自团队线程汇报，此处仅做在线可看化处理，未改动原始交付文件。</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DMA-Heap 本地代码全景与阅读导航中心</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #111b2e;
+      --border: #22324d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --purple: #a78bfa;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 24px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    .sub { color: var(--muted); font-size: 14px; margin: 0; }
+    h2 {
+      font-size: 17px;
+      margin: 26px 0 12px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card:hover { border-color: var(--accent); }
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .card h3 { margin: 0; font-size: 15px; color: #f8fafc; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: ui-monospace, monospace;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      color: var(--green);
+      background: rgba(52, 211, 153, 0.1);
+    }
+    .badge.purple { color: var(--purple); background: rgba(167, 139, 250, 0.1); }
+    .badge.amber { color: var(--amber); background: rgba(251, 191, 36, 0.1); }
+    .desc { margin: 0; font-size: 13px; color: var(--muted); }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; }
+    a.btn {
+      display: inline-block;
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      text-decoration: none;
+      color: #0b1220;
+      background: var(--accent);
+      font-weight: 600;
+    }
+    a.btn.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    a.btn.secondary:hover { border-color: var(--accent); color: var(--accent); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.12);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>DMA-Heap 本机代码全景与阅读导航中心</h1>
+      <p class="sub">所有文档、架构图、AST 图谱、物理条带动效与源码均已汇总至当前本机目录 <code>/home/ubuntu/intchains/test/dma-heap-guide/</code>，可直接在本地浏览器或编辑器中打开。</p>
+    </header>
+
+    <h2>一、核心交互架构、3D 内核模型与知识图谱（本机直接打开）</h2>
+    <div class="grid">
+      <div class="card" style="border-color: var(--amber);">
+        <div>
+          <div class="title-row">
+            <h3>★ dma_heap_export_info 专讲（左代码 / 右条带）</h3>
+            <span class="badge amber">NEW · 10 步</span>
+          </div>
+          <p class="desc">纠正易混点：注册内存池 ≠ 导出 buffer。按队长 skill 逐步高亮 <code>carveout_heap_setup</code> → <code>dma_heap_add</code> → 再对比 <code>dma_buf_export</code>。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma_heap_export_info_strip_animation.html" target="_blank">打开交互讲解</a>
+          <a class="btn secondary" href="./dma_heap_export_info_STEPWISE_SCRIPT.md" target="_blank">逐步讲解稿</a>
+        </div>
+      </div>
+
+      <div class="card" style="border-color: var(--purple);">
+        <div>
+          <div class="title-row">
+            <h3>★ 字符设备 XArray 专页（按拍动态 3D）</h3>
+            <span class="badge purple">NEW · M6</span>
+          </div>
+          <p class="desc">严格按 <code>code-explainer-3d</code>：A 为何需要→B <code>probes[255]</code> 一维↔3D 机架→C <code>xa_alloc</code>→D <code>xa_load</code>→E <code>xa_erase</code>→F <code>phys_map</code>。同一套 CdevMap/XArray 模型按拍生长，禁止另开对照页。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma_heap_xarray_3d.html" target="_blank">打开 XArray 专页</a>
+          <a class="btn secondary" href="./dma_heap_3d.html?v=20261208-chrdevs-independent-v11" target="_blank">全貌套件</a>
+          <a class="btn secondary" href="./carveout_lifecycle_3d.html" target="_blank">phys 生命周期</a>
+        </div>
+      </div>
+
+      <div class="card" style="border-color: var(--accent);">
+        <div>
+          <div class="title-row">
+            <h3>0. DMA-Heap 3D 全貌与 VFS/fops/ioctl 模型 v6</h3>
+            <span class="badge">Three.js v6 · 全貌/VFS/源码同步</span>
+          </div>
+          <p class="desc">一眼看清 `dma-heap` 驱动全貌：4 个 <code>/dev/dma_heap/*</code> 节点与 <code>MISC(10) carveout-lookup</code> 归属对比、<code>chrdev_open()</code> 交接、<code>struct file #1/#2</code>、<code>dma_heap_fops</code> / <code>dma_buf_fops</code> 全表与全部 7 个 <code>ioctl</code> 命令；中右下为标准 <code>XArrayDispatchRack3D</code>。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma_heap_3d.html?v=20261208-chrdevs-independent-v11" target="_blank">打开 3D 交互模型</a>
+          <a class="btn secondary" href="./3d-skill-notes/LINUX_KERNEL_3D_SKILL_EXPERIENCE.md" target="_blank">3D Skill 经验沉淀</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>1. 全链路交互架构图</h3>
+            <span class="badge">单文件 HTML</span>
+          </div>
+          <p class="desc">展示用户态 <code>libdmabufheap</code>、<code>dma-heap.c</code>、<code>carveout_heap.c</code>、<code>/dev/carveout-lookup</code> 与 DTS 保留内存的整体分层架构。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma_heap_architecture.html" target="_blank">打开架构图</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>2. Graphify AST + 文档知识图谱</h3>
+            <span class="badge purple">523 节点 / 836 边</span>
+          </div>
+          <p class="desc">将内核 <code>dma-buf.c</code> / <code>dma-heap.c</code> / <code>carveout_heap.c</code> 与用户态 <code>libdmabufheap</code>、Specs 调研文档连成可拖拽检索的交互图谱。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma_heap_graph.html" target="_blank">打开 Graphify 图谱</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>3. 驱动全函数生命周期交互时序</h3>
+            <span class="badge">单文件 HTML</span>
+          </div>
+          <p class="desc">聚焦 <code>dma-heap</code> 内核驱动全函数覆盖穿透与分配/映射/Sub-FD/反查/释放生命周期。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma_heap_interactive_flow.html" target="_blank">打开交互时序</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>4. 全链路端到端物理条带动效</h3>
+            <span class="badge amber">HTML + MP4 + GIF</span>
+          </div>
+          <p class="desc">左侧源码逐行高亮，右侧「表格一行多列」连续物理内存条带与游标联动推进，含离线视频与动图。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma_heap_full_chain_animation.html" target="_blank">交互网页</a>
+          <a class="btn secondary" href="./dma_heap_full_chain_animation.mp4" target="_blank">MP4 视频</a>
+          <a class="btn secondary" href="./dma_heap_full_chain_animation.gif" target="_blank">GIF 动图</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>5. 物理内存池条带动态模型</h3>
+            <span class="badge amber">HTML + MP4</span>
+          </div>
+          <p class="desc">展示保留内存池（<code>gen_pool</code>）分配、切片、对齐与释放回滚的连续地址空间模型。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma_heap_memory_strip_animation.html" target="_blank">交互网页</a>
+          <a class="btn secondary" href="./dma_heap_memory_strip_animation.mp4" target="_blank">MP4 视频</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>6. 本机 Clang-UML 类图与时序图</h3>
+            <span class="badge">15 张 SVG</span>
+          </div>
+          <p class="desc">由 <code>clang-uml</code> 基于 <code>compile_commands.json</code> 解析 Clang AST 生成的 <code>libdmabufheap</code> 类图与逐函数控制流图。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="../packages/libdmabufheap/logic-maps/index.html" target="_blank">打开 logic-maps</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>二、Archify 本机交互图纸（<code>../.archify/</code>）</h2>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>libdmabufheap 运行时架构</h3>
+            <span class="badge">Archify</span>
+          </div>
+          <p class="desc">带源码行号证据绑定的组件架构交互图。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="../.archify/architecture-libdmabufheap-20261012-182855/libdmabufheap-architecture.html" target="_blank">打开网页</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>DmabufHeapMemPool 生命周期与工作流</h3>
+            <span class="badge">4 套专题</span>
+          </div>
+          <p class="desc">涵盖 Pool 状态机、Alloc 分配、IOCTL 分发、Phys/SubFD 四套独立流程交互图。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="../.archify/lifecycle-dmabuf-pool-20261012-182855/dmabuf-pool.html" target="_blank">Pool 生命周期</a>
+          <a class="btn secondary" href="../.archify/workflow-dmabuf-alloc-20261012-182855/dmabuf-alloc.html" target="_blank">Alloc</a>
+          <a class="btn secondary" href="../.archify/workflow-dmabuf-ioctls-20261012-182855/dmabuf-ioctls.html" target="_blank">IOCTLs</a>
+          <a class="btn secondary" href="../.archify/workflow-dmabuf-phys-subfd-20261012-182855/dmabuf-phys-subfd.html" target="_blank">Phys/SubFD</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>三、Markdown 深度解析文档与 API 手册</h2>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>DMA-Heap 全景解析与阅读方式指南</h3>
+            <span class="badge purple">综合指南</span>
+          </div>
+          <p class="desc">汇总本机全部代码阅读方法、内核 + 用户态调用链行号索引及源码核验发现的隐患清单。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma_heap_deep_dive.md" target="_blank">查看 Markdown</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>内核深度报告 &amp; 源码调研报告</h3>
+            <span class="badge purple">2 份专项报告</span>
+          </div>
+          <p class="desc">聚焦 Linux <code>dma-heap</code> / <code>carveout_heap</code> 内核数据结构、RISC-V cache 属性一致性与项目集成。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./DMA_HEAP_KERNEL_DEEP_DIVE_REPORT.md" target="_blank">内核深析报告</a>
+          <a class="btn secondary" href="./DMA_HEAP_源码调研报告_1795534318.md" target="_blank">调研汇总</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>libdmabufheap API 手册 (PDF) &amp; 方法论</h3>
+            <span class="badge">PDF + Skills</span>
+          </div>
+          <p class="desc">Doxygen + XeLaTeX 生成的中文 API 文档，以及代码图谱 / 动效讲解方法论参考。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="../packages/libdmabufheap/libdmabufheap-api-doc.pdf" target="_blank">打开 API PDF</a>
+          <a class="btn secondary" href="./reading-skills/code-graph-SKILL.md" target="_blank">code-graph 规范</a>
+          <a class="btn secondary" href="./reading-skills/code-explainer-animation-SKILL.md" target="_blank">条带动效规范</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

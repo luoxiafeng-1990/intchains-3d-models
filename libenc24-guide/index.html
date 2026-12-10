@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>libenc24 全景 3D 交互代码浏览器 · 13模型标准架构 v35</title>
+  <style>
+    :root { --bg:#070d1a; --card:#0f172a; --border:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --green:#34d399; --amber:#fbbf24; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:28px 24px; background:var(--bg); color:var(--text); font-family:-apple-system,"PingFang SC",system-ui,sans-serif; max-width:1180px; margin-inline:auto; }
+    h1 { margin:0 0 8px; font-size:24px; color:#f8fafc; }
+    p.sub { margin:0 0 22px; color:var(--muted); font-size:14px; line-height:1.55; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; margin-bottom:22px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:8px; }
+    .card h2 { margin:0; font-size:16px; color:var(--accent); }
+    .card p { margin:0; font-size:13px; color:#cbd5e1; line-height:1.5; }
+    a.btn { display:inline-block; margin-top:auto; padding:9px 12px; border-radius:7px; text-decoration:none; font-weight:700; font-size:13px; text-align:center; background:rgba(14,165,233,.22); border:1px solid #0ea5e9; color:#f8fafc; }
+    a.btn:hover { background:rgba(14,165,233,.38); }
+    table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--border); border-radius:10px; overflow:hidden; font-size:13px; }
+    th, td { padding:10px 12px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+    th { background:#0b1220; color:var(--amber); }
+    code { color:#7dd3fc; font-family:ui-monospace,monospace; font-size:12px; }
+  </style>
+</head>
+<body>
+  <h1>libenc24 全栈源码解析 · v35 标准 13 模型 7 标签 3D 交互中心</h1>
+  <p class="sub">严格对齐 <code>human-centric-code-reading</code> 四大认知公理与 <code>code-explainer-3d (v35)</code> 13 个规范 3D 模型（含 <b>1:1 Code-Beat 因果推演</b>、无命令纯状态 <code>LiveKernelStateShell3D</code>、<code>54</code> 个可拖拽缩放双栏结构体塔、<code>git diff ddd3955..HEAD</code> 构建血统树及 <code>10</code> 文件 <code>166</code> 函数 VSCode 工作台）。</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>🎮 启动 v35 七标签 3D 全景模型</h2>
+      <p>包含：<b>Tab 1 驱动4区闭环</b>、<b>Tab 2 业务4树与队列</b>、<b>Tab 3 H.264 业务机房</b>、<b>Tab 4 JPEG拼接·前处理</b>、<b>Tab 5 54结构体3D递归塔</b>、<b>Tab 6 Makefile .o与git树</b>、<b>Tab 7 单文件×大纲×函数链工作台</b>。</p>
+      <a class="btn" href="./libenc24_3d.html">进入 libenc24_3d.html →</a>
+    </div>
+    <div class="card">
+      <h2>🔄 一键源码与行号同步</h2>
+      <p>修改本地源码后可运行 <code>python3 sync_libenc24_sources.py</code>，或在 Tab 1 左栏点击「选择 packages/libenc24 目录同步源码」。</p>
+      <a class="btn" href="./sync_libenc24_sources.py">查看 sync_libenc24_sources.py</a>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>认知提问与主线</th><th>3D 标签页 (v35)</th><th>规范模型与实代码机制</th></tr></thead>
+    <tbody>
+      <tr><td>Q1：驱动怎么启动/打开/窃核/点火/中断/卸载？每行 C 改了什么？</td><td><b>Tab 1 · 驱动4区闭环</b></td><td><code>ChronoCallTree3D</code> + <code>VfsTripleMatrix3D</code> + <code>AnonInodesFops3D(eventfd·dmabuf按需)</code> + <code>CdevMapProbesRack3D(249:0..1, M1 /dev/mem)</code> + <code>EWL双核</code> + 无命令 <code>LiveKernelStateShell3D</code> + <code>TimelineCodeBeatSync(1/3..3/3)</code> + <code>Cdev4StationModal3D</code></td></tr>
+      <tr><td>Q2：调用层级为何建 <code>ta_venc</code>？通道与中断 fd 静态表如何排队？</td><td><b>Tab 2 · 业务树与队列</b></td><td>4 棵木桩调用树（Callers/Tier-1 → H.264 → JPEG/CamStab → EWL/hx280）+ With/Without <code>ta_venc</code> 对照 + <code>SlotStrip3D</code>（<code>channels[128]</code> &amp; <code>g_irq_table</code> O(N) 扫描）+ 双核/<code>g_dma_pool</code></td></tr>
+      <tr><td>Q3：H.264 漏桶跳帧、GOP 头前置与 3 槽 DPB 怎么运作？</td><td><b>Tab 3 · H.264 业务机房</b></td><td><code>streamHeaders[1024]</code> 前置拼接、HRD 漏桶液位罐与 <code>PicSkip</code>、3 槽 DPB 旋转木马（<code>ChrR != ChrW</code>）、5 工具 SpeedPreset 硬件开关</td></tr>
+      <tr><td>Q4：前处理防抖与 JPEG 软硬 64-bit 怎么缝合？高 32 位跨段呢？</td><td><b>Tab 4 · JPEG/前处理</b></td><td><code>EncPreProcess</code>(17格式/裁剪/90°旋) + <code>VideoStb</code>(3×3 SAD) + <code>strmStartMSB/LSB</code> + 高32位临时 DMA+<code>memcpy</code> + 64MB (16×4MB) <code>g_dma_pool</code></td></tr>
+      <tr><td>Q5：54 个上下游结构体内部字段及 <code>refPic</code> 4B ABI 排雷怎么看？</td><td><b>Tab 5 · 结构体 3D 递归</b></td><td><code>StructTower3D</code> + 可拖拽缩放双栏 <code>Struct2ColCard3D</code>（<code>TaVencContext</code> → <code>channel_t</code> → <code>h264Instance_s</code> → <code>picBuffer</code> → <code>refPic</code> <code>uint32_t 4B锁定</code> → <code>asicData_s</code> → <code>hx280ewl_t</code> → <code>hx280enc_t</code>）</td></tr>
+      <tr><td>Q6：哪些源码真编进了 <code>.so</code> / <code>.ko</code>？哪些是原生 vs 团队自研？</td><td><b>Tab 6 · Makefile .o 链接树</b></td><td><code>MakefileBuildTree3D</code> 可折叠目录树 + <code>git diff ddd3955..HEAD</code> 血统着色（全库 55 个 .c：仅 H264Slice.c 0修改，公司改 41 / 新增 13）+ <code>USE_TACOSYS=y</code> 跳过的灰显源码</td></tr>
+      <tr><td>Q7：我想单独点开某一个 <code>.c</code> 文件，速通它所有函数与调用链？</td><td><b>Tab 7 · 文件×大纲×函数链</b></td><td><code>FileFunctionWorkbench3D</code>：10 个核心文件 → 166 个 AST 提取函数大纲 → 顶部紫色 App/<code>.so</code> 调用冠 + 四区 1:1 规范模型与实参展板 + 双击钉住卡片</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

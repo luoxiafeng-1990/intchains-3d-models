@@ -1,0 +1,1872 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Components 源码全真 3D 架构 (物理源 → 插件编排 → BuildGraph → Connector → BufferPool → 消费/对比)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #060913;
+      color: #e2e8f0;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+    #canvas-container { position: absolute; inset: 0; z-index: 1; }
+    #leader-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 9;
+    }
+    #labels-layer {
+      position: absolute; inset: 0; z-index: 10;
+      pointer-events: none; overflow: hidden;
+    }
+
+    /* Top Header */
+    #top-bar {
+      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 25;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 8px 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand-badge {
+      background: linear-gradient(135deg, #0ea5e9, #8b5cf6);
+      color: #fff; font-weight: 700; font-size: 10.5px; padding: 3px 7px; border-radius: 5px;
+    }
+    .brand h1 { font-size: 13.5px; font-weight: 700; color: #f8fafc; }
+    .brand p { font-size: 10px; color: #94a3b8; }
+    .graph-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tab-btn {
+      background: rgba(30, 41, 59, 0.88); color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 7px;
+      padding: 4px 8.5px; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+    }
+    .tab-btn:hover { border-color: #38bdf8; color: #fff; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      border-color: #38bdf8; color: #fff; box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+    }
+
+    /* Left Panel */
+    #left-panel {
+      position: absolute; top: 82px; left: 8px; width: 266px;
+      max-height: calc(100vh - 170px); overflow-y: auto; z-index: 20;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 10px;
+      padding: 10px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .panel-sec h2 {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.4px;
+      color: #38bdf8; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .pill-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pill {
+      font-size: 10px; padding: 3px 6.5px; border-radius: 5px;
+      border: 1px solid transparent; cursor: pointer; transition: all 0.15s;
+    }
+    .pill-driver { background: rgba(14, 165, 233, 0.15); border-color: rgba(14, 165, 233, 0.4); color: #7dd3fc; }
+    .pill-driver.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .pill-companion { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+    .pill-companion.active { background: #059669; color: #fff; border-color: #34d399; }
+    .pill-src { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.3); color: #bae6fd; cursor: pointer; }
+    .pill-src.active { background: #0369a1; color: #fff; border-color: #38bdf8; }
+    .pill-conn { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d; }
+    .pill-conn.active { background: #d97706; color: #fff; border-color: #fbbf24; }
+    .schedule-badge {
+      font-size: 9.5px; padding: 1.5px 5px; border-radius: 4px;
+      background: rgba(168, 85, 247, 0.2); border: 1px solid rgba(168, 85, 247, 0.45); color: #d8b4fe;
+    }
+    .cli-box {
+      background: #020617; border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 7px; padding: 6px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9.5px; color: #7dd3fc; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4;
+    }
+    .graph-struct-box {
+      background: #020617; border: 1px solid rgba(168, 85, 247, 0.35);
+      border-radius: 7px; padding: 7px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9.5px; color: #e9d5ff; white-space: pre-wrap; line-height: 1.4;
+    }
+    .truth-box {
+      background: rgba(2, 6, 23, 0.85); border-left: 3px solid #f59e0b;
+      padding: 6px 8px; border-radius: 0 6px 6px 0; font-size: 10.5px; line-height: 1.42; color: #cbd5e1;
+    }
+
+    /* Right Inspector */
+    #right-panel {
+      position: absolute; top: 82px; right: 8px; width: 276px;
+      max-height: calc(100vh - 170px); overflow-y: auto; z-index: 20;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 10px;
+      padding: 11px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .insp-title { font-size: 13px; font-weight: 700; color: #f8fafc; border-bottom: 1px solid rgba(148, 163, 184, 0.2); padding-bottom: 5px; }
+    .insp-role { font-size: 10.5px; color: #fbbf24; font-weight: 600; }
+    .insp-file { font-family: ui-monospace, monospace; font-size: 9.5px; color: #38bdf8; background: rgba(2, 6, 23, 0.85); padding: 4px 6px; border-radius: 4px; overflow-wrap: anywhere; word-break: normal; }
+    .insp-desc { font-size: 11px; line-height: 1.45; color: #cbd5e1; }
+    .insp-list { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: #94a3b8; }
+    .insp-list li::before { content: "▸ "; color: #38bdf8; }
+
+    /* Bottom Beat Bar */
+    #bottom-bar {
+      position: absolute; bottom: 8px; left: 8px; right: 8px; z-index: 25;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 10px;
+      padding: 7px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .beat-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .ctrl-btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 6px; padding: 4px 9px; font-size: 11px; cursor: pointer;
+    }
+    .ctrl-btn:hover { border-color: #38bdf8; color: #fff; }
+    .ctrl-btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .beat-steps { display: flex; gap: 5px; flex: 1; overflow-x: auto; }
+    .beat-pill {
+      flex: 1; min-width: 115px; background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 7px;
+      padding: 4px 7px; font-size: 10px; cursor: pointer; transition: all 0.2s;
+    }
+    .beat-pill.active { background: rgba(251, 191, 36, 0.16); border-color: #fbbf24; color: #fef08a; }
+    .beat-pill .b-idx { font-weight: 700; color: #38bdf8; margin-right: 3px; }
+    .beat-pill.active .b-idx { color: #fbbf24; }
+
+    /* Tethered 3D Labels (Zero Drift — locked via SVG leader line & anchor dot) */
+    .node-label {
+      position: absolute; transform: translate(-50%, -100%);
+      background: rgba(11, 17, 32, 0.92); border: 1px solid rgba(148, 163, 184, 0.45);
+      border-radius: 5px; padding: 2px 6px; font-size: 10px; font-weight: 600; color: #f8fafc;
+      white-space: nowrap; pointer-events: auto; cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+    }
+    .node-label:hover { border-color: #38bdf8; background: rgba(30, 41, 59, 0.98); z-index: 30; }
+    .node-label.focused {
+      border-color: #fbbf24; background: rgba(120, 53, 15, 0.95); color: #fef08a;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.55); z-index: 25;
+    }
+    .node-label.zone-label {
+      background: rgba(88, 28, 135, 0.88); border-color: rgba(192, 132, 252, 0.85); color: #f3e8ff;
+    }
+    .node-label.pool-label {
+      background: rgba(120, 53, 15, 0.9); border-color: rgba(245, 158, 11, 0.82); color: #fef3c7;
+    }
+    .node-label .sub { display: block; font-size: 8.5px; font-weight: 400; color: #94a3b8; }
+    .node-label.focused .sub { color: #fde68a; }
+    .node-label.zone-label .sub { color: #d8b4fe; }
+    .node-label.pool-label .sub { color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <svg id="leader-svg"></svg>
+  <div id="labels-layer"></div>
+
+  <!-- Top Bar -->
+  <div id="top-bar">
+    <div class="brand">
+      <span class="brand-badge">NO-GAP 3D</span>
+      <div>
+        <h1>Components 全链路源码 3D 模型 (领域拟真造型 · 一行多列 BufferPool 表 · 无断链闭环)</h1>
+        <p>外部文件/MP4/RTSP/文件夹专属 3D 图标 + 1×5 BufferPool 表格槽位 + 齿轮Worker/三通Connector/天平对比台 + 表面铭牌永不飘移</p>
+      </div>
+    </div>
+    <div class="graph-tabs" id="graph-tabs">
+      <button class="tab-btn active" data-graph="SingleWorker">1. SingleWorker (vdec/pp/venc)</button>
+      <button class="tab-btn" data-graph="SingleParallelBatch">2. RunNParallel / RunNBatch (-t N)</button>
+      <button class="tab-btn" data-graph="OpencvImread">3. SingleWorker (opencv imread 无池)</button>
+      <button class="tab-btn" data-graph="HwSwCompare">4. HwSwCompare (包池→1:N共享→双解)</button>
+      <button class="tab-btn" data-graph="HwSwDecodeThenEncode">5. HwSwCompare (2段Group级联)</button>
+      <button class="tab-btn" data-graph="EncodeThenDecode">6. EncodeThenDecode (venc+显示/存盘)</button>
+      <button class="tab-btn" data-graph="SourceRefQuality">7. SourceRefQuality (Raw文件源)</button>
+      <button class="tab-btn" data-graph="ChannelCompare">8. ChannelCompare (pp双通道共享1池)</button>
+      <button class="tab-btn" data-graph="SourceRefQualityRtsp">9. SourceRefQuality (RTSP解池源)</button>
+    </div>
+  </div>
+
+  <!-- Left Panel -->
+  <div id="left-panel">
+    <div class="panel-sec">
+      <h2>全局调度 &amp; 插件用例来源 <span class="schedule-badge" id="sched-badge">RunOne</span></h2>
+      <div class="cli-box" id="cli-example"></div>
+    </div>
+
+    <div class="panel-sec" id="driver-sec">
+      <h2>DRIVER 插件 (在 SingleWorker 下切换)</h2>
+      <div class="pill-grid" id="driver-pills">
+        <span class="pill pill-driver active" data-driver="vdec">vdec (FFmpegDecodeWorker)</span>
+        <span class="pill pill-driver" data-driver="pp">pp (FFmpegDecodeWorker+PP)</span>
+        <span class="pill pill-driver" data-driver="venc">venc (FFmpegEncodeWorker)</span>
+        <span class="pill pill-driver" data-driver="opencv">opencv (算子消费)</span>
+      </div>
+    </div>
+
+    <div class="panel-sec" id="companion-sec">
+      <h2>COMPANION 插件 (consume_flags 叠加)</h2>
+      <div class="pill-grid" id="companion-pills">
+        <span class="pill pill-companion active" data-comp="display">display</span>
+        <span class="pill pill-companion active" data-comp="save">save</span>
+        <span class="pill pill-companion" data-comp="npu">npu</span>
+        <span class="pill pill-companion" data-comp="preview">preview</span>
+      </div>
+    </div>
+
+    <div class="panel-sec">
+      <h2>源码支持的外部源种类 (点击查看源码)</h2>
+      <div class="pill-grid">
+        <span class="pill pill-src" data-node="src_video">MP4/H264/HEVC</span>
+        <span class="pill pill-src" data-node="src_rtsp">RTSP/RTSPS流</span>
+        <span class="pill pill-src" data-node="src_image">单图 JPG/PNG</span>
+        <span class="pill pill-src" data-node="src_imagedir">图片目录 Glob</span>
+        <span class="pill pill-src" data-node="src_raw">Raw YUV/RGB</span>
+      </div>
+    </div>
+
+    <div class="panel-sec">
+      <h2>Connector::SourceKind 三形态</h2>
+      <div class="pill-grid">
+        <span class="pill pill-conn" data-node="conn_from_prod">FromProducerPool</span>
+        <span class="pill pill-conn" data-node="conn_from_existing">FromExistingPool</span>
+        <span class="pill pill-conn" data-node="conn_from_file">FromFilePath (无Pool!)</span>
+      </div>
+    </div>
+
+    <div class="panel-sec">
+      <h2>核心逻辑核对 (零臆测)</h2>
+      <div class="truth-box" id="truth-box"></div>
+    </div>
+
+    <div class="panel-sec">
+      <h2>BuildGraph 数据结构清单</h2>
+      <div class="graph-struct-box" id="graph-struct-box"></div>
+    </div>
+  </div>
+
+  <!-- Right Inspector -->
+  <div id="right-panel">
+    <div class="insp-title" id="insp-title">点击任意 3D 立方体或牵引标签查看源码</div>
+    <div class="insp-role" id="insp-role">CLOSED-LOOP SOURCE VERIFIED</div>
+    <div class="insp-file" id="insp-file">GraphCompile.cpp / EncodedPacketSourceFromFile.cpp</div>
+    <div class="insp-desc" id="insp-desc">
+      全图严格分 4 个物理域：最左侧是磁盘/网络外部物理输入源（在 Graph 外部），中间是紫色 BuildGraph.multi 容器，内部每一个 Worker 盒都会标注其真实的 C++ 类名及所属 Output BufferPool，右侧是 GraphExecute 路由分发消费层。
+    </div>
+    <ul class="insp-list" id="insp-list">
+      <li>每个物理源 / Worker / Connector / Pool / 消费端均拥有专属领域 3D 造型</li>
+      <li>BufferPool 采用一行 5 列立体表格队列（实时展现 IDLE ⇄ FILLED 流转）</li>
+      <li>倾斜底座 3D 铭牌 + 顶部 SVG 牵引浮标双重锁定，旋转绝不飘移</li>
+    </ul>
+  </div>
+
+  <!-- Bottom Beat Stepper -->
+  <div id="bottom-bar">
+    <div class="beat-controls">
+      <button class="ctrl-btn primary" id="btn-play">⏸ 暂停流转</button>
+      <button class="ctrl-btn" id="btn-labels">🏷️ 浮标: 开</button>
+      <button class="ctrl-btn" id="btn-reset-cam">🎯 重置视角</button>
+    </div>
+    <div class="beat-steps" id="beat-steps"></div>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script>
+    // ============================================================
+    // 1. 源码实证节点详情字典
+    // ============================================================
+    const NODE_INFO = {
+      src_video: {
+        title: "压缩视频文件 (.mp4 / .h264 / .hevc / .mjpeg)",
+        role: "EncodedPacketSourceFromFile::Kind::Video (Graph外部物理源)",
+        file: "source/productionline/worker/datasource/encodeddata/EncodedPacketSourceFromFile.cpp:64-76",
+        desc: "位于磁盘的压缩视频或裸码流文件（在 BuildGraph 之外！）。由 Worker 内部持有的 EncodedPacketSourceFromFile 调用 avformat_open_input() 解封装抽包。",
+        bullets: ["支持 MP4/MKV 容器及 Annex-B 裸流", "支持 loop_count 有限循环与 max_frames 截断", "注意：读取它本身不经过前置 BufferPool"]
+      },
+      src_rtsp: {
+        title: "RTSP 实时网络流 (rtsp:// / rtsps://)",
+        role: "EncodedPacketSourceFromFile::Kind::Rtsp (Graph外部网络源)",
+        file: "source/productionline/worker/datasource/encodeddata/EncodedPacketSourceFromFile.cpp:124-130",
+        desc: "网络摄像头或推流服务器提供的实时 RTSP/RTSPS 流。classifyPath() 识别前缀 rtsp:// 后，强制配置 rtsp_transport=tcp, stimeout=5s, max_delay=0.5s。",
+        bullets: ["网络流式数据源，不支持 seek()", "RTSP 配合 HwSwCompare 时，推荐加 --producer FFMPEG_DECODE_THEN_ENCODE 先转码再比"]
+      },
+      src_image: {
+        title: "单张静态图片 (.jpg / .png / .bmp / .webp)",
+        role: "EncodedPacketSourceFromFile::Kind::Image 或 cv::imread",
+        file: "EncodedPacketSourceFromFile.cpp:132-147 & OpencvPlugin.cpp:278",
+        desc: "单张图片文件。若进 vdec/pp/opencv 算子，由 image2 demuxer (pattern_type=none) 读入并可按 max_frames 循环喂入；若是 opencv -a imread，则跳过解码直接由 cv::imread 读盘！",
+        bullets: ["total_frames_ = 1", "opencv -a imread 是唯一不建 Worker 和 BufferPool 的静态图路径"]
+      },
+      src_imagedir: {
+        title: "图片序列目录 (/dir/*.jpg|png|bmp|webp)",
+        role: "EncodedPacketSourceFromFile::Kind::ImageDir",
+        file: "source/productionline/worker/datasource/encodeddata/EncodedPacketSourceFromFile.cpp:149-163",
+        desc: "当输入路径为目录 (S_ISDIR) 时，自动生成 GLOB_BRACE 通配符，使用 FFmpeg image2 (pattern_type=glob) 逐张读入序列图片。",
+        bullets: ["countDirectoryImages() 统计目录内图片总数作为 total_frames_", "常用于批量 JPEG 解码或 OpenCV 序列图测试"]
+      },
+      src_raw: {
+        title: "原始未压缩帧文件 (.yuv / .nv12 / .nv21 / .rgb / rgb101010)",
+        role: "RawFrameSourceFromFile (Graph外部磁盘帧源)",
+        file: "source/productionline/worker/datasource/rawdata/RawFrameSourceFromFile.cpp:13-86",
+        desc: "未压缩的 YUV 或 RGB 像素平面/打包文件。由于无容器头，必须显式给定 W×H 与 pix_fmt，由 fread 按 av_image_get_buffer_size() 逐帧读取。",
+        bullets: ["供 venc (FFmpegEncodeWorker) 读取编码", "在 SourceRefQuality 中同时被外层 ref_source 独立打开做原图逐帧对比！"]
+      },
+      src_gen_clock: {
+        title: "程序合成时钟图 (-g --gen)",
+        role: "OpencvPlugin::ensureClockJpeg() (/tmp/opencv_clock_src.jpg)",
+        file: "test_cases/opencv/OpencvPlugin.cpp:84-92",
+        desc: "opencv -g/--gen 参数触发程序在本地生成合成 JPEG 时钟图文件，随后喂给 FFmpegDecodeWorker 解码后再交 OpenCV 算子处理。",
+        bullets: ["与 -f/--file 互斥，须同时指定 -w 与 -h"]
+      },
+      decode_worker: {
+        title: "FFmpegDecodeWorker (解码生产者 Worker)",
+        role: "WorkerBase 子类 · 必自建 DECODE_VIDEO_PRIMARY Pool",
+        file: "source/productionline/worker/core/FFmpegDecodeWorker.cpp:257-275",
+        desc: "只有经过 FFmpegDecodeWorker (或 SW 解码) 并调用 open() 后，系统才会分配 DECODE_VIDEO_PRIMARY BufferPool！内部持有 EncodedPacketSource (FromFile 或 FromBuffer)，调用 taco 硬解/PP 或 FFmpeg 软解填入 AVFrameBuffer。",
+        bullets: ["SingleWorker 时作为 producers[\"worker\"] 存在", "DecodeThenEncode 时作为 Group[0] producers[\"packet_datasource\"] (实际类即 FFmpegDecodeWorker!)"]
+      },
+      recorder_worker: {
+        title: "FfmpegPacketRecorderWorker (抽包生产者 Worker)",
+        role: "WorkerBase 子类 · 必自建 PACKET_VIDEO Pool (绝非解码池!)",
+        file: "source/productionline/worker/core/FfmpegPacketRecorderWorker.cpp:99-119",
+        desc: "HwSwCompare 默认的 DatasourceProducer。它不解码帧！只通过 EncodedPacketSourceFromFile 把压缩 AVPacket 读出并装入自己分配的【PACKET_VIDEO 包池】。",
+        bullets: ["它建的是 PACKET_VIDEO BufferPool，不是解码 BufferPool!", "之所以必须多这一层包池，是因为 Connector::FromFilePath 不支持 1:N 共享读取"]
+      },
+      encode_worker: {
+        title: "FFmpegEncodeWorker (编码生产者 Worker)",
+        role: "WorkerBase 子类 · 必自建 ENCODE_VIDEO_OUTPUT Pool",
+        file: "source/productionline/worker/core/FFmpegEncodeWorker.cpp",
+        desc: "读取 Raw YUV/RGB 帧（FromFile 或 FromBuffer），调用 taco 硬件编码器 (libenc24) 压缩为 H264/H265/JPEG 包，填入自己分配的 ENCODE_VIDEO_OUTPUT BufferPool。",
+        bullets: ["在 venc SingleWorker / EncodeThenDecode / SourceRefQuality 中为 producers[\"encoder\"]", "在 DECODE_THEN_ENCODE 中为 Group[0] consumers[\"encoder\"]"]
+      },
+      packet_pool: {
+        title: "PACKET_VIDEO BufferPool (压缩码流包池)",
+        role: "由 FfmpegPacketRecorderWorker 创建并注册到 ComponentTopology",
+        file: "FfmpegPacketRecorderWorker.cpp:99-114",
+        desc: "存放未解码的压缩 AVPacket Buffer，供下游 1:N Connector (EncodedPacketSourceFromBuffer) 安全共享分发给多个解码器。",
+        bullets: ["属于包级缓冲池，绝不存放 YUV/RGB 解码图像"]
+      },
+      decode_pool: {
+        title: "DECODE_VIDEO_PRIMARY BufferPool (解码帧池)",
+        role: "必须由 FFmpegDecodeWorker 创建! 存放解码后 YUV/RGB 帧",
+        file: "FFmpegDecodeWorker.cpp:257-275",
+        desc: "严格因果：有 FFmpegDecodeWorker 才会有此解码帧池！存放带有虚拟地址 + DMA 物理地址 + PP 输出通道编号的 AVFrameBuffer。",
+        bullets: ["free_queue_ (IDLE) ⇄ filled_queue_ (READY_FOR_CONSUME)"]
+      },
+      encode_pool: {
+        title: "ENCODE_VIDEO_OUTPUT BufferPool (编码输出包池)",
+        role: "必须由 FFmpegEncodeWorker 创建! 存放编码后 AVPacket",
+        file: "FFmpegEncodeWorker.cpp",
+        desc: "存放硬件编码产出的 Annex-B 码流包。可供外部 SaveEncoded 写盘，或通过 Connector 传给下游 sw_decoder / 跨组 hw_sw_compare。",
+        bullets: ["跨组传递前须经 pumpConsumerUntilExtradataReady() 确保 SPS/PPS 已写入 codec_params"]
+      },
+      conn_from_prod: {
+        title: "Connector (FromProducerWorkerBufferPool)",
+        role: "在同组 Producer Output Pool 上包装 *SourceFromBuffer",
+        file: "MultiWorkerProductionLine.cpp:530-620",
+        desc: "连接同组内的 Producer BufferPool 与 Consumer Worker。自动根据 PayloadKind 选择 EncodedPacketSourceFromBuffer 或 RawFrameSourceFromBuffer，并置 Consumer 为 buffer_mode=true。",
+        bullets: ["1:1 (EncodeThenDecode / Decode→Encode): direct 直取", "1:N (HwSwCompare): shared Fetch 线程 + 版本号广播"]
+      },
+      conn_from_existing: {
+        title: "Connector (FromExistingBufferPool)",
+        role: "跨 Group 引用上游已有 BufferPool (本 Group 无 Producer)",
+        file: "MultiWorkerProductionLine.cpp:858-968",
+        desc: "Group[1](\"hw_sw_compare_group\") 没有本地 Producer，由该 Connector 直接绑定 Group[0](\"transcode\") 中 encoder Consumer 产出的 ENCODE_VIDEO_OUTPUT BufferPool。",
+        bullets: ["自动 pump 拿齐 SPS/PPS extradata", "外层消费循环会检查 feeds_existing=true 自动跳过上游 encoder 池"]
+      },
+      conn_from_file: {
+        title: "Connector (FromFilePath · 无前置 BufferPool)",
+        role: "原生支持的直读文件模式 (仅限 1:1)",
+        file: "MultiWorkerProductionLine.cpp:469-523 & Connector.cpp:25",
+        desc: "当 Group 不设 Producer 且 Connector 设为 FromFilePath 时，前面没有任何 BufferPool，直接构造 *SourceFromFile 注入给 Consumer（仅支持 ONE_TO_ONE）。",
+        bullets: ["这就是为什么 1:N 的 HwSwCompare 无法用 FromFilePath，必须前置包池!"]
+      },
+      hw_decoder: {
+        title: "consumers[\"hw_decoder\"] (FFmpegDecodeWorker 硬解)",
+        role: "taco 硬解 + PP · 自建独立 DECODE_VIDEO_PRIMARY Pool",
+        file: "MultiWorkerProductionLine.cpp:640-748",
+        desc: "从 Connector 共享源收取包并硬件解码，将结果写入【自己创建的 Output BufferPool】。enable_frame_sync=true 时启用 deferred_commit=true。",
+        bullets: ["在 submitFilled 前须经过 SyncCoordinator 到达点门控对比"]
+      },
+      sw_decoder: {
+        title: "consumers[\"sw_decoder\"] / [\"decoder\"] (FFmpegDecodeWorker 软解)",
+        role: "enable_hardware=false · 自建独立 DECODE_VIDEO_PRIMARY Pool",
+        file: "MultiWorkerProductionLine.cpp:640-748",
+        desc: "使用纯软件 FFmpeg 解码作为黄金参考（HwSwCompare）或编码还原端（EncodeThenDecode / SourceRefQuality），结果写入【自己创建的 Output BufferPool】。",
+        bullets: ["与 hw_decoder 各自拥有独立的 Output BufferPool"]
+      },
+      sync_coordinator: {
+        title: "WorkerSyncCoordinator + BufferComparator",
+        role: "Barrier 帧同步 + 组内双 Buffer* 对比",
+        file: "source/productionline/line/WorkerSyncCoordinator.cpp:230-338",
+        desc: "在 hw_decoder 与 sw_decoder 调用 submitFilled() 前拦截并同步同一 frame_version 的两路 Buffer*，交由 BufferComparator 计算 PSNR / SSIM / MS-SSIM / VMAF。",
+        bullets: ["PTS 不一致或 EAGAIN 时深拷贝 av_frame_clone() 入 pending_frames_ 按 PTS 重排匹配"]
+      },
+      ref_source_wrap: {
+        title: "ref_source + ref_buf_wrap (原始文件直接对比对象)",
+        role: "SourceRefQualityExecute 独有 · 直读磁盘 YUV (无 BufferPool)",
+        file: "test_cases/common/SourceRefQualityExecute.cpp:515-544",
+        desc: "外层引擎另外打开一个 RawFrameSourceFromFile 直读源 YUV 文件到单个 EXTERNAL AVFrameBuffer (ref_buf_wrap)，绝不进入任何 BufferPool！",
+        bullets: ["按 decoded_buf 的 PTS % file_frames 精确对齐源帧", "与下方 sw_decoder Decoded Pool 拉出的还原帧送入 BufferComparator"]
+      },
+      source_ref_comparator: {
+        title: "SourceRefQuality BufferComparator",
+        role: "Test(Decoded 池) VS Ref(磁盘原文件 / RTSP 解码池滑窗)",
+        file: "SourceRefQualityExecute.cpp:742-759",
+        desc: "专门验证编码器压缩失真率：将 encoder → sw_decoder 还原到 Decoded Pool 的每一帧，与编码前的基准原始帧计算 PSNR / SSIM / VMAF。",
+        bullets: ["Raw文件源模式：按 PTS%file_frames 对齐磁盘 YUV；短素材支持 64 帧 content-realign", "RTSP解码池源模式：与来自 Source DECODE Pool 滑窗队列的同源基准帧按序号/PTS 配对", "10-bit RGB 源自动转成 YUV420P10LE (峰值1023) 无损域对比"]
+      },
+      rtsp_decoder: {
+        title: "FFmpegDecodeWorker (RTSP 上游解码 + PP 自适应)",
+        role: "SourceRefQuality (RTSP 源) 新增前置 Producer · 自建 Source DECODE Pool",
+        file: "source/productionline/worker/core/FFmpegDecodeWorker.cpp",
+        desc: "当 SourceRefQuality 改用 rtsp:// 作为输入源时，Encoder 无法直接读压缩流，必须先由该 DecodeWorker 接入 RTSP 解封装并硬件解码为 Raw YUV 帧；若目标编码宽高/像素格式不同，同时通过 PP 完成自适应转换。",
+        bullets: ["支持 CLI `-r/--rtsp rtsp://...` 或位置参数自动识别", "自动探测 RTSP 流分辨率，或按编码目标 W×H / NV12 对齐输出", "打开后必然创建自己的 DECODE_VIDEO_PRIMARY Source Pool"]
+      },
+      source_decode_pool: {
+        title: "Source DECODE Pool [1×5] (RTSP 解码池数据源)",
+        role: "取代原磁盘 Raw YUV 文件 · 作为 Encode 与 Ref 的唯一共同数据源",
+        file: "FFmpegDecodeWorker.cpp & RawFrameSourceFromBuffer.cpp",
+        desc: "【最大架构差异】原模式由磁盘 Raw 文件充当数据源；RTSP 模式下由上游 RTSP DecodeWorker 产出的这个 DECODE_VIDEO_PRIMARY BufferPool 充当统一 Raw Datasource！",
+        bullets: ["同一份解码后 YUV 帧从这里经 1:N Connector 同时供给 Test 编码链与 Ref 滑窗队列", "避免重开两条 RTSP 流产生帧内容不一致、不可 seek 的问题"]
+      },
+      raw_ds_iface: {
+        title: "IRawFrameSource (RawFrameSourceFromBuffer)",
+        role: "Worker 消费 Datasource 标准接口 · 底层读取 Source DECODE Pool 并 1:N 分流",
+        file: "include/productionline/worker/datasource/rawdata/IRawFrameSource.hpp & RawFrameSourceFromBuffer.cpp",
+        desc: "在组件代码中，所有 Worker 只调用标准 datasource 接口获取数据（Encoder 调 IRawFrameSource::readRawFrame()，Decoder 调 IEncodedPacketSource）。RTSP 模式下把该 Buffer 实现注入 FFmpegEncodeWorker，并同步分流同源帧给 Ref 滑窗队列。",
+        bullets: ["与磁盘文件模式（RawFrameSourceFromFile）实现同一 IRawFrameSource 多态接口", "FFmpegEncodeWorker 与 sw_decoder 均无需感知上游是否来自 RTSP 池", "保证编码侧与 Ref 基准拿到逐帧完全一致的源画面"]
+      },
+      ref_sliding_queue: {
+        title: "Ref 有序滑窗缓存队列 (编码前基准帧保留 · 零落盘)",
+        role: "替代磁盘 RawFrameSourceFromFile · 按 seq/PTS 匹配 Test 流水线延迟",
+        file: "components 设计方案 (流式 RTSP SourceRefQuality)",
+        desc: "RTSP 实时流不可回退重读，且 EncodeWorker→sw_decoder 存在编解码流水线延迟，因此将 Source DECODE Pool 分流出来的原始帧按序号/PTS 暂存在有序滑窗队列中；一旦 Test Pool 吐出对应还原帧即配对送入 BufferComparator 并释放滑窗。",
+        bullets: ["流式零磁盘落盘（不依赖 SaveRaw 中间文件）", "配合 -m/--max-frames 控制最大对比帧数与队列水线"]
+      },
+      channel_compare: {
+        title: "ChannelCompareConsumer",
+        role: "同 1 个 Decode Pool 内 PP0 vs PP1 配对对比",
+        file: "source/consumptionline/core/BufferConsumerStrategies.cpp:608-702",
+        desc: "仅 1 个 vdec Worker 开启双 PP 通道写入同 1 个 BufferPool。消费者从该池轮流取出带 output_channel 标签的帧，暂存 cached_buffer 等同 PTS 配对对比。",
+        bullets: ["比完同时 releaseFilled() 两块 Buffer 归还共享池"]
+      },
+      opencv_imread: {
+        title: "consumeStandalone() (imread_only_group)",
+        role: "opencv -a imread · 无 Worker 且无 BufferPool",
+        file: "test_cases/common/GraphExecute.cpp:185 & BufferConsumerService.cpp:464",
+        desc: "BuildGraph 编译出空的 imread_only_group (producers=0, consumers=0)。GraphExecute 检测到 image_path 非空后，跳过生产线程直接走 consumeStandalone() 调 cv::imread。",
+        bullets: ["依然经过 GraphCompile 编译，由 GraphExecute 结构分发分流"]
+      },
+      external_consume: {
+        title: "BufferConsumerService (Graph 外部消费闭环)",
+        role: "consumeExternalPool() / startMultiWorkerCompare()",
+        file: "source/consumptionline/core/BufferConsumerService.cpp:387 & 752",
+        desc: "SingleWorker 取 Producer Pool；EncodeThenDecode 取 Consumer (decoder) Pool；组装 MultiConsumer 执行 NPU→JPEG→Display→Save→Count。",
+        bullets: ["消费每帧完毕调用 pool->releaseFilled() 归还 IDLE"]
+      },
+      comp_display: { title: "DisplayConsumer (display)", role: "CONSUME_DISPLAY", file: "source/vendor/taco/display/TacoDisplayDevice.cpp", desc: "送显到 VO / Linux Framebuffer。", bullets: ["归属 external_consume 标志"] },
+      comp_save:    { title: "SaveRaw / SaveEncoded (save)", role: "CONSUME_SAVE_RAW | SAVE_ENCODED", file: "source/consumptionline/types/writer/BufferWriter.cpp", desc: "YUV 原始帧或编码流落盘。", bullets: ["归属 external_consume 标志"] },
+      comp_npu:     { title: "NpuInferenceConsumer (npu)", role: "CONSUME_NPU_INFERENCE", file: "source/consumptionline/types/npu/NpuInferenceConsumer.cpp", desc: "DMA 零拷贝送入 EA65xx NPU 推理。", bullets: ["归属 external_consume 标志"] },
+      comp_preview: { title: "JpegEncodeConsumer (preview)", role: "CONSUME_JPEG_ENCODE", file: "webui/backend/source/PreviewFrameTap.cpp", desc: "编码 JPEG 推流给 WebUI 预览管道。", bullets: ["归属 external_consume 标志"] },
+      graph_runner_n: {
+        title: "RunNParallel / RunNBatch 多 Graph 并行/批量池",
+        role: "GraphBuildResult.graphs[0..N-1] (N 张独立 SingleWorker Graph)",
+        file: "test_cases/common/RunnerExecute.cpp:188-273",
+        desc: "当 expandWorkers() 返回 N (>1) 个 Worker 且非 Compare 时，GraphCompile 生成 N 张彼此完全独立的 SingleWorker BuildGraph！无 Display 且有 Save 时走串行 RunNBatch，其余走 N 线程并发 RunNParallel。",
+        bullets: ["N 条路线拥有各自的物理读取源、各自的 Worker 和各自的 Output BufferPool，互相完全独立"]
+      }
+    };
+
+    // ============================================================
+    // 2. 全部 8 种插件实证 Graph 形态定义
+    // ============================================================
+    const GRAPH_META = {
+      SingleWorker: {
+        cam: [2.0, 21.0, 42.0], target: [2.0, 0.5, 0],
+        sched: "RunOne",
+        examples: {
+          vdec: "./qa_cases vdec h264_1920x1080_30 /data/in.mp4 display npu",
+          pp: "./qa_cases pp pp0_nv12 /data/in.mp4 display save",
+          venc: "./qa_cases venc h264_1920x1080_30 /data/in.nv12 -o out.mp4",
+          opencv: "./qa_cases opencv -a resize_wh -f /data/in.mp4 --params w=640:h=480"
+        },
+        activeSources: {
+          vdec: ["src_video", "src_rtsp", "src_image", "src_imagedir"],
+          pp: ["src_video", "src_image", "src_imagedir"],
+          venc: ["src_raw"],
+          opencv: ["src_video", "src_image", "src_imagedir", "src_gen_clock"]
+        },
+        truth: "1) 最左侧外部物理源位于 <b>Graph 之外</b>（不经过任何前置 Pool）；<br>2) 紫色 BuildGraph.multi 内只有 1 个 Producer Worker（如 FFmpegDecodeWorker）及其创建的唯一 Output Pool，consumers={}，无 Connector；<br>3) 外部 consumeExternalPool() 从该 Producer Pool 取帧交给 Companion 消费。",
+        beats: [
+          { title: "1. 外部物理源", focus: ["src_video", "src_rtsp", "src_image", "src_imagedir", "src_raw"], desc: "从磁盘文件或 RTSP 网络流读取" },
+          { title: "2. Worker 取空槽", focus: ["decode_worker", "encode_worker", "decode_pool", "encode_pool"], desc: "Producer 向自建 Pool 申请 IDLE 槽" },
+          { title: "3. 编解码填帧", focus: ["decode_worker", "encode_worker"], desc: "硬件解码/编码并填充 Buffer*" },
+          { title: "4. 入就绪池", focus: ["decode_pool", "encode_pool"], desc: "submitFilled() 进入 filled_queue_" },
+          { title: "5. 外部池消费", focus: ["decode_pool", "encode_pool", "external_consume"], desc: "consumeExternalPool() 取就绪帧" },
+          { title: "6. Companion 归还", focus: ["external_consume", "comp_display", "comp_save", "comp_npu", "comp_preview"], desc: "消费完毕 releaseFilled() 归还 IDLE" }
+        ]
+      },
+      SingleParallelBatch: {
+        cam: [2.0, 22.0, 44.0], target: [2.0, 0.5, 0],
+        sched: "RunNParallel / RunNBatch",
+        examples: { _all: "./qa_cases vdec --threads 4 video.mp4\n./qa_cases venc h264_1920x1080_30_parallel_4 in.yuv\n./qa_cases vdec parallel video.mp4 save (RunNBatch)" },
+        activeSources: ["src_video", "src_rtsp", "src_raw"],
+        truth: "1) 当插件 expandWorkers() 产出 N 个独立 Worker 时，GraphCompile 生成 <b>N 张彼此独立的 SingleWorker BuildGraph</b> (`graphs[0..N-1]`)；<br>2) 有 save 且无 display 走串行 <b>RunNBatch</b>，否则走 N 线程并发 <b>RunNParallel</b>；<br>3) 每条路均有各自的 Worker 与 Output BufferPool。",
+        beats: [
+          { title: "1. 并行扩展 N 路", focus: ["src_video", "src_raw"], desc: "expandWorkers() 产出 N 份 WorkerConfig" },
+          { title: "2. 编译 N 张 Graph", focus: ["decode_worker", "graph_runner_n"], desc: "生成 graphs[0..N-1]，互不共享池" },
+          { title: "3. N 线程各自解码", focus: ["decode_worker", "decode_pool"], desc: "每路 Worker 填各自 DECODE_PRIMARY Pool" },
+          { title: "4. N 路各自消费", focus: ["external_consume", "graph_runner_n"], desc: "RunnerExecute 汇总 Σ帧数与系统吞吐 aggregate_fps" }
+        ]
+      },
+      OpencvImread: {
+        cam: [1.0, 19.0, 38.0], target: [1.0, 0.5, 0],
+        sched: "RunOne (imread_only)",
+        examples: { _all: "./qa_cases opencv -a imread -f /data/img.jpg --out-fmt nv12 --psnr" },
+        activeSources: ["src_image"],
+        truth: "⚠️ <b>唯一既无 Worker 也无 BufferPool 的特例</b>：<br>1) OpencvPlugin 识别为静态单图 imread 后，BuildGraph 编译出空的 <code>imread_only_group</code>（producers={}, consumers={}）；<br>2) GraphExecute 优先命中 <code>findImreadOnlyConfig()</code>，直接调用 <code>consumeStandalone()</code> 让 cv::imread 自己读盘！",
+        beats: [
+          { title: "1. 静态单图物理输入", focus: ["src_image"], desc: "仅限磁盘单张图片文件 (.jpg/.png/.bmp)" },
+          { title: "2. 编译空 multi Graph", focus: ["opencv_imread"], desc: "imread_only_group (0 Producer, 0 BufferPool)" },
+          { title: "3. 直达 consumeStandalone", focus: ["opencv_imread", "external_consume"], desc: "消费端 cv::imread 自读图片执行测试" }
+        ]
+      },
+      HwSwCompare: {
+        cam: [1.5, 24.0, 48.0], target: [1.5, 0.5, 0],
+        sched: "RunOne / RunNComparePairs",
+        examples: { _all: "./qa_cases vdec --psnr --ssim --min-psnr 28 video.mp4\n./qa_cases vdec -t 4 --psnr video.mp4 (RunNComparePairs)\n./qa_cases pp pp0_nv12 --psnr video.mp4" },
+        activeSources: ["src_video", "src_rtsp", "src_image", "src_imagedir"],
+        truth: "1) 外部物理源输入给 Producer <b>FfmpegPacketRecorderWorker</b>，它只抽包不解码，自建 <b>PACKET_VIDEO 包池</b>（绝非解码池！）；<br>2) <b>Connector (1:N FromProducerPool)</b> 用共享 Fetch 线程加版本号广播给 hw_decoder & sw_decoder；<br>3) hw/sw 各自都有 <b>FFmpegDecodeWorker → 才各自建有 DECODE_VIDEO_PRIMARY 解码池</b>；<br>4) SyncCoordinator 在 submitFilled 前门控对比两池 Buffer*！",
+        beats: [
+          { title: "1. 外部源 → 抽包入包池", focus: ["src_video", "src_rtsp", "recorder_worker", "packet_pool"], desc: "PacketRecorderWorker 把压缩包填入 PACKET_VIDEO Pool" },
+          { title: "2. Connector 1:N 广播", focus: ["conn_from_prod", "packet_pool"], desc: "Fetch 线程取 1 包加版本号共享给 2 解码器" },
+          { title: "3. 双解码器写入各自池", focus: ["hw_decoder", "sw_decoder", "decode_pool"], desc: "hw/sw 各自向自建 DECODE_PRIMARY Pool 取空槽并解码" },
+          { title: "4. Sync 门控对比与重排", focus: ["sync_coordinator", "decode_pool"], desc: "arrive() 齐后比较 sw(Ref) vs hw(Test)；PTS错位则深拷贝 pending" },
+          { title: "5. Commit 与外部轮询", focus: ["conn_from_prod", "external_consume"], desc: "允许 submitFilled 并 commitEncodedPacket；外部可选显示/存盘" }
+        ]
+      },
+      HwSwDecodeThenEncode: {
+        cam: [0.0, 26.5, 48.0], target: [0.0, 0.5, -0.5],
+        sched: "RunOne (2-Group 级联)",
+        examples: { _all: "./qa_cases vdec -r rtsp://host/stream -p -S --producer FFMPEG_DECODE_THEN_ENCODE" },
+        activeSources: ["src_rtsp", "src_video"],
+        truth: "1) 后排 <b>Group[0] \"transcode\"</b>：<b>FFmpegDecodeWorker</b> (map键虽叫 packet_datasource，实类是解码器！) → <b>DECODE_PRIMARY 池</b> → Connector(1:1 Raw) → <b>FFmpegEncodeWorker</b> → <b>ENCODE_OUTPUT 池</b>；<br>2) 前排 <b>Group[1] \"hw_sw_compare_group\"</b> 无本地 Producer！由 <b>Connector(FromExistingBufferPool)</b> 跨组直读 Group[0] 的 ENCODE 池广播给 hw/sw！",
+        beats: [
+          { title: "1. 外部源 → G0 解码", focus: ["src_rtsp", "src_video", "decode_worker", "decode_pool"], desc: "G0 FFmpegDecodeWorker 解码填入 DECODE_PRIMARY 池" },
+          { title: "2. G0 Raw 连入硬编", focus: ["conn_from_prod", "encode_worker", "encode_pool"], desc: "G0 encoder 从解码池取帧编码入 ENCODE_OUTPUT 池" },
+          { title: "3. 跨组 ExistingPool 泵首帧", focus: ["conn_from_existing", "encode_pool"], desc: "G1 Connector 绑定上游 ENCODE 池并等齐 SPS/PPS" },
+          { title: "4. G1 广播给双解码器", focus: ["conn_from_existing", "hw_decoder", "sw_decoder"], desc: "hw_decoder 与 sw_decoder 各自解入自己的 DECODE Pool" },
+          { title: "5. Barrier 画质对比", focus: ["sync_coordinator", "external_consume"], desc: "SyncCoordinator 对比后，外层跳过 G0 池仅收尾 G1 池" }
+        ]
+      },
+      EncodeThenDecode: {
+        cam: [2.5, 21.5, 44.0], target: [2.5, 0.5, 0],
+        sched: "RunOne",
+        examples: { _all: "./qa_cases venc h264_1920x1080_30_1000kbps /data/in.nv12 display\n./qa_cases venc ... /data/in.nv12 save --raw out.yuv / npu / preview" },
+        activeSources: ["src_raw"],
+        truth: "1) 当 venc 挂接了帧侧 Companion (display / save_raw / npu / preview) 时触发；<br>2) 外部 Raw YUV 文件 → <b>FFmpegEncodeWorker</b> (ENCODE_OUTPUT 池) → <b>Connector(1:1 direct)</b> → <b>sw_decoder</b> (DECODE_PRIMARY 池)；<br>3) 外部 consumeExternalPool() 通过 getGroupConsumerBufferPoolId() 锁定 <b>Decoder 的输出池</b>！",
+        beats: [
+          { title: "1. 外部 Raw YUV 源文件", focus: ["src_raw"], desc: "RawFrameSourceFromFile 按 W×H×fmt fread" },
+          { title: "2. 硬编写入编码包池", focus: ["encode_worker", "encode_pool"], desc: "FFmpegEncodeWorker 填入 ENCODE_VIDEO_OUTPUT 池" },
+          { title: "3. Connector 1:1 直传", focus: ["conn_from_prod"], desc: "EncodedPacketSourceFromBuffer (direct) 注入软解" },
+          { title: "4. 软解填入解码池", focus: ["sw_decoder", "decode_pool"], desc: "sw_decoder 还原帧并提交到自己的 DECODE_PRIMARY 池" },
+          { title: "5. 外部取解码池消费", focus: ["external_consume", "decode_pool"], desc: "GraphExecute 取 Consumer 池交 display/save_raw/npu" }
+        ]
+      },
+      SourceRefQuality: {
+        cam: [2.5, 22.5, 46.0], target: [2.5, 0.5, 0.5],
+        sched: "RunOne (compare_to_source=1)",
+        examples: { _all: "./qa_cases venc -p -S -M 38 -N 0.95 h264_1920x1080_60 /data/in.nv12" },
+        activeSources: ["src_raw"],
+        truth: "⚠️ <b>当前为“磁盘 Raw YUV 文件源”模式（可对比 Tab 9 RTSP 解码池源模式）</b>：<br>1) <b>上方 Test 帧链（BuildGraph 内）</b>：磁盘 YUV → FFmpegEncodeWorker(ENCODE池) → Connector(1:1) → sw_decoder(<b>Decoded Pool</b>)；<br>2) <b>下方 Ref 帧链（Graph 外，无 Pool!）</b>：独立 RawFrameSourceFromFile 直读<b>同一磁盘 YUV</b> 到 EXTERNAL ref_buf_wrap，按 PTS%file_frames 在 BufferComparator 中与 Decoded Pool 帧逐帧对比！",
+        beats: [
+          { title: "1. 磁盘 YUV → 硬编", focus: ["src_raw", "encode_worker", "encode_pool"], desc: "encoder 读磁盘 YUV 编码写入 ENCODE_OUTPUT 池" },
+          { title: "2. Connector → 软解", focus: ["conn_from_prod", "sw_decoder", "decode_pool"], desc: "sw_decoder 还原写入 DECODE_PRIMARY Pool (Test 池)" },
+          { title: "3. 外层拉取 Decoded 池", focus: ["decode_pool", "source_ref_comparator"], desc: "SourceRefQualityExecute 循环 acquireFilled(decoded_buf)" },
+          { title: "4. 同步直读磁盘原图", focus: ["src_raw", "ref_source_wrap"], desc: "独立 ref_source 按 PTS%file_frames 读出原始帧 (无 Pool!)" },
+          { title: "5. 像素域对比与释放", focus: ["ref_source_wrap", "source_ref_comparator", "decode_pool"], desc: "10bit/RGB 对齐 + 64帧内容重排，BufferComparator 出分后释放" }
+        ]
+      },
+      SourceRefQualityRtsp: {
+        cam: [0.5, 26.0, 49.0], target: [0.5, 0.5, -0.4],
+        sched: "RunOne (RTSP + DecodePool 源)",
+        examples: { _all: "./qa_cases venc -p -S -r rtsp://host/stream -W 1920 -H 1080 -m 300\n./qa_cases venc h264_1920x1080_30_2600kbps rtsp://host/stream -p -S" },
+        activeSources: ["src_rtsp"],
+        truth: "🚀 <b>最大区别：前置 Datasource 升级为「RTSP + 解码 Worker + BufferPool」</b>（无任何多余 ExistingPool！）：<br>1) <b>后排蓝框（数据源段）</b>：<code>rtsp://</code> → <b>FFmpegDecodeWorker (RTSP+PP)</b> → <b>Source DECODE Pool [1×5]</b> → 通过标准接口 <b>IRawFrameSource (FromBuffer)</b> 读取并 1:N 分流；<br>2) <b>中排紫框 BuildGraph（与 Tab 7 完全同构）</b>：FFmpegEncodeWorker(调 IRawFrameSource) → <b>Encoder Pool [1×5]</b> → <b>Connector(1:1 · IEncodedPacketSource)</b> → FFmpegDecodeWorker(sw) → <b>Decoded Pool [1×5]</b>；<br>3) <b>前排 Ref 滑窗队列</b>：同源留存编码前帧，与 Test 还原池在天平对比。",
+        beats: [
+          { title: "1. RTSP → 解码入源池", focus: ["src_rtsp", "rtsp_decoder", "source_decode_pool"], desc: "FFmpegDecodeWorker(+PP) 调 IEncodedPacketSource 解码填入源池" },
+          { title: "2. IRawFrameSource 分流", focus: ["source_decode_pool", "raw_ds_iface", "encode_worker", "ref_sliding_queue"], desc: "RawFrameSourceFromBuffer 标准接口 1:N 送给编码与 Ref 滑窗" },
+          { title: "3. 硬编写入 ENCODE 池", focus: ["encode_worker", "encode_pool"], desc: "FFmpegEncodeWorker 压缩填入 ENCODE_VIDEO_OUTPUT 池" },
+          { title: "4. 常规 Connector → 软解", focus: ["conn_from_prod", "sw_decoder", "decode_pool"], desc: "EncodedPacketSourceFromBuffer 标准接口喂 sw_decoder" },
+          { title: "5. 滑窗配对对比释放", focus: ["decode_pool", "ref_sliding_queue", "source_ref_comparator"], desc: "BufferComparator 将 Test 还原帧与 Ref 滑窗基准逐帧打分释放" }
+        ]
+      },
+      ChannelCompare: {
+        cam: [1.0, 20.0, 40.0], target: [1.0, 0.5, 0],
+        sched: "RunOne (channel_compare=1)",
+        examples: { _all: "./qa_cases pp --pp0 nv12 --pp1 yuv420p -p -S /data/in.mp4" },
+        activeSources: ["src_video", "src_image", "src_imagedir"],
+        truth: "1) PPPlugin 检测到两组 specs 指向同一源且开启 -p/-S 时编译为 <b>ChannelCompare</b>；<br>2) 只有 <b>1 个 FFmpegDecodeWorker</b>（同时输出 PP0 与 PP1 通道）并交错写入 <b>同 1 个 DECODE_VIDEO_PRIMARY BufferPool</b>（靠 output_channel 区分）；<br>3) ChannelCompareConsumer 从此池先取帧暂存 cached_buffer，等同 PTS 异通道到来后配对比较！",
+        beats: [
+          { title: "1. 外部码流输入", focus: ["src_video", "src_image"], desc: "单路视频/图片文件读入" },
+          { title: "2. 单解码器双 PP 输出", focus: ["decode_worker"], desc: "FFmpegDecodeWorker 硬件一次解码同时产出 ch0 & ch1" },
+          { title: "3. 交错写入同一解码池", focus: ["decode_pool"], desc: "两通道帧均进入唯一共享的 DECODE_VIDEO_PRIMARY Pool" },
+          { title: "4. 同池缓存与 PTS 配对", focus: ["decode_pool", "channel_compare"], desc: "ChannelCompareConsumer 暂存 cached_buffer 配对并对比归还" }
+        ]
+      }
+    };
+
+    let state = {
+      graph: "SingleWorker",
+      driver: "vdec",
+      companions: new Set(["display", "save"]),
+      playing: true,
+      showLabels: true,
+      beatIdx: 0,
+      lastBeatTime: 0
+    };
+
+    // ============================================================
+    // 3. Three.js 场景 + 3D 表面 CanvasTexture 铭牌 + SVG 牵引线
+    // ============================================================
+    const container = document.getElementById("canvas-container");
+    const labelsLayer = document.getElementById("labels-layer");
+    const leaderSvg = document.getElementById("leader-svg");
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060913);
+    scene.fog = new THREE.FogExp2(0x060913, 0.0065);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 350);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+    const dirLight = new THREE.DirectionalLight(0xe0f2fe, 0.85);
+    dirLight.position.set(16, 28, 22);
+    scene.add(dirLight);
+
+    const gridHelper = new THREE.GridHelper(96, 48, 0x1e293b, 0x0f172a);
+    gridHelper.position.y = -2.4;
+    scene.add(gridHelper);
+
+    const graphGroup = new THREE.Group();
+    scene.add(graphGroup);
+
+    let interactiveMeshes = [];
+    let interactiveGroups = [];
+    let labelEntries = [];
+    let flowCurves = [];
+    let poolSlotGroups = [];
+    let animatedGears = [];
+
+    function clearSceneGraph() {
+      while (graphGroup.children.length > 0) graphGroup.remove(graphGroup.children[0]);
+      labelsLayer.innerHTML = "";
+      leaderSvg.innerHTML = "";
+      interactiveMeshes = [];
+      interactiveGroups = [];
+      labelEntries = [];
+      flowCurves = [];
+      poolSlotGroups = [];
+      animatedGears = [];
+    }
+
+    function makeEdgesBox(w, h, d, fillHex, edgeHex, fillOpacity = 0.88, shininess = 45) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mat = new THREE.MeshPhongMaterial({
+        color: fillHex,
+        transparent: fillOpacity < 1,
+        opacity: fillOpacity,
+        shininess
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.add(new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({ color: edgeHex || 0xe2e8f0, transparent: true, opacity: fillOpacity < 0.4 ? 0.45 : 0.72 })
+      ));
+      return mesh;
+    }
+
+    // 3D 倾斜底座铭牌贴图（紧锁在每个 3D 造型正前方，绝不遮挡顶部/主体领域图形且旋转绝不飘移）
+    function makeFacePlaqueTexture(title, sub, bgHex, accentHex) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 176;
+      const ctx = c.getContext("2d");
+
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      ctx.strokeStyle = accentHex;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, c.width - 8, c.height - 8);
+
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, c.width, 16);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 34px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(title.slice(0, 26), c.width / 2, 74);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "23px ui-monospace, Menlo, 'PingFang SC', sans-serif";
+      ctx.fillText(sub.split("\n")[0].slice(0, 34), c.width / 2, 128);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function addFrontNameplate(group, width, baseBottomY, frontZ, title, sub, colorHex, active = true) {
+      const pw = Math.max(2.35, Math.min(3.4, width));
+      const ph = 0.78;
+      const geo = new THREE.BoxGeometry(pw, ph, 0.09);
+      const bgHex = active ? "#0b1220" : "#070b14";
+      const accentStr = "#" + colorHex.toString(16).padStart(6, "0");
+      const plaqueTex = makeFacePlaqueTexture(title, sub, bgHex, accentStr);
+      const faceMat = new THREE.MeshBasicMaterial({ map: plaqueTex, transparent: true, opacity: active ? 0.98 : 0.42 });
+      const edgeMat = new THREE.MeshPhongMaterial({ color: active ? 0x1e293b : 0x0f172a, transparent: true, opacity: active ? 0.95 : 0.35 });
+      const plaque = new THREE.Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, faceMat, edgeMat]);
+      plaque.position.set(0, baseBottomY + 0.12, frontZ + 0.38);
+      plaque.rotation.x = -0.52;
+      group.add(plaque);
+    }
+
+    function addSpinningGear(group, radius, x, y, z, colorHex, active = true) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const mat = new THREE.MeshPhongMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: active ? 0.28 : 0.05,
+        transparent: !active,
+        opacity: active ? 0.96 : 0.3
+      });
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.72, radius * 0.72, 0.16, 18), mat);
+      hub.rotation.x = Math.PI / 2;
+      g.add(hub);
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.28, radius * 0.34, 0.16), mat);
+        tooth.position.set(Math.cos(ang) * radius * 0.88, Math.sin(ang) * radius * 0.88, 0);
+        tooth.rotation.z = ang + Math.PI / 2;
+        g.add(tooth);
+      }
+      const centerHole = new THREE.Mesh(
+        new THREE.CylinderGeometry(radius * 0.24, radius * 0.24, 0.20, 12),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a })
+      );
+      centerHole.rotation.x = Math.PI / 2;
+      g.add(centerHole);
+      group.add(g);
+      animatedGears.push(g);
+      return g;
+    }
+
+    function buildDomainGlyph(id, glyphKind, size, colorHex, active = true) {
+      const g = new THREE.Group();
+      const op = active ? 0.92 : 0.28;
+      const tr = !active;
+      const mkMat = (col, shin = 50, emi = 0.08) => new THREE.MeshPhongMaterial({
+        color: col, emissive: col, emissiveIntensity: active ? emi : 0.02, transparent: tr || op < 1, opacity: op, shininess: shin
+      });
+      const W = size[0], H = size[1], D = size[2];
+
+      if (glyphKind === "src_video") {
+        // MP4 电影打板 + 胶片卷轴 + 正面白色三角播放键 ▶
+        const body = makeEdgesBox(2.2, 1.35, 0.62, active ? 0x0369a1 : 0x1e293b, active ? 0x38bdf8 : 0x475569, op);
+        g.add(body);
+        const clapper = makeEdgesBox(2.24, 0.28, 0.66, active ? 0xf8fafc : 0x334155, 0x0f172a, op);
+        clapper.position.set(0, 0.78, 0);
+        clapper.rotation.z = 0.08;
+        g.add(clapper);
+        [-0.75, -0.25, 0.25, 0.75].forEach((sx, k) => {
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.29, 0.68), mkMat(k % 2 === 0 ? 0x0f172a : 0x38bdf8));
+          stripe.position.set(sx, 0.78 + sx * 0.08, 0);
+          stripe.rotation.z = 0.08;
+          g.add(stripe);
+        });
+        // ▶ Play triangle extruded on front face
+        const triShape = new THREE.Shape();
+        triShape.moveTo(-0.28, -0.34);
+        triShape.lineTo(0.42, 0.0);
+        triShape.lineTo(-0.28, 0.34);
+        triShape.closePath();
+        const triGeo = new THREE.ExtrudeGeometry(triShape, { depth: 0.14, bevelEnabled: false });
+        const playMesh = new THREE.Mesh(triGeo, new THREE.MeshBasicMaterial({ color: active ? 0xffffff : 0x64748b }));
+        playMesh.position.set(-0.04, -0.04, 0.32);
+        g.add(playMesh);
+        // 顶部两个电影胶片盘
+        [-0.55, 0.55].forEach(rx => {
+          const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.18, 16), mkMat(active ? 0x38bdf8 : 0x475569));
+          reel.rotation.x = Math.PI / 2;
+          reel.position.set(rx, 0.96, -0.22);
+          g.add(reel);
+        });
+        return { group: g, topY: 1.25, botY: -0.75, frontZ: 0.45, pw: 2.35 };
+      }
+
+      if (glyphKind === "src_rtsp") {
+        // RTSP 实时网络流：枪型网络摄像头 + 蓝青无线流弧 + 直播红点
+        const camBody = makeEdgesBox(1.55, 0.78, 0.85, active ? 0x0284c7 : 0x1e293b, 0x7dd3fc, op);
+        camBody.position.set(-0.15, 0.15, 0);
+        g.add(camBody);
+        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.55, 16), mkMat(active ? 0x0f172a : 0x334155, 80));
+        lens.rotation.z = -Math.PI / 2;
+        lens.position.set(0.82, 0.15, 0);
+        g.add(lens);
+        const recDot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshBasicMaterial({ color: active ? 0xef4444 : 0x475569 }));
+        recDot.position.set(-0.55, 0.42, 0.46);
+        g.add(recDot);
+        // 天线柱 + 无线信号弧环
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.65, 8), mkMat(0x94a3b8));
+        ant.position.set(-0.45, 0.82, -0.15);
+        g.add(ant);
+        [0.32, 0.54, 0.76].forEach(r => {
+          const arc = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04, 8, 20, Math.PI * 0.75), new THREE.MeshBasicMaterial({ color: active ? 0x38bdf8 : 0x475569 }));
+          arc.position.set(0.75, 0.45, 0);
+          arc.rotation.z = -Math.PI * 0.2;
+          g.add(arc);
+        });
+        return { group: g, topY: 1.18, botY: -0.45, frontZ: 0.45, pw: 2.35 };
+      }
+
+      if (glyphKind === "src_image") {
+        // 单张静态图片 JPG/PNG：立式相框 + 山峰 + 太阳图标
+        const frame = makeEdgesBox(2.05, 1.48, 0.24, active ? 0x1e293b : 0x0f172a, active ? 0x38bdf8 : 0x475569, op);
+        g.add(frame);
+        const sky = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.18, 0.26), mkMat(active ? 0x0284c7 : 0x1e293b, 20, 0.15));
+        g.add(sky);
+        const m1 = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.68, 4), mkMat(active ? 0x10b981 : 0x334155));
+        m1.rotation.y = Math.PI / 4;
+        m1.position.set(-0.28, -0.22, 0.12);
+        g.add(m1);
+        const m2 = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.52, 4), mkMat(active ? 0x34d399 : 0x475569));
+        m2.rotation.y = Math.PI / 4;
+        m2.position.set(0.26, -0.28, 0.12);
+        g.add(m2);
+        const sun = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), new THREE.MeshBasicMaterial({ color: active ? 0xfbbf24 : 0x475569 }));
+        sun.position.set(0.42, 0.28, 0.14);
+        g.add(sun);
+        return { group: g, topY: 0.85, botY: -0.78, frontZ: 0.24, pw: 2.35 };
+      }
+
+      if (glyphKind === "src_imagedir") {
+        // 图片序列目录 Folder + 多张错落探出的照片页
+        const backPlate = makeEdgesBox(2.15, 1.35, 0.18, active ? 0xb45309 : 0x1e293b, 0xfbbf24, op);
+        backPlate.position.set(0, 0.05, -0.22);
+        g.add(backPlate);
+        const tab = makeEdgesBox(0.85, 0.26, 0.18, active ? 0xf59e0b : 0x334155, 0xfde047, op);
+        tab.position.set(-0.65, 0.82, -0.22);
+        g.add(tab);
+        [-0.36, 0.04, 0.44].forEach((px, idx) => {
+          const card = makeEdgesBox(0.75, 0.96, 0.08, active ? 0x38bdf8 : 0x334155, 0xe0f2fe, op);
+          card.position.set(px, 0.25 + idx * 0.08, -0.06 + idx * 0.08);
+          card.rotation.z = (idx - 1) * -0.14;
+          g.add(card);
+        });
+        const frontPocket = makeEdgesBox(2.22, 0.96, 0.22, active ? 0xd97706 : 0x1e293b, 0xfbbf24, op);
+        frontPocket.position.set(0, -0.18, 0.24);
+        frontPocket.rotation.x = 0.14;
+        g.add(frontPocket);
+        return { group: g, topY: 0.98, botY: -0.72, frontZ: 0.42, pw: 2.35 };
+      }
+
+      if (glyphKind === "src_raw" || glyphKind === "ref_doc") {
+        // 经典折角纸张文档 File 图标（右上折角 + 表面 Y / U / V 像素点阵色块条）
+        const docShape = new THREE.Shape();
+        docShape.moveTo(-0.88, -0.95);
+        docShape.lineTo(0.88, -0.95);
+        docShape.lineTo(0.88, 0.48);
+        docShape.lineTo(0.42, 0.95);
+        docShape.lineTo(-0.88, 0.95);
+        docShape.closePath();
+        const docGeo = new THREE.ExtrudeGeometry(docShape, { depth: 0.26, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03 });
+        docGeo.translate(0, 0, -0.13);
+        const docCol = glyphKind === "ref_doc" ? 0x0ea5e9 : (active ? 0x0284c7 : 0x1e293b);
+        const docMesh = new THREE.Mesh(docGeo, mkMat(docCol, 40, 0.12));
+        docMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(docGeo), new THREE.LineBasicMaterial({ color: active ? 0x7dd3fc : 0x475569 })));
+        g.add(docMesh);
+        // 折角三角耳
+        const flap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.30), mkMat(active ? 0xbae6fd : 0x334155));
+        flap.position.set(0.60, 0.67, 0.02);
+        flap.rotation.z = Math.PI / 4;
+        flap.scale.set(0.7, 0.7, 1);
+        g.add(flap);
+        // 表面 Y / U / V 原始像素色带条
+        [0xf8fafc, 0x38bdf8, 0x10b981].forEach((barCol, bi) => {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.18, 0.08), new THREE.MeshBasicMaterial({ color: active ? barCol : 0x475569 }));
+          bar.position.set(-0.08, 0.32 - bi * 0.38, 0.17);
+          g.add(bar);
+        });
+        if (glyphKind === "ref_doc") {
+          // 额外加一个外层“直读无Pool”卡箍框以区分 ref_buf_wrap
+          const clampL = makeEdgesBox(0.24, 2.25, 0.75, 0xf59e0b, 0xfef08a, 0.9);
+          clampL.position.set(-1.35, 0, 0);
+          const clampR = makeEdgesBox(0.24, 2.25, 0.75, 0xf59e0b, 0xfef08a, 0.9);
+          clampR.position.set(1.35, 0, 0);
+          g.add(clampL, clampR);
+        }
+        return { group: g, topY: 1.05, botY: -0.98, frontZ: 0.35, pw: glyphKind === "ref_doc" ? 3.2 : 2.35 };
+      }
+
+      if (glyphKind === "src_gen_clock") {
+        const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.24, 24), mkMat(active ? 0x0ea5e9 : 0x1e293b));
+        dial.rotation.x = Math.PI / 2;
+        g.add(dial);
+        const hHand = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.45, 0.08), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+        hHand.position.set(0, 0.18, 0.16);
+        const mHand = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        mHand.position.set(0.18, 0, 0.16);
+        g.add(hHand, mHand);
+        return { group: g, topY: 0.95, botY: -0.95, frontZ: 0.24, pw: 2.35 };
+      }
+
+      if (glyphKind === "worker_recorder") {
+        // 漏斗/抽包分离器 (FfmpegPacketRecorderWorker: 只抽压缩包不解码)
+        const base = makeEdgesBox(W * 0.88, H * 0.46, D * 0.76, 0x1d4ed8, 0x93c5fd, op);
+        base.position.set(0, -0.25, 0);
+        g.add(base);
+        const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.55, 0.95, 6), mkMat(0x2563eb, 60, 0.15));
+        funnel.position.set(0, 0.52, 0);
+        g.add(funnel);
+        // 抽包小胶囊排在输出口
+        [-0.35, 0.35].forEach(pz => {
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.72, 10), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+          cap.rotation.z = Math.PI / 2;
+          cap.position.set(0.85, -0.25, pz);
+          g.add(cap);
+        });
+        addSpinningGear(g, 0.42, -0.55, 0.48, D * 0.42, 0x60a5fa, active);
+        return { group: g, topY: 1.05, botY: -0.82, frontZ: D * 0.45, pw: W * 0.85 };
+      }
+
+      if (glyphKind === "worker_decode_hw" || glyphKind === "worker_decode_sw") {
+        const isHw = glyphKind === "worker_decode_hw";
+        // 解码器引擎：SoC/CPU 芯片基座 + 散热鳍片 + 旋转齿轮
+        const chassis = makeEdgesBox(W * 0.9, H * 0.55, D * 0.84, isHw ? 0x1e40af : 0x334155, isHw ? 0x38bdf8 : 0x94a3b8, op);
+        chassis.position.set(0, -0.18, 0);
+        g.add(chassis);
+        // 芯片封装 + 散热片
+        const chip = makeEdgesBox(W * 0.54, 0.45, D * 0.52, isHw ? 0x0284c7 : 0x475569, isHw ? 0x7dd3fc : 0xcbd5e1, op);
+        chip.position.set(-0.22, 0.45, 0);
+        g.add(chip);
+        for (let fi = -2; fi <= 2; fi++) {
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.32, D * 0.46), mkMat(isHw ? 0x38bdf8 : 0x94a3b8));
+          fin.position.set(-0.22 + fi * 0.28, 0.82, 0);
+          g.add(fin);
+        }
+        addSpinningGear(g, 0.50, W * 0.28, 0.42, D * 0.28, isHw ? 0x38bdf8 : 0xcbd5e1, active);
+        if (isHw) addSpinningGear(g, 0.34, W * 0.28 - 0.72, 0.74, D * 0.28, 0x60a5fa, active);
+        if (id === "decode_worker" && state.graph === "ChannelCompare") {
+          [-0.55, 0.55].forEach((cz, ci) => {
+            const port = makeEdgesBox(0.45, 0.36, 0.45, ci === 0 ? 0xf59e0b : 0x10b981, 0xf8fafc, 0.95);
+            port.position.set(W * 0.48, -0.12, cz);
+            g.add(port);
+          });
+        }
+        return { group: g, topY: 1.05, botY: -0.78, frontZ: D * 0.45, pw: W * 0.86 };
+      }
+
+      if (glyphKind === "worker_encode") {
+        // 硬件编码压机 (FFmpegEncodeWorker): 上下橙金双压锤 + 旋转压缩齿轮
+        const anvil = makeEdgesBox(W * 0.9, 0.55, D * 0.84, 0x92400e, 0xfbbf24, op);
+        anvil.position.set(0, -0.35, 0);
+        const topJaw = makeEdgesBox(W * 0.76, 0.45, D * 0.72, 0xd97706, 0xfde047, op);
+        topJaw.position.set(0, 0.48, 0);
+        g.add(anvil, topJaw);
+        [-0.8, 0.8].forEach(px => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.95, 10), mkMat(0xf59e0b));
+          post.position.set(px, 0.08, D * 0.28);
+          g.add(post);
+        });
+        addSpinningGear(g, 0.44, 0, 0.12, D * 0.44, 0xfbbf24, active);
+        return { group: g, topY: 0.82, botY: -0.68, frontZ: D * 0.45, pw: W * 0.86 };
+      }
+
+      if (glyphKind === "conn_1to1" || glyphKind === "conn_1ton" || glyphKind === "conn_existing" || glyphKind === "conn_file") {
+        const mainCol = glyphKind === "conn_existing" ? 0xf59e0b : 0x0ea5e9;
+        // 管道连接器法兰 + 三通分流腔，绝不用方形盒子
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, W * 0.62, 18), mkMat(mainCol, 70, 0.15));
+        hub.rotation.z = Math.PI / 2;
+        g.add(hub);
+        [-W * 0.30, W * 0.30].forEach(fx => {
+          const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.22, 18), mkMat(0xbae6fd));
+          flange.rotation.z = Math.PI / 2;
+          flange.position.set(fx, 0, 0);
+          g.add(flange);
+        });
+        if (glyphKind === "conn_1ton") {
+          // 1:N Y-型分流双口
+          [-0.65, 0.65].forEach(rz => {
+            const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1.35, 12), mkMat(0x38bdf8));
+            branch.rotation.z = Math.PI / 2;
+            branch.rotation.y = rz > 0 ? -0.45 : 0.45;
+            branch.position.set(0.75, 0, rz * 0.72);
+            g.add(branch);
+          });
+        } else if (glyphKind === "conn_existing") {
+          const arch = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.12, 10, 20, Math.PI), mkMat(0xfde047));
+          arch.position.set(0, 0.32, 0);
+          g.add(arch);
+        }
+        const gateRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.08, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        gateRing.rotation.y = Math.PI / 2;
+        g.add(gateRing);
+        return { group: g, topY: 1.0, botY: -0.78, frontZ: 0.78, pw: Math.max(2.5, W * 0.8) };
+      }
+
+      if (glyphKind === "comparator") {
+        // 3D 天平同步/画质对比台：底座 + 立柱 + 横梁 + 左右双盘 + 顶晶
+        const ped = makeEdgesBox(W * 0.62, 0.36, D * 0.62, 0x581c87, 0xc084fc, op);
+        ped.position.set(0, -0.58, 0);
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.45, 12), mkMat(0x9333ea));
+        pillar.position.set(0, 0.12, 0);
+        const beam = makeEdgesBox(W * 0.88, 0.16, 0.24, 0xc084fc, 0xf3e8ff, op);
+        beam.position.set(0, 0.72, 0);
+        g.add(ped, pillar, beam);
+        [-W * 0.36, W * 0.36].forEach((px, pi) => {
+          const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.42, 0.16, 16), mkMat(pi === 0 ? 0x38bdf8 : 0xf59e0b));
+          pan.position.set(px, 0.25, 0);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.48, 8), mkMat(0xe2e8f0));
+          rod.position.set(px, 0.48, 0);
+          g.add(pan, rod);
+        });
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
+        gem.position.set(0, 1.12, 0);
+        g.add(gem);
+        return { group: g, topY: 1.38, botY: -0.78, frontZ: D * 0.38, pw: W * 0.82 };
+      }
+
+      if (glyphKind === "display") {
+        // 3D 宽屏显示器 + 底座支架
+        const standBase = makeEdgesBox(1.4, 0.18, 1.0, 0x064e3b, 0x34d399, op);
+        standBase.position.set(0, -0.72, 0);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.65, 10), mkMat(0x10b981));
+        neck.position.set(0, -0.35, -0.1);
+        const bezel = makeEdgesBox(2.65, 1.48, 0.22, 0x0f172a, 0x34d399, op);
+        bezel.position.set(0, 0.35, 0);
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(2.38, 1.24, 0.24), new THREE.MeshBasicMaterial({ color: 0x059669 }));
+        screen.position.set(0, 0.35, 0.02);
+        g.add(standBase, neck, bezel, screen);
+        return { group: g, topY: 1.15, botY: -0.82, frontZ: 0.35, pw: 2.5 };
+      }
+
+      if (glyphKind === "save") {
+        // 3D 经典磁盘/存盘图标 + 顶部金属写盘滑片
+        const disk = makeEdgesBox(1.85, 1.85, 0.34, 0x0f766e, 0x5eead4, op);
+        const shutter = makeEdgesBox(0.95, 0.56, 0.38, 0xcbd5e1, 0xf8fafc, op);
+        shutter.position.set(-0.1, 0.58, 0);
+        const labelArea = makeEdgesBox(1.32, 0.72, 0.38, 0xf8fafc, 0x14b8a6, op);
+        labelArea.position.set(0, -0.38, 0);
+        g.add(disk, shutter, labelArea);
+        return { group: g, topY: 0.98, botY: -0.95, frontZ: 0.35, pw: 2.35 };
+      }
+
+      if (glyphKind === "npu") {
+        // 3D 神经网络晶核八面体 + 四向突触引脚底座
+        const base = makeEdgesBox(2.0, 0.35, 1.6, 0x4c1d95, 0xa78bfa, op);
+        base.position.set(0, -0.55, 0);
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 1), mkMat(0x8b5cf6, 90, 0.25));
+        core.position.set(0, 0.28, 0);
+        g.add(base, core);
+        [[-0.75, -0.55], [0.75, -0.55], [-0.75, 0.55], [0.75, 0.55]].forEach(([px, pz]) => {
+          const pin = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), new THREE.MeshBasicMaterial({ color: 0xc4b5fd }));
+          pin.position.set(px, -0.25, pz);
+          g.add(pin);
+        });
+        return { group: g, topY: 1.0, botY: -0.75, frontZ: 0.85, pw: 2.35 };
+      }
+
+      if (glyphKind === "preview") {
+        const win = makeEdgesBox(2.3, 1.48, 0.26, 0x0e7490, 0x22d3ee, op);
+        const bar = makeEdgesBox(2.3, 0.28, 0.30, 0x164e63, 0x67e8f9, op);
+        bar.position.set(0, 0.58, 0);
+        g.add(win, bar);
+        return { group: g, topY: 0.85, botY: -0.78, frontZ: 0.32, pw: 2.35 };
+      }
+
+      if (glyphKind === "queue_strip") {
+        // Ref 有序滑窗缓存队列（导轨槽 + 等间距排列的克隆 Raw AVFrame 切片 + 前进箭头）
+        const railW = Math.max(W, 4.4);
+        const rail = makeEdgesBox(railW, 0.24, 1.55, 0x0c4a6e, 0x38bdf8, 0.92);
+        rail.position.set(0, -0.45, 0);
+        g.add(rail);
+        for (let qi = -1.5; qi <= 1.51; qi += 1.0) {
+          const sx = qi * 0.96;
+          const card = makeEdgesBox(0.32, 0.98, 1.24, 0x0284c7, 0x7dd3fc, 0.92);
+          card.position.set(sx, 0.16, 0);
+          g.add(card);
+        }
+        const dirBar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, railW * 0.78, 10), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+        dirBar.rotation.z = Math.PI / 2;
+        dirBar.position.set(0, 0.78, 0);
+        const dirHead = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 10), new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
+        dirHead.rotation.z = -Math.PI / 2;
+        dirHead.position.set(railW * 0.41, 0.78, 0);
+        g.add(dirBar, dirHead);
+        return { group: g, topY: 1.02, botY: -0.68, frontZ: 0.85, pw: Math.max(3.0, railW * 0.72) };
+      }
+
+      if (glyphKind === "noop_empty") {
+        // 虚线透明空壳框 (0 Worker · 0 BufferPool)
+        const geo = new THREE.BoxGeometry(W, H, D);
+        const cage = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.08, depthWrite: false }));
+        cage.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })));
+        const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, W * 0.72, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        arrow.rotation.z = Math.PI / 2;
+        const head = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.55, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        head.rotation.z = -Math.PI / 2;
+        head.position.set(W * 0.38, 0, 0);
+        g.add(cage, arrow, head);
+        return { group: g, topY: H * 0.52, botY: -H * 0.52, frontZ: D * 0.52, pw: 3.1 };
+      }
+
+      // 默认调度集线台 (dispatcher / merge_hub: consumeExternalPool / startMultiWorkerCompare / RunnerExecute::merge)
+      const col = colorHex || 0x059669;
+      const diskBase = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.56, 0.45, 8), mkMat(col, 60, 0.12));
+      diskBase.position.set(0, -0.52, 0);
+      const colTower = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.82, 1.05, 8), mkMat(col, 60, 0.18));
+      colTower.position.set(0, 0.18, 0);
+      const ringHalo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.10, 10, 24), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
+      ringHalo.rotation.x = Math.PI / 2;
+      ringHalo.position.set(0, 0.25, 0);
+      g.add(diskBase, colTower, ringHalo);
+      return { group: g, topY: 0.85, botY: -0.78, frontZ: 1.45, pw: 2.8 };
+    }
+
+    function inferGlyphKind(id, extraClass) {
+      if (id === "src_video" || id === "src_rtsp" || id === "src_image" || id === "src_imagedir" || id === "src_raw" || id === "src_gen_clock") return id;
+      if (id === "recorder_worker") return "worker_recorder";
+      if (id === "hw_decoder" || id === "decode_worker" || id === "rtsp_decoder") return "worker_decode_hw";
+      if (id === "sw_decoder") return "worker_decode_sw";
+      if (id === "encode_worker") return "worker_encode";
+      if (id === "raw_ds_iface" || id === "raw_shared_conn") return "conn_1ton";
+      if (id === "conn_from_prod") return (state.graph === "HwSwCompare") ? "conn_1ton" : "conn_1to1";
+      if (id === "conn_from_existing") return "conn_existing";
+      if (id === "conn_from_file") return "conn_file";
+      if (id === "sync_coordinator" || id === "source_ref_comparator" || id === "channel_compare") return "comparator";
+      if (id === "comp_display") return "display";
+      if (id === "comp_save") return "save";
+      if (id === "comp_npu") return "npu";
+      if (id === "comp_preview") return "preview";
+      if (id === "ref_source_wrap") return "ref_doc";
+      if (id === "ref_sliding_queue") return "queue_strip";
+      if (id === "opencv_imread") return "noop_empty";
+      return "dispatcher";
+    }
+
+    function registerInteractiveGroup(id, group, active) {
+      const mats = [];
+      group.traverse(obj => {
+        if (obj.isMesh) {
+          obj.userData.nodeId = id;
+          obj.userData.active = active;
+          interactiveMeshes.push(obj);
+          const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+          list.forEach(m => {
+            if (m && m.emissive && m.userData._baseEmissive === undefined) {
+              m.userData._baseEmissive = m.emissive.getHex();
+              mats.push(m);
+            }
+          });
+        }
+      });
+      interactiveGroups.push({ id, group, mats, active });
+    }
+
+    function createBoxNode(id, title, sub, pos, size, colorHex, extraClass = "", labelSide = 1, active = true, glyphOverride = null) {
+      const glyphKind = glyphOverride || inferGlyphKind(id, extraClass);
+      const spec = buildDomainGlyph(id, glyphKind, size, colorHex, active);
+      const group = spec.group;
+      group.position.set(pos[0], pos[1], pos[2]);
+
+      addFrontNameplate(group, spec.pw, spec.botY, spec.frontZ, title, sub, colorHex, active);
+      graphGroup.add(group);
+      registerInteractiveGroup(id, group, active);
+
+      if (active) {
+        const el = document.createElement("div");
+        el.className = "node-label" + (extraClass ? " " + extraClass : "");
+        el.dataset.nodeId = id;
+        el.innerHTML = `${title}<span class="sub">${sub.split("\n")[0]}</span>`;
+        el.addEventListener("click", (e) => { e.stopPropagation(); selectNode(id); });
+        labelsLayer.appendChild(el);
+
+        const lineEl = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        const dotEl = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dotEl.setAttribute("r", "3.2");
+        leaderSvg.appendChild(lineEl);
+        leaderSvg.appendChild(dotEl);
+
+        const dyWorld = labelSide >= 0 ? spec.topY : spec.botY;
+        const tier = Math.max(1, Math.abs(labelSide));
+        const yOffWorld = labelSide >= 0
+          ? (spec.topY + 0.95 + (tier - 1) * 2.15)
+          : (spec.botY - 0.90 - (tier - 1) * 2.15);
+
+        labelEntries.push({
+          id, el, lineEl, dotEl, mesh: group, labelSide,
+          anchorLocal: new THREE.Vector3(0, dyWorld, 0),
+          labelWorld: new THREE.Vector3(pos[0], pos[1] + yOffWorld, pos[2] + (labelSide < 0 ? 0.35 : 0))
+        });
+      }
+      return group;
+    }
+
+    function createWireContainer(id, center, size, title, sub, edgeColor = 0xc084fc) {
+      const geo = new THREE.BoxGeometry(size[0], size[1], size[2]);
+      const mat = new THREE.MeshBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.05, depthWrite: false });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(center[0], center[1], center[2]);
+      mesh.add(new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.82 })
+      ));
+      graphGroup.add(mesh);
+
+      const el = document.createElement("div");
+      el.className = "node-label zone-label";
+      el.dataset.nodeId = id;
+      el.innerHTML = `📦 ${title}<span class="sub">${sub}</span>`;
+      labelsLayer.appendChild(el);
+
+      const lineEl = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      const dotEl = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      dotEl.setAttribute("r", "3.2");
+      leaderSvg.appendChild(lineEl);
+      leaderSvg.appendChild(dotEl);
+
+      const anchorPt = new THREE.Vector3(center[0], center[1] + size[1] / 2, center[2] - size[2] / 2);
+      labelEntries.push({
+        id, el, lineEl, dotEl, mesh: null,
+        anchorWorldDirect: anchorPt,
+        labelWorld: new THREE.Vector3(center[0], center[1] + size[1] / 2 + 1.35, center[2] - size[2] / 2)
+      });
+    }
+
+    // BufferPool 专属 3D 建模：直观的“一行多列 (1×5) 水平缓冲区表格”，清晰展示 IDLE ⇄ FILLED 队列槽位！
+    function createBufferPoolRack(id, title, sub, pos, size = [3.6, 2.4, 2.4], labelSide = -1) {
+      const cols = 5;
+      const tableW = Math.max(size[0], 3.85);
+      const tableH = 0.62;
+      const tableD = Math.max(size[2] * 0.82, 1.68);
+      const group = new THREE.Group();
+      group.position.set(pos[0], pos[1], pos[2]);
+
+      const poolColor = id === "packet_pool" ? 0x3b82f6 : (id === "encode_pool" ? 0xea580c : 0xd97706);
+
+      // 扁平表格底盘（1行多列表格基座）
+      const tray = makeEdgesBox(tableW, 0.14, tableD, 0x0f172a, poolColor, 0.94);
+      tray.position.set(0, -tableH * 0.42, 0);
+      group.add(tray);
+
+      // 表头横栏（标识 1×5 表格队列头部）
+      const hdr = makeEdgesBox(tableW, 0.22, 0.22, poolColor, 0xfef08a, 0.95);
+      hdr.position.set(0, 0.36, -tableD * 0.44);
+      group.add(hdr);
+
+      const cellW = (tableW - 0.24) / cols;
+      const slots = [];
+      for (let c = 0; c < cols; c++) {
+        const cx = -tableW * 0.5 + 0.12 + (c + 0.5) * cellW;
+        // 每一列的表格单元格线框
+        const cellRim = makeEdgesBox(cellW * 0.92, 0.50, tableD * 0.78, 0x1e293b, 0x64748b, 0.22);
+        cellRim.position.set(cx, 0.0, 0.04);
+        group.add(cellRim);
+
+        // 格子内部填充物：包池为紧凑胶囊包块，帧池为立体帧卡
+        let token;
+        if (id === "packet_pool" || id === "encode_pool") {
+          const tGeo = new THREE.CylinderGeometry(cellW * 0.28, cellW * 0.28, tableD * 0.54, 12);
+          tGeo.rotateX(Math.PI / 2);
+          token = new THREE.Mesh(tGeo, new THREE.MeshPhongMaterial({ color: 0x64748b, shininess: 65 }));
+        } else {
+          token = new THREE.Mesh(
+            new THREE.BoxGeometry(cellW * 0.72, 0.36, tableD * 0.60),
+            new THREE.MeshPhongMaterial({ color: 0x64748b, shininess: 65 })
+          );
+        }
+        token.position.set(cx, 0.02, 0.04);
+        token.add(new THREE.LineSegments(
+          new THREE.EdgesGeometry(token.geometry),
+          new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.55 })
+        ));
+        group.add(token);
+        slots.push({ mesh: token, idx: c });
+      }
+      poolSlotGroups.push(slots);
+
+      addFrontNameplate(group, Math.min(3.35, tableW * 0.92), -0.45, tableD * 0.48, `📊 ${title} [1×${cols}表]`, sub, poolColor, true);
+      graphGroup.add(group);
+      registerInteractiveGroup(id, group, true);
+
+      const el = document.createElement("div");
+      el.className = "node-label pool-label";
+      el.dataset.nodeId = id;
+      el.innerHTML = `📊 ${title} [1×${cols}]<span class="sub">${sub.split("\n")[0]}</span>`;
+      el.addEventListener("click", (e) => { e.stopPropagation(); selectNode(id); });
+      labelsLayer.appendChild(el);
+
+      const lineEl = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      const dotEl = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      dotEl.setAttribute("r", "3.2");
+      leaderSvg.appendChild(lineEl);
+      leaderSvg.appendChild(dotEl);
+
+      const topY = 0.55, botY = -0.62;
+      const dyWorld = labelSide >= 0 ? topY : botY;
+      const tier = Math.max(1, Math.abs(labelSide));
+      const yOffWorld = labelSide >= 0
+        ? (topY + 1.05 + (tier - 1) * 2.15)
+        : (botY - 0.90 - (tier - 1) * 2.15);
+
+      labelEntries.push({
+        id, el, lineEl, dotEl, mesh: group, labelSide,
+        anchorLocal: new THREE.Vector3(0, dyWorld, 0),
+        labelWorld: new THREE.Vector3(pos[0], pos[1] + yOffWorld, pos[2] + (labelSide < 0 ? 0.35 : 0))
+      });
+      return group;
+    }
+
+    function createPipe(points, colorHex, speed = 0.38, particleCount = 2, dashedStyle = false) {
+      const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 36, dashedStyle ? 0.08 : 0.1, 8, false),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: dashedStyle ? 0.35 : 0.55 })
+      );
+      graphGroup.add(tube);
+      for (let i = 0; i < particleCount; i++) {
+        const pMesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshBasicMaterial({ color: colorHex }));
+        graphGroup.add(pMesh);
+        flowCurves.push({ curve, particleMesh: pMesh, speed, offset: i / particleCount });
+      }
+    }
+
+    // 统一在最左侧 (BuildGraph 之外!) 绘制真实物理/协议输入源专属 3D 图标架
+    function renderPhysicalSourceZone(xPos, targetEntryPt, activeList) {
+      createWireContainer("zone_sources", [xPos, 0.8, 0], [4.0, 7.6, 13.5], "ZONE 0: 外部物理/协议输入源", "BuildGraph 之外 · 各源按领域造型绘制", 0x38bdf8);
+      const specs = [
+        { id: "src_video",    title: "视频文件 MP4/264", sub: "Kind::Video",    z: -4.8, y: 2.0 },
+        { id: "src_rtsp",     title: "RTSP 网络流",      sub: "rtsp:// TCP",    z: -2.4, y: -0.4 },
+        { id: "src_image",    title: "单张图片 JPG/PNG", sub: "Kind::Image",    z:  0.0, y: 2.0 },
+        { id: "src_imagedir", title: "图片序列目录",     sub: "Kind::ImageDir", z:  2.4, y: -0.4 },
+        { id: "src_raw",      title: "Raw YUV/RGB 文件", sub: "RawFromFile",    z:  4.8, y: 2.0 }
+      ];
+      specs.forEach((s) => {
+        const isOn = activeList.includes(s.id);
+        createBoxNode(s.id, s.title, s.sub, [xPos, s.y, s.z], [2.4, 1.35, 1.4], isOn ? 0x0284c7 : 0x334155, "", s.y > 0 ? 1 : -1, isOn, s.id);
+        if (isOn && targetEntryPt) {
+          createPipe([[xPos + 1.35, s.y, s.z], [(xPos + 1.35 + targetEntryPt[0]) * 0.5, (s.y + targetEntryPt[1]) * 0.5, (s.z + targetEntryPt[2]) * 0.5], targetEntryPt], 0x38bdf8, 0.42, 2);
+        }
+      });
+    }
+
+    // ============================================================
+    // 4. 构建全部 8 种插件覆盖的 Graph 3D 架构
+    // ============================================================
+    function rebuildGraphScene() {
+      clearSceneGraph();
+      const g = state.graph;
+      const meta = GRAPH_META[g];
+
+      camera.position.set(meta.cam[0], meta.cam[1], meta.cam[2]);
+      controls.target.set(meta.target[0], meta.target[1], meta.target[2]);
+      controls.update();
+
+      document.getElementById("sched-badge").textContent = meta.sched;
+      document.getElementById("truth-box").innerHTML = meta.truth;
+
+      const showDriverComp = (g === "SingleWorker");
+      document.getElementById("driver-sec").style.display = showDriverComp ? "block" : "none";
+      document.getElementById("companion-sec").style.display = showDriverComp ? "block" : "none";
+
+      const cliBox = document.getElementById("cli-example");
+      const structBox = document.getElementById("graph-struct-box");
+
+      let activeSources = Array.isArray(meta.activeSources)
+        ? meta.activeSources
+        : (meta.activeSources[state.driver] || ["src_video"]);
+
+      // 高亮左侧数据源胶囊
+      document.querySelectorAll(".pill-src").forEach(p => {
+        p.classList.toggle("active", activeSources.includes(p.dataset.node));
+      });
+
+      if (g === "SingleWorker") {
+        cliBox.textContent = meta.examples[state.driver];
+        const isEnc = state.driver === "venc";
+        const wId = isEnc ? "encode_worker" : "decode_worker";
+        const wTitle = isEnc ? "FFmpegEncodeWorker" : "FFmpegDecodeWorker";
+        const wSub = `producers["worker"] (${state.driver})`;
+        const wCol = isEnc ? 0xd97706 : 0x2563eb;
+        const pId = isEnc ? "encode_pool" : "decode_pool";
+        const pTitle = isEnc ? "ENCODE Output Pool" : "DECODE Primary Pool";
+        const pSub = isEnc ? "ENCODE_VIDEO_OUTPUT" : "DECODE_VIDEO_PRIMARY";
+
+        renderPhysicalSourceZone(-13.8, [-6.8, 0.5, 0], activeSources);
+
+        createWireContainer("build_graph_box", [-2.2, 0.5, 0], [11.6, 5.2, 6.0], "BuildGraph (SingleWorker)", "multi: producers[\"worker\"] | consumers=0 | 无Connector");
+        createBoxNode(wId, wTitle, wSub, [-5.0, 0.5, 0], [3.6, 2.3, 2.5], wCol, "", 1, true);
+        createBufferPoolRack(pId, pTitle, pSub, [0.8, 0.5, 0], [3.6, 2.5, 2.5], -1);
+
+        createBoxNode("external_consume", "consumeExternalPool()", "Graph 外部: getGroupProducerBufferPoolId()", [8.2, 0.5, 0], [3.8, 2.4, 2.5], 0x059669, "", 1, true);
+        createPipe([[-3.2, 0.5, 0], [-1.0, 0.5, 0]], 0xf59e0b, 0.45, 2);
+        createPipe([[2.6, 0.5, 0], [6.3, 0.5, 0]], 0x10b981, 0.45, 2);
+
+        const activeComps = Array.from(state.companions);
+        const compMeta = {
+          display: { id: "comp_display", title: "DisplayConsumer", sub: "CONSUME_DISPLAY", color: 0x10b981 },
+          save:    { id: "comp_save",    title: "SaveRaw/Encoded", sub: "CONSUME_SAVE_*", color: 0x14b8a6 },
+          npu:     { id: "comp_npu",     title: "NpuInference", sub: "CONSUME_NPU", color: 0x8b5cf6 },
+          preview: { id: "comp_preview", title: "Preview (JPEG)", sub: "CONSUME_JPEG", color: 0x06b6d4 }
+        };
+        activeComps.forEach((cKey, idx) => {
+          const zOff = (idx - (activeComps.length - 1) / 2) * 4.4;
+          const m = compMeta[cKey];
+          createBoxNode(m.id, m.title, m.sub, [14.6, 0.5, zOff], [3.2, 1.8, 2.0], m.color, "", 1, true);
+          createPipe([[10.1, 0.5, 0], [11.8, 0.5, zOff * 0.5], [13.0, 0.5, zOff]], m.color, 0.5, 2);
+        });
+
+        structBox.textContent = `BuildGraph {\n  template: SingleWorker\n  producers: { "worker": ${wTitle} }\n    └─ Pool: ${pSub}\n  consumers: {} (无 Connector)\n  external: ${activeComps.join("|")}\n}`;
+      }
+      else if (g === "SingleParallelBatch") {
+        cliBox.textContent = meta.examples._all;
+        renderPhysicalSourceZone(-14.6, [-7.5, 0.5, 0], activeSources);
+        createWireContainer("build_graph_box", [0.4, 0.5, 0], [17.4, 8.0, 12.6], "GraphBuildResult.graphs[0..N-1]", "N 张独立 SingleWorker BuildGraph (RunNParallel / RunNBatch)");
+
+        [-4.4, 0.2, 4.8].forEach((zPos, i) => {
+          createBoxNode(i === 0 ? "decode_worker" : `graph_runner_n`, `Graph[${i}]: Worker`, `FFmpegDecode/EncodeWorker #${i}`, [-5.8, 0.5, zPos], [3.4, 1.9, 2.0], 0x2563eb, "", 1, true, "worker_decode_hw");
+          createBufferPoolRack(i === 0 ? "decode_pool" : `graph_runner_n`, `Pool #${i}`, `独立 Output BufferPool`, [0.6, 0.5, zPos], [3.2, 2.0, 2.0], 1);
+          createBoxNode(i === 0 ? "external_consume" : `graph_runner_n`, `Consumer #${i}`, `consumeExternalPool()`, [6.2, 0.5, zPos], [2.8, 1.8, 1.9], 0x059669, "", 1, true, "dispatcher");
+          createPipe([[-12.0, 0.5, zPos], [-7.5, 0.5, zPos]], 0x38bdf8, 0.45, 2);
+          createPipe([[-4.1, 0.5, zPos], [-1.3, 0.5, zPos]], 0xf59e0b, 0.45, 2);
+          createPipe([[2.6, 0.5, zPos], [4.8, 0.5, zPos]], 0x10b981, 0.45, 2);
+        });
+        createBoxNode("graph_runner_n", "RunnerExecute::merge", "汇总 Σ帧数 & aggregate_fps", [12.8, 0.5, 0], [3.6, 2.6, 3.0], 0x9333ea, "", 1, true);
+        [-4.4, 0.2, 4.8].forEach(zPos => createPipe([[7.6, 0.5, zPos], [11.0, 0.5, 0]], 0xa855f7, 0.45, 2));
+
+        structBox.textContent = "GraphBuildResult {\n  schedule: RunNParallel (有display/无save) 或 RunNBatch (save串行)\n  graphs[0..N-1]: 每路1张独立 SingleWorker BuildGraph\n}";
+      }
+      else if (g === "OpencvImread") {
+        cliBox.textContent = meta.examples._all;
+        renderPhysicalSourceZone(-13.0, [-3.0, 0.5, 0], activeSources);
+        createWireContainer("build_graph_box", [-1.5, 0.5, 0], [9.0, 5.0, 5.4], "BuildGraph (SingleWorker)", "imread_only_group (0 Worker · 0 BufferPool!)");
+        createBoxNode("opencv_imread", "imread_only_group", "无 Worker · 无 BufferPool", [-1.5, 0.5, 0], [4.6, 2.2, 2.6], 0x38bdf8, "", 1, true);
+        createBoxNode("external_consume", "consumeStandalone()", "cv::imread() + OpencvConsumer", [8.0, 0.5, 0], [4.6, 2.4, 2.6], 0x10b981, "", 1, true);
+        createPipe([[0.8, 0.5, 0], [5.7, 0.5, 0]], 0x10b981, 0.45, 2);
+        structBox.textContent = "BuildGraph {\n  template: SingleWorker (imread_only_group)\n  producers: {} (空) | consumers: {} (空)\n  GraphExecute: findImreadOnlyConfig() -> consumeStandalone()\n}";
+      }
+      else if (g === "HwSwCompare") {
+        cliBox.textContent = meta.examples._all;
+        renderPhysicalSourceZone(-15.8, [-10.0, 0.5, 0], activeSources);
+        createWireContainer("build_graph_box", [0.8, 0.5, 0], [24.2, 6.2, 13.4], "BuildGraph (HwSwCompare)", "PacketRecorder(包池) → Connector(1:N共享) → hw/sw(各自解池) → Sync");
+
+        createBoxNode("recorder_worker", "FfmpegPacketRecorderWorker", "producers[\"packet_datasource\"] (只抽包!)", [-8.2, 0.5, 0], [3.6, 2.2, 2.2], 0x2563eb, "", 1, true);
+        createBufferPoolRack("packet_pool", "Packet Pool", "PACKET_VIDEO 包池 (非解码池!)", [-3.6, 0.5, 0], [3.4, 2.4, 2.4], 2);
+        createBoxNode("conn_from_prod", "Connector (1:N 共享)", "EncodedPacketSourceFromBuffer (Fetch广播)", [1.2, 0.5, 0], [3.6, 2.3, 2.6], 0x0ea5e9, "", -1, true);
+
+        createBoxNode("hw_decoder", "FFmpegDecodeWorker (hw)", "consumers[\"hw_decoder\"] (taco)", [6.4, 0.5, -4.4], [3.4, 1.9, 2.1], 0x2563eb, "", 1, true);
+        createBoxNode("sw_decoder", "FFmpegDecodeWorker (sw)", "consumers[\"sw_decoder\"] (ffmpeg)", [6.4, 0.5, 4.4], [3.4, 1.9, 2.1], 0x64748b, "", -1, true);
+
+        createBufferPoolRack("decode_pool", "hw_decoder Pool", "DECODE_VIDEO_PRIMARY", [11.0, 0.5, -4.4], [3.2, 2.2, 2.2], -1);
+        createBufferPoolRack("decode_pool", "sw_decoder Pool", "DECODE_VIDEO_PRIMARY", [11.0, 0.5, 4.4], [3.2, 2.2, 2.2], -2);
+
+        createBoxNode("sync_coordinator", "SyncCoordinator", "submitFilled前对比 + pending重排", [11.0, 4.3, 0], [3.8, 1.9, 2.8], 0x9333ea, "", 1, true);
+        createBoxNode("external_consume", "startMultiWorkerCompare()", "外部轮询消费 (DISPLAY/SAVE_RAW)", [17.6, 0.5, 0], [3.8, 2.3, 3.0], 0x059669, "", 1, true);
+
+        createPipe([[-6.4, 0.5, 0], [-5.3, 0.5, 0]], 0xf59e0b, 0.45, 2);
+        createPipe([[-1.9, 0.5, 0], [-0.6, 0.5, 0]], 0x38bdf8, 0.45, 2);
+        createPipe([[3.0, 0.5, 0], [4.2, 0.5, -2.5], [4.7, 0.5, -4.4]], 0x38bdf8, 0.45, 2);
+        createPipe([[3.0, 0.5, 0], [4.2, 0.5, 2.5], [4.7, 0.5, 4.4]], 0x38bdf8, 0.45, 2);
+        createPipe([[8.1, 0.5, -4.4], [9.4, 0.5, -4.4]], 0xf59e0b, 0.45, 2);
+        createPipe([[8.1, 0.5, 4.4], [9.4, 0.5, 4.4]], 0xf59e0b, 0.45, 2);
+        createPipe([[8.1, 1.3, -3.7], [9.4, 3.2, -1.5], [9.8, 4.1, -1.0]], 0xa855f7, 0.45, 2);
+        createPipe([[8.1, 1.3, 3.7], [9.4, 3.2, 1.5], [9.8, 4.1, 1.0]], 0xa855f7, 0.45, 2);
+        createPipe([[12.6, 0.5, -4.4], [14.6, 0.5, -2.0], [15.7, 0.5, 0]], 0x10b981, 0.4, 2);
+        createPipe([[12.6, 0.5, 4.4], [14.6, 0.5, 2.0], [15.7, 0.5, 0]], 0x10b981, 0.4, 2);
+
+        structBox.textContent = "BuildGraph { template: HwSwCompare }\n  producers[\"packet_datasource\"]: FfmpegPacketRecorderWorker -> PACKET Pool\n  connector: ONE_TO_MANY FromProducerWorkerBufferPool\n  consumers[\"hw_decoder\"]: FFmpegDecodeWorker -> DECODE Pool\n  consumers[\"sw_decoder\"]: FFmpegDecodeWorker -> DECODE Pool\n  sync: WorkerSyncCoordinator (Barrier + pending_frames_)";
+      }
+      else if (g === "HwSwDecodeThenEncode") {
+        cliBox.textContent = meta.examples._all;
+        renderPhysicalSourceZone(-15.5, [-10.0, 0.5, -6.8], activeSources);
+        createWireContainer("build_graph_box", [0.8, 0.5, -1.2], [24.2, 6.4, 17.6], "BuildGraph (HwSwCompare · 2-Group 级联)", "后排 Group[0] transcode | 前排 Group[1] FromExistingBufferPool");
+
+        // Group 0 (z = -6.8)
+        createBoxNode("decode_worker", "G0: FFmpegDecodeWorker", "map键:\"packet_datasource\" (实为解码器!)", [-7.8, 0.5, -6.8], [3.5, 2.1, 2.1], 0x2563eb, "", -1, true);
+        createBufferPoolRack("decode_pool", "G0: Decode Pool", "DECODE_VIDEO_PRIMARY", [-3.2, 0.5, -6.8], [3.1, 2.2, 2.2], 1);
+        createBoxNode("conn_from_prod", "G0: Connector(1:1)", "RawFrameSourceFromBuffer", [1.4, 0.5, -6.8], [3.1, 2.0, 2.1], 0x0ea5e9, "", -1, true);
+        createBoxNode("encode_worker", "G0: FFmpegEncodeWorker", "consumers[\"encoder\"] (taco)", [6.0, 0.5, -6.8], [3.3, 2.1, 2.1], 0xd97706, "", 1, true);
+        createBufferPoolRack("encode_pool", "G0: Encoder Pool", "ENCODE_VIDEO_OUTPUT (pump首帧)", [10.6, 0.5, -6.8], [3.2, 2.3, 2.3], -1);
+
+        // Group 1 (z = +4.4)
+        createBoxNode("conn_from_existing", "G1: ExistingPool Conn", "无Producer! 跨组读 G0 Encoder Pool", [-9.4, 0.5, 4.4], [3.7, 2.3, 2.6], 0xf59e0b, "", -2, true);
+        createBoxNode("hw_decoder", "G1: FFmpegDecodeWorker(hw)", "taco 硬解", [-1.6, 0.5, 1.8], [3.3, 1.9, 2.0], 0x2563eb, "", -1, true);
+        createBoxNode("sw_decoder", "G1: FFmpegDecodeWorker(sw)", "ffmpeg 软解", [-1.6, 0.5, 6.6], [3.3, 1.9, 2.0], 0x64748b, "", -2, true);
+        createBufferPoolRack("decode_pool", "G1: hw Pool", "DECODE_PRIMARY", [5.2, 0.5, 1.8], [3.0, 2.1, 2.1], -1);
+        createBufferPoolRack("decode_pool", "G1: sw Pool", "DECODE_PRIMARY", [5.2, 0.5, 6.6], [3.0, 2.1, 2.1], -2);
+        createBoxNode("sync_coordinator", "G1: SyncCoordinator", "Barrier + BufferComparator", [3.6, 3.1, 4.4], [3.6, 1.8, 2.6], 0x9333ea, "", 1, true);
+        createBoxNode("external_consume", "startMultiWorkerCompare()", "跳过G0 Pool(feeds_existing)", [11.2, 0.5, 4.4], [3.6, 2.2, 2.8], 0x059669, "", -1, true);
+
+        createPipe([[-6.0, 0.5, -6.8], [-4.8, 0.5, -6.8]], 0xf59e0b, 0.45, 2);
+        createPipe([[-1.6, 0.5, -6.8], [-0.2, 0.5, -6.8]], 0x38bdf8, 0.45, 2);
+        createPipe([[3.0, 0.5, -6.8], [4.3, 0.5, -6.8]], 0x38bdf8, 0.45, 2);
+        createPipe([[7.7, 0.5, -6.8], [9.0, 0.5, -6.8]], 0xf59e0b, 0.45, 2);
+        createPipe([[10.6, -0.4, -5.5], [10.6, -1.6, -1.5], [-9.4, -1.6, -0.8], [-9.4, 0.5, 3.0]], 0xf59e0b, 0.35, 3);
+        createPipe([[-7.5, 0.5, 4.4], [-5.0, 0.5, 2.8], [-3.3, 0.5, 1.8]], 0x38bdf8, 0.45, 2);
+        createPipe([[-7.5, 0.5, 4.4], [-5.0, 0.5, 5.6], [-3.3, 0.5, 6.6]], 0x38bdf8, 0.45, 2);
+        createPipe([[0.1, 0.5, 1.8], [3.3, 0.5, 1.8]], 0xf59e0b, 0.45, 2);
+        createPipe([[0.1, 0.5, 6.6], [3.3, 0.5, 6.6]], 0xf59e0b, 0.45, 2);
+        createPipe([[0.1, 1.2, 2.2], [1.6, 2.4, 3.4], [2.0, 2.9, 3.6]], 0xa855f7, 0.45, 2);
+        createPipe([[0.1, 1.2, 6.2], [1.6, 2.4, 5.2], [2.0, 2.9, 5.0]], 0xa855f7, 0.45, 2);
+        createPipe([[7.1, 0.5, 1.8], [8.6, 0.5, 3.4], [9.7, 0.5, 4.4]], 0x10b981, 0.4, 2);
+        createPipe([[7.1, 0.5, 6.6], [8.6, 0.5, 5.2], [9.7, 0.5, 4.4]], 0x10b981, 0.4, 2);
+
+        structBox.textContent = "BuildGraph (2 Groups 串联):\n  G0 \"transcode\": FFmpegDecodeWorker(->DECODE池)\n    -> Raw Connector -> FFmpegEncodeWorker(->ENCODE池)\n  G1 \"compare\": FromExistingBufferPool -> hw/sw FFmpegDecodeWorker -> Sync";
+      }
+      else if (g === "EncodeThenDecode") {
+        cliBox.textContent = meta.examples._all;
+        renderPhysicalSourceZone(-14.8, [-8.4, 0.5, 0], activeSources);
+        createWireContainer("build_graph_box", [1.0, 0.5, 0], [21.0, 5.6, 6.2], "BuildGraph (EncodeThenDecode)", "FFmpegEncodeWorker(池) → Connector(1:1 direct) → sw_decoder(池)");
+
+        createBoxNode("encode_worker", "FFmpegEncodeWorker", "producers[\"encoder\"] (taco)", [-6.6, 0.5, 0], [3.5, 2.2, 2.2], 0xd97706, "", 1, true);
+        createBufferPoolRack("encode_pool", "Encoder Pool", "ENCODE_VIDEO_OUTPUT", [-2.0, 0.5, 0], [3.2, 2.4, 2.4], -1);
+        createBoxNode("conn_from_prod", "Connector(1:1 direct)", "EncodedPacketSourceFromBuffer", [2.6, 0.5, 0], [3.4, 2.2, 2.3], 0x0ea5e9, "", 1, true);
+        createBoxNode("sw_decoder", "FFmpegDecodeWorker (sw)", "consumers[\"decoder\"] (软解)", [7.4, 0.5, 0], [3.5, 2.2, 2.2], 0x64748b, "", -1, true);
+        createBufferPoolRack("decode_pool", "Decoder Output Pool", "DECODE_VIDEO_PRIMARY (外部锁此池!)", [11.8, 0.5, 0], [3.4, 2.4, 2.4], 1);
+        createBoxNode("external_consume", "consumeExternalPool()", "SaveRaw / Display / NPU / Preview", [17.4, 0.5, 0], [3.6, 2.3, 2.4], 0x059669, "", -1, true);
+
+        createPipe([[-4.8, 0.5, 0], [-3.6, 0.5, 0]], 0xf59e0b, 0.45, 2);
+        createPipe([[-0.4, 0.5, 0], [0.9, 0.5, 0]], 0x38bdf8, 0.45, 2);
+        createPipe([[4.3, 0.5, 0], [5.6, 0.5, 0]], 0x38bdf8, 0.45, 2);
+        createPipe([[9.2, 0.5, 0], [10.1, 0.5, 0]], 0xf59e0b, 0.45, 2);
+        createPipe([[13.5, 0.5, 0], [15.6, 0.5, 0]], 0x10b981, 0.45, 2);
+
+        structBox.textContent = "BuildGraph { template: EncodeThenDecode }\n  producers[\"encoder\"]: FFmpegEncodeWorker -> ENCODE Pool\n  connector: 1:1 FromProducerWorkerBufferPool\n  consumers[\"decoder\"]: FFmpegDecodeWorker(sw) -> DECODE Pool\n  GraphExecute: consumeExternalPool(decoder_pool)";
+      }
+      else if (g === "SourceRefQuality") {
+        cliBox.textContent = meta.examples._all;
+        renderPhysicalSourceZone(-14.8, [-8.4, 0.5, -3.2], activeSources);
+        createWireContainer("build_graph_box", [1.0, 0.5, -3.2], [21.0, 5.6, 5.8], "BuildGraph (SourceRefQuality · compare_to_source=1)", "encoder(ENCODE池) → Connector → sw_decoder(Decoded Pool)");
+
+        createBoxNode("encode_worker", "FFmpegEncodeWorker", "producers[\"encoder\"]", [-6.6, 0.5, -3.2], [3.3, 2.1, 2.1], 0xd97706, "", 1, true);
+        createBufferPoolRack("encode_pool", "Encoder Pool", "ENCODE_VIDEO_OUTPUT", [-2.0, 0.5, -3.2], [3.2, 2.3, 2.3], -1);
+        createBoxNode("conn_from_prod", "Connector(1:1)", "EncodedPacketSourceFromBuffer", [2.6, 0.5, -3.2], [3.2, 2.1, 2.1], 0x0ea5e9, "", 1, true);
+        createBoxNode("sw_decoder", "FFmpegDecodeWorker (sw)", "consumers[\"decoder\"]", [7.2, 0.5, -3.2], [3.4, 2.1, 2.1], 0x64748b, "", -1, true);
+        createBufferPoolRack("decode_pool", "Decoded Pool (Test源)", "DECODE_PRIMARY (外部acquireFilled)", [11.6, 0.5, -3.2], [3.4, 2.4, 2.4], 1);
+
+        // 下路（Graph外部直读原磁盘YUV，不进BufferPool!）
+        createBoxNode("ref_source_wrap", "ref_source + ref_buf_wrap", "Graph外直读同一YUV (无BufferPool!)", [2.0, 0.5, 4.6], [5.4, 2.2, 2.6], 0x0ea5e9, "", -1, true);
+        createBoxNode("source_ref_comparator", "BufferComparator (SourceRef)", "Test(Decoded池) VS Ref(磁盘原图)", [17.4, 0.5, 1.0], [4.2, 2.7, 3.2], 0x9333ea, "", -1, true);
+
+        createPipe([[-4.9, 0.5, -3.2], [-3.6, 0.5, -3.2]], 0xf59e0b, 0.45, 2);
+        createPipe([[-0.4, 0.5, -3.2], [1.0, 0.5, -3.2]], 0x38bdf8, 0.45, 2);
+        createPipe([[4.2, 0.5, -3.2], [5.5, 0.5, -3.2]], 0x38bdf8, 0.45, 2);
+        createPipe([[8.9, 0.5, -3.2], [9.9, 0.5, -3.2]], 0xf59e0b, 0.45, 2);
+        createPipe([[13.3, 0.5, -3.2], [15.2, 0.5, -0.6], [15.3, 0.5, 0.4]], 0x10b981, 0.45, 2);
+        // 磁盘物理源 (src_raw at z=+4.8) → 直通外部 ref_source_wrap → BufferComparator
+        createPipe([[-13.45, 2.0, 4.8], [-5.2, 1.0, 4.6], [-1.35, 0.5, 4.6]], 0x38bdf8, 0.38, 2, true);
+        createPipe([[4.7, 0.5, 4.6], [12.0, 0.5, 4.6], [15.3, 0.5, 1.4]], 0xa855f7, 0.42, 3);
+
+        structBox.textContent = "BuildGraph { template: SourceRefQuality, compare_to_source: 1 }\n  [Test 帧] encoder(ENCODE池) -> sw_decoder(DECODE池)\n  [Ref  帧] 外层独立 RawFrameSourceFromFile 直读原文件 (无Pool)\n  BufferComparator 逐帧按 PTS%file_frames 比对！";
+      }
+      else if (g === "SourceRefQualityRtsp") {
+        cliBox.textContent = meta.examples._all;
+        renderPhysicalSourceZone(-16.0, [-13.2, 0.5, -8.6], activeSources);
+
+        // 后排蓝框: 上游 RTSP 解码数据源段 (RTSP -> FFmpegDecodeWorker -> Source DECODE Pool -> IRawFrameSource)
+        createWireContainer("zone_rtsp_datasource", [-2.0, 0.5, -8.6], [22.6, 4.4, 4.2], "上游 RTSP 数据源 (VideoProductionLine)", "RTSP → 解码Worker → DECODE Pool → IRawFrameSource(FromBuffer)", 0x38bdf8);
+        createBoxNode("rtsp_decoder", "FFmpegDecodeWorker (RTSP+PP)", "调 IEncodedPacketSource(Rtsp) 解码", [-11.4, 0.5, -8.6], [3.5, 2.1, 2.1], 0x2563eb, "", 1, true, "worker_decode_hw");
+        createBufferPoolRack("source_decode_pool", "Source DECODE Pool", "DECODE_PRIMARY (新Datasource池)", [-2.0, 0.5, -8.6], [3.85, 2.2, 2.1], 1);
+        createBoxNode("raw_ds_iface", "IRawFrameSource (FromBuffer)", "readRawFrame() 标准接口 · 1:N 分流", [7.4, 0.5, -8.6], [3.5, 2.0, 2.1], 0x0ea5e9, "", 1, true, "conn_1ton");
+
+        // 中排紫框: BuildGraph (SourceRefQuality · 与 Tab 7 完全同构! 仅 1:1 常规 Connector，绝无 ExistingPool!)
+        createWireContainer("build_graph_box", [1.4, 0.5, 2.0], [24.6, 3.8, 4.4], "BuildGraph (SourceRefQuality · compare_to_source=1)", "encoder(ENCODE池) → 常规1:1 Connector(IEncodedPacketSource) → sw_decoder(Decoded Pool)");
+        createBoxNode("encode_worker", "FFmpegEncodeWorker", "调 IRawFrameSource 取源帧", [-9.0, 0.5, 2.0], [3.4, 2.1, 2.1], 0xd97706, "", 1, true, "worker_encode");
+        createBufferPoolRack("encode_pool", "Encoder Pool", "ENCODE_VIDEO_OUTPUT", [-3.8, 0.5, 2.0], [3.85, 2.2, 2.1], -1);
+        createBoxNode("conn_from_prod", "Connector (1:1 direct)", "IEncodedPacketSource(FromBuffer)", [1.4, 0.5, 2.0], [3.3, 2.0, 2.1], 0x0ea5e9, "", 1, true, "conn_1to1");
+        createBoxNode("sw_decoder", "FFmpegDecodeWorker (sw)", "调 IEncodedPacketSource 软解", [6.6, 0.5, 2.0], [3.4, 2.0, 2.1], 0x64748b, "", -1, true, "worker_decode_sw");
+        createBufferPoolRack("decode_pool", "Decoded Pool (Test源)", "DECODE_PRIMARY (外部acquireFilled)", [11.6, 0.5, 2.0], [3.85, 2.2, 2.1], 1);
+
+        // 前排: Ref 有序滑窗缓存队列 (从 IRawFrameSource 分流留存，零落盘!)
+        createBoxNode("ref_sliding_queue", "Ref 有序滑窗缓存队列", "IRawFrameSource 分流留存 (seq/PTS对齐)", [2.6, 0.5, 7.6], [4.6, 1.8, 2.0], 0x0284c7, "", -1, true, "queue_strip");
+
+        // 右端: BufferComparator 天平对比台
+        createBoxNode("source_ref_comparator", "BufferComparator (SourceRef)", "Test(Decoded池) VS Ref(RTSP源滑窗)", [16.8, 0.5, 4.6], [4.0, 2.4, 2.8], 0x9333ea, "", -1, true, "comparator");
+
+        // 后排数据源管线: RTSP Decode -> Source Pool -> IRawFrameSource(FromBuffer)
+        createPipe([[-9.6, 0.5, -8.6], [-3.95, 0.5, -8.6]], 0xf59e0b, 0.45, 2);
+        createPipe([[-0.05, 0.5, -8.6], [5.65, 0.5, -8.6]], 0x38bdf8, 0.45, 2);
+
+        // IRawFrameSource 分流 1 -> Test Encoder
+        createPipe([[7.4, -0.3, -7.4], [3.6, -1.6, -3.4], [-9.0, -1.6, -2.6], [-9.0, 0.5, 0.8]], 0x38bdf8, 0.36, 3);
+
+        // 中排紫框直通管线: Encoder -> EncodePool -> Connector(1:1) -> sw_decoder -> Decoded Test Pool -> 天平左盘
+        createPipe([[-7.3, 0.5, 2.0], [-5.75, 0.5, 2.0]], 0xf59e0b, 0.45, 2);
+        createPipe([[-1.85, 0.5, 2.0], [-0.25, 0.5, 2.0]], 0x38bdf8, 0.45, 2);
+        createPipe([[3.05, 0.5, 2.0], [4.9, 0.5, 2.0]], 0x38bdf8, 0.45, 2);
+        createPipe([[8.3, 0.5, 2.0], [9.65, 0.5, 2.0]], 0xf59e0b, 0.45, 2);
+        createPipe([[13.55, 0.5, 2.0], [14.8, 0.5, 3.2], [15.0, 0.5, 4.1]], 0x10b981, 0.45, 2);
+
+        // IRawFrameSource 分流 2 -> 前排 Ref 滑窗队列 -> 天平右盘
+        createPipe([[7.4, -0.4, -7.2], [4.8, -1.6, 4.4], [2.6, 0.5, 6.5]], 0x38bdf8, 0.36, 3, true);
+        createPipe([[4.9, 0.5, 7.6], [12.0, 0.5, 7.6], [15.0, 0.5, 5.1]], 0xa855f7, 0.42, 3);
+
+        structBox.textContent = "SourceRefQuality (RTSP 解码池源)\n  [上游数据源段] rtsp:// -> DecodeWorker -> Source DECODE Pool\n    └─ 封装为 IRawFrameSource(FromBuffer) 标准接口 1:N 分流\n  [BuildGraph (与Tab7同构)] Encoder(调IRawFrameSource)\n    -> ENCODE Pool -> Connector(1:1 IEncodedPacketSource) -> sw_decoder\n  [Ref 分支] Ref滑窗队列 (零落盘) 与 Decoded Pool 在天平对比!";
+      }
+      else if (g === "ChannelCompare") {
+        cliBox.textContent = meta.examples._all;
+        renderPhysicalSourceZone(-13.8, [-6.8, 0.5, 0], activeSources);
+        createWireContainer("build_graph_box", [-1.2, 0.5, 0], [13.5, 5.6, 6.4], "BuildGraph (ChannelCompare)", "1个 FFmpegDecodeWorker (PP0+PP1) 共写 1 个 DECODE Pool");
+
+        createBoxNode("decode_worker", "FFmpegDecodeWorker", "producers[\"worker\"] (PP0 ch0 + PP1 ch1)", [-4.2, 0.5, 0], [3.8, 2.4, 2.6], 0x2563eb, "", 1, true);
+        createBufferPoolRack("decode_pool", "唯一共享 Decode Pool", "DECODE_VIDEO_PRIMARY (含ch0 & ch1)", [2.0, 0.5, 0], [3.8, 2.6, 2.8], -1);
+        createBoxNode("channel_compare", "ChannelCompareConsumer", "暂存 cached_buffer → 同 PTS 异 ch 对比", [9.2, 0.5, 0], [4.2, 2.6, 3.0], 0x9333ea, "", 1, true);
+
+        createPipe([[-2.3, 0.9, -0.7], [0.1, 0.9, -0.7]], 0xf59e0b, 0.45, 2);
+        createPipe([[-2.3, 0.1, 0.7], [0.1, 0.1, 0.7]], 0x10b981, 0.45, 2);
+        createPipe([[3.9, 0.5, 0], [7.1, 0.5, 0]], 0xa855f7, 0.45, 3);
+
+        structBox.textContent = "BuildGraph { template: ChannelCompare, channel_compare.enable: 1 }\n  producers[\"worker\"]: 唯一 FFmpegDecodeWorker (PP0+PP1)\n  共写唯一共享 DECODE_VIDEO_PRIMARY Pool\n  ChannelCompareConsumer 从同池拉出两帧按 PTS 配对对比";
+      }
+
+      state.beatIdx = 0;
+      renderBeatSteps();
+      syncBeatHighlight();
+      syncHudBounds();
+    }
+
+    // ============================================================
+    // 5. Beat 与 SVG 紧锁投影循环 (旋转绝不飘移)
+    // ============================================================
+    function renderBeatSteps() {
+      const el = document.getElementById("beat-steps");
+      const beats = GRAPH_META[state.graph].beats;
+      el.innerHTML = "";
+      beats.forEach((b, idx) => {
+        const div = document.createElement("div");
+        div.className = "beat-pill" + (idx === state.beatIdx ? " active" : "");
+        div.innerHTML = `<span class="b-idx">B${idx + 1}</span>${b.title.split(". ")[1] || b.title}<br><span style="color:#94a3b8;font-size:9px">${b.desc}</span>`;
+        div.addEventListener("click", () => {
+          state.beatIdx = idx;
+          state.playing = false;
+          document.getElementById("btn-play").textContent = "▶ 自动流转";
+          renderBeatSteps();
+          syncBeatHighlight();
+        });
+        el.appendChild(div);
+      });
+    }
+
+    function syncBeatHighlight() {
+      const beats = GRAPH_META[state.graph].beats;
+      const focusSet = new Set(beats[state.beatIdx].focus);
+      interactiveGroups.forEach(item => {
+        if (!item.active) return;
+        const isFocused = focusSet.has(item.id);
+        item.mats.forEach(m => {
+          const base = m.userData._baseEmissive || 0x000000;
+          m.emissive.setHex(isFocused ? 0x78350f : base);
+          m.emissiveIntensity = isFocused ? 0.65 : 0.14;
+        });
+      });
+      document.querySelectorAll(".node-label").forEach(el => {
+        el.classList.toggle("focused", focusSet.has(el.dataset.nodeId));
+      });
+      poolSlotGroups.forEach(slots => {
+        const n = slots.length;
+        slots.forEach(slot => {
+          const phase = (slot.idx - state.beatIdx + n * 4) % n;
+          if (phase === 0) slot.mesh.material.color.setHex(0xf59e0b);      // FILLING (写入本列)
+          else if (phase === 1) slot.mesh.material.color.setHex(0x10b981); // FILLED (就绪可读)
+          else if (phase === 2) slot.mesh.material.color.setHex(0x38bdf8); // CONSUMED (下游提取)
+          else slot.mesh.material.color.setHex(0x475569);                  // IDLE (free_queue_ 空槽)
+        });
+      });
+    }
+
+    function selectNode(nodeId) {
+      const info = NODE_INFO[nodeId];
+      if (!info) return;
+      document.getElementById("insp-title").textContent = info.title;
+      document.getElementById("insp-role").textContent = info.role;
+      document.getElementById("insp-file").textContent = info.file;
+      document.getElementById("insp-desc").textContent = info.desc;
+      document.getElementById("insp-list").innerHTML = info.bullets.map(b => `<li>${b}</li>`).join("");
+    }
+
+    function syncHudBounds() {
+      const topBar = document.getElementById("top-bar");
+      const botBar = document.getElementById("bottom-bar");
+      const topY = (topBar ? topBar.offsetTop + topBar.offsetHeight : 82) + 8;
+      const botH = (botBar ? botBar.offsetHeight : 64) + 18;
+      const maxH = Math.max(200, window.innerHeight - topY - botH);
+      ["left-panel", "right-panel"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.style.top = `${topY}px`;
+          el.style.maxHeight = `${maxH}px`;
+        }
+      });
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.graph = btn.dataset.graph;
+        rebuildGraphScene();
+      });
+    });
+
+    document.querySelectorAll(".pill-driver").forEach(p => {
+      p.addEventListener("click", () => {
+        document.querySelectorAll(".pill-driver").forEach(x => x.classList.remove("active"));
+        p.classList.add("active");
+        state.driver = p.dataset.driver;
+        rebuildGraphScene();
+      });
+    });
+
+    document.querySelectorAll(".pill-companion").forEach(p => {
+      p.addEventListener("click", () => {
+        const comp = p.dataset.comp;
+        if (state.companions.has(comp)) {
+          if (state.companions.size > 1) { state.companions.delete(comp); p.classList.remove("active"); }
+        } else {
+          state.companions.add(comp); p.classList.add("active");
+        }
+        rebuildGraphScene();
+      });
+    });
+
+    document.querySelectorAll(".pill-src, .pill-conn").forEach(p => {
+      p.addEventListener("click", () => selectNode(p.dataset.node));
+    });
+
+    document.getElementById("btn-play").addEventListener("click", (e) => {
+      state.playing = !state.playing;
+      e.target.textContent = state.playing ? "⏸ 暂停流转" : "▶ 自动流转";
+    });
+
+    document.getElementById("btn-labels").addEventListener("click", (e) => {
+      state.showLabels = !state.showLabels;
+      e.target.textContent = state.showLabels ? "🏷️ 浮标: 开" : "🏷️ 浮标: 关";
+      labelsLayer.style.display = state.showLabels ? "block" : "none";
+      leaderSvg.style.display = state.showLabels ? "block" : "none";
+    });
+
+    document.getElementById("btn-reset-cam").addEventListener("click", () => {
+      const m = GRAPH_META[state.graph];
+      camera.position.set(m.cam[0], m.cam[1], m.cam[2]);
+      controls.target.set(m.target[0], m.target[1], m.target[2]);
+      controls.update();
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    renderer.domElement.addEventListener("click", (event) => {
+      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes);
+      if (hits.length > 0 && hits[0].object.userData.nodeId) selectNode(hits[0].object.userData.nodeId);
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      syncHudBounds();
+    });
+
+    const tmpWorld = new THREE.Vector3();
+    const tmpAnchor = new THREE.Vector3();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      controls.update();
+
+      const tSec = now * 0.001;
+      flowCurves.forEach(fc => {
+        fc.particleMesh.position.copy(fc.curve.getPointAt((tSec * fc.speed + fc.offset) % 1.0));
+      });
+      animatedGears.forEach((gear, gi) => {
+        gear.rotation.z = tSec * (gi % 2 === 0 ? 1.4 : -1.4);
+      });
+
+      if (state.playing && now - state.lastBeatTime > 1700) {
+        state.lastBeatTime = now;
+        const beats = GRAPH_META[state.graph].beats;
+        state.beatIdx = (state.beatIdx + 1) % beats.length;
+        renderBeatSteps();
+        syncBeatHighlight();
+      }
+
+      if (state.showLabels) {
+        const w = window.innerWidth, h = window.innerHeight;
+        labelEntries.forEach(entry => {
+          tmpWorld.copy(entry.labelWorld).project(camera);
+          if (tmpWorld.z > 1) {
+            entry.el.style.display = "none";
+            entry.lineEl.style.display = "none";
+            entry.dotEl.style.display = "none";
+            return;
+          }
+          // 精确 1:1 世界投影（不做脱离 3D 锚点的水平/边距强推！）
+          const sx = (tmpWorld.x * 0.5 + 0.5) * w;
+          const sy = (-tmpWorld.y * 0.5 + 0.5) * h;
+          entry.el.style.display = "block";
+          entry.el.style.left = `${sx.toFixed(1)}px`;
+          entry.el.style.top = `${sy.toFixed(1)}px`;
+          entry.el.style.transform = (entry.labelSide !== undefined && entry.labelSide < 0)
+            ? "translate(-50%, 0%)"
+            : "translate(-50%, -100%)";
+
+          if (entry.mesh) {
+            entry.mesh.getWorldPosition(tmpAnchor).add(entry.anchorLocal);
+          } else {
+            tmpAnchor.copy(entry.anchorWorldDirect);
+          }
+          tmpAnchor.project(camera);
+          const ax = (tmpAnchor.x * 0.5 + 0.5) * w;
+          const ay = (-tmpAnchor.y * 0.5 + 0.5) * h;
+
+          const isLit = entry.el.classList.contains("focused");
+          entry.lineEl.style.display = "block";
+          entry.dotEl.style.display = "block";
+          entry.lineEl.setAttribute("x1", ax.toFixed(1));
+          entry.lineEl.setAttribute("y1", ay.toFixed(1));
+          entry.lineEl.setAttribute("x2", sx.toFixed(1));
+          entry.lineEl.setAttribute("y2", sy.toFixed(1));
+          entry.lineEl.setAttribute("stroke", isLit ? "#fbbf24" : "rgba(56, 189, 248, 0.7)");
+          entry.lineEl.setAttribute("stroke-width", isLit ? "2.0" : "1.2");
+          entry.dotEl.setAttribute("cx", ax.toFixed(1));
+          entry.dotEl.setAttribute("cy", ay.toFixed(1));
+          entry.dotEl.setAttribute("fill", isLit ? "#fde047" : "#38bdf8");
+        });
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    syncHudBounds();
+    rebuildGraphScene();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

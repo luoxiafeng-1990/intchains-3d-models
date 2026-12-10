@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carveout Heap 全链路可视化交互图解</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight">Carveout Heap 内存分配全链路可视化图谱</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          从用户态 <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">DmabufHeapAlloc()</code> 到驱动底层 <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">gen_pool_alloc_algo_owner()</code> 的每一步动态透视
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="play-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">▶ 自动演示</button>
+        <button id="prev-btn" class="px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--card)] cursor-pointer">◀ 上一步</button>
+        <span id="step-badge" class="font-mono text-xs px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] tabular-nums">1 / 8</span>
+        <button id="next-btn" class="px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--card)] cursor-pointer">下一步 ▶</button>
+      </div>
+    </header>
+
+    <!-- Flow selector -->
+    <nav class="flex flex-wrap gap-2" aria-label="链路切换">
+      <button data-flow="boot" class="flow-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border"></button>
+      <button data-flow="alloc" class="flow-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border"></button>
+      <button data-flow="mmap" class="flow-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border"></button>
+      <button data-flow="sync" class="flow-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border"></button>
+      <button data-flow="close" class="flow-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border"></button>
+    </nav>
+
+    <!-- Main Interactive Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+      <!-- Left 2 cols: Layered Call Stack SVG -->
+      <section class="lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold">5 层调用栈实时路径图（点击任意节点跳转）</h2>
+          <span id="flow-summary" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+        <div class="w-full overflow-x-auto">
+          <svg id="call-svg" viewBox="0 0 760 320" class="w-full min-w-[620px] h-auto select-none"></svg>
+        </div>
+        <!-- Code Inspector -->
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="code-title" class="font-semibold"></span>
+            <span id="code-file" class="font-mono text-[var(--link)]"></span>
+          </div>
+          <p id="code-desc" class="text-xs text-[var(--muted-foreground)]"></p>
+          <pre id="code-snippet" class="text-xs font-mono p-2.5 rounded bg-[var(--card)] border border-[var(--border)] overflow-x-auto text-[var(--code-foreground)]"></pre>
+        </div>
+      </section>
+
+      <!-- Right 1 col: Object Graph + Physical Memory State -->
+      <aside class="space-y-4">
+        <!-- Object Relationship & kref -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">内核对象与引用计数透视</h2>
+            <span id="kref-pill" class="text-xs font-mono px-2 py-0.5 rounded-full border border-[var(--border)]">backing kref: 0</span>
+          </div>
+          <svg id="obj-svg" viewBox="0 0 320 235" class="w-full h-auto select-none"></svg>
+        </section>
+
+        <!-- DTS / gen_pool Physical Memory Bar -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">DTS 保留物理内存池 (gen_pool)</h2>
+            <span class="text-xs font-mono text-[var(--muted-foreground)]">4GB - 4KB</span>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] flex justify-between font-mono">
+            <span>0x2_0000_1000</span>
+            <span>0x2_FFFF_FFFF</span>
+          </div>
+          <div class="w-full h-8 rounded-md bg-[var(--background)] border border-[var(--border)] overflow-hidden flex items-center p-1 gap-1" id="pool-bar">
+            <div id="pool-chunk" class="h-full rounded transition-all duration-300 flex items-center justify-center text-xs font-mono font-semibold" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">设备节点 1 (无缓存)</div>
+              <div class="font-mono font-medium mt-0.5">/dev/dma_heap/carveout-heap</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">设备节点 2 (有缓存)</div>
+              <div class="font-mono font-medium mt-0.5">...-cacheable</div>
+            </div>
+          </div>
+          <div id="xarray-status" class="text-xs font-mono px-2.5 py-1.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">
+            carveout_phys_map (XArray): 空
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Bottom Quick Reference: 4-step User Code -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+      <h2 class="text-sm font-semibold mb-2">用户态极简 4 步用法（真实源码：<span class="font-mono text-xs text-[var(--link)]">tacv_sample_jpeg_dec.cpp:49-108</span>）</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="font-semibold text-[var(--chart-1)] mb-1">① 创建分配器</div>
+          <code class="font-mono block text-[var(--code-foreground)]">allocator = CreateDmabufHeapBufferAllocator();</code>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="font-semibold text-[var(--chart-2)] mb-1">② 申请 dmabuf_fd</div>
+          <code class="font-mono block text-[var(--code-foreground)]">fd = DmabufHeapAlloc(allocator, "carveout-heap-cacheable", size);</code>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="font-semibold text-[var(--chart-3)] mb-1">③ mmap 映射指针</div>
+          <code class="font-mono block text-[var(--code-foreground)]">ptr = mmap(NULL, size, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);</code>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="font-semibold text-[var(--chart-4)] mb-1">④ 零拷贝使用与释放</div>
+          <code class="font-mono block text-[var(--code-foreground)]">ta_cv_image_jpeg_dec(..., fd, ...); munmap(ptr); close(fd);</code>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const LAYERS = [
+      { id: 0, name: '1. 业务应用层', color: 'var(--chart-1)' },
+      { id: 1, name: '2. libdmabufheap 库', color: 'var(--chart-2)' },
+      { id: 2, name: '3. 内核 DMA 框架', color: 'var(--chart-3)' },
+      { id: 3, name: '4. carveout_heap 驱动', color: 'var(--chart-4)' },
+      { id: 4, name: '5. genalloc / dma-buf 底层', color: 'var(--chart-5)' }
+    ];
+
+    const FLOWS = {
+      boot: {
+        label: '0. 开机初始化 (Boot)',
+        summary: 'DTS 保留物理段 → gen_pool 位图池 → 注册字符设备节点',
+        steps: [
+          {
+            layer: 4, fn: 'DTS reserved-memory', sub: '硬件内存保留',
+            file: 'tps-ea6530-em20-dk-v30.dts:79-83',
+            desc: '设备树声明 carved-out 物理内存区域：基址 0x2_0000_1000，大小 4GB - 4KB，不交由内核伙伴系统直接管理。',
+            code: 'tacosysmem: carveout-heap {\n    reg = <0x2 0x00001000 0x0 0xfffff000>;\n    heap-name = "carveout-heap";\n    compatible = "carved-out";\n};',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 2, fn: 'dma_heap_init()', sub: 'subsys_initcall',
+            file: 'linux/drivers/dma-buf/dma-heap.c:478-494',
+            desc: '申请主设备号并创建 dma_heap 设备类，约定所有设备节点路径为 /dev/dma_heap/<name>。',
+            code: 'alloc_chrdev_region(&dma_heap_devt, 0, NUM_HEAP_MINORS, "dma_heap");\ndma_heap_class = class_create("dma_heap");\ndma_heap_class->devnode = dma_heap_devnode; // "dma_heap/%s"',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 3, fn: 'carveout_heap_init()', sub: 'module_init 扫描 DTS',
+            file: 'linux/drivers/dma-buf/heaps/carveout_heap.c:755-772',
+            desc: '遍历 /reserved-memory 下所有 compatible="carved-out" 节点，逐个调用 carveout_heap_setup(node)。',
+            code: 'for_each_child_of_node(rmem_node, node) {\n    if (of_device_is_compatible(node, "carved-out"))\n        carveout_heap_setup(node);\n}',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 4, fn: 'gen_pool_create / add()', sub: '建 4KB 页位图池',
+            file: 'linux/drivers/dma-buf/heaps/carveout_heap.c:585-594',
+            desc: '以 PAGE_SHIFT(4KB) 为最小分配粒度创建 gen_pool，并把 DTS 物理区间填入位图内存池。',
+            code: 'pool = gen_pool_create(PAGE_SHIFT, NUMA_NO_NODE);\ngen_pool_add(pool, rmem->base, rmem->size, NUMA_NO_NODE);',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 2, fn: 'dma_heap_add() × 2', sub: '生成两个 /dev 节点',
+            file: 'carveout_heap.c:617-634 / dma-heap.c:383-460',
+            desc: '共用同一个 gen_pool，分别注册非缓存与缓存两个字符设备节点，并存入 dma_heap_minors XArray。',
+            code: 'dma_heap_add(&exp_info); // -> /dev/dma_heap/carveout-heap\ndma_heap_add(&exp_info); // -> /dev/dma_heap/carveout-heap-cacheable',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          }
+        ]
+      },
+      alloc: {
+        label: '1. 内存分配 (Alloc)',
+        summary: 'DmabufHeapAlloc → open/ioctl → gen_pool_alloc → dma_buf_fd',
+        steps: [
+          {
+            layer: 0, fn: 'DmabufHeapAlloc()', sub: '业务层发起分配',
+            file: 'tacv_sample_jpeg_dec.cpp:49, 58',
+            desc: '业务程序只需指定 heap 名字和字节大小，拿到的是一个整数文件描述符 input_fd，而不是裸指针。',
+            code: 'BufferAllocator* allocator = CreateDmabufHeapBufferAllocator();\nint input_fd = DmabufHeapAlloc(allocator, "carveout-heap-cacheable", jpeg_data_size);',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 1, fn: 'OpenDmabufHeap()', sub: 'open("/dev/dma_heap/...")',
+            file: 'packages/libdmabufheap/BufferAllocator.cpp:51-83',
+            desc: '拼接 "/dev/dma_heap/" + heap_name，首次通过 open() 打开设备节点，并将 heap_fd 缓存到 map 复用。',
+            code: 'std::string heap_path = kDmaHeapRoot + heap_name;\nint fd = TEMP_FAILURE_RETRY(open(heap_path.c_str(), O_RDONLY | O_CLOEXEC));',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 2, fn: 'dma_heap_open()', sub: '按次设备号找 heap',
+            file: 'linux/drivers/dma-buf/dma-heap.c:197-212',
+            desc: '内核通过 iminor(inode) 从 dma_heap_minors XArray 查出对应的 struct dma_heap*，存入 file->private_data。',
+            code: 'heap = xa_load(&dma_heap_minors, iminor(inode));\nfile->private_data = heap;',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 1, fn: 'DmabufAlloc()', sub: 'ioctl(DMA_HEAP_IOCTL_ALLOC)',
+            file: 'packages/libdmabufheap/BufferAllocator.cpp:89-108',
+            desc: '构造 dma_heap_allocation_data（传入 len 和 O_RDWR|O_CLOEXEC），通过 ioctl 陷入内核分配；成功后调用 DmabufSetName()。',
+            code: 'struct dma_heap_allocation_data heap_data{ .len = len, .fd_flags = O_RDWR | O_CLOEXEC };\nauto ret = TEMP_FAILURE_RETRY(ioctl(fd, DMA_HEAP_IOCTL_ALLOC, &heap_data));',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 2, fn: 'dma_heap_buffer_alloc_internal()', sub: '页对齐 + 多态分发',
+            file: 'linux/drivers/dma-buf/dma-heap.c:170-195, 244-302',
+            desc: 'dma_heap_ioctl() 拷贝参数并校验标志，调用 PAGE_ALIGN(len) 向上按 4KB 对齐，再调 heap->ops->allocate()。',
+            code: 'len = PAGE_ALIGN(len);\ndmabuf = heap->ops->allocate(heap, len, fd_flags, heap_flags);',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 3, fn: 'carveout_heap_do_allocate()', sub: '进入 carveout 驱动',
+            file: 'linux/drivers/dma-buf/heaps/carveout_heap.c:506-545',
+            desc: '由 carveout_heap_cacheable_allocate(cacheable=true) 进入，取出私有数据 heap_priv，准备分配物理 backing。',
+            code: 'struct carveout_heap_priv *heap_priv = dma_heap_get_drvdata(heap);\nbacking = carveout_heap_backing_alloc(heap_priv, len, cacheable);',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          },
+          {
+            layer: 4, fn: 'backing_alloc + gen_pool_alloc()', sub: '★ 底层物理内存切分',
+            file: 'carveout_heap.c:119-160 / genalloc.c:277-324',
+            desc: '1) gen_pool_alloc_algo_owner() 在位图上 first-fit 找到连续空闲页，bitmap_set_ll() 无锁置位返回 paddr；2) kref=1；3) 登记入全局 carveout_phys_map XArray。',
+            code: 'paddr = gen_pool_alloc(heap_priv->pool, size);\nkref_init(&backing->refcount);\ncarveout_heap_phys_map_add(backing); // xa_store(paddr >> PAGE_SHIFT)',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 4, fn: 'export_view + dma_buf_fd()', sub: '封装 view 并返回 fd',
+            file: 'carveout_heap.c:163-208, 522-524 / dma-buf.c:768, 860',
+            desc: '创建 view (kref_get 变 2) → dma_buf_export() 建匿名 file 并绑定 carveout_heap_buf_ops → backing_put 释放临时引用(kref 回 1) → dma_buf_fd() 安装进程 fd 返回。',
+            code: 'buf = dma_buf_export(&exp_info); // 匿名inode+file\ncarveout_heap_backing_put(backing); // ref: 2 -> 1\nfd = dma_buf_fd(dmabuf, fd_flags); // get_unused_fd_flags + fd_install',
+            obj: { fd: 1, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          }
+        ]
+      },
+      mmap: {
+        label: '2. 虚拟映射 (mmap)',
+        summary: 'mmap() → carveout_heap_mmap() → 首次访存缺页建立页表',
+        steps: [
+          {
+            layer: 0, fn: 'mmap(MAP_SHARED, input_fd)', sub: '用户态获取读写指针',
+            file: 'tacv_sample_jpeg_dec.cpp:66-67',
+            desc: '拿着刚才分到的 dmabuf_fd 调用 mmap，必须使用 MAP_SHARED 才能共享底层同一段物理内存。',
+            code: 'void* input_buffer = mmap(NULL, jpeg_data_size, PROT_READ | PROT_WRITE,\n                          MAP_SHARED, input_fd, 0);',
+            obj: { fd: 1, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 2, fn: 'dma_buf_mmap_internal()', sub: '校验越界后转发',
+            file: 'linux/drivers/dma-buf/dma-buf.c:152-171',
+            desc: '检查是否是合法 dma_buf 文件，并检查请求映射页数是否超出 dmabuf->size，通过后调 ops->mmap。',
+            code: 'if (vma->vm_pgoff + vma_pages(vma) > dmabuf->size >> PAGE_SHIFT)\n    return -EINVAL;\nreturn dmabuf->ops->mmap(dmabuf, vma);',
+            obj: { fd: 1, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 3, fn: 'carveout_heap_mmap()', sub: '设置 VMA 属性与回调',
+            file: 'linux/drivers/dma-buf/heaps/carveout_heap.c:338-353',
+            desc: '挂载缺页处理函数 carveout_heap_vm_ops；若为无缓存 heap (!view->cacheable)，修改页表属性为 Write-Combine。',
+            code: 'vma->vm_ops = &carveout_heap_vm_ops;\nvma->vm_private_data = view;\nif (!view->cacheable)\n    vma->vm_page_prot = pgprot_writecombine(vma->vm_page_prot);',
+            obj: { fd: 1, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 4, fn: 'carveout_heap_vm_fault()', sub: '按需缺页建立 PTE',
+            file: 'linux/drivers/dma-buf/heaps/carveout_heap.c:319-332',
+            desc: 'mmap 返回时页表尚未填充！直到 CPU 首次 fread/memset 访问该虚拟地址触发 Page Fault，才把物理页帧 pfn 映射到页表。',
+            code: 'vmf->page = pfn_to_page(PFN_DOWN(carveout_heap_view_paddr(view)) + vmf->pgoff);\nget_page(vmf->page);',
+            obj: { fd: 1, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          }
+        ]
+      },
+      sync: {
+        label: '3. 缓存同步 (Sync)',
+        summary: 'DMA_BUF_IOCTL_SYNC → cacheable 判断 → arch_sync_dma_*',
+        steps: [
+          {
+            layer: 1, fn: 'CpuSyncStart / End()', sub: 'DMA_BUF_IOCTL_SYNC',
+            file: 'packages/libdmabufheap/BufferAllocator.cpp:181-199',
+            desc: 'CPU 访问前后通过 ioctl(DMA_BUF_IOCTL_SYNC) 显式同步 Cache，避免硬件 DMA 读到脏数据或 CPU 读到旧缓存。',
+            code: 'struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_WRITE };\nioctl(dmabuf_fd, DMA_BUF_IOCTL_SYNC, &sync);',
+            obj: { fd: 1, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 2, fn: 'dma_buf_ioctl() → begin/end_cpu_access()',
+            sub: '框架等待 fence 并转发',
+            file: 'linux/drivers/dma-buf/dma-buf.c:603-629, 1567-1616',
+            desc: '解析 READ/WRITE 方向与 START/END，先调驱动回调，再等 dma_resv 上的隐式渲染 fence。',
+            code: 'if (sync.flags & DMA_BUF_SYNC_END)\n    ret = dma_buf_end_cpu_access(dmabuf, direction);\nelse\n    ret = dma_buf_begin_cpu_access(dmabuf, direction);',
+            obj: { fd: 1, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 3, fn: 'carveout_heap_dma_buf_*_cpu_access()',
+            sub: '检查 view->cacheable',
+            file: 'linux/drivers/dma-buf/heaps/carveout_heap.c:286-317',
+            desc: '如果来自非缓存节点 carveout-heap，硬件与 CPU 映射已经是 writecombine，直接 return 0 跳过刷缓存。',
+            code: 'if (!view->cacheable)\n    return 0;\nmutex_lock(&view->lock);',
+            obj: { fd: 1, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 4, fn: 'arch_sync_dma_for_cpu / device()',
+            sub: '底层 Cache Clean/Inv',
+            file: 'linux/drivers/dma-buf/heaps/carveout_heap.c:295, 312',
+            desc: '对 cacheable 内存按物理地址区间执行架构相关的 Cache Flush 或 Invalidate 指令。',
+            code: 'arch_sync_dma_for_cpu(carveout_heap_view_paddr(view), view->size, direction);\n// 或结束写时: arch_sync_dma_for_device(...)',
+            obj: { fd: 1, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          }
+        ]
+      },
+      close: {
+        label: '4. 释放归池 (Close)',
+        summary: 'close(fd) → view 释放 → kref 归零 → gen_pool_free 归还位图',
+        steps: [
+          {
+            layer: 0, fn: 'munmap() + close(fd)', sub: '用户态交还句柄',
+            file: 'tacv_sample_jpeg_dec.cpp:78-79',
+            desc: '注意：由于 mmap 会持有内部 file 引用，必须同时 munmap 和 close(fd)（且无其它进程/驱动持有）才会触发真正释放。',
+            code: 'munmap(input_buffer, jpeg_data_size);\nclose(input_fd);',
+            obj: { fd: 0, dmabuf: 1, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 2, fn: 'dma_buf_release()', sub: 'dentry 引用归零',
+            file: 'linux/drivers/dma-buf/dma-buf.c:82-126',
+            desc: '从全局 db_list 摘除 dma_buf，并回调 dmabuf->ops->release(dmabuf)，随后释放 dma_buf 结构体。',
+            code: 'dma_buf_stats_teardown(dmabuf);\ndmabuf->ops->release(dmabuf);\nkfree(dmabuf);',
+            obj: { fd: 0, dmabuf: 0, view: 1, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 3, fn: 'carveout_heap_dma_buf_release()', sub: '销毁 view 视图',
+            file: 'linux/drivers/dma-buf/heaps/carveout_heap.c:438-449',
+            desc: '释放 vmap 页数组、如果有 parent 子视图则 dma_buf_put(parent)，再调用 carveout_heap_backing_put(view->backing)。',
+            code: 'kfree(view->pages);\ncarveout_heap_backing_put(view->backing);\nkfree(view);',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 1, kref: 1, pool: true, xa: true }
+          },
+          {
+            layer: 4, fn: 'carveout_heap_backing_release()', sub: '★ kref=0 归还 gen_pool',
+            file: 'linux/drivers/dma-buf/heaps/carveout_heap.c:103-117',
+            desc: '只有最后一个共享该物理块的 view 释放（kref 归 0）时，才从 XArray 删除物理索引并调用 gen_pool_free() 清空位图归还内存池。',
+            code: 'carveout_heap_phys_map_del(backing); // xa_erase\ngen_pool_free(backing->heap->pool, backing->paddr, backing->size);\ndma_resv_fini(&backing->resv);\nkfree(backing);',
+            obj: { fd: 0, dmabuf: 0, view: 0, backing: 0, kref: 0, pool: false, xa: false }
+          }
+        ]
+      }
+    };
+
+    let currentFlow = 'alloc';
+    let currentStep = 0;
+    let timer = null;
+
+    function renderCallSvg(steps) {
+      const svg = document.getElementById('call-svg');
+      const laneH = 54, gap = 8, labelW = 148;
+      const startX = labelW + 14;
+      const availW = 760 - startX - 10;
+      const n = steps.length;
+      const nodeW = Math.min(115, (availW - (n - 1) * 12) / n);
+      const stepDX = (availW - nodeW) / Math.max(1, n - 1);
+
+      let html = `
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" opacity="0.6" />
+          </marker>
+          <marker id="arr-on" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+          </marker>
+        </defs>
+      `;
+
+      LAYERS.forEach((L, idx) => {
+        const y = 6 + idx * (laneH + gap);
+        const on = steps[currentStep].layer === idx;
+        html += `
+          <rect x="2" y="${y}" width="756" height="${laneH}" rx="8"
+                fill="var(--background)" fill-opacity="${on ? '0.95' : '0.55'}"
+                stroke="${on ? L.color : 'var(--border)'}" stroke-width="${on ? '1.8' : '1'}" />
+          <rect x="2" y="${y}" width="5" height="${laneH}" rx="2" fill="${L.color}" />
+          <text x="14" y="${y + 31}" font-size="12" font-weight="600" fill="var(--foreground)">${L.name}</text>
+        `;
+      });
+
+      const boundaryY = 6 + 2 * (laneH + gap) - gap / 2;
+      html += `
+        <line x1="6" y1="${boundaryY}" x2="754" y2="${boundaryY}" stroke="var(--warning)" stroke-width="1.2" stroke-dasharray="5 3" />
+        <text x="748" y="${boundaryY - 4}" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--warning)">▲ 用户态空间  |  ▼ 内核态空间 (syscall)</text>
+      `;
+
+      const coords = steps.map((s, i) => {
+        const x = n === 1 ? startX : startX + i * stepDX;
+        const y = 6 + s.layer * (laneH + gap) + 7;
+        return { x, y, w: nodeW, h: laneH - 14, cx: x + nodeW / 2, cy: y + (laneH - 14) / 2 };
+      });
+
+      for (let i = 0; i < coords.length - 1; i++) {
+        const a = coords[i], b = coords[i + 1];
+        const isNext = i === currentStep - 1;
+        const isPassed = i < currentStep;
+        const x1 = a.x + a.w, y1 = a.cy, x2 = b.x, y2 = b.cy, mx = (x1 + x2) / 2;
+        html += `
+          <path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}"
+                fill="none"
+                stroke="${isNext ? 'var(--primary)' : (isPassed ? 'var(--foreground)' : 'var(--muted-foreground)')}"
+                stroke-width="${isNext ? '2.2' : '1.4'}"
+                stroke-opacity="${isNext ? '1' : (isPassed ? '0.6' : '0.35')}"
+                marker-end="url(#${isNext ? 'arr-on' : 'arr'})" />
+        `;
+      }
+
+      steps.forEach((s, i) => {
+        const c = coords[i];
+        const on = i === currentStep;
+        const col = LAYERS[s.layer].color;
+        const label = s.fn.length > 16 ? s.fn.slice(0, 14) + '..' : s.fn;
+        html += `
+          <g class="cursor-pointer svg-step" data-idx="${i}">
+            <rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="7"
+                  fill="${on ? 'var(--primary)' : 'var(--card)'}"
+                  stroke="${on ? 'var(--primary)' : col}" stroke-width="${on ? '2' : '1.3'}" />
+            <text x="${c.cx}" y="${c.cy - 2}" text-anchor="middle" font-size="11.5" font-weight="600"
+                  fill="${on ? 'var(--primary-foreground)' : 'var(--foreground)'}">${i + 1}. ${label}</text>
+            <text x="${c.cx}" y="${c.cy + 12}" text-anchor="middle" font-size="10.5"
+                  fill="${on ? 'var(--primary-foreground)' : 'var(--muted-foreground)'}">${s.sub}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = html;
+      svg.querySelectorAll('.svg-step').forEach(el => {
+        el.addEventListener('click', () => {
+          stopPlay();
+          currentStep = Number(el.dataset.idx);
+          render();
+        });
+      });
+    }
+
+    function renderObjSvg(obj) {
+      const svg = document.getElementById('obj-svg');
+      const boxes = [
+        { key: 'fd', x: 16, y: 12, w: 120, h: 42, title: 'dmabuf_fd', sub: '进程 fd 槽位', col: 'var(--chart-1)', active: obj.fd },
+        { key: 'dmabuf', x: 176, y: 12, w: 128, h: 42, title: 'struct dma_buf', sub: 'ops: carveout_buf_ops', col: 'var(--chart-3)', active: obj.dmabuf },
+        { key: 'view', x: 176, y: 88, w: 128, h: 52, title: 'carveout_heap_view', sub: 'offset / size / cacheable', col: 'var(--chart-4)', active: obj.view },
+        { key: 'backing', x: 16, y: 166, w: 288, h: 56, title: 'carveout_heap_backing', sub: `paddr + size + resv | kref = ${obj.kref}`, col: 'var(--chart-5)', active: obj.backing }
+      ];
+
+      const arrows = [
+        { x1: 136, y1: 33, x2: 176, y2: 33, on: obj.fd && obj.dmabuf, label: 'file' },
+        { x1: 240, y1: 54, x2: 240, y2: 88, on: obj.dmabuf && obj.view, label: 'priv' },
+        { x1: 240, y1: 140, x2: 240, y2: 166, on: obj.view && obj.backing, label: 'kref' }
+      ];
+
+      let html = `
+        <defs>
+          <marker id="oarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+          </marker>
+          <marker id="oarr-off" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" opacity="0.35" />
+          </marker>
+        </defs>
+      `;
+
+      arrows.forEach(a => {
+        html += `
+          <line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}"
+                stroke="${a.on ? 'var(--primary)' : 'var(--muted-foreground)'}"
+                stroke-width="${a.on ? '2' : '1.2'}" stroke-opacity="${a.on ? '1' : '0.35'}"
+                marker-end="url(#${a.on ? 'oarr' : 'oarr-off'})" />
+          <text x="${(a.x1 + a.x2) / 2 + 6}" y="${(a.y1 + a.y2) / 2 + 4}" font-size="11"
+                fill="${a.on ? 'var(--foreground)' : 'var(--muted-foreground)'}" opacity="${a.on ? '1' : '0.5'}">${a.label}</text>
+        `;
+      });
+
+      boxes.forEach(b => {
+        html += `
+          <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8"
+                fill="var(--background)" fill-opacity="${b.active ? '1' : '0.35'}"
+                stroke="${b.active ? b.col : 'var(--border)'}"
+                stroke-width="${b.active ? '2' : '1'}"
+                stroke-dasharray="${b.active ? 'none' : '4 3'}" />
+          <text x="${b.x + b.w / 2}" y="${b.y + 20}" text-anchor="middle" font-size="12" font-weight="600"
+                fill="${b.active ? 'var(--foreground)' : 'var(--muted-foreground)'}">${b.title}</text>
+          <text x="${b.x + b.w / 2}" y="${b.y + 36}" text-anchor="middle" font-size="11"
+                fill="var(--muted-foreground)" opacity="${b.active ? '1' : '0.55'}">${b.sub}</text>
+        `;
+      });
+
+      svg.innerHTML = html;
+
+      document.getElementById('kref-pill').textContent = `backing kref: ${obj.kref}`;
+      const chunk = document.getElementById('pool-chunk');
+      if (obj.pool) {
+        chunk.style.width = '36%';
+        chunk.style.backgroundColor = 'var(--chart-4)';
+        chunk.style.color = 'var(--primary-foreground)';
+        chunk.textContent = '已分配 chunk (paddr)';
+      } else {
+        chunk.style.width = '0%';
+        chunk.textContent = '';
+      }
+
+      const xa = document.getElementById('xarray-status');
+      if (obj.xa) {
+        xa.textContent = 'carveout_phys_map (XArray): 已登记 [paddr >> PAGE_SHIFT → backing]';
+        xa.style.color = 'var(--success)';
+      } else {
+        xa.textContent = 'carveout_phys_map (XArray): 未登记 / 已擦除';
+        xa.style.color = 'var(--muted-foreground)';
+      }
+    }
+
+    function render() {
+      const flow = FLOWS[currentFlow];
+      if (currentStep >= flow.steps.length) currentStep = 0;
+      const step = flow.steps[currentStep];
+
+      document.querySelectorAll('.flow-btn').forEach(btn => {
+        const k = btn.dataset.flow;
+        btn.textContent = FLOWS[k].label;
+        const on = k === currentFlow;
+        btn.className = `flow-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border ${
+          on
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]'
+        }`;
+      });
+
+      document.getElementById('step-badge').textContent = `${currentStep + 1} / ${flow.steps.length}`;
+      document.getElementById('flow-summary').textContent = flow.summary;
+      document.getElementById('code-title').textContent = `第 ${currentStep + 1} 步：${step.fn} — ${step.sub}`;
+      document.getElementById('code-file').textContent = step.file;
+      document.getElementById('code-desc').textContent = step.desc;
+      document.getElementById('code-snippet').textContent = step.code;
+
+      renderCallSvg(flow.steps);
+      renderObjSvg(step.obj);
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        document.getElementById('play-btn').textContent = '▶ 自动演示';
+      }
+    }
+
+    document.querySelectorAll('.flow-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopPlay();
+        currentFlow = btn.dataset.flow;
+        currentStep = 0;
+        render();
+      });
+    });
+
+    document.getElementById('prev-btn').addEventListener('click', () => {
+      stopPlay();
+      const len = FLOWS[currentFlow].steps.length;
+      currentStep = (currentStep - 1 + len) % len;
+      render();
+    });
+
+    document.getElementById('next-btn').addEventListener('click', () => {
+      stopPlay();
+      const len = FLOWS[currentFlow].steps.length;
+      currentStep = (currentStep + 1) % len;
+      render();
+    });
+
+    document.getElementById('play-btn').addEventListener('click', () => {
+      if (timer) {
+        stopPlay();
+        return;
+      }
+      document.getElementById('play-btn').textContent = '⏸ 暂停演示';
+      timer = setInterval(() => {
+        const len = FLOWS[currentFlow].steps.length;
+        currentStep = (currentStep + 1) % len;
+        render();
+      }, 2000);
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2886 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="jbcKsZYhsEwuJG3R58K27w">
+<head data-page-node-id="HCBcYbNfYQaEJvGGLEjzR1">
+  <meta charset="utf-8" data-page-node-id="lHxIrw8HkbzBglyUUETm8y" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" data-page-node-id="VnyTk2gs04kXE1mDtQg1YJ" />
+  <title>字符设备 XArray 动态 3D（dma_heap_minors · XArrayDispatchRack3D）</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: rgba(11, 18, 32, 0.95);
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    }
+    #top-bar {
+      height: 40px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; background: #070d1a; border-bottom: 1px solid #1e293b; gap: 10px; z-index: 40; position: relative;
+    }
+    .phase-group { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+    .phase-btn {
+      width: auto; padding: 5px 11px; font-size: 11.5px; font-weight: 700; border-radius: 6px;
+      border: 1px solid #334155; background: rgba(15, 23, 42, 0.92); color: #94a3b8;
+      cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
+    }
+    .phase-btn:hover { border-color: #38bdf8; color: #f8fafc; }
+    .phase-btn.active {
+      border-color: #fbbf24; background: rgba(120, 53, 15, 0.72); color: #fef08a;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.28);
+    }
+    .top-sub { font-size: 10.5px; color: #64748b; font-family: ui-monospace, monospace; white-space: nowrap; }
+
+    #app {
+      display: grid; grid-template-columns: 285px 1fr; width: 100vw; height: calc(100vh - 40px);
+      transition: grid-template-columns 0.16s ease;
+    }
+    #app.left-collapsed { grid-template-columns: 0px 1fr; }
+    .sidebar {
+      min-width: 0; min-height: 0; height: 100%; background: var(--panel);
+      border-right: 1px solid var(--border); padding: 10px 11px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 8px; z-index: 20;
+    }
+    #app.left-collapsed .sidebar { padding: 0; border: none; overflow: hidden; opacity: 0; pointer-events: none; }
+    .edge-toggle {
+      position: absolute; top: 120px; left: 0; z-index: 30; width: 20px; height: 60px; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(15, 23, 42, 0.94); color: #38bdf8; border: 1px solid #334155;
+      border-left: none; border-radius: 0 8px 8px 0; cursor: pointer; font-weight: 700;
+    }
+    .brand h1 { margin: 0 0 3px; font-size: 13.5px; color: #f8fafc; }
+    .brand p { margin: 0; font-size: 10.5px; color: var(--muted); line-height: 1.4; }
+    .sec-title {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent);
+      font-weight: 700; margin: 2px 0;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.86); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .axiom-grid { display: grid; grid-template-columns: 1fr; gap: 5px; font-size: 10.2px; }
+    .axiom-pill {
+      padding: 4px 6px; border-radius: 5px; border: 1px solid #1e3a5f; background: rgba(7, 16, 34, 0.9);
+      line-height: 1.35;
+    }
+    .axiom-pill b { color: #fde047; }
+
+    /* ---- 类型与设备号讲解面板 ---- */
+    .type-block { margin-bottom: 8px; padding: 6px 7px; border-radius: 5px; border: 1px solid #1e3a5f; background: rgba(7, 16, 34, 0.9); }
+    .type-block:last-child { margin-bottom: 0; }
+    .type-head { font-size: 10.4px; font-weight: 700; color: #7dd3fc; margin-bottom: 4px; }
+    .type-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 2px 0; font-size: 10px; }
+    .type-line code { color: #e2e8f0; background: rgba(30, 58, 95, 0.5); padding: 1px 4px; border-radius: 3px; font-size: 9.6px; }
+    .tk { color: #fbbf24; font-size: 9.2px; flex: 0 0 auto; }
+    .tloc { color: #34d399; font-family: ui-monospace, monospace; font-size: 9px; margin-left: auto; white-space: nowrap; }
+    .type-note { font-size: 9.8px; color: #94a3b8; line-height: 1.45; margin-top: 4px; }
+    .type-note b { color: #fca5a5; }
+    .type-note code { color: #bae6fd; font-size: 9.4px; }
+    .type-code {
+      font-family: ui-monospace, monospace; font-size: 9.3px; line-height: 1.5;
+      color: #cbd5e1; background: rgba(2, 8, 20, 0.85); border-left: 2px solid #38bdf8;
+      padding: 5px 7px; border-radius: 4px; margin: 3px 0; white-space: pre; overflow-x: auto;
+    }
+    .devt-bar { display: flex; border-radius: 5px; overflow: hidden; margin-bottom: 5px; }
+    .devt-major { flex: 68%; background: rgba(56, 189, 248, 0.22); border: 1px solid #0ea5e9; color: #bae6fd; font-size: 9.4px; padding: 4px 6px; text-align: center; }
+    .devt-minor { flex: 32%; background: rgba(251, 191, 36, 0.18); border: 1px solid #d97706; border-left: none; color: #fde68a; font-size: 9.4px; padding: 4px 6px; text-align: center; }
+    .devt-formula { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+    .devt-formula code { font-family: ui-monospace, monospace; font-size: 9.3px; color: #86efac; background: rgba(2, 8, 20, 0.8); padding: 2px 6px; border-radius: 3px; }
+    .mirror-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 5px; }
+    .mirror-col { border: 1px solid #1e3a5f; border-radius: 5px; overflow: hidden; background: rgba(7, 16, 34, 0.9); }
+    .mirror-hdr { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; font-size: 9.6px; font-weight: 700; padding: 3px 6px; font-family: ui-monospace, monospace; }
+    .mirror-row { display: flex; flex-direction: column; padding: 3px 6px; border-top: 1px solid rgba(30, 58, 95, 0.7); }
+    .mirror-row span { font-family: ui-monospace, monospace; font-size: 9.2px; color: #e2e8f0; }
+    .mirror-row em { font-style: normal; font-size: 8.8px; color: #94a3b8; }
+    .chain { display: flex; align-items: stretch; gap: 2px; margin: 4px 0; }
+    .chain-node {
+      flex: 1; border-radius: 5px; padding: 4px 3px; text-align: center;
+      font-size: 8.9px; line-height: 1.3; border: 1px solid #1e3a5f; background: rgba(7, 16, 34, 0.9); color: #cbd5e1;
+    }
+    .chain-node em { font-style: normal; display: block; color: #64748b; font-size: 8.4px; }
+    .chain-node.n1 { border-color: #0ea5e9; }
+    .chain-node.n2 { border-color: #d97706; }
+    .chain-node.n3 { border-color: #10b981; }
+    .chain-node.n4 { border-color: #a78bfa; }
+    .chain-arrow { display: flex; align-items: center; color: #475569; font-size: 10px; }
+
+    .beat-list { display: flex; flex-direction: column; gap: 4px; }
+    .beat-item {
+      text-align: left; padding: 6px 8px; border-radius: 6px; border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.8); color: #cbd5e1; cursor: pointer; font-size: 10.8px;
+      display: flex; flex-direction: column; gap: 2px; transition: all 0.12s;
+    }
+    .beat-item:hover { border-color: #38bdf8; }
+    .beat-item.active {
+      border-color: #fbbf24; background: rgba(120, 53, 15, 0.62); color: #fef08a;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.2);
+    }
+    .beat-item.done { border-left: 3px solid #10b981; }
+    .beat-fn { font-family: ui-monospace, monospace; font-weight: 700; font-size: 10.6px; }
+    .beat-meta { font-size: 9.6px; color: #94a3b8; display: flex; justify-content: space-between; gap: 4px; }
+    .beat-item.active .beat-meta { color: #fde68a; }
+    .mount-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+    .m-pill {
+      font-size: 9.6px; padding: 1.5px 6px; border-radius: 999px; font-family: ui-monospace, monospace;
+      border: 1px solid #334155; background: #0f172a; color: #94a3b8;
+    }
+    .m-pill.on { border-color: #34d399; color: #a7f3d0; background: rgba(6, 78, 59, 0.45); }
+
+    #viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    #canvas-host { width: 100%; height: 100%; }
+    #leader-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+    #label-layer { position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none; }
+    /* 管道语义标签层：每条 3D 连线在屏幕上挂一个「动词」小胶囊，让连线的含义可直接读 */
+    #edge-layer { position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none; }
+    .edge-tag {
+      position: absolute; transform: translate(-50%, -50%);
+      font-size: 7.6px; font-family: ui-monospace, monospace; font-weight: 700;
+      padding: 1.5px 5px; border-radius: 999px; white-space: nowrap; line-height: 1.15;
+      background: rgba(8, 14, 26, 0.95); border: 1px solid #fde047; color: #fef08a;
+      box-shadow: 0 0 10px rgba(253, 224, 71, 0.35); pointer-events: auto; cursor: help;
+    }
+    .edge-tag.deref { border-color: #34d399; color: #a7f3d0; box-shadow: 0 0 10px rgba(52, 211, 153, 0.4); }
+    .edge-tag.write { border-color: #fbbf24; color: #fef3c7; box-shadow: 0 0 10px rgba(251, 191, 36, 0.4); }
+    .edge-tag.call  { border-color: #38bdf8; color: #bae6fd; box-shadow: 0 0 10px rgba(56, 189, 248, 0.35); }
+    .edge-tag.member { border-color: #a78bfa; color: #ddd6fe; box-shadow: 0 0 10px rgba(167, 139, 250, 0.35); }
+    /* probe ↔ cdev 关系桥：把字段映射作为视觉主体，左右各连一座结构塔 */
+    #bridge-layer { position: absolute; inset: 0; overflow: hidden; z-index: 9; pointer-events: none; }
+    .label-3d.rel-bridge-tag {
+      font-size: 10.5px; font-family: ui-monospace, monospace; line-height: 1.55;
+      padding: 9px 12px; border-radius: 8px; white-space: pre-line !important; text-align: left;
+      background: rgba(8, 15, 30, 0.98); border: 1.5px solid #f59e0b; color: #fef3c7;
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.45); min-width: 238px;
+      pointer-events: auto; cursor: help; transform: translate(-50%, -50%) !important;
+    }
+    .rel-bridge-tag .t { display: block; font-size: 10px; font-weight: 800; color: #fbbf24; margin-bottom: 3px; }
+    .rel-bridge-tag .r { display: block; }
+    .rel-bridge-tag .k { color: #a7f3d0; }
+    .rel-bridge-tag .v { color: #bae6fd; }
+    .rel-bridge-tag .m { color: #ddd6fe; }
+    #shell-layer { position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none; }
+    #struct-layer { position: absolute; inset: 0; overflow: hidden; z-index: 8; pointer-events: none; }
+
+    .hud-top {
+      position: absolute; top: 8px; left: 10px; right: 10px; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 12;
+    }
+    .legend {
+      display: flex; flex-wrap: nowrap; gap: 8px; background: rgba(5, 10, 20, 0.88);
+      border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px; font-size: 10.5px;
+      pointer-events: auto; backdrop-filter: blur(6px); overflow: hidden; white-space: nowrap;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+    .seq-banner {
+      position: absolute; top: 42px; left: 10px; max-width: calc(100% - 20px);
+      background: rgba(5, 10, 20, 0.92); border: 1px solid #334155; border-radius: 8px;
+      padding: 5px 9px; font-size: 10.5px; z-index: 12; display: flex; flex-direction: column; gap: 4px;
+    }
+    .tl-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .tl-btn {
+      width: auto; padding: 2px 8px; font-size: 10.2px; border-radius: 4px; font-weight: 700;
+      border: 1px solid #38bdf8; background: rgba(14, 165, 233, 0.16); color: #e0f2fe; cursor: pointer;
+    }
+    .tl-btn.playing { border-color: #f59e0b; background: rgba(245, 158, 11, 0.25); color: #fef3c7; }
+    .tl-btn.drag-on { border-color: #fbbf24; background: #92400e; color: #fef08a; box-shadow: 0 0 10px rgba(251, 191, 36, 0.38); }
+    .tl-btn.subtle { border-color: #475569; background: rgba(15, 23, 42, 0.92); color: #cbd5e1; font-weight: 500; }
+    .t4-sc-head, .t7-gp-hdrbar, .t4-sh-head, .tl-code-head { cursor: grab; user-select: none; }
+    .t4-sc-head:active, .t7-gp-hdrbar:active, .t4-sh-head:active, .tl-code-head:active { cursor: grabbing; }
+    .seq-chip {
+      padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 9.8px;
+      border: 1px solid #334155; color: var(--muted); cursor: pointer; white-space: nowrap;
+    }
+    .seq-chip.active { border-color: var(--amber); color: #fef08a; background: rgba(251, 191, 36, 0.2); font-weight: 700; }
+    .seq-chip.done { border-color: var(--green); color: #a7f3d0; background: rgba(52, 211, 153, 0.12); }
+    .tl-caption { font-size: 10.5px; color: #bae6fd; font-family: ui-monospace, monospace; border-top: 1px dashed #1e293b; padding-top: 3px; }
+
+    /* Shared 3D labels matching dma_heap_3d.html grammar */
+    .label-3d {
+      position: absolute; transform: translate(-50%, -100%);
+      font-size: 9.5px; font-family: ui-monospace, monospace; color: #f8fafc;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 4px; padding: 1.5px 5px; white-space: nowrap;
+      pointer-events: auto; cursor: grab; user-select: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .label-3d:hover { border-color: #fbbf24; z-index: 20; }
+    .label-3d.tree-row {
+      transform: translate(8px, -50%); text-align: left; font-size: 8.2px; padding: 1.5px 5px;
+      border-left: 3px solid #38bdf8; max-width: 146px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .label-3d.tree-row.tree-user {
+      border-left: 3px solid #a855f7 !important; border-color: #8b5cf6 !important;
+      background: rgba(46, 16, 101, 0.94) !important; color: #e9d5ff !important; max-width: 120px;
+    }
+    .label-3d.tree-row.tree-trigger {
+      border-left: 3px solid #10b981 !important; border-color: #059669 !important;
+      background: rgba(6, 78, 59, 0.94) !important; color: #d1fae5 !important; max-width: 120px;
+    }
+    .label-3d.tree-row.tree-active-now {
+      border-color: #fde047 !important; border-left: 4px solid #fde047 !important;
+      background: rgba(120, 53, 15, 0.96) !important; color: #fef08a !important; font-weight: 700;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.65); z-index: 16;
+    }
+    .label-3d.tree-row.tree-done { border-left-color: #10b981 !important; color: #a7f3d0; }
+    .label-3d.tree-row.tree-pending { opacity: 0.78; color: #94a3b8; border-left-color: #475569; }
+    .label-3d.t4-layer-tag {
+      font-size: 7.4px; padding: 1.5px 5px; border-radius: 5px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.94); border: 1px dashed #38bdf8; color: #bae6fd;
+      max-width: 125px; white-space: pre-line; text-align: center; line-height: 1.15;
+    }
+    .label-3d.t4-layer-tag.t7-utree-tag { border-color: #a855f7; color: #f3e8ff; }
+    .label-3d.t4-layer-tag.t7-trig-tag { border-color: #10b981; color: #d1fae5; background: rgba(6, 78, 59, 0.9); }
+    .label-3d.t4-layer-tag.t7-solist-hdr { border-color: #a855f7; color: #e9d5ff; }
+    .label-3d.t4-layer-tag.anon-tag { border-color: #c084fc; color: #e9d5ff; max-width: 170px; }
+    .label-3d.t4-layer-tag.xa-tag { border-color: #a78bfa; color: #ddd6fe; }
+    .label-3d.t4-layer-tag.map-tag { border-color: #10b981; color: #a7f3d0; }
+    .label-3d.t4-layer-tag.shell-tag { border-color: #22c55e; color: #bbf7d0; }
+    .label-3d.t4-layer-tag.t7-gp-hdr { max-width: 240px; white-space: nowrap; }
+    .label-3d.t4-box {
+      font-size: 7.2px; padding: 1.5px 4px; border-radius: 5px; font-weight: 700;
+      background: rgba(11, 19, 36, 0.96); border: 1px solid #38bdf8; color: #e2e8f0;
+      max-width: 68px; white-space: pre-line; text-align: center; line-height: 1.12;
+    }
+    .label-3d.t4-cell {
+      font-size: 6.8px; padding: 1px 3px; border-radius: 4px; line-height: 1.1;
+      max-width: 68px; white-space: pre-line; overflow-wrap: anywhere; text-align: center;
+      background: rgba(11, 19, 36, 0.95); border: 1px solid #334155; color: #cbd5e1;
+      transform: translate(-50%, 0%);
+    }
+    .label-3d.t4-cell.t7-so-cell {
+      max-width: 96px; font-size: 7.2px; border-color: #a855f7; background: rgba(30, 16, 68, 0.94); color: #f3e8ff;
+    }
+    .label-3d.t4-cell.active-field, .label-3d.t4-box.active-field {
+      border-color: #fde047; color: #fef08a; background: rgba(120, 53, 15, 0.96); font-weight: 700;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+    }
+    .label-3d.t4-cell.done-field { border-color: #10b981; color: #a7f3d0; background: rgba(6, 78, 59, 0.92); }
+    .label-3d.t4-cell.del-field { border-color: #f43f5e; color: #fecdd3; background: rgba(136, 19, 55, 0.92); text-decoration: line-through; }
+    .label-3d.t4-cell.dim-field { opacity: 0.78; color: #94a3b8; border-color: #475569; }
+    /* 指针节点标签：必须比普通字段标签更醒目，因为它是「变量」而非「字段」 */
+    .label-3d.t4-cell.ptr-node {
+      font-size: 7.8px; font-weight: 800; max-width: 104px;
+      border-color: #34d399 !important; color: #a7f3d0 !important;
+      background: rgba(4, 47, 46, 0.97) !important; box-shadow: 0 0 14px rgba(52, 211, 153, 0.55);
+      transform: translate(-50%, -50%) !important;
+    }
+    .label-3d.t1-xa-slot {
+      font-size: 7.4px; padding: 1px 4px; border-radius: 4px; max-width: 112px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+      background: rgba(30, 16, 68, 0.95); border: 1px solid #a78bfa; color: #e9d5ff; transform: translate(-50%, -50%);
+    }
+    .label-3d.chain-lit { border-color: #fbbf24 !important; background: rgba(30, 27, 15, 0.96); color: #fef08a; font-weight: 700; }
+    .label-3d.t4-cell.t7-gp-wide { transform: translate(-50%, 0%) !important; max-width: 240px; font-size: 6.8px; text-align: center; }
+
+    /* ★ 真实 probe 链表模型：字段行需要更宽的标签板（覆盖 .t4-cell 的 68px Defaults） */
+    .label-3d.t4-cell.probe-list-node {
+      max-width: 136px; font-size: 7.6px; line-height: 1.30; text-align: left;
+      padding: 3px 5px; border: 1px solid #38bdf8; color: #e0f2fe;
+      background: rgba(8, 24, 46, 0.96); transform: translate(-50%, 0%);
+    }
+    .label-3d.t4-cell.probe-list-bucket {
+      max-width: 132px; font-size: 8.2px; font-weight: 800; text-align: center;
+      border: 1px solid #94a3b8; background: rgba(30, 41, 59, 0.97); color: #e2e8f0;
+    }
+    .label-3d.t4-cell.probe-list-sentinel {
+      max-width: 156px; font-size: 7.6px; line-height: 1.28; text-align: center;
+      border: 1px dashed #94a3b8; background: rgba(31, 41, 55, 0.96); color: #cbd5e1;
+    }
+    .label-3d.t4-cell.probe-list-null {
+      max-width: 64px; font-size: 9px; font-weight: 800; border-color: #f87171; color: #fecaca;
+    }
+    .label-3d.t4-cell.probe-list-cdev {
+      max-width: 136px; font-size: 7.6px; line-height: 1.30; text-align: left;
+      padding: 3px 5px; border: 1px solid #34d399; color: #d1fae5;
+      background: rgba(4, 47, 46, 0.96); transform: translate(-50%, 0%);
+    }
+    .label-3d.t4-cell.probe-list-fops {
+      max-width: 280px; font-size: 8px; font-weight: 700; border-color: #c4b5fd;
+      color: #ede9fe; background: rgba(76, 29, 149, 0.95);
+    }
+    .label-3d.t4-layer-tag.probe-list-title,
+    .label-3d.t4-layer-tag.probe-list-legend {
+      max-width: 640px; font-size: 8.4px; white-space: pre-line; text-align: center; line-height: 1.3;
+      border-style: solid; padding: 3px 8px;
+    }
+
+    /* Struct2ColCard3D — 拉大外框宽高以露出更多字段（非 transform 放大字） */
+    .t4-struct-card {
+      position: absolute; pointer-events: auto; display: flex; flex-direction: column;
+      background: rgba(8, 15, 30, 0.95); border: 1.5px solid #38bdf8; border-radius: 9px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75); overflow: hidden; transform: translate(-50%, -50%);
+      min-width: 220px;
+    }
+    .t4-struct-card.is-child { border-color: #fbbf24; }
+    .t4-sc-head { padding: 5px 8px; background: rgba(15, 23, 42, 0.98); border-bottom: 1px solid #1e3a5f; cursor: grab; }
+    .t4-sc-title-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .t4-sc-name { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 800; color: #7dd3fc; }
+    .t4-struct-card.is-child .t4-sc-name { color: #fde047; }
+    .t4-sc-loc-inline { font-family: ui-monospace, monospace; font-size: 9px; color: #34d399; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    .t4-sc-colhdr {
+      display: grid; grid-template-columns: minmax(96px, 46%) 1fr; gap: 5px;
+      padding: 3px 8px; background: rgba(14, 116, 144, 0.22); border-bottom: 1px solid #1e3a5f;
+      font-family: ui-monospace, monospace; font-size: 9px; font-weight: 800; color: #7dd3fc;
+    }
+    .t4-sc-fields {
+      flex: 1; overflow-y: auto; padding: 4px 5px 14px; display: flex; flex-direction: column; gap: 2px;
+      font-family: ui-monospace, monospace; font-size: 10px;
+    }
+    .t4-sf-row {
+      padding: 3px 6px; border-radius: 4px; border: 1px solid #1e293b; background: rgba(15, 23, 42, 0.8);
+      display: grid; grid-template-columns: minmax(96px, 46%) 1fr; gap: 5px; align-items: start; cursor: pointer;
+    }
+    .t4-sf-row.is-key { border-left: 3px solid #34d399; }
+    .t4-sf-row.is-expanded { border-color: #fde047; background: rgba(120, 53, 15, 0.72); box-shadow: 0 0 8px rgba(251, 191, 36, 0.35); }
+    .t4-sf-type { color: #94a3b8; font-size: 9px; }
+    .t4-sf-fname { color: #38bdf8; font-weight: 700; }
+    .t4-sf-val { color: #a7f3d0; font-size: 9.5px; line-height: 1.3; word-break: break-word; }
+    .t4-sc-stretch {
+      position: absolute; right: 2px; bottom: 2px; width: 16px; height: 16px; cursor: nwse-resize;
+      border-radius: 3px; background: linear-gradient(135deg, transparent 45%, #38bdf8 45%, #38bdf8 55%, transparent 55%),
+        linear-gradient(135deg, transparent 65%, #7dd3fc 65%, #7dd3fc 75%, transparent 75%);
+      opacity: 0.85; z-index: 3;
+    }
+    .t4-sc-stretch:hover { opacity: 1; background-color: rgba(56, 189, 248, 0.18); }
+    .t4-sc-stretch-hint {
+      position: absolute; right: 20px; bottom: 2px; font-size: 8px; color: #64748b; pointer-events: none;
+      font-family: ui-monospace, monospace; white-space: nowrap;
+    }
+
+    /* GenPoolBitmap3D card */
+    .t7-gp-card {
+      position: absolute; pointer-events: auto; display: flex; flex-direction: column; justify-content: space-between;
+      gap: 3px; padding: 5px 7px; border-radius: 8px; background: rgba(4, 15, 24, 0.96);
+      border: 1.5px solid #10b981; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.78);
+      transform: translate(-50%, -50%); overflow: hidden; font-family: ui-monospace, monospace; color: #e2e8f0;
+    }
+    .t7-gp-hdrbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 8.2px;
+      font-weight: 700; color: #6ee7b7; border-bottom: 1px solid rgba(16, 185, 129, 0.28); padding-bottom: 2px;
+    }
+    .t7-gp-hdrbar span:last-child { color: #fde047; font-size: 7.6px; }
+    .t7-gp-bwrap { display: flex; align-items: stretch; gap: 4px; flex: 1; min-width: 0; }
+    .t7-gp-pxwin {
+      display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0;
+      border: 1px dashed rgba(56, 189, 248, 0.48); border-radius: 4px; padding: 2px 3px; background: rgba(8, 47, 73, 0.28);
+    }
+    .t7-gp-pxwin-lbl { font-size: 5.8px; font-weight: 800; color: #7dd3fc; display: flex; justify-content: space-between; }
+    .t7-gp-pxgrid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 1.5px; }
+    .t7-gp-px {
+      height: 12px; border-radius: 3px; border: 1px solid #065f46; background: rgba(16, 185, 129, 0.18);
+      color: #a7f3d0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 7.2px;
+    }
+    .t7-gp-px.used { background: rgba(217, 119, 6, 0.62); border-color: #fde047; color: #ffffff; }
+    .t7-gp-px.mapped { background: rgba(124, 58, 237, 0.62); border-color: #e9d5ff; color: #ffffff; }
+    .t7-gp-px.freed { background: rgba(136, 19, 55, 0.55); border-color: #fb7185; color: #ffe4e6; }
+    .t7-gp-fold {
+      flex: 1 1 0; min-width: 0; border: 1px dashed rgba(148, 163, 184, 0.55); border-radius: 4px;
+      background: repeating-linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.92) 4px, rgba(30, 41, 59, 0.72) 4px, rgba(30, 41, 59, 0.72) 8px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2px;
+    }
+    .t7-gp-fold-top { font-size: 6.4px; font-weight: 800; color: #fde68a; }
+    .t7-gp-fold-sub { font-size: 5.8px; color: #cbd5e1; }
+    .t7-gp-ddrtape {
+      height: 20px; width: 100%; border: 1.5px solid #2563eb; border-radius: 5px; background: #071224;
+      display: flex; align-items: stretch; padding: 2px; gap: 2px;
+    }
+    .t7-gp-ddrwin { display: flex; align-items: stretch; gap: 2px; border-right: 1.5px dashed #7dd3fc; padding-right: 2px; }
+    .t7-gp-ddrtail {
+      flex: 1 1 0; border-radius: 3px; border: 1px dashed rgba(100, 116, 139, 0.65); color: #94a3b8;
+      font-size: 6.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+    .t7-gp-seg { border-radius: 3px; display: flex; align-items: center; justify-content: center; padding: 0 4px; font-size: 7.5px; white-space: nowrap; }
+    .t7-gp-seg.free { background: rgba(15, 41, 74, 0.9); border: 1px solid rgba(56, 189, 248, 0.36); color: #93c5fd; }
+    .t7-gp-seg.used { background: rgba(180, 83, 9, 0.78); border: 1px solid #fde047; color: #ffffff; font-weight: 700; }
+    .t7-gp-seg.mapped { background: rgba(109, 40, 217, 0.72); border: 1px solid #e9d5ff; color: #ffffff; font-weight: 700; }
+    .t7-gp-seg.freed { background: rgba(136, 19, 55, 0.68); border: 1px solid #fb7185; color: #ffe4e6; font-weight: 700; }
+    .t7-gp-memstack {
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 4px; background: rgba(4, 10, 20, 0.94);
+      padding: 2px 4px; display: flex; flex-direction: column; gap: 1px;
+    }
+    .t7-gp-mshdr { display: flex; justify-content: space-between; font-size: 6.5px; font-weight: 800; color: #7dd3fc; border-bottom: 1px solid rgba(56, 189, 248, 0.22); }
+    .t7-gp-msrow { display: flex; justify-content: space-between; gap: 3px; font-size: 6.1px; color: #cbd5e1; white-space: nowrap; }
+    .t7-gp-msrow .rg { color: #bae6fd; font-weight: 700; }
+    .t7-gp-msrow .pl { font-size: 5.7px; font-weight: 800; padding: 0 3px; border-radius: 3px; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(148, 163, 184, 0.35); }
+
+    /* LiveKernelStateShell3D */
+    .t4-shell-card {
+      position: absolute; pointer-events: auto; display: flex; flex-direction: column;
+      background: rgba(3, 10, 18, 0.95); border: 1.5px solid #22c55e; border-radius: 8px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78); transform: translate(-50%, -50%); overflow: hidden;
+      font-family: ui-monospace, monospace;
+    }
+    .t4-sh-head {
+      padding: 4px 7px; background: rgba(10, 25, 42, 0.98); border-bottom: 1px solid #14532d;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+    .t4-sh-title { font-size: 8.6px; font-weight: 800; color: #86efac; }
+    .t4-sh-badge { font-size: 7.6px; padding: 0 4px; border-radius: 999px; font-weight: 700; background: rgba(34, 197, 94, 0.16); border: 1px solid #22c55e; color: #bbf7d0; }
+    .t4-sh-badge.diff-mod { background: rgba(251, 191, 36, 0.18); border-color: #fbbf24; color: #fef08a; }
+    .t4-sh-badge.diff-del { background: rgba(244, 63, 94, 0.22); border-color: #f43f5e; color: #fecdd3; }
+    .t4-sh-body { flex: 1; overflow-y: auto; padding: 4px 5px; font-size: 7.8px; line-height: 1.28; color: #cbd5e1; }
+    .t4-tree-toggle-all { width: auto; padding: 0 4px; font-size: 8px; border: 1px solid #1e3a5f; background: #0f172a; color: #7dd3fc; cursor: pointer; border-radius: 3px; }
+    .t4-tree-dir { display: flex; align-items: center; gap: 3px; padding: 1px 2px; cursor: pointer; color: #93c5fd; font-weight: 700; white-space: nowrap; }
+    .t4-tree-dir.has-add { color: #86efac; }
+    .t4-tree-dir.has-mod { color: #fde047; }
+    .t4-tree-guide { color: #475569; white-space: pre; flex-shrink: 0; }
+    .t4-tree-cnt { margin-left: auto; font-size: 6.8px; color: #64748b; }
+    .t4-tree-file { display: flex; align-items: flex-start; gap: 3px; padding: 1px 2px; }
+    .t4-sh-add { color: #bbf7d0; background: rgba(21, 128, 61, 0.56); border-left: 3px solid #4ade80; border-radius: 3px; font-weight: 700; }
+    .t4-sh-mod { color: #fef08a; background: rgba(146, 64, 14, 0.58); border-left: 3px solid #fbbf24; border-radius: 3px; font-weight: 700; }
+    .t4-sh-del { color: #fecdd3; background: rgba(159, 18, 57, 0.58); border-left: 3px solid #f43f5e; border-radius: 3px; font-weight: 700; text-decoration: line-through; }
+
+    /* Bottom Code-Beat Overlay */
+    #tl-code-overlay {
+      position: absolute; bottom: 8px; right: 10px; width: min(740px, calc(100% - 20px));
+      background: rgba(8, 15, 29, 0.96); border: 1px solid #0ea5e9; border-radius: 9px;
+      z-index: 25; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px); overflow: hidden;
+    }
+    .tl-code-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 10px; background: rgba(15, 23, 42, 0.98); border-bottom: 1px solid #1e293b; flex-wrap: wrap;
+    }
+    .tl-code-path { font-family: ui-monospace, monospace; font-size: 10px; color: #34d399; font-weight: 700; }
+    .tl-code-func { font-family: ui-monospace, monospace; font-size: 10.5px; color: #38bdf8; font-weight: 700; background: rgba(56, 189, 248, 0.14); padding: 1px 6px; border-radius: 4px; }
+    .tl-code-close { width: auto; padding: 1px 6px; font-size: 10px; border: 1px solid #475569; background: #0f172a; color: #94a3b8; border-radius: 4px; cursor: pointer; }
+    #tl-sig-strip {
+      padding: 4px 10px; background: rgba(14, 116, 144, 0.2); border-bottom: 1px solid #1e3a5f;
+      font-family: ui-monospace, monospace; font-size: 10px; color: #bae6fd;
+    }
+    #tl-code-lines { padding: 4px 0; max-height: 112px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 10.5px; line-height: 1.4; }
+    .tl-cl { display: grid; grid-template-columns: 44px 1fr; gap: 6px; padding: 1px 10px; color: #94a3b8; border-left: 3px solid transparent; white-space: pre-wrap; }
+    .tl-cl .ln { text-align: right; color: #64748b; user-select: none; }
+    .tl-cl.hl { background: rgba(251, 191, 36, 0.16); border-left-color: #fbbf24; color: #fef3c7; font-weight: 700; }
+    .tl-cl.hl .ln { color: #fbbf24; }
+    .tl-code-note { padding: 5px 10px; font-size: 10.5px; line-height: 1.38; color: #bae6fd; background: rgba(14, 165, 233, 0.1); border-top: 1px dashed #1e293b; }
+
+    #tooltip {
+      position: fixed; pointer-events: none; display: none; z-index: 50;
+      background: rgba(11, 18, 34, 0.98); border: 1px solid var(--accent); border-radius: 8px;
+      padding: 9px 12px; font-size: 11px; max-width: 420px; line-height: 1.45; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8);
+    }
+    .tt-title { color: #7dd3fc; font-weight: 700; font-size: 12px; margin-bottom: 3px; }
+    .tt-desc { color: #cbd5e1; font-size: 10.5px; }
+    .tt-loc { color: #34d399; font-family: ui-monospace, monospace; font-size: 10px; margin-top: 5px; }
+  </style>
+</head>
+<body data-page-node-id="jSWKpfepDb6FhlcmZkuhP9">
+  <header id="top-bar" data-page-node-id="VEdZVpQ51NbjP3Zy1j4HBz">
+    <div class="phase-group" id="phase-tabs" data-page-node-id="iQA7fuC5p0aKTbwI54G9FU"></div>
+    <div class="top-sub" data-page-node-id="7GuSAhr3ApWnSbUAiBwJkC">复用 CodeExplainer3D 标准 16 模型 · 1:1 Code-Beat 因果同步</div>
+  </header>
+
+  <div id="app" data-page-node-id="vdFdDU6w97ErOrg1riMJaK">
+    <button id="btn-toggle-left" class="edge-toggle" title="折叠/展开左侧导读面板" data-page-node-id="2Bo2jmI2NTTfRdAjUIvHWJ">◀</button>
+
+    <aside class="sidebar" data-page-node-id="cNlGo7TFZsdujSAGDdGZr7">
+      <div class="brand" data-page-node-id="35SmlISxXBTTA9RCFoKOL3">
+        <h1 data-page-node-id="8YdzsotGOCsaChv8R2Prx3">字符设备 XArray · 动态货架</h1>
+        <p data-page-node-id="53gjoAhq6F36ivKvdUmZFz">遵循 <code data-page-node-id="dyEEhr3Ep9Wsh1iQRhKoLE">human-centric-code-reading</code> 四维公理：点击上方阶段或下方节拍，右侧 3D 模型、结构体与内存池同步演化。源码基线 <b data-page-node-id="yP7Ko9xQjzgZRfTDpw2Dhs">linux 6.6</b>。</p>
+      </div>
+
+      <div class="card" data-page-node-id="dNChbDUKgfVziSXJdmF9QL">
+        <div class="sec-title" data-page-node-id="uXFZZubd9xpTThxcct3T83">1. 先立宏观坐标（为什么这么设计？）</div>
+        <div class="axiom-grid" data-page-node-id="TFQjrlQt0Hgt2XIyC7ZXdE">
+          <div class="axiom-pill" data-page-node-id="NFgiwFz42p7OJeRFmrzhfM"><b data-page-node-id="MraR1i5rJHYA3QJTPmSqt8">一级共用 vs 二级分发</b>：4 个堆共用 1 份 <code data-page-node-id="lzdY3kXBHwHVTTciGHOje4">&dma_heap_fops</code>（cdev 负责换表）；<code data-page-node-id="BfFoUxMBGMEQqElDFKqx47">dma_heap_minors</code> XArray 按 <code data-page-node-id="D0LfpCjhR3XOeduAUjgw4k">iminor</code> 分到各自 <code data-page-node-id="pnr4OrgX99y1YxtJzyqjW2">heap-&gt;ops</code>。</div>
+          <div class="axiom-pill" data-page-node-id="R2ihjib6ECc0P6FezA9kvp"><b data-page-node-id="Y2W3sBLurksIXR7xIwpAPM">probes 一维 ≠ 三维数组</b>：内存是 <code data-page-node-id="6f6MDIjwin9udpTF17VBYH">struct probe *probes[255]</code> 桶头数组 + <code>struct probe</code> 的 next 链表；阶段 B 用独立的链表模型把桶头 / 节点字段 / base 哨兵 / NULL 链尾逐段画出（见阶段 B）。</div>
+          <div class="axiom-pill" data-page-node-id="15RY25vDnq2ocqHZsNAcbG"><b data-page-node-id="yVjsoQcxzV1CjwLPw5Rbwc">标准模型 XArrayDispatchRack3D</b>：复用 <code data-page-node-id="RbnDtTbqml6mZQF2i3Gdp1">buildMatureXArrayRack3D</code>（kit 内编号 CANONICAL MODEL 4），禁止手搓替代几何体；按拍挂载（调到谁才显示谁）。</div>
+          <div class="axiom-pill" data-page-node-id="uXPjYra2rpP0BkB3DqcDcA"><b data-page-node-id="cBrGbssDZzcUrXfyukUFGH">注册/卸载对称</b>：T1 最先 <code data-page-node-id="fMCKWiRWwFKQbKOQZTWfw9">xa_alloc</code>，卸载最后 <code data-page-node-id="UcT0CpqCXyojwnh2oGJIui">xa_erase</code>；<code data-page-node-id="B0XGSr61CAJr4HbuGeUrdN">erase</code> 只断映射，对象靠 <code data-page-node-id="WpLivgi8JEPXB7p4vsv8U7">kfree</code>。</div>
+        </div>
+      </div>
+
+      <div class="card" id="type-card" data-page-node-id="7wvAUUvj8ZPHkA4whFN4Fi">
+        <div class="sec-title" data-page-node-id="DBRGSEY7PDknWIrCFgjQrt">2. 先弄清三个类型的真实身份</div>
+        <div class="type-block" data-page-node-id="SyR1cpvi1mGHvd0Xw3foht">
+          <div class="type-head" data-page-node-id="wml8Zd5foyHi2FFKQvhvpd"><code data-page-node-id="mMtwSDctPS4dOHZefoVAkS">cdev_map</code> 是什么类型？</div>
+          <div class="type-line" data-page-node-id="DZYRmSAZ4PZvNCPLY2vdY2"><span class="tk" data-page-node-id="BKQnCliVOfHAgYMNamFJOC">声明</span><code data-page-node-id="5Hr24RBLMfPJxxCmAY5Fa5">static struct kobj_map *cdev_map;</code><span class="tloc" data-page-node-id="mPeFE5lK8HebNLTgB8b9wO">fs/char_dev.c:28</span></div>
+          <div class="type-line" data-page-node-id="gBKR6Kj0IoVRHmlDVYRjVM"><span class="tk" data-page-node-id="uSE6mgwZZJs3aSZhdIcx7d">初始化</span><code data-page-node-id="SGHFA3vRetxTt6Z9h1VnmB">chrdev_init() → kobj_map_init(base_probe, &amp;chrdevs_lock)</code><span class="tloc" data-page-node-id="evkvCGWrMRPVnfDhjBUrCX">:674-677</span></div>
+          <div class="type-note" data-page-node-id="qyihkL2f3HnF5gzwlCP4ZM">它是一个<b data-page-node-id="RnbtRCI0GwLSonO5F6up2h">指针</b>，不是结构体。真正的 <code data-page-node-id="815JizRSlflPfFx1Gn0Etk">struct kobj_map</code> 定义藏在 <code data-page-node-id="6p1zSIx0rx5biUQPOxq35Y">drivers/base/map.c:19</code> 的 .c 私有作用域里，头文件只留了前向声明。</div>
+        </div>
+        <div class="type-block" data-page-node-id="jGB8qTWF7QHTfkHAHoXeFJ">
+          <div class="type-head" data-page-node-id="DnkzWcoib2gV88SX9Nf7fT"><code data-page-node-id="ciKobNUD2DtBTAuR8bWVQY">struct probe</code> 是嵌套定义</div>
+          <div class="type-code" data-page-node-id="i5aeYEQgL03Acl4d0WOOpi">struct kobj_map {
+  struct probe {           ← 嵌套在 kobj_map 内部
+    struct probe *next;
+    dev_t dev;             ← 设备号（第一份）
+    unsigned long range;
+    void *data;            ← 指回 struct cdev*
+  } *probes[255];          ← 255 个桶头指针
+  struct mutex *lock;
+};</div>
+          <div class="type-note" data-page-node-id="YkPIS0B81fFPO87GkoAxpT">外部拿不到 <code data-page-node-id="L4p7GvpIU8I06eEBAzX8m0">struct probe</code> 这个名字，只能通过 <code data-page-node-id="eHCUXbSBhivpyvQ9UVxPUs">kobj_map()/kobj_lookup()</code> 操作，这是刻意封装。</div>
+        </div>
+      </div>
+
+      <div class="card" id="devt-card" data-page-node-id="9swVl1MvD2oaiYaLr7oF7z">
+        <div class="sec-title" data-page-node-id="I1AbjElC6h7yDCSYUJkHd3">3. dev_t 与 probes[255] 下标</div>
+        <div class="devt-bar" data-page-node-id="jZAQMuTzgU1ZyXFXt2GrDH">
+          <div class="devt-major" data-page-node-id="3NGmKwiUfncIHvq1PzAarX"><b data-page-node-id="huTfqYoydYdt1ODDiYZ67l">MAJOR</b> bit[31..20]</div>
+          <div class="devt-minor" data-page-node-id="AXBsW4JKP1lRNMKRWAEQUW"><b data-page-node-id="eAFwOliAEkYOaBEhm99GzX">MINOR</b> bit[19..0]</div>
+        </div>
+        <div class="devt-formula" data-page-node-id="nLt9zH5CKfXyFYVNjx5id2"><code data-page-node-id="ry01Nb8Q2xF31vX9WVFnqg">MAJOR(dev) = dev &gt;&gt; 20</code><code data-page-node-id="epPS7nECPmmAtKEIYoNW4b">MINOR(dev) = dev &amp; 0xFFFFF</code><code data-page-node-id="00nkxy3kckqKDcGjLHMqMF">MKDEV(ma,mi) = (ma&lt;&lt;20)|mi</code></div>
+        <div class="type-block" data-page-node-id="IE7fEeibpASaK1HLbtOPn8">
+          <div class="type-head" data-page-node-id="H0lZmjZEyQKuNDUBUpFDeC">下标 = 主号哈希桶，不是设备号</div>
+          <div class="type-code" data-page-node-id="xKiTGj1eXICUXKWXj5hyj9">domain-&gt;probes[ MAJOR(dev) % 255 ]   // map.c:58</div>
+          <div class="type-note" data-page-node-id="PXGs1QbAQgyLMuYeQFWNxh"><b data-page-node-id="HYj0SK51NOUERjjmAQfLug">250 % 255 = 250 只是巧合</b>。主号 260 会落到 <code data-page-node-id="7lzXu4GjIsNLsHZSHj5P4F">probes[5]</code>，510 会落到 <code data-page-node-id="jOjynjAuiZeApPol2nu9K2">probes[0]</code>。次号完全不参与分桶——<code data-page-node-id="y28bAOiBuRt0XITPLgiEVx">250:0</code> 和 <code data-page-node-id="YF1xhmdHRuwIwqnNBYGDmh">250:1</code> 同桶，靠链表区分。</div>
+        </div>
+        <div class="type-block" data-page-node-id="W3F8ICYmUOzgDh38aeH8Gb">
+          <div class="type-head" data-page-node-id="JmoHUXebLfRHLTkMKnI6NU">链表尾部有一个哨兵 base</div>
+          <div class="type-code" data-page-node-id="3IgzqxGk3tj1FjBKm8yPrZ">probes[250] → p(250:0,r=1) → p(250:1,r=1) → base(dev=1, range=~0)</div>
+          <div class="type-note" data-page-node-id="H3Rdhk2xnjwpIaBrjKQW2R"><code data-page-node-id="1VEIk2fX0iv4E6CnhdNAKO">kobj_map_init()</code> 把 255 个槽全部先填同一个 <code data-page-node-id="jqRhmIMD3AFG1C4MIj4Qxq">base</code> 节点（<code data-page-node-id="Hfror4y3pmc0hNadLTpaG3">map.c:147-151</code>）。它的 <code data-page-node-id="Sb9zjO2a1qMDWTxAi4lbPR">get = base_probe</code>，命中即 <code data-page-node-id="JQXkOENhNcavKeY5htCCPd">request_module("char-major-%d-%d")</code> 尝试按需加载驱动。</div>
+        </div>
+      </div>
+
+      <div class="card" id="mirror-card" data-page-node-id="x4LnEIcCzlCeMig1yGhUh2">
+        <div class="sec-title" data-page-node-id="E4qTDAtExE9TXH21YS8Pul">4. cdev.dev 与 probe.dev 是同一份值</div>
+        <div class="mirror-grid" data-page-node-id="LGynz39WVYHkYvxXPyCuM5">
+          <div class="mirror-col" data-page-node-id="t3yKVBRowiQa23bpzAOD9z">
+            <div class="mirror-hdr" data-page-node-id="YMqvgfaGjUOzqbGljFJ1UB">struct cdev</div>
+            <div class="mirror-row" data-page-node-id="sdPFgWLAODpmAg2tJpKfft"><span data-page-node-id="riinBmMHGuM1MLNan8B0YG">dev_t dev</span><em data-page-node-id="4wvj1TcElj43DFI7lvuQAB">占哪个号</em></div>
+            <div class="mirror-row" data-page-node-id="YAsMnQoOBEATSFAAvq7Hel"><span data-page-node-id="3uysGzX915lFNf2A1k9tSn">unsigned count</span><em data-page-node-id="SXbreKBt6b4ADqYe2BvbVy">管几个次号</em></div>
+            <div class="mirror-row" data-page-node-id="K6tYIo9c5OabVq63bR8iFP"><span data-page-node-id="INdAOIo6O1FWDLRVX1CXSt">ops</span><em data-page-node-id="nwiDVnsDPmWtOJ1Z0UnTfW">用哪套函数</em></div>
+            <div class="mirror-row" data-page-node-id="lgP1zcZVDBmPGdQyLabJOq"><span data-page-node-id="vRWA2sK8uYpV2N15CfdqEg">kobj</span><em data-page-node-id="MlAeGJIX5VBqGqLnNt7s8Z">被 probe 取走</em></div>
+          </div>
+          <div class="mirror-col" data-page-node-id="SvPanHCY4GEGaGICmGZduZ">
+            <div class="mirror-hdr" data-page-node-id="GWnA2DQQdYQyovSHUmIuyv">struct probe</div>
+            <div class="mirror-row" data-page-node-id="7Nq74RTeLTbqx2dH3rGsN2"><span data-page-node-id="pwpcSBHBzCSzyNo9seQZHS">dev_t dev</span><em data-page-node-id="koQCIjo3i9FtAmHrm38HKV">同一值的拷贝</em></div>
+            <div class="mirror-row" data-page-node-id="t1jK5jv6CGPSIBvL2Ui0Fm"><span data-page-node-id="zvifQCDwNKRbg6HIBQKjJ8">unsigned long range</span><em data-page-node-id="f6LZ4vrrWjR8Sessrw4Lnj">= count</em></div>
+            <div class="mirror-row" data-page-node-id="68cHu0bqfvSLpRFrlP7GlF"><span data-page-node-id="LV8o6inAF1cB4jgJGalC4s">void *data</span><em data-page-node-id="t3xXsBaGIz8DUS8YybaSby">→ &amp;cdev</em></div>
+            <div class="mirror-row" data-page-node-id="A2PQFoPABiGZ5hAaOZRwN8"><span data-page-node-id="li8vKlT1NPcOtwdAGE8UFC">get()</span><em data-page-node-id="hDTCGGXNZy8FNkkxucY0lu">返回 &amp;cdev-&gt;kobj</em></div>
+          </div>
+        </div>
+        <div class="type-code" data-page-node-id="94ZBnJu01ez0QBcTesMqPO">cdev_add(p, dev, count)          // char_dev.c:479
+  p-&gt;dev = dev; p-&gt;count = count;   ← 写入 cdev
+  kobj_map(cdev_map, dev, count, …, p)
+    p-&gt;dev = dev; p-&gt;range = range; ← 拷进 probe
+    p-&gt;data = data;                 ← data 就是那个 cdev</div>
+        <div class="type-note" data-page-node-id="627hNoDv1BAOxQUXYAF4hU"><b data-page-node-id="YMeLRAvEvDJis1dYZsEdch">为什么冗余一份？</b>因为 <code data-page-node-id="jF6WGAAVTLV11CcDUGt1Ip">probes[]</code> 只是数组+链表，无法反查"谁占了 250:1"，查找时必须靠 <code data-page-node-id="4rUzBa76p8H4fJxCVw0CUK">probe-&gt;dev</code> 和 <code data-page-node-id="rwe3LMqK3r94qpODATb4DO">range</code> 做区间判断（<code data-page-node-id="5nB5eLPMnpiZqrSEl6tgBR">map.c:108</code>）。两份值由 <code data-page-node-id="dMARlqip36OI7qjV3lZQag">cdev_add</code> 保证同步，顺序不能反。</div>
+      </div>
+
+      <div class="card" id="major-card" data-page-node-id="TBddI2x2fOP7wUAm5cOFbA">
+        <div class="sec-title" data-page-node-id="UixbS1CgHzqwjfIRCUhH4g">5. M250 是谁的设备号</div>
+        <div class="type-block" data-page-node-id="4gLxyPBLSsJ3tV0uBhFtn7">
+          <div class="type-line" data-page-node-id="BBngVUZRHY9oUVKP6EzSTb"><span class="tk" data-page-node-id="zvGulMSIz9KlQayvvnF4hI">来源</span><code data-page-node-id="BAqlwzryAsnXVXr58JOrH5">alloc_chrdev_region(&amp;dma_heap_devt, 0, 128, "dma_heap")</code><span class="tloc" data-page-node-id="EzNhM9YwFxxDzNkYMyLukW">dma-heap.c:474</span></div>
+          <div class="type-line" data-page-node-id="5m3B1LQkb2Q888eHJdZLKQ"><span class="tk" data-page-node-id="mrN45ieAvi4DZN2DECb1yS">合成</span><code data-page-node-id="M7nji3uUX2KUTIGDGHuD5S">heap-&gt;heap_devt = MKDEV(MAJOR(dma_heap_devt), minor)</code><span class="tloc" data-page-node-id="YXoq3GbbZOYyAv3BdH8NAG">:410</span></div>
+          <div class="type-line" data-page-node-id="4BeD5R8DNe4vPPjaVDGL3r"><span class="tk" data-page-node-id="jPQjFj3JxyAXkDcw0gV0IZ">写入</span><code data-page-node-id="CzReewzfy6vSBwzeNHirKe">cdev_add(&amp;heap-&gt;heap_cdev, heap-&gt;heap_devt, 1)</code><span class="tloc" data-page-node-id="IozAeA43OCerPcXkrtmWoC">:413</span></div>
+          <div class="type-note" data-page-node-id="TwZctMdiDCq0Q3clA4XGCj"><b data-page-node-id="LqhdLNHp8Abf6KKwaFOYvc">250 不是编译期常量</b>，是 <code data-page-node-id="ARUbiJAkFrB1jIJokSx2XE">alloc_chrdev_region</code> 运行时动态分配的（优先取 254→234 段）。模型里的 250 只是示意值，不同机器可能是别的数。它是 <b data-page-node-id="ExlF74SST7OWBxipn69hyZ">cdev 的设备号，也是 probe 的设备号——同一个值</b>。</div>
+        </div>
+
+        <div class="type-block">
+          <div class="type-head">cdev_init 在哪：dma_heap_add()，每个 heap 自带一个 cdev</div>
+          <div class="type-line"><span class="tk">所在函数</span><code>struct dma_heap *dma_heap_add(const struct dma_heap_export_info *exp_info)</code><span class="tloc">dma-heap.c:375</span></div>
+          <div class="type-line"><span class="tk">cdev 藏在哪</span><code>struct dma_heap { ... struct cdev heap_cdev; ... }</code><span class="tloc">:47</span></div>
+          <div class="type-note">dma-heap 不是「一个 cdev 管全部」，而是<b>每个 heap 一个独立 cdev</b>（<code>heap-&gt;heap_cdev</code>）。4 个 heap 调用点 = 4 个 cdev，各自注册到 <code>cdev_map</code> 的不同 probe 节点。</div>
+        </div>
+
+        <div class="type-block">
+          <div class="type-head">关键源码切片 · dma_heap_add()</div>
+          <div class="type-code">heap-&gt;name = exp_info-&gt;name;          // :396  决定节点名
+heap-&gt;ops  = exp_info-&gt;ops;           // :397  ← 这是 dma_heap_ops，不是 fops
+ret = xa_alloc(&amp;dma_heap_minors, &amp;minor, heap,
+               XA_LIMIT(0, NUM_HEAP_MINORS - 1), GFP_KERNEL);  // :401  MINOR 来源
+heap-&gt;heap_devt = MKDEV(MAJOR(dma_heap_devt), minor);           // :410  合成设备号
+cdev_init(&amp;heap-&gt;heap_cdev, &amp;dma_heap_fops);                    // :412  绑定 fops
+ret = cdev_add(&amp;heap-&gt;heap_cdev, heap-&gt;heap_devt, 1);          // :413  挂进 cdev_map
+heap-&gt;heap_dev = device_create(dma_heap_class, NULL,
+               heap-&gt;heap_devt, NULL, heap-&gt;name);             // :420  建设备节点</div>
+        </div>
+
+        <div class="type-block">
+          <div class="type-head">设备号拆解：MAJOR 与 MINOR 两个来源</div>
+          <div class="type-line"><span class="tk">MAJOR</span><code>alloc_chrdev_region(&amp;dma_heap_devt, 0, NUM_HEAP_MINORS, "dma_heap")</code><span class="tloc">:474</span></div>
+          <div class="type-line"><span class="tk">MINOR</span><code>xa_alloc(&amp;dma_heap_minors, &amp;minor, heap, XA_LIMIT(0, 127))</code><span class="tloc">:401</span></div>
+          <div class="type-line"><span class="tk">数量</span><code>#define NUM_HEAP_MINORS 128</code><span class="tloc">:26</span></div>
+          <div class="type-note">major 由 <code>alloc_chrdev_region</code> 全局动态分配一次；minor 由 <code>xa_alloc</code> 从 0~127 里挑一个空闲号，并把 <code>heap*</code> 存进 xarray——这个映射正是后面 <code>open</code> 时反查 heap 的依据。</div>
+        </div>
+
+        <div class="type-block">
+          <div class="type-head">设备节点：/dev/dma_heap/&lt;heap-&gt;name&gt;</div>
+          <div class="type-code">// dma_heap_devnode()  :465-467
+return kasprintf(GFP_KERNEL, "dma_heap/%s", dev_name(dev));
+
+// device_create(..., heap-&gt;name)  :420-424 → dev_name(dev) = heap-&gt;name</div>
+          <div class="type-note">4 个 heap 名分别是 <code>carveout / carveout-cacheable / cma / system</code>，所以节点是 <code>/dev/dma_heap/carveout</code>、<code>/dev/dma_heap/cma</code> 等。名字来自 <code>exp_info-&gt;name</code>（<code>:396</code>），设备号就是上面合成的 <code>MAJOR:MINOR</code>。</div>
+        </div>
+
+        <div class="type-block">
+          <div class="type-head">别混：两套 ops</div>
+          <div class="type-line"><span class="tk">fops</span><code>static const struct file_operations dma_heap_fops = { .open = dma_heap_open, .unlocked_ioctl = dma_heap_ioctl }</code><span class="tloc">:296-303</span></div>
+          <div class="type-line"><span class="tk">heap ops</span><code>struct dma_heap_ops { allocate(...) }</code><span class="tloc">dma-heap.h:23</span></div>
+          <div class="type-note"><code>cdev_init(&amp;heap-&gt;heap_cdev, &amp;dma_heap_fops)</code> 绑的是 <b>字符设备 fops</b>（open/ioctl）；<code>heap-&gt;ops</code> 是子驱动塞进来的 <b>dma_heap_ops</b>（只有 allocate），由 ioctl 路径间接调用。两者名字都带 ops，但不是一回事。</div>
+        </div>
+
+        <div class="type-block">
+          <div class="type-head">open 时的二级分发</div>
+          <div class="type-code">dma_heap_open():  // :189-201
+  heap = xa_load(&amp;dma_heap_minors, iminor(inode));  // 用 MINOR 反查 heap
+  file-&gt;private_data = heap;                        // 后续 ioctl 从这取</div>
+          <div class="type-note">VFS 先用设备号在 <code>cdev_map</code> 里找到 cdev → 换上 <code>dma_heap_fops</code> → <code>dma_heap_open</code> 再用 <code>iminor</code> 从 xarray 反查具体 heap。所以模型里「同 major 共用一份 fops」只是第一级；真正区分 4 个 heap 的是 minor。</div>
+        </div>
+      </div>
+
+      <div class="card" id="open-card" data-page-node-id="Ya9hEy3mZHP1SxraUc7atO">
+        <div class="sec-title" data-page-node-id="kmam8M05mUyaKdvd40sGOw">6. 一次 open 的完整查找链</div>
+        <div class="chain" data-page-node-id="JTakSYSMqNXSM4tJLvVpmr">
+          <div class="chain-node n1" data-page-node-id="dWTP4O39eYNiTVzWqUXCHo">i_rdev<br data-page-node-id="qddD0GiPbXv7VDan2jA3qZ"><em data-page-node-id="29OC9UoeXa0j3rYFMoLqYm">250:1</em></div>
+          <div class="chain-arrow" data-page-node-id="WBUw4NEtmwfIHU6zZpvClz">→</div>
+          <div class="chain-node n2" data-page-node-id="RELhwHzTdJkipSFkGN6e8f">kobj_lookup<br data-page-node-id="VMDnPH0RLGfNjWHrFWODbT"><em data-page-node-id="QPdOJDxLBA5EoMAnPNySRi">probes[250] 遍历</em></div>
+          <div class="chain-arrow" data-page-node-id="F0yabq4bI8OuE0Ixgr1nGc">→</div>
+          <div class="chain-node n3" data-page-node-id="MfLf5yga1lmGsKGAxRjJuS">exact_match<br data-page-node-id="tCSE4O3PFrBUI7vcayTOds"><em data-page-node-id="cLeSYFVGidL8uFwkGaoYvI">data→&amp;cdev-&gt;kobj</em></div>
+          <div class="chain-arrow" data-page-node-id="BRv4ikGCxb3Rn4pWpF8Knj">→</div>
+          <div class="chain-node n4" data-page-node-id="Kj9svwDZrY6nRBGcWs0oaZ">container_of<br data-page-node-id="DFi2nsBidh4rW7lsLUugGv"><em data-page-node-id="M2gwsKcdnsf7VoVrqCAPlH">得 cdev*</em></div>
+        </div>
+        <div class="chain" data-page-node-id="P7uUoBhhk2ae1oCBNZO9WM">
+          <div class="chain-node n1" data-page-node-id="vEAWaSkRudOYAtjj4NwzKT">fops = cdev-&gt;ops<br data-page-node-id="ozE1Vrs7UFIEauy1A6102h"><em data-page-node-id="rGiTg27QI5Tvk4YwIA8peY">&amp;dma_heap_fops</em></div>
+          <div class="chain-arrow" data-page-node-id="9FFrxpzSU0R1KBCjdcyDHn">→</div>
+          <div class="chain-node n2" data-page-node-id="1Oa5TBHKvObla7xzXIpMzN">replace_fops<br data-page-node-id="JxDJ1EiUepxKvmjLyUpJMF"><em data-page-node-id="78STELTGYWuuWFR9DzifRe">换掉 def_chr_fops</em></div>
+          <div class="chain-arrow" data-page-node-id="Okf5DJBvUF8MhxAkXAoLjS">→</div>
+          <div class="chain-node n3" data-page-node-id="PFCVjZH5DMyIVhAP9Ow2Xr">dma_heap_open<br data-page-node-id="tHIB1okhpphL0UJFseHNE3"><em data-page-node-id="hXTkJWa7qu6MMueMUSB7ql">xa_load(iminor)</em></div>
+          <div class="chain-arrow" data-page-node-id="DiCaHBCFoQIhGRFmPEJauH">→</div>
+          <div class="chain-node n4" data-page-node-id="X7cR5ohgQZGtdcQXE1mnAF">private_data<br data-page-node-id="QLNTw8WI0iAt497Cl4RWNr"><em data-page-node-id="cQuzVg3KeGC20LJWQwAHKR">= heap*</em></div>
+        </div>
+        <div class="type-note" data-page-node-id="bYGr9ZjpIBku1p6MkcYkUL">注意 <code data-page-node-id="qNv8hZ0aM7KhXz6uUTYRfv">data</code> 是 <code data-page-node-id="JMkUmQmduoC7shjlOWB23g">void *</code>，<code data-page-node-id="BGksnUhAY6TQp19Ot7EjMD">exact_match</code> 把它当 <code data-page-node-id="uyq2nwgDCaCaRvKHioQbRC">struct cdev *</code> 用，返回的是 <code data-page-node-id="IIZ9xJv407oMuYWLnOsMa3">&amp;p-&gt;kobj</code>；VFS 再 <code data-page-node-id="CreJSgwf4wG63190wo2h6r">container_of</code> 转回来。这条"转出去再转回来"是理解 <code data-page-node-id="x27QjERin1Zo8JhLwF5LsZ">probe-&gt;data</code> 的关键。</div>
+      </div>
+
+      <div class="card" id="fops-card">
+        <div class="sec-title">7. fops 归属：个例还是普遍？</div>
+        <div class="type-block">
+          <div class="type-head">先纠正模型：内核没有「主设备号的 fops」</div>
+          <div class="type-line"><span class="tk">唯一位置</span><code>const struct file_operations *ops;</code><span class="tloc">cdev.h:17</span></div>
+          <div class="type-note">fops 只挂在 <code>struct cdev::ops</code> 上。<code>probes[major%255]</code> 只是桶头，桶里每个 probe 的 <code>data</code> 指向各自的 cdev — <b>框架从不按主设备号共享 fops</b>。</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">模式一 · dma-heap：驱动刻意共用（个例）</div>
+          <div class="type-code">major 250 → 4 个 probe → 4 个 cdev
+dma-heap.c:412  cdev_init(&amp;heap-&gt;heap_cdev, &amp;dma_heap_fops) ×4</div>
+          <div class="type-note">四个 <code>cdev.ops</code> 指向同一个 <code>&amp;dma_heap_fops</code>，是因为驱动每次都传同一个指针，<b>不是内核规定</b>。</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">模式二 · InfiniBand：同 major，不同 fops（反例）</div>
+          <div class="type-code">user_mad.c:70   major = 231（同一主设备号）
+:1308  cdev_init(&amp;port-&gt;cdev,    &amp;umad_fops)     → umad minor
+:1318  cdev_init(&amp;port-&gt;sm_cdev, &amp;umad_sm_fops) → issm minor</div>
+          <div class="type-note">同一驱动、同一 major，两个 cdev 的 <code>ops</code> 完全不同 — 直接证明「同主号共用 fops」不成立。</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">模式三 · MEM_MAJOR：注册共用，open 时换表</div>
+          <div class="type-code">mem.c:768  register_chrdev(1, "mem", &amp;memory_fops)  // 一个 probe 覆盖全段
+mem.c:724  memory_open(): filp-&gt;f_op = devlist[minor].fops</div>
+          <div class="type-note">注册时是一个 <code>&amp;memory_fops</code>，但 <code>memory_open()</code> 按 minor 查 <code>devlist[]</code> 换成 <code>null_fops / zero_fops / random_fops</code> 等。设备真正用的 fops 是 open 时换的那份。</div>
+        </div>
+        <div class="type-note"><b>结论</b>：是否共用完全由驱动 <code>cdev_init()</code> 传什么决定，与设备号、桶、链表都无关。一个 probe → 一个 cdev → 一个 ops；多个 probe 之间可以相同也可以不同。</div>
+      </div>
+
+      <div class="card" id="insert-card">
+        <div class="sec-title">8. 四个 cdev 怎么进 probes[250] 链表</div>
+        <div class="type-block">
+          <div class="type-head">先纠正分工：cdev_init 不注册，cdev_add 才注册</div>
+          <div class="type-code">// cdev_init()  char_dev.c:658-664 —— 只初始化结构体，不碰 cdev_map
+void cdev_init(struct cdev *cdev, const struct file_operations *fops)
+{
+    memset(cdev, 0, sizeof *cdev);
+    INIT_LIST_HEAD(&amp;cdev-&gt;list);  // cdev 自己的 list，不是 probe 的 next 链
+    kobject_init(&amp;cdev-&gt;kobj, &amp;ktype_cdev_default);
+    cdev-&gt;ops = fops;             // 只绑 fops
+}</div>
+          <div class="type-note">你看到 4 次 <code>cdev_init()</code> 却找不到它们进 <code>probes</code> 的代码，是正常的：<b>cdev_init 本来就不负责注册</b>。真正把 cdev 变成 probe 节点的是紧跟其后的 <code>cdev_add(&amp;heap-&gt;heap_cdev, heap-&gt;heap_devt, 1)</code>（dma-heap.c:413）。</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">250 从哪扫出来：find_dynamic_major() 查 chrdevs[] 空槽</div>
+          <div class="type-code">// dma_heap_init()  dma-heap.c:474
+alloc_chrdev_region(&amp;dma_heap_devt, 0, NUM_HEAP_MINORS, "dma_heap");
+  → __register_chrdev_region(major=0, baseminor=0, minorct=128, ...)
+      major==0 → find_dynamic_major()          // char_dev.c:123
+      cd-&gt;major = major; 写进 chrdevs[]        // char_dev.c:150-153
+  → *dev = MKDEV(cd-&gt;major, cd-&gt;baseminor);   // char_dev.c:243 写回 dma_heap_devt
+
+// find_dynamic_major()  char_dev.c:65-86 —— 250 就是这里扫出来的
+static int find_dynamic_major(void)
+{
+    for (i = ARRAY_SIZE(chrdevs)-1; i &gt;= CHRDEV_MAJOR_DYN_END; i--)
+        if (chrdevs[i] == NULL)
+            return i;        // 254→253→...→234，第一个空槽的下标
+    for (i = CHRDEV_MAJOR_DYN_EXT_START; i &gt;= 256; i--) { ... }  // 511→256
+    return -EBUSY;
+}
+// chrdevs[CHRDEV_MAJOR_HASH_SIZE] = chrdevs[255]   char_dev.c:32,41
+// CHRDEV_MAJOR_MAX=512 / DYN_END=234 / DYN_EXT_START=511   fs.h:2518-2522</div>
+          <div class="type-note"><b>250 是示意值，不是 magic number</b>。内核从 <code>chrdevs[254]</code> 往下扫，碰到第一个 <code>NULL</code> 槽就返回它的下标。254/253/252/251 若都被占，才可能落到 250。这一步只<b>占号</b>：<code>chrdevs[]</code> 是号段占用表，<b>不是 cdev_map</b>（后者由 <code>chrdev_init()</code> 调 <code>kobj_map_init()</code> 创建，char_dev.c:674-677）。</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">四次为何都是 250：MAJOR/MKDEV 位运算证明（代码在这）</div>
+          <div class="type-code">// include/linux/kdev_t.h:7-12
+#define MINORBITS  20
+#define MAJOR(dev)  ((unsigned) ((dev) &gt;&gt; MINORBITS))   // 取高 12 位
+#define MINOR(dev)  ((unsigned) ((dev) &amp; MINORMASK))     // 取低 20 位
+#define MKDEV(ma,mi)(((ma) &lt;&lt; MINORBITS) | (mi))        // ma 左移 20 位
+
+// dma-heap.c:410 —— 4 次都从同一个全局 dma_heap_devt 取 MAJOR（:54）
+heap-&gt;heap_devt = MKDEV(MAJOR(dma_heap_devt), minor);
+  = (250 &lt;&lt; 20) | 0   ← carveout    (minor 由 xa_alloc 分配)
+  = (250 &lt;&lt; 20) | 1   ← cacheable
+  = (250 &lt;&lt; 20) | 2   ← cma
+  = (250 &lt;&lt; 20) | 3   ← system
+
+// kobj_map()  map.c:37：index = MAJOR(dev) = dev &gt;&gt; 20
+// ((250 &lt;&lt; 20) | m) &gt;&gt; 20 == 250   （m &lt; 2^20 时恒成立）</div>
+          <div class="type-note"><b>这就是证明</b>：全局 <code>dma_heap_devt</code> 只占一次号，4 次 <code>dma_heap_add()</code> 都从它取 <code>MAJOR()</code>。minor 只占低 20 位，<code>MAJOR()</code> 右移 20 位把它整个丢掉，四次都剩同一个 250 → <code>probes[250%255]</code> 四次都是 <code>probes[250]</code> → 四个 probe 挂同一条链。</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">谁把节点挂进 250 桶：kobj_map 的三行决定性代码</div>
+          <div class="type-code">// cdev_add(p, dev, 1)  char_dev.c:479-492
+//   p-&gt;dev = dev; p-&gt;count = 1;
+//   kobj_map(cdev_map, dev, 1, NULL, exact_match, exact_lock, p);
+//
+// kobj_map()  drivers/base/map.c:32-66
+n = MAJOR(dev + range - 1) - MAJOR(dev) + 1;  // :36  =1（count=1，只跨 1 个 major）
+index = MAJOR(dev);                            // :37  =250
+p = kmalloc_array(n, sizeof(struct probe), ...);// :44  分配 1 个 struct probe
+p-&gt;dev=dev; p-&gt;range=range; p-&gt;data=data;      // :52-54  data 就是那个 cdev*
+struct probe **s = &amp;domain-&gt;probes[index % 255];// :58  ★决定桶下标=250
+while (*s &amp;&amp; (*s)-&gt;range &lt; range) s = &amp;(*s)-&gt;next;// :59-60 按 range 降序
+p-&gt;next = *s;                                   // :61  ★挂进链表
+*s = p;                                         // :62  ★更新桶头</div>
+          <div class="type-note"><b>决定性代码就是 :58 / :61 / :62 三行</b>。<code>index % 255</code> 把 250 映射成桶下标，<code>p-&gt;next=*s; *s=p</code> 把新 probe 插到链头。4 次 <code>cdev_add</code> → 4 次 <code>kobj_map</code> → 4 个 probe 节点，全挂在 <code>probes[250]</code> 这一条链上，每个节点的 <code>data</code> 指回各自的 cdev。</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">为什么是链表，不是直接放数组元素？</div>
+          <div class="type-line"><span class="tk">数组本质</span><code>struct probe *probes[255];</code><span class="tloc">map.c:29</span></div>
+          <div class="type-note">每个数组元素只是<b>一个指针</b>，只能存链表头，装不下第二个 probe。而同一 major 下设备数不定、不同 major 经 <code>%255</code> 还会撞进同一桶（哈希冲突），定长数组无法容纳变长集合——所以桶头后面必须接一条 <code>next</code> 单链表，链尾是 <code>base</code> 哨兵 → NULL。</div>
+          <div class="type-note"><b>排序方向（易错）</b>：<code>while ((*s)-&gt;range &lt; range)</code> 是跳过 range <b>更小</b>的节点再插入，所以链表按 range <b>从大到小</b>排，大 range 在链头优先命中。<code>dma-heap</code> 每次 <code>cdev_add(..., 1)</code>，4 个 probe 的 range 都是 1，条件恒为假 → 每次都插链头，<b>遍历顺序与注册顺序相反</b>。</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">一句话串起来</div>
+          <div class="type-code">cdev_init()      → 只造 cdev、绑 fops（不注册）
+cdev_add()       → 把 cdev* 交给 kobj_map 当 data
+kobj_map()       → MAJOR%255 选桶，new probe 挂链表
+probes[250]      → 桶头 → p3 → p2 → p1 → p0 → base → NULL
+每个 probe.data  → 指回各自的 cdev → cdev.ops → &amp;dma_heap_fops</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">确认理解：同一 major 多次 cdev_add 的通用效果</div>
+          <div class="type-note"><b>你的理解方向对</b>，但两个词要拧精确：①链表里挂的是 <b>4 个 <code>struct probe</code> 节点</b>，不是 4 个 cdev —— cdev 本体在各自的 <code>struct dma_heap</code> 里（<code>heap_cdev</code>），probe 只是用 <code>data</code> 指针指过去。②每次 <code>cdev_add</code> 传的 <code>dev</code> 是 <b>不同 minor</b>（250:0/1/2/3），只是 <code>MAJOR</code> 相同才落同一桶。</div>
+          <div class="type-line"><span class="tk">4 个调用点</span><code>dma_heap_add()</code>：carveout_heap.c:719 / :730(cacheable) · cma_heap.c:402 · system_heap.c:432<span class="tloc">dma-heap.c:375</span></div>
+          <div class="type-note"><b>这不是 dma-heap 独有</b>，是内核 <code>cdev_map</code> 的通用机制：任何驱动对同一 major 多次 <code>cdev_add(...)</code>，都会在该 major 的 <code>probes[major%255]</code> 桶里挂多个 probe 节点。dma-heap 只是恰好注册了 4 个 heap，才呈现为 4 个节点。每个节点覆盖一段 <code>[dev, dev+range-1]</code>；这里 <code>count=1</code>，所以每节点只覆盖 1 个 minor。</div>
+        </div>
+        <div class="type-block">
+          <div class="type-head">三层类型：数组 → 链表节点 → 载荷（链表是 cdev 类型吗？不是）</div>
+          <div class="type-code">struct kobj_map {                    // drivers/base/map.c:19-30
+    struct probe {
+        struct probe *next;      // 链指针 → 下一个 probe
+        dev_t dev;               // 250:0
+        unsigned long range;     // 1
+        struct module *owner;
+        kobj_probe_t *get;
+        int (*lock)(dev_t, void *);
+        void *data;              // ★载荷 void* → struct cdev
+    } *probes[255];              // ★数组：255 个 struct probe * 桶头
+    struct mutex *lock;
+};</div>
+          <div class="type-note"><b>链表节点类型是 <code>struct probe</code>，不是 cdev。</b> 三层各不同：① <code>probes[255]</code> 是<b>指针数组</b>，元素是 <code>struct probe *</code> 桶头；②桶里挂的链表节点是 <code>struct probe</code>，靠 <code>next</code> 串联；③ cdev 是 <code>probe-&gt;data</code>（<code>void *</code>）指向的<b>载荷</b>，本体在 <code>struct dma_heap</code> 里，不在链表结构中。</div>
+          <div class="type-note"><b>纠正两个常见误解</b>：①数组下标是 <code>MAJOR(dev) % 255</code>（哈希值），不是 major 本身——250 只是恰好 <code>250%255=250</code>；次设备号不参与选桶。② <code>data</code> <b>不是"找链表"的指针</b>——找链表靠数组下标 + <code>next</code> 遍历；<code>data</code> 是找到节点后取出的载荷。</div>
+          <div class="type-code">// minor 用在哪？区间匹配，不是选桶（map.c:103-118）
+for (p = domain-&gt;probes[MAJOR(dev) % 255]; p; p = p-&gt;next) {
+    if (p-&gt;dev &gt; dev || p-&gt;dev + p-&gt;range - 1 &lt; dev) continue; // 区间匹配 minor
+    data = p-&gt;data;   // 取出载荷 → 当 struct cdev* 用
+}</div>
+          <div class="type-note">查找分两步：<b>先</b>用 <code>MAJOR(dev)%255</code> 定位桶（major 决定），<b>再</b>沿 <code>next</code> 遍历并用 <code>[dev, dev+range-1]</code> 区间匹配具体 minor。命中后取出 <code>data</code> 当 <code>struct cdev *</code> 用（<code>exact_match</code> 返回 <code>&amp;cdev-&gt;kobj</code>，VFS 再 <code>container_of</code> 转回 cdev）。</div>
+        </div>
+      </div>
+
+      <div class="card" data-page-node-id="Yzp3RPE8sfKz03iPWwd423">
+        <div class="sec-title" data-page-node-id="JvBjveh94V61FqE8c43JCL">9. 当前阶段执行节拍（点选单步）</div>
+        <div id="beat-list" class="beat-list" data-page-node-id="0UW6KFtHHQ045ONII3oMGX"></div>
+      </div>
+
+      <div class="card" data-page-node-id="2XvU1xytAwhK4jFE0Vb6gI">
+        <div class="sec-title" data-page-node-id="L5Z6HGsaoYLWv661H9QrGC">10. 本拍实时挂载的 3D 模型</div>
+        <div id="mount-pills" class="mount-pills" data-page-node-id="LLv5bFDS02Smg8k1zUseI3"></div>
+      </div>
+    </aside>
+
+    <main id="viewport" data-page-node-id="LcSC3slbeJ0kAAwcd6GqJC">
+      <div id="canvas-host" data-page-node-id="gRWaWI6dbA6vtOhSDRFCMG"></div>
+      <svg id="leader-svg" data-page-node-id="RJCc2vrHvkVH3893QzBVPM"></svg>
+      <div id="label-layer" data-page-node-id="MspuPSZ8pGdqlD1PlB514p"></div>
+      <div id="edge-layer" data-page-node-id="L64CmxwgEw3XOou6SBjWPy"></div>
+      <div id="bridge-layer"></div>
+      <div id="shell-layer" data-page-node-id="kAFSUuDSGOAKFTcye7QBg9">
+        <div id="t7-shell-card" class="t4-shell-card" style="display:none;" data-page-node-id="b2N4F9ibm6D0azn3TN3Uzk"></div>
+        <div id="t7-genpool-card" class="t7-gp-card" style="display:none;" data-page-node-id="ZdEXZEI9v2azCrnr0rxmjA"></div>
+      </div>
+      <div id="struct-layer" data-page-node-id="uJarrGAJ29wChG3MGLxrR6"></div>
+
+      <div class="hud-top" data-page-node-id="Oc5kBkJZbqGJA2OeTBr9xf">
+        <div class="legend" data-page-node-id="NGVmMA8fszTLZeukUwCJs0">
+          <span data-page-node-id="idKokGG0N6kK3Mxe8AU9Tk"><i class="dot" style="background:#a855f7;" data-page-node-id="v0lBPrfprqAtFatpPQoTeC"></i>左: 起源树 (initcall / App)</span>
+          <span data-page-node-id="9I0WKqZQB5JjPpKujsDjY7"><i class="dot" style="background:#d97706;" data-page-node-id="ULSLxUePNbfMN1zQLfhaw6"></i>中左: ChronoCallTree3D</span>
+          <span data-page-node-id="lFeDebrKCsfSUPPjLPJIAC"><i class="dot" style="background:#a78bfa;" data-page-node-id="SVHU4WEdQHZ8WLce4jfMd6"></i>中右: XArrayDispatchRack3D</span>
+          <span data-page-node-id="qv1JJ3GF7pCsEONFj19gRW"><i class="dot" style="background:#fde047;" data-page-node-id="5AR9BfMhGO2nr4YYGeVPmj"></i>黄线 = 执行（调用链 → 变量）</span>
+          <span data-page-node-id="MMU482JfDEwP5lIXS1hSgJ"><i class="dot" style="background:#34d399;" data-page-node-id="Qdrp6UthgTCKqZ8i2k140E"></i>绿线 = 解引用（指针 → 实体）</span>
+          <span data-page-node-id="G9WLfEz8Uh26nRSgKY96fi"><i class="dot" style="background:#38bdf8;" data-page-node-id="G1WncuPw40Mjd9PeHMtey0"></i>蓝线 = 成员（实体 → 桶）</span>
+          <span data-page-node-id="KEsDXWVlBfna2qvPJm1yYT"><i class="dot" style="background:#22c55e;" data-page-node-id="n5UFC3IQSdf5sg7e8dvXld"></i>右: LiveKernelStateShell3D</span>
+        </div>
+      </div>
+
+      <div class="seq-banner" data-page-node-id="2PNbLDa3slJiAMxsxAlKIA">
+        <div class="tl-row" data-page-node-id="phcI8oCvX3tzXT2uAS9Vp4">
+          <button id="btn-first" class="tl-btn subtle" data-page-node-id="1VnOx4yINnQqsnkNIcKLdf">⏮ 首拍</button>
+          <button id="btn-prev" class="tl-btn subtle" data-page-node-id="av2hqa4onoSvUO0cdMu2UM">◀ 上一拍</button>
+          <button id="btn-play" class="tl-btn" data-page-node-id="L8y5Lqvh1nEMEHp5bREvle">▶ 自动演示</button>
+          <button id="btn-next" class="tl-btn subtle" data-page-node-id="SDvVBtOXJRIn5hGX5b1tGu">下一拍 ▶</button>
+          <button id="btn-drag-mode" class="tl-btn subtle" title="开启后直接左键拖拽任意 3D 模型模块；关闭时按住 Shift+左键 也可拖拽" data-page-node-id="0pHDJYWCubelAC4L1Q1jlf">🖐 拖拽3D模型</button>
+          <button id="btn-reset-struct-stretch" class="tl-btn subtle" title="结构体外框恢复默认宽高（露出字段多少随之变化，不是放大字）" data-page-node-id="BPAU7m8b60UEVCE1yjnpnJ">⤢ 结构体框复位</button>
+          <button id="btn-reset-layout" class="tl-btn subtle" title="恢复所有 3D 模块、结构体卡片与标签的初始位置" data-page-node-id="32WlmoGt0GHg9YUH0ZMZL0">↺ 复位布局</button>
+          <button id="btn-reset-cam" class="tl-btn subtle" data-page-node-id="fEgXYrNDzobbwJjDLmK33Z">⟳ 重置视角</button>
+          <div id="beat-chips" style="display:flex;gap:4px;flex-wrap:wrap;" data-page-node-id="cEM9e2Dszf0oQq02YA3TSN"></div>
+        </div>
+        <div id="phase-caption" class="tl-caption" data-page-node-id="8blysybb7EIx4ZJA9Lb5BA"></div>
+      </div>
+
+      <div id="tl-code-overlay" data-page-node-id="Qg8AGNAhSLk6EHUG7kpEW7">
+        <div class="tl-code-head" data-page-node-id="DyE6t60oqTg1CDBpyyM2Cn">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;" data-page-node-id="SanKrIcTAdDFchmKCLGEs9">
+            <span id="tl-code-path" class="tl-code-path" data-page-node-id="YHRyJgB5HgkvzfvD097895"></span>
+            <span id="tl-code-func" class="tl-code-func" data-page-node-id="HaGmlF57fLLDlINLm2R946"></span>
+          </div>
+          <button id="btn-code-toggle" class="tl-code-close" data-page-node-id="8RjmAhF4eX4lneowGWCmam">收起/展开源码</button>
+        </div>
+        <div id="tl-sig-strip" data-page-node-id="GnC5W1FF1krK5Vnz4WKexr"></div>
+        <div id="tl-code-lines" data-page-node-id="wEO8AGG86DSFjoT4FHnAZ3"></div>
+        <div id="tl-code-note" class="tl-code-note" data-page-node-id="3IEBtKFGHLWT9Fk8slgn3v"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="tooltip" data-page-node-id="6fGxzxO7eBVVkFMHeYX7g4"></div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./project_structs_data.js"></script>
+  <script src="./prefab_builders_kit.js"></script>
+
+  <script>
+  (function () {
+    const PREFABS = window.CodeExplainer3DPrefabs || {};
+    const STRUCT_DB = window.PROJECT_STRUCT_DB || {};
+
+    // vm_area_struct 已并入 project_structs_data.js 全量定义（include/linux/mm_types.h:565-660），
+    // 这里不再放「只有 8 个字段」的节选副本，避免与真实结构体冲突。
+
+    const PHASES = [
+      {
+        id: 'why',
+        title: 'A. 为何需要 XArray',
+        caption: '宏观对照：4 个 /dev/dma_heap/* 共用 1 份 &dma_heap_fops —— 若无次号索引表，open 后无法知道该走哪套 heap->ops',
+        origin: {
+          kind: 'kernel_initcall',
+          headerLabel: '内核启动自举\n(subsys_initcall)',
+          steps: [
+            { lbl: 'K0: do_one_initcall', depth: 0, state: 'done', loc: 'init/main.c', desc: '内核自举，无用户态参与。' },
+            { lbl: 'K1: dma_heap_init()', depth: 1, state: 'active', loc: 'drivers/dma-buf/dma-heap.c:470-486', desc: 'alloc_chrdev_region 动态分配主号（示意 250，非编译期常量），创建 class。' },
+            { lbl: 'K2: 等待各 heap dma_heap_add', depth: 1, state: 'pending', loc: 'dma-heap.c:375-462', desc: '各堆稍后 xa_alloc 次号并 cdev_add。' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/3 共用 fops 痛点',
+            func: 'dma_heap_fops (唯一一份)',
+            file: 'drivers/dma-buf/dma-heap.c:304-311',
+            sig: 'static const struct file_operations dma_heap_fops',
+            hl: [304],
+            lines: [
+              [304, 'static const struct file_operations dma_heap_fops = {'],
+              [305, '    .owner          = THIS_MODULE,'],
+              [306, '    .open           = dma_heap_open,'],
+              [307, '    .unlocked_ioctl = dma_heap_ioctl,']
+            ],
+            note: '【对照】整份驱动只定义 1 份 dma_heap_fops。cdev_init 时每个堆都指向它——VFS 换表后仍无法区分 carveout / system / cma。',
+            treeSteps: [
+              { lbl: 'dma_heap_init()', depth: 0, state: 'done' },
+              { lbl: '定义 dma_heap_fops', depth: 1, state: 'active' },
+              { lbl: 'DEFINE_XARRAY_ALLOC', depth: 1, state: 'pending' },
+              { lbl: 'dma_heap_add()', depth: 1, state: 'pending' }
+            ],
+            mounts: ['cdev_map', 'vfs', 'shell'],
+            cdev: { mode: 'empty250', lit: null },
+            vfs: { stage: 'pre_register' },
+            shell: { badge: '尚无 /dev/dma_heap', dev: [], sys: [], proc: ['/proc/devices: (尚无 250 dma_heap)'] }
+          },
+          {
+            label: '2/3 立空 XArray 货架',
+            func: 'DEFINE_XARRAY_ALLOC(dma_heap_minors)',
+            file: 'drivers/dma-buf/dma-heap.c:56',
+            sig: 'static DEFINE_XARRAY_ALLOC(dma_heap_minors);',
+            hl: [56],
+            lines: [
+              [26, '#define NUM_HEAP_MINORS 128'],
+              [56, 'static DEFINE_XARRAY_ALLOC(dma_heap_minors);'],
+              [54, 'static dev_t dma_heap_devt;']
+            ],
+            note: '标准模型 XArrayDispatchRack3D（kit 编号 MODEL 4）：带自动发号的 XArray。Key=minor(0..127)，Value=struct dma_heap*。此刻全槽 FREE。',
+            treeSteps: [
+              { lbl: 'dma_heap_init()', depth: 0, state: 'done' },
+              { lbl: '定义 dma_heap_fops', depth: 1, state: 'done' },
+              { lbl: 'DEFINE_XARRAY_ALLOC', depth: 1, state: 'active' },
+              { lbl: 'dma_heap_add()', depth: 1, state: 'pending' }
+            ],
+            mounts: ['cdev_map', 'xarray', 'shell'],
+            cdev: { mode: 'empty250', lit: null },
+            xa: { slots: 0, litIdx: -1, prefix: 'XA', opsNames: ['XA[0]: (空槽位)', 'XA[1]: (空槽位)', 'XA[2]: (空槽位)', 'XA[3]: (空槽位)'] },
+            shell: { badge: 'XArray 空货架', dev: [], sys: [], proc: ['/proc/devices: 250 dma_heap'] }
+          },
+          {
+            label: '3/3 结论：二级分发',
+            func: 'cdev 共用 fops + XArray 分堆',
+            file: 'drivers/dma-buf/dma-heap.c:189-204',
+            sig: 'heap = xa_load(&dma_heap_minors, iminor(inode));',
+            hl: [201],
+            lines: [
+              [201, 'heap = xa_load(&dma_heap_minors, iminor(inode));'],
+              [208, 'file->private_data = heap;']
+            ],
+            note: '【形意同构】上=CdevMap 负责“换谁的 fops”；下=XArray 负责“这个 minor 是哪个 heap*”。两套映射协作，职责不同。',
+            treeSteps: [
+              { lbl: 'chrdev_open()', depth: 0, state: 'done' },
+              { lbl: 'replace_fops(&dma_heap_fops)', depth: 1, state: 'done' },
+              { lbl: 'dma_heap_open()', depth: 1, state: 'active' },
+              { lbl: 'xa_load(iminor)', depth: 2, state: 'active' }
+            ],
+            mounts: ['cdev_map', 'xarray', 'vfs', 'shell'],
+            cdev: { mode: 'empty250', lit: null },
+            vfs: { stage: 'pre_register' },
+            xa: { slots: 0, litIdx: -1 },
+            shell: { badge: '等待 dma_heap_add', dev: [], sys: [], proc: ['/proc/devices: 250 dma_heap'] }
+          }
+        ]
+      },
+      {
+        id: 'probes1d',
+        title: 'B. probes[255] 一维 → 3D 机架',
+        caption: 'CdevMap 机架 + 真实 probe 链表：空桶(base 哨兵)→第 1 节点→第 2 节点→4 节点 + data→cdev→★字段级放大→对照 M10 长条。链表末端恒为 base→NULL；fops 不在 probe 里，在 cdev->ops',
+        origin: {
+          kind: 'kernel_initcall',
+          headerLabel: '内核自举\nchrdev_init()',
+          steps: [
+            { lbl: 'K0: chrdev_init()', depth: 0, state: 'done', loc: 'fs/char_dev.c:674-677', desc: '内核初始化阶段调用；里面把 kobj_map_init() 的返回值存进 cdev_map。' },
+            { lbl: 'K1: kobj_map_init()', depth: 1, state: 'done', loc: 'drivers/base/map.c:135-154', desc: 'kmalloc 出 struct kobj_map，并把 255 个 probes[i] 全填同一个 base 哨兵。' },
+            { lbl: 'K2: cdev_map = 返回值', depth: 1, state: 'active', loc: 'fs/char_dev.c:676', desc: '这一步真正写的是 cdev_map —— 一个 static struct kobj_map * 指针变量。箭头终点必须是它，不是机架。' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/7 cdev_map 是什么类型',
+            func: 'static struct kobj_map *cdev_map',
+            file: 'fs/char_dev.c:28,674-677',
+            sig: 'static struct kobj_map *cdev_map;',
+            hl: [28],
+            lines: [
+              [28, 'static struct kobj_map *cdev_map;   /* ★ 指针，不是结构体 */'],
+              [674, 'void __init chrdev_init(void)'],
+              [676, '    cdev_map = kobj_map_init(base_probe, &chrdevs_lock);'],
+              [135, '/* map.c:135 */ struct kobj_map *kobj_map_init(...)'],
+              [150, '    for (i = 0; i < 255; i++) p->probes[i] = base;  /* 哨兵 */']
+            ],
+            note: '【类型】cdev_map 是 struct kobj_map * 指针。struct kobj_map 定义在 drivers/base/map.c:19 的 .c 私有作用域，头文件只留前向声明。kobj_map_init 先把 255 个槽全填同一个 base 哨兵（dev=1, range=~0, get=base_probe），命中即 request_module 尝试按需加载驱动。',
+            treeSteps: [
+              { lbl: 'chrdev_init()', depth: 0, state: 'active' },
+              { lbl: 'kobj_map_init()', depth: 1, state: 'active' },
+              { lbl: '255 槽填 base 哨兵', depth: 1, state: 'active' },
+              { lbl: '等 cdev_add 插真实 probe', depth: 1, state: 'pending' }
+            ],
+            mounts: ['cdev_map', 'shell'],
+            cdev: { mode: 'empty250', lit: null, emptyLabel: 'probes[250]=base 哨兵\n(range=~0, get=base_probe)', mapHint: '机架顶部标签即 cdev_map → struct kobj_map；本拍 255 槽全为 base 哨兵' },
+            shell: { badge: '仅哨兵，无真实设备', dev: [], sys: [], proc: ['/proc/devices: (尚无 250 dma_heap)'] }
+          },
+          {
+            label: '2/7 struct probe 是嵌套定义',
+            func: 'struct probe 嵌套在 kobj_map 内部',
+            file: 'drivers/base/map.c:19-30',
+            sig: 'struct kobj_map { struct probe { ... } *probes[255]; };',
+            hl: [20, 21, 22, 23, 27, 28],
+            lines: [
+              [19, 'struct kobj_map {'],
+              [20, '    struct probe {              /* ★ 嵌套定义，外部拿不到这个名字 */'],
+              [21, '        struct probe *next;'],
+              [22, '        dev_t dev;              /* 设备号第一份 */'],
+              [23, '        unsigned long range;    /* 覆盖多少个次号 */'],
+              [24, '        struct module *owner;'],
+              [25, '        kobj_probe_t *get;'],
+              [26, '        int (*lock)(dev_t, void *);'],
+              [27, '        void *data;             /* → struct cdev * */'],
+              [28, '    } *probes[255];             /* 255 个桶头指针 */'],
+              [29, '    struct mutex *lock;'],
+              [30, '};']
+            ],
+            note: '【封装】struct probe 只在 map.c 内部可见，外部无法声明它的变量，只能通过 kobj_map()/kobj_lookup() 操作。这是刻意的信息隐藏。链表节点由 kmalloc_array 动态分配（map.c:44），probes[] 里存的只是指针。',
+            treeSteps: [
+              { lbl: 'struct kobj_map', depth: 0, state: 'active' },
+              { lbl: 'struct probe（嵌套）', depth: 1, state: 'active' },
+              { lbl: '7 个字段', depth: 2, state: 'active' },
+              { lbl: 'probes[255] 指针数组', depth: 1, state: 'active' }
+            ],
+            mounts: ['cdev_map'],
+            cdev: { mode: 'empty250', lit: null, emptyLabel: 'probes[250]=base 哨兵\n(嵌套类型，外部不可见)', mapHint: 'struct probe 嵌套在 struct kobj_map 内部；后续拍会把桶头展开成真实 next 链表，每个节点就是一个 struct probe' },
+            shell: { badge: 'struct probe 嵌套定义', dev: [], sys: [], proc: ['map.c:19-30 私有作用域'] }
+          },
+          {
+            label: '3/7 源码：一维数组',
+            func: 'struct kobj_map { probes[255] }',
+            file: 'drivers/base/map.c:19-30',
+            sig: 'struct probe *probes[255];',
+            hl: [19, 28],
+            lines: [
+              [19, 'struct kobj_map {'],
+              [20, '    struct probe {'],
+              [21, '        struct probe *next;'],
+              [22, '        dev_t dev;'],
+              [23, '        unsigned long range;'],
+              [27, '        void *data;  /* → struct cdev * */'],
+              [28, '    } *probes[255];  /* ★ 一维桶头指针数组 */'],
+              [29, '    struct mutex *lock;'],
+              [30, '};']
+            ],
+            note: '【结论】是一维数组。3D 不是 probes[x][y][z]，而是把「桶下标 / 链表节点 range / 共用 fops」三维语义展开到机架上。',
+            treeSteps: [
+              { lbl: '读 map.c kobj_map', depth: 0, state: 'active' },
+              { lbl: 'probes[255] 一维', depth: 1, state: 'active' },
+              { lbl: '链表节点 struct probe', depth: 1, state: 'pending' },
+              { lbl: '3D 链表节点展开', depth: 1, state: 'pending' }
+            ],
+            mounts: ['cdev_map', 'struct', 'shell'],
+            structs: [
+              { structId: 'kobj_map', highlightFields: ['probes[255]'], overrides: { 'probes[255]': '★ 数组槽=指针 · probes[250]=NULL (尚无链表)' } }
+            ],
+            cdev: { mode: 'empty250', lit: null, emptyLabel: 'probes[250]=NULL\n(一维槽 · 尚无链表)' },
+            shell: { badge: '一维 probes[255]', dev: [], sys: [], proc: ['map.c: probes[255] 桶头数组'] }
+          },
+          {
+            label: '4/7 空桶 → 第 1 个 probe 节点',
+            func: 'cdev_add(250:0, range=1)',
+            file: 'drivers/dma-buf/dma-heap.c:412-413',
+            sig: 'cdev_add(&heap->heap_cdev, heap->heap_devt, 1);',
+            hl: [420, 421],
+            lines: [
+              [420, 'cdev_init(&heap->heap_cdev, &dma_heap_fops);'],
+              [421, 'ret = cdev_add(&heap->heap_cdev, heap->heap_devt, 1);'],
+              [28, '// probes[250] → p0(dev=250:0,range=1,data=&cdev0) → base → NULL']
+            ],
+            note: '【链表拍】数组下标仍是 250 这一格，没变。变的是桶头后面挂上第 1 个 struct probe 节点：kobj_map() 用头插法 p->next=*s; *s=p 把它插到 base 哨兵前面。节点里 next/dev/range/data 四个字段都画成实体，data 的橙箭头指向 cdev0。链尾永远是 base → NULL，不是凭空消失。',
+            treeSteps: [
+              { lbl: 'probes[250] 桶头（数组槽）', depth: 0, state: 'done' },
+              { lbl: 'cdev_add(250:0)', depth: 1, state: 'active' },
+              { lbl: '头插 p0：next = base', depth: 2, state: 'active' },
+              { lbl: 'p0.data → cdev0', depth: 2, state: 'active' },
+              { lbl: 'base → NULL 链尾', depth: 2, state: 'done' }
+            ],
+            mounts: ['cdev_map', 'probe_list'],
+            cdev: { mode: 'empty250', lit: null, emptyLabel: 'probes[250] 桶头\n(展开 → 下方链表)', mapHint: '机架顶部 = cdev_map 指针；本拍桶头展开成下方第 1 个 probe 节点' },
+            probeList: { count: 1, minors: [0], names: ['carveout'] }
+          },
+          {
+            label: '5/7 链表再挂 → 第 2 个 probe 节点',
+            func: '第二次 cdev_add(250:1)',
+            file: 'drivers/dma-buf/dma-heap.c:412-413',
+            sig: 'cdev_add(..., MKDEV(250,1), 1);',
+            hl: [421],
+            lines: [
+              [421, 'ret = cdev_add(&heap->heap_cdev, heap->heap_devt, 1);'],
+              [28, '// probes[250] → p1(250:1) → p0(250:0) → base → NULL']
+            ],
+            note: '【关键】数组长度仍是 255、下标仍是 250；变的是链表多了 1 个节点。头插法让新节点成为链头：probes[250] → p1(cacheable 250:1) → p0(carveout 250:0) → base → NULL。3D 里两个节点用蓝色 next 箭头串起来——不是「probes[250][1]」二维数组，也不是并排柱。注释里的 minor 是示例，实际由 xa_alloc 运行时分配。',
+            treeSteps: [
+              { lbl: 'probes[250] 桶不变', depth: 0, state: 'done' },
+              { lbl: 'cdev_add(250:1)', depth: 1, state: 'active' },
+              { lbl: '头插 p1 → p0 → base', depth: 2, state: 'active' },
+              { lbl: 'p1.data → cdev1', depth: 2, state: 'active' }
+            ],
+            mounts: ['cdev_map', 'probe_list'],
+            cdev: { mode: 'empty250', lit: null, emptyLabel: 'probes[250] 桶头\n(展开 → 下方链表)', mapHint: '下标仍是 250；桶头后面变成 2 个 next 串起来的 probe 节点' },
+            probeList: { count: 2, minors: [1, 0], names: ['carveout-cacheable', 'carveout'] }
+          },
+          {
+            label: '6/7 四个 probe 节点 + 四个 cdev',
+            func: '4× cdev_add → 一条 next 链表',
+            file: 'drivers/dma-buf/dma-heap.c:304-311,412-413',
+            sig: 'static const struct file_operations dma_heap_fops; /* 唯一一份 */',
+            hl: [304, 421],
+            lines: [
+              [304, 'static const struct file_operations dma_heap_fops = { ... };'],
+              [420, 'cdev_init(&heap->heap_cdev, &dma_heap_fops);'],
+              [421, 'cdev_add(&heap->heap_cdev, heap->heap_devt, 1); /* ×4 */']
+            ],
+            note: '【四个节点是谁】本地源码有 4 个 dma_heap_add() 调用点：carveout_heap.c:719、carveout_heap.c:730（cacheable）、cma_heap.c:402、system_heap.c:432。每个注册都 cdev_add 一次 → 链表多一个 struct probe 节点，data 指向各自的 cdev。头插法下遍历顺序与注册顺序相反：probes[250] → system(250:3) → cma(250:2) → cacheable(250:1) → carveout(250:0) → base → NULL。minor 由 xa_alloc 动态分配，250:x 仅为示意；实际注册集合取决于 DT/编译配置。',
+            treeSteps: [
+              { lbl: '4× cdev_add', depth: 0, state: 'done' },
+              { lbl: 'probes[250] → 4 节点链', depth: 1, state: 'active' },
+              { lbl: '每节点 data → 独立 cdev', depth: 2, state: 'active' },
+              { lbl: '4 个 cdev.ops → 同一 fops', depth: 2, state: 'active' },
+              { lbl: 'base → NULL 链尾', depth: 2, state: 'done' }
+            ],
+            mounts: ['cdev_map', 'probe_list'],
+            cdev: { mode: 'empty250', lit: null, emptyLabel: 'probes[250] 桶头\n(展开 → 4 节点链表)', mapHint: '4 个 dma_heap_add → 同一桶里 4 个 range=1 的 probe 节点' },
+            probeList: {
+              count: 4,
+              minors: [3, 2, 1, 0],
+              names: ['system', 'cma', 'carveout-cacheable', 'carveout']
+            }
+          },
+          {
+            label: '7/7 ★ fops 保存在哪',
+            func: 'probe.data → cdev.ops → &dma_heap_fops',
+            file: 'map.c + cdev.h + dma-heap.c + char_dev.c',
+            sig: 'cdev_init(&heap_cdev, &dma_heap_fops); /* ops=fops；probe->data=cdev */',
+            hl: [27, 420, 408],
+            lines: [
+              [27, 'void *data;  /* probe->data = &heap_cdev  ★不是 fops */'],
+              [18, 'const struct file_operations *ops; /* cdev->ops */'],
+              [420, 'cdev_init(&heap->heap_cdev, &dma_heap_fops); /* 写入 ops */'],
+              [408, 'fops = fops_get(p->ops); replace_fops(filp, fops);']
+            ],
+            note: '【字段级放大拍】下方真实链表已经把 data→cdev、dev/count 镜像、ops→顶帽画成实物箭头；右侧两塔只是把链表第 0 个 probe 与它的 cdev 放大到字段级，中间五条连线写清：① probe.data → &cdev.kobj（指针）② probe.dev ═ cdev.dev（同值写两处）③ probe.range ═ cdev.count（同值）④ cdev.kobj 由 exact_match() 返回给 kobj_lookup()，open 时 container_of 拿回 cdev ⑤ cdev.ops → &dma_heap_fops。probe 只是 map.c 私有的登记节点，不是与 cdev 并列的独立对象；fops 不在 probe 里。【共性追问】四个 minor 共用 fops 只是 dma-heap 驱动的选择（412 行每次传同一个 &amp;dma_heap_fops），不是内核规则：InfiniBand user_mad.c 同一 major 231 的 umad/issm 用两份不同 fops（:1308/:1318）；MEM_MAJOR 注册时共用 memory_fops，open 时再按 minor 换表。详见左侧第 7 张卡片。',
+            treeSteps: [
+              { lbl: 'struct probe（登记节点）', depth: 0, state: 'done' },
+              { lbl: '① data → &cdev.kobj', depth: 1, state: 'active' },
+              { lbl: '②③ dev/range 同值镜像', depth: 1, state: 'active' },
+              { lbl: '④ kobj → container_of', depth: 1, state: 'active' },
+              { lbl: '⑤ ops → &dma_heap_fops', depth: 1, state: 'pending' }
+            ],
+            mounts: ['cdev_map', 'struct'],
+            linkFopsChain: true,
+            structs: [
+              {
+                structId: 'probe',
+                highlightFields: ['data', 'dev', 'range'],
+                overrides: {
+                  data: '★ void* → &heap->heap_cdev（不是 fops）',
+                  dev: '250:0',
+                  range: '1'
+                }
+              },
+              {
+                structId: 'cdev',
+                highlightFields: ['ops', 'dev'],
+                overrides: {
+                  ops: '★ const file_operations* = &dma_heap_fops（顶帽）',
+                  dev: '250:0'
+                }
+              }
+            ],
+            cdev: { mode: 'empty250', lit: null, emptyLabel: 'probes[250] 桶头\n(展开 → 下方链表)', mapHint: '机架负责 cdev_map 指针与桶头；字段细节看下方链表与右侧放大塔' },
+            probeList: {
+              count: 4,
+              minors: [3, 2, 1, 0],
+              names: ['system', 'cma', 'carveout-cacheable', 'carveout']
+            },
+            shell: {
+              badge: 'fops 在 cdev->ops',
+              dev: ['/dev/dma_heap/*'],
+              sys: [],
+              proc: ['probe.data→cdev', 'cdev.ops→&dma_heap_fops', '≠ probe 内无 fops 字段']
+            }
+          },
+          {
+            label: '8/8 对照：M10 长条 vs dma_heap 链表',
+            func: '同是 probes[]，range 不同 → 形状不同',
+            file: 'drivers/base/map.c + drivers/char/misc.c',
+            sig: 'for (p = probes[MAJOR(dev)%255]; p; p = p->next)',
+            hl: [28],
+            lines: [
+              [28, '} *probes[255];'],
+              [122, '// misc: 一段 range≈256 的共享 probe → 3D 画成长条'],
+              [421, '// dma_heap: 多次 range=1 → 3D 画成 next 链表节点']
+            ],
+            note: '形意同构：机架上 probes[10] 是一节 range=256 的共享长条（M10: &misc_fops）；下方 probes[250] 是 4 节 range=1 的 probe 节点用 next 串成的链。二者落在不同哈希桶，内存结构同型（都是 struct probe * 桶头 + 链表），只是 range 不同：range 大→一节长条，range=1→多个节点。注意下方画的是真实链表，不是并排柱。',
+            treeSteps: [
+              { lbl: 'probes[10] 共享长条 (range=256)', depth: 0, state: 'active' },
+              { lbl: 'probes[250] → 4 节点 next 链', depth: 0, state: 'done' },
+              { lbl: 'range 决定链表形状', depth: 1, state: 'active' }
+            ],
+            mounts: ['cdev_map', 'probe_list'],
+            cdev: { mode: 'empty250', lit: 'misc10', emptyLabel: 'probes[250] 桶头\n(下方展开 4 节点链)', mapHint: '同一机架：M10 长条 vs probes[250] 桶头展开成 next 链' },
+            probeList: {
+              count: 4,
+              minors: [3, 2, 1, 0],
+              names: ['system', 'cma', 'carveout-cacheable', 'carveout']
+            }
+          }
+        ]
+      },
+      {
+        id: 'add',
+        title: 'C. dma_heap_add 入库',
+        caption: '按拍：T1 xa_alloc 占 minor → T2 cdev_add 写 cdev_map → T3 device_create 长 /dev → （对称）禁止剧透未执行行',
+        origin: {
+          kind: 'kernel_initcall',
+          headerLabel: '内核启动自举\n(module/subsys_init)',
+          steps: [
+            { lbl: 'K0: do_one_initcall', depth: 0, state: 'done', loc: 'init/main.c', desc: '内核自举。' },
+            { lbl: 'K1: carveout_heap_setup()', depth: 1, state: 'done', loc: 'carveout_heap.c:564', desc: '准备 export_info。' },
+            { lbl: 'K2: dma_heap_add()', depth: 1, state: 'active', loc: 'dma-heap.c:375-462', desc: '四步写四模型。' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/4 T1 xa_alloc',
+            func: 'xa_alloc(&dma_heap_minors)',
+            file: 'drivers/dma-buf/dma-heap.c:400-410',
+            sig: 'ret = xa_alloc(&dma_heap_minors, &minor, heap, XA_LIMIT(0, NUM_HEAP_MINORS - 1), GFP_KERNEL);',
+            hl: [409, 418],
+            lines: [
+              [409, 'ret = xa_alloc(&dma_heap_minors, &minor, heap,'],
+              [410, '               XA_LIMIT(0, NUM_HEAP_MINORS - 1), GFP_KERNEL);'],
+              [418, 'heap->heap_devt = MKDEV(MAJOR(dma_heap_devt), minor);']
+            ],
+            note: '【T1】空货架抢占最小 FREE minor=0，写入 heap*；合成 dev_t=250:0。此刻 probes[250] 与 /dev 仍空。',
+            treeSteps: [
+              { lbl: 'dma_heap_add()', depth: 0, state: 'active' },
+              { lbl: 'xa_alloc(minor)', depth: 1, state: 'active' },
+              { lbl: 'cdev_add()', depth: 1, state: 'pending' },
+              { lbl: 'device_create()', depth: 1, state: 'pending' },
+              { lbl: 'list_add(heap_list)', depth: 1, state: 'pending' }
+            ],
+            mounts: ['xarray', 'shell'],
+            xa: { slots: 1, litIdx: 0, opsNames: ['XA[0]: heap* carveout', 'XA[1]: (空槽位)', 'XA[2]: (空槽位)', 'XA[3]: (空槽位)'] },
+            shell: { badge: '仅 XArray 有槽', dev: [], sys: [], proc: ['/proc/devices: 250 dma_heap'] }
+          },
+          {
+            label: '2/4 T2 cdev_add',
+            func: 'cdev_add(&heap->heap_cdev)',
+            file: 'drivers/dma-buf/dma-heap.c:412-413',
+            sig: 'cdev_init(&heap->heap_cdev, &dma_heap_fops); cdev_add(&heap->heap_cdev, heap->heap_devt, 1);',
+            hl: [420, 421],
+            lines: [
+              [420, 'cdev_init(&heap->heap_cdev, &dma_heap_fops);'],
+              [421, 'ret = cdev_add(&heap->heap_cdev, heap->heap_devt, 1);']
+            ],
+            note: '【T2】cdev_map->probes[250] 用头插法挂上第 1 个 struct probe 节点（dev=250:0, range=1, data=&cdev0），链尾是 base 哨兵；ops 仍指向共用 &dma_heap_fops。机架此处用简化柱表示该节点，真实字段见阶段 B 的链表模型。XArray 槽保持 lit。',
+            treeSteps: [
+              { lbl: 'dma_heap_add()', depth: 0, state: 'active' },
+              { lbl: 'xa_alloc(minor)', depth: 1, state: 'done' },
+              { lbl: 'cdev_add()', depth: 1, state: 'active' },
+              { lbl: 'device_create()', depth: 1, state: 'pending' },
+              { lbl: 'list_add(heap_list)', depth: 1, state: 'pending' }
+            ],
+            mounts: ['xarray', 'cdev_map', 'shell'],
+            xa: { slots: 1, litIdx: 0 },
+            cdev: { mode: 'dual', pillarCount: 1, litIdx: 0, activeMinor: 0 },
+            shell: { badge: 'cdev_map 已挂柱', dev: [], sys: [], proc: ['/proc/devices: 250 dma_heap'] }
+          },
+          {
+            label: '3/4 T3 device_create',
+            func: 'device_create → /dev/dma_heap/name',
+            file: 'drivers/dma-buf/dma-heap.c:420-432',
+            sig: 'heap->heap_dev = device_create(dma_heap_class, NULL, heap->heap_devt, NULL, heap->name);',
+            hl: [428, 432],
+            lines: [
+              [428, 'heap->heap_dev = device_create(dma_heap_class,'],
+              [429, '                               NULL, heap->heap_devt, NULL, heap->name);']
+            ],
+            note: '【T3】devtmpfs 长出 /dev/dma_heap/carveout-heap。Shell 只显示真实路径 Diff，无假 $ 命令。',
+            treeSteps: [
+              { lbl: 'dma_heap_add()', depth: 0, state: 'active' },
+              { lbl: 'xa_alloc(minor)', depth: 1, state: 'done' },
+              { lbl: 'cdev_add()', depth: 1, state: 'done' },
+              { lbl: 'device_create()', depth: 1, state: 'active' },
+              { lbl: 'list_add(heap_list)', depth: 1, state: 'pending' }
+            ],
+            mounts: ['xarray', 'cdev_map', 'vfs', 'shell'],
+            xa: { slots: 1, litIdx: 0 },
+            cdev: { mode: 'dual', pillarCount: 1, litIdx: 0, activeMinor: 0 },
+            vfs: { stage: 'devtmpfs_created' },
+            shell: {
+              badge: '+/dev 节点',
+              dev: ['+/dev/dma_heap/carveout-heap [250:0]'],
+              sys: ['+/sys/class/dma_heap/carveout-heap'],
+              proc: ['/proc/devices: 250 dma_heap']
+            }
+          },
+          {
+            label: '4/4 再 add cacheable',
+            func: '第二次 dma_heap_add → minor=1',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:624-629',
+            sig: 'heap = dma_heap_add(&exp_info); // name=...-cacheable',
+            hl: [629],
+            lines: [
+              [625, 'exp_info.name = cacheable_heap_name;'],
+              [626, 'exp_info.ops = &carveout_heap_cacheable_ops;'],
+              [629, 'heap = dma_heap_add(&exp_info);']
+            ],
+            note: '同一 priv 再注册 cacheable 堆：xa_alloc→minor=1，cdev_add 头插第 2 个 probe 节点（机架简化为柱）+ XA[1]。仍共用 &dma_heap_fops；真实 next 链见阶段 B。',
+            treeSteps: [
+              { lbl: 'dma_heap_add(#0)', depth: 0, state: 'done' },
+              { lbl: 'dma_heap_add(#1 cacheable)', depth: 0, state: 'active' },
+              { lbl: 'xa_alloc → minor=1', depth: 1, state: 'active' },
+              { lbl: 'cdev_add(250:1)', depth: 1, state: 'done' },
+              { lbl: 'device_create()', depth: 1, state: 'done' }
+            ],
+            mounts: ['xarray', 'cdev_map', 'vfs', 'shell'],
+            xa: { slots: 2, litIdx: 1, opsNames: ['XA[0]: heap* carveout', 'XA[1]: heap* cacheable', 'XA[2]: (空槽位)', 'XA[3]: (空槽位)'] },
+            cdev: { mode: 'dual', pillarCount: 2, litIdx: 1, activeMinor: 1 },
+            vfs: { stage: 'devtmpfs_created', focusRow: 'carveout-heap-cacheable' },
+            shell: {
+              badge: '+2 节点',
+              dev: ['/dev/dma_heap/carveout-heap [250:0]', '+/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: ['/sys/class/dma_heap/carveout-heap', '+/sys/class/dma_heap/carveout-heap-cacheable'],
+              proc: ['/proc/devices: 250 dma_heap']
+            }
+          }
+        ]
+      },
+      {
+        id: 'open',
+        title: 'D. open → xa_load',
+        caption: '用户态 open → chrdev_open 换表 → dma_heap_open 用 iminor O(1) 查 XArray → private_data',
+        origin: {
+          kind: 'userspace_to_kernel',
+          userSteps: [
+            { lbl: 'U1: BufferAllocator', depth: 0, loc: 'BufferAllocator.cpp:42', desc: '用户态分配器构造。' },
+            { lbl: 'U2: open(/dev/dma_heap/...)', depth: 1, loc: 'BufferAllocator.cpp:75', desc: '打开字符设备节点。' }
+          ],
+          soLibs: [
+            { shortName: 'libdmabufheap.so\nOpenDmabufHeap', kind: 'lib', loc: 'BufferAllocator.cpp:75' },
+            { shortName: 'syscall open()', kind: 'bridge', loc: 'fs/open.c' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/2 chrdev_open 换表',
+            func: 'chrdev_open → replace_fops',
+            file: 'fs/char_dev.c → dma-heap.c',
+            sig: 'replace_fops(filp, &dma_heap_fops);',
+            hl: [201],
+            lines: [
+              [75, '// open("/dev/dma_heap/carveout-heap-cacheable")'],
+              [201, 'heap = xa_load(&dma_heap_minors, iminor(inode)); /* 下一拍 */']
+            ],
+            note: 'VFS 凭 i_rdev=250:1 遍历 cdev_map->probes[250] 的 next 链，命中对应 probe 节点后经 container_of 拿回 cdev，换上共用 &dma_heap_fops。XArray 尚未查询。',
+            treeSteps: [
+              { lbl: 'VFS open()', depth: 0, state: 'done' },
+              { lbl: 'chrdev_open()', depth: 1, state: 'active' },
+              { lbl: 'replace_fops(&dma_heap_fops)', depth: 2, state: 'active' },
+              { lbl: 'dma_heap_open()', depth: 1, state: 'pending' }
+            ],
+            mounts: ['vfs', 'cdev_map', 'xarray', 'shell'],
+            vfs: { stage: 'fops_swapped', focusRow: 'carveout-heap-cacheable', priv: 'XA[1]' },
+            cdev: { mode: 'dual', pillarCount: 2, lit: 'pillar1', activeMinor: 1 },
+            xa: { slots: 2, litIdx: -1 },
+            shell: {
+              badge: 'open 进行中',
+              dev: ['/dev/dma_heap/carveout-heap [250:0]', '/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd: (尚未返回)']
+            }
+          },
+          {
+            label: '2/2 xa_load 绑 private_data',
+            func: 'dma_heap_open()',
+            file: 'drivers/dma-buf/dma-heap.c:197-212',
+            sig: 'static int dma_heap_open(struct inode *inode, struct file *file)',
+            hl: [201, 208],
+            lines: [
+              [201, 'heap = xa_load(&dma_heap_minors, iminor(inode));'],
+              [202, 'if (!heap) return -ENODEV;'],
+              [208, 'file->private_data = heap;']
+            ],
+            note: '【核心】iminor=1 → XA[1] 金光照亮 → heap* 写入 file->private_data。后续 ALLOC 走 cacheable_ops。',
+            treeSteps: [
+              { lbl: 'chrdev_open()', depth: 0, state: 'done' },
+              { lbl: 'dma_heap_open()', depth: 1, state: 'active' },
+              { lbl: 'xa_load(iminor=1)', depth: 2, state: 'active' },
+              { lbl: 'private_data = heap', depth: 2, state: 'active' }
+            ],
+            mounts: ['vfs', 'cdev_map', 'xarray', 'struct', 'shell'],
+            vfs: { stage: 'fops_swapped', focusRow: 'carveout-heap-cacheable', priv: 'XA[1]' },
+            cdev: { mode: 'dual', pillarCount: 2, lit: 'pillar1', activeMinor: 1 },
+            xa: { slots: 2, litIdx: 1, opsNames: ['XA[0]: heap* carveout', 'XA[1]: heap* cacheable ★', 'XA[2]: (空槽位)', 'XA[3]: (空槽位)'] },
+            structs: [
+              { structId: 'file', highlightFields: ['f_op', 'private_data'], overrides: { f_op: '★ &dma_heap_fops (共用)', private_data: '★ dma_heap* cacheable (XA[1])' } }
+            ],
+            shell: {
+              badge: 'fd 已绑定堆',
+              dev: ['/dev/dma_heap/carveout-heap [250:0]', '/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['+/proc/self/fd/3 → /dev/dma_heap/carveout-heap-cacheable']
+            }
+          }
+        ]
+      },
+      {
+        id: 'erase',
+        title: 'E. 卸载 xa_erase',
+        caption: '逆序销毁：list_del → device_destroy → cdev_del → 最后 xa_erase（与注册 T1 对称）',
+        origin: {
+          kind: 'kernel_initcall',
+          headerLabel: '模块卸载 / kref=0\n(dma_heap_release)',
+          steps: [
+            { lbl: 'K0: kref_put → 0', depth: 0, state: 'done', loc: 'dma-heap.c:352', desc: '最后引用释放。' },
+            { lbl: 'K1: dma_heap_release()', depth: 1, state: 'active', loc: 'dma-heap.c:326', desc: '逆序四步清理。' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/2 先砍 /dev 与 cdev',
+            func: 'device_destroy + cdev_del',
+            file: 'drivers/dma-buf/dma-heap.c:326-327',
+            sig: 'device_destroy(...); cdev_del(&heap->heap_cdev);',
+            hl: [334, 335],
+            lines: [
+              [332, 'list_del(&heap->list);'],
+              [334, 'device_destroy(dma_heap_class, heap->heap_devt);'],
+              [335, 'cdev_del(&heap->heap_cdev);']
+            ],
+            note: '先移除路径与链表节点（cdev_del 把 probe 从 probes[250] 的 next 链摘掉）；XArray 映射仍在，避免窗口期 open 成功却设备已死的错乱——实际顺序以源码为准：destroy→cdev_del→xa_erase。',
+            treeSteps: [
+              { lbl: 'dma_heap_release()', depth: 0, state: 'active' },
+              { lbl: 'list_del', depth: 1, state: 'done' },
+              { lbl: 'device_destroy', depth: 1, state: 'active' },
+              { lbl: 'cdev_del', depth: 1, state: 'active' },
+              { lbl: 'xa_erase', depth: 1, state: 'pending' }
+            ],
+            mounts: ['xarray', 'cdev_map', 'shell'],
+            xa: { slots: 2, litIdx: 1, opsNames: ['XA[0]: heap* carveout', 'XA[1]: heap* cacheable (待擦)', 'XA[2]: (空槽位)', 'XA[3]: (空槽位)'] },
+            cdev: { mode: 'dual', pillarCount: 1, lit: 'pillar0', activeMinor: 0 },
+            shell: {
+              badge: '- 删节点',
+              dev: ['/dev/dma_heap/carveout-heap [250:0]', '-/dev/dma_heap/carveout-heap-cacheable'],
+              sys: ['-/sys/class/dma_heap/carveout-heap-cacheable'],
+              proc: ['/proc/devices: 250 dma_heap']
+            }
+          },
+          {
+            label: '2/2 T4 xa_erase',
+            func: 'xa_erase(&dma_heap_minors, minor)',
+            file: 'drivers/dma-buf/dma-heap.c:328-330',
+            sig: 'xa_erase(&dma_heap_minors, minor); kfree(heap);',
+            hl: [336, 338],
+            lines: [
+              [336, 'xa_erase(&dma_heap_minors, minor);'],
+              [338, 'kfree(heap);']
+            ],
+            note: '【对称】注册最先写 XArray，卸载最后擦。erase 只断 Key→指针；对象内存由 kfree。槽 1 恢复 FREE 可复用。',
+            treeSteps: [
+              { lbl: 'dma_heap_release()', depth: 0, state: 'active' },
+              { lbl: 'cdev_del', depth: 1, state: 'done' },
+              { lbl: 'xa_erase(minor=1)', depth: 1, state: 'active' },
+              { lbl: 'kfree(heap)', depth: 1, state: 'active' }
+            ],
+            mounts: ['xarray', 'shell'],
+            xa: { slots: 1, litIdx: -1, opsNames: ['XA[0]: heap* carveout', 'XA[1]: (空槽位) FREE', 'XA[2]: (空槽位)', 'XA[3]: (空槽位)'] },
+            shell: {
+              badge: 'XA[1] 已释放',
+              dev: ['/dev/dma_heap/carveout-heap [250:0]'],
+              sys: ['/sys/class/dma_heap/carveout-heap'],
+              proc: ['/proc/devices: 250 dma_heap']
+            }
+          }
+        ]
+      },
+      {
+        id: 'phys',
+        title: 'F. 对照 carveout_phys_map（已核实）',
+        caption: '已逐行核实：carveout_heap.c:78 定义 DEFINE_XARRAY(carveout_phys_map)，:84 xa_store 落 PFN 键，:93 xa_erase 删除，:691-700 在 carveout_lookup_ioctl 内 xa_lock + xa_for_each 按区间覆盖反查。对照要点：minor→heap* 是密集连续键，PFN→backing* 是稀疏大键',
+        origin: {
+          kind: 'userspace_to_kernel',
+          userSteps: [
+            { lbl: 'U1: open(/dev/carveout-lookup)', depth: 0, loc: 'userspace', desc: 'misc 字符设备。' },
+            { lbl: 'U2: ioctl LOOKUP_BY_PHYS', depth: 1, loc: 'carveout_heap.c:667', desc: '按物理地址反查 fd。' }
+          ],
+          soLibs: [
+            { shortName: 'app / IPC', kind: 'lib', loc: 'userspace' },
+            { shortName: 'ioctl()', kind: 'bridge', loc: 'fs/ioctl.c' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/2 xa_store(pfn)',
+            func: 'carveout_heap_phys_map_add',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:78-94',
+            sig: 'xa_store(&carveout_phys_map, backing->paddr >> PAGE_SHIFT, backing, GFP_KERNEL);',
+            hl: [84, 85],
+            lines: [
+              [78, 'static DEFINE_XARRAY(carveout_phys_map);'],
+              [84, 'old = xa_store(&carveout_phys_map, backing->paddr >> PAGE_SHIFT,'],
+              [85, '               backing, GFP_KERNEL);']
+            ],
+            note: '【已核实】carveout_heap_phys_map_add()（carveout_heap.c:80-89）用 xa_store 把 Key=PFN（backing->paddr >> PAGE_SHIFT，稀疏大键）、Value=backing* 写进 carveout_phys_map；释放走 carveout_heap_phys_map_del()（:91-94）的 xa_erase。与 dma_heap_minors 的区别在键的密度，不在机制。',
+            treeSteps: [
+              { lbl: 'backing_alloc()', depth: 0, state: 'done' },
+              { lbl: 'xa_store(pfn)', depth: 1, state: 'active' },
+              { lbl: 'LOOKUP_BY_PHYS', depth: 0, state: 'pending' }
+            ],
+            mounts: ['xarray', 'shell'],
+            xa: { slots: 2, litIdx: 0, prefix: 'PHYS_XA' },
+            shell: {
+              badge: 'phys_map 有条目',
+              dev: ['/dev/carveout-lookup [10:126]'],
+              sys: [],
+              proc: []
+            }
+          },
+          {
+            label: '2/2 xa_for_each 区间查',
+            func: 'carveout_lookup_ioctl',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:666-745',
+            sig: 'xa_lock(); xa_for_each(...); kref_get(); xa_unlock();',
+            hl: [691, 696],
+            lines: [
+              [691, 'xa_lock(&carveout_phys_map);'],
+              [692, 'xa_for_each(&carveout_phys_map, idx, candidate) {'],
+              [693, '  if (data.phys >= candidate->paddr &&'],
+              [694, '      data.phys + data.len <= candidate->paddr + candidate->size) {'],
+              [696, '    kref_get(&backing->refcount);']
+            ],
+            note: '【已核实】carveout_lookup_ioctl()（carveout_heap.c:666-745）在 :691 取 xa_lock，:692 xa_for_each 全表扫描并按「phys..phys+len 落在 backing 区间内」匹配，:696 kref_get 临时保活后再 export_view 导出新 fd。对照：dma_heap_minors 键密集，用 xa_load 单点定位即可；phys_map 键稀疏且要区间覆盖匹配，只能遍历。',
+            treeSteps: [
+              { lbl: 'LOOKUP_BY_PHYS', depth: 0, state: 'active' },
+              { lbl: 'xa_lock', depth: 1, state: 'active' },
+              { lbl: 'xa_for_each 匹配', depth: 1, state: 'active' },
+              { lbl: 'kref_get', depth: 2, state: 'active' },
+              { lbl: 'export_view → fd', depth: 1, state: 'done' }
+            ],
+            mounts: ['xarray', 'shell'],
+            xa: { slots: 2, litIdx: 1, prefix: 'PHYS_XA' },
+            shell: {
+              badge: '反查成功',
+              dev: ['/dev/carveout-lookup [10:126]'],
+              sys: [],
+              proc: ['+/proc/self/fd/N → anon_inode:dmabuf']
+            }
+          }
+        ]
+      }
+    ];
+
+    let curPhaseIdx = 1; // 默认打开「B. probes 一维 → 3D 机架」
+    let curBeatIdx = 0;  // 默认从第一拍「cdev_map 是什么类型」开始，先立类型认知
+    let playTimer = null;
+
+    const hostEl = document.getElementById('canvas-host');
+    const labelLayer = document.getElementById('label-layer');
+    const structLayer = document.getElementById('struct-layer');
+    const edgeLayer = document.getElementById('edge-layer');
+    const bridgeLayer = document.getElementById('bridge-layer');
+    const leaderSvg = document.getElementById('leader-svg');
+    const tooltipEl = document.getElementById('tooltip');
+
+    // Three.js bootstrap
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050a14);
+    scene.fog = new THREE.FogExp2(0x050a14, 0.00045);
+
+    const camera = new THREE.PerspectiveCamera(42, Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight), 0.1, 1500);
+    camera.position.set(-2.0, 2.0, 122.0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(Math.max(1, hostEl.clientWidth), Math.max(1, hostEl.clientHeight));
+    hostEl.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(-2.0, 2.0, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 12;
+    controls.maxDistance = 360;
+
+    scene.add(new THREE.AmbientLight(0xf1f5f9, 1.2));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    keyLight.position.set(16, 28, 26);
+    scene.add(keyLight);
+
+    const grid = new THREE.GridHelper(110, 44, 0x1e3a5f, 0x0f172a);
+    grid.position.set(-2, -16.5, 0);
+    scene.add(grid);
+
+    const stageGroup = new THREE.Group();
+    const pipeGroup = new THREE.Group();
+    scene.add(stageGroup);
+    scene.add(pipeGroup);
+
+    let labels = [];
+    let genPoolAnchor = null;
+    let shellMesh = null;
+    let shellGroupRef = null;
+    let structTowers = [];
+    let draggables = [];
+    let pipeSpecs = [];
+    let beams = [];
+    let dragMode = false;
+    let shiftDown = false;
+    let activeDrag = null;
+    const raycaster = new THREE.Raycaster();
+    const mouseVec = new THREE.Vector2();
+    const dragPlane = new THREE.Plane();
+    const dragHit = new THREE.Vector3();
+    const modelOffsets = {};
+    const labelOffsets = {};
+    /** 结构体外框像素宽高（按 structId 记忆）——拉大框=露出更多字段，不是 transform 放大字 */
+    const structBoxById = {};
+    const STRUCT_BOX_DEFAULT = { w: 320, h: 360 };
+    const STRUCT_BOX_MIN = { w: 220, h: 160 };
+    const STRUCT_BOX_MAX = { w: 720, h: 780 };
+    const shellW = 13.6, shellH = 24.0, shellD = 0.65;
+
+    function clampStructBox(box) {
+      return {
+        w: Math.max(STRUCT_BOX_MIN.w, Math.min(STRUCT_BOX_MAX.w, box.w)),
+        h: Math.max(STRUCT_BOX_MIN.h, Math.min(STRUCT_BOX_MAX.h, box.h))
+      };
+    }
+    function defaultStructBox(fieldCount) {
+      // 默认尽量多露字段：按成员数给够高度
+      const h = Math.min(STRUCT_BOX_MAX.h, Math.max(STRUCT_BOX_DEFAULT.h, 96 + (fieldCount || 6) * 36));
+      return clampStructBox({ w: STRUCT_BOX_DEFAULT.w, h });
+    }
+    function getStructBox(structId, fieldCount) {
+      const id = structId || '_anon';
+      if (!structBoxById[id]) structBoxById[id] = defaultStructBox(fieldCount);
+      return structBoxById[id];
+    }
+    function setStructBox(structId, box) {
+      structBoxById[structId || '_anon'] = clampStructBox(box);
+    }
+
+    function registerDraggableGroup(grp, key) {
+      if (!grp || !key) return grp;
+      const off = modelOffsets[key];
+      if (off) grp.position.set(off.x, off.y, off.z);
+      grp.userData.compositeDrag = { target: grp, dragKey: key };
+      grp.traverse(obj => {
+        if (obj.isMesh) {
+          obj.userData.dragTarget = grp;
+          obj.userData.dragKey = key;
+          if (!draggables.includes(obj)) draggables.push(obj);
+        }
+      });
+      return grp;
+    }
+
+    function pxToWorldScale(wp) {
+      const targetPos = wp || controls.target;
+      const dist = camera.position.distanceTo(targetPos);
+      const visH = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+      return Math.max(1, hostEl.clientHeight) / Math.max(1, visH);
+    }
+
+    function drawPipeSpec(sp, withBeam) {
+      if (!sp || !sp.mA || !sp.mB) return;
+      sp.mA.updateMatrixWorld(true);
+      sp.mB.updateMatrixWorld(true);
+      const p1 = new THREE.Vector3(), p2 = new THREE.Vector3();
+      // 优先用挂载的 getWorld 回调（会先 updateMatrixWorld(true) 整条祖先链）
+      if (typeof sp.mA.userData.getWorld === 'function') sp.mA.userData.getWorld(p1);
+      else sp.mA.getWorldPosition(p1);
+      if (typeof sp.mB.userData.getWorld === 'function') sp.mB.userData.getWorld(p2);
+      else sp.mB.getWorldPosition(p2);
+      if (p1.distanceToSquared(p2) < 0.05) return;
+      const mid = new THREE.Vector3().lerpVectors(p1, p2, 0.5);
+      mid.z += (sp.zBow || 2.2);
+      const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 22, sp.radius || 0.055, 8, false),
+        new THREE.MeshStandardMaterial({ color: sp.colHex, emissive: sp.colHex, emissiveIntensity: 0.62, transparent: true, opacity: 0.9 })
+      );
+      pipeGroup.add(tube);
+      // ★ 箭头锥：让「谁指向谁」在图上一眼可判，不靠颜色猜
+      if (sp.arrow !== false) {
+        const tan = curve.getTangent(0.93).normalize();
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry((sp.radius || 0.055) * 3.4, (sp.radius || 0.055) * 8.5, 10),
+          new THREE.MeshStandardMaterial({ color: sp.colHex, emissive: sp.colHex, emissiveIntensity: 0.85 })
+        );
+        cone.position.copy(curve.getPoint(0.93));
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+        pipeGroup.add(cone);
+      }
+      if (withBeam) {
+        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshBasicMaterial({ color: sp.colHex }));
+        scene.add(sphere);
+        beams.push({ sp: sphere, curve, t: 0 });
+      }
+      // 语义标签：把连线的「动词」写出来（执行/写入/解引用/成员）
+      if (sp.label) {
+        const el = document.createElement('div');
+        el.className = 'edge-tag ' + (sp.labelCls || '');
+        el.textContent = sp.label;
+        if (sp.desc) {
+          el.addEventListener('mouseenter', e => {
+            tooltipEl.innerHTML = `<div class="tt-title">${escHtml(sp.label)}</div><div class="tt-desc">${escHtml(sp.desc)}</div>${sp.loc ? `<div class="tt-loc">📁 ${escHtml(sp.loc)}</div>` : ''}`;
+            tooltipEl.style.display = 'block';
+            tooltipEl.style.left = Math.min(window.innerWidth - 440, e.clientX + 14) + 'px';
+            tooltipEl.style.top = Math.min(window.innerHeight - 160, e.clientY + 14) + 'px';
+          });
+          el.addEventListener('mouseleave', () => { tooltipEl.style.display = 'none'; });
+        }
+        edgeLayer.appendChild(el);
+        sp.el = el;
+        sp.anchorT = sp.labelT !== undefined ? sp.labelT : 0.5;
+      }
+    }
+
+    function rebuildPipes() {
+      while (pipeGroup.children.length > 0) pipeGroup.remove(pipeGroup.children[0]);
+      pipeSpecs.forEach(sp => { if (sp.el) sp.el.remove(); });
+      pipeSpecs.forEach(sp => drawPipeSpec(sp, false));
+    }
+
+    /** 把每条管道的语义标签投影到曲线中点（用 t 参数而不是世界坐标，管道弯曲时也贴得住） */
+    function projectPipeTags() {
+      const w = hostEl.clientWidth, h = hostEl.clientHeight;
+      const p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), tmp = new THREE.Vector3();
+      for (const sp of pipeSpecs) {
+        if (!sp.el || !sp.mA || !sp.mB) continue;
+        if (typeof sp.mA.userData.getWorld === 'function') sp.mA.userData.getWorld(p1);
+        else sp.mA.getWorldPosition(p1);
+        if (typeof sp.mB.userData.getWorld === 'function') sp.mB.userData.getWorld(p2);
+        else sp.mB.getWorldPosition(p2);
+        if (p1.distanceToSquared(p2) < 0.05) { sp.el.style.display = 'none'; continue; }
+        const mid = new THREE.Vector3().lerpVectors(p1, p2, 0.5);
+        mid.z += (sp.zBow || 2.2);
+        const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
+        curve.getPoint(sp.anchorT !== undefined ? sp.anchorT : 0.5, tmp);
+        tmp.project(camera);
+        if (tmp.z > 1) { sp.el.style.display = 'none'; continue; }
+        sp.el.style.display = 'block';
+        sp.el.style.left = Math.round((tmp.x * 0.5 + 0.5) * w) + 'px';
+        sp.el.style.top = Math.round((-tmp.y * 0.5 + 0.5) * h) + 'px';
+      }
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+function fieldDeclHtml(f) {
+    // 优先使用与源码逐字一致的 decl；type/name 仅在缺 decl 时拼接
+    if (f && f.decl) return escHtml(String(f.decl));
+    const t = String(f && f.type || '');
+    const n = String(f && f.name || '');
+    if (/\(\*[A-Za-z_]/.test(t) && t.indexOf(n) >= 0) return escHtml(t);
+    if (/\[[^\]]*\]$/.test(n)) return escHtml(t + ' ' + n);
+    const star = /[*\s]$/.test(t) ? '' : ' ';
+    return escHtml(t + star + n);
+    }
+
+
+    function makeLabelDraggable(rec) {
+      const el = rec.el;
+      let dragging = false, sx = 0, sy = 0, origDx = 0, origDy = 0;
+      let groupDrag = null;
+      el.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        dragging = true;
+        sx = e.clientX; sy = e.clientY;
+        origDx = rec.dx; origDy = rec.dy;
+        groupDrag = null;
+        if (dragMode || shiftDown || e.shiftKey) {
+          let p = rec.mesh;
+          while (p && !(p.userData && p.userData.compositeDrag)) p = p.parent;
+          const comp = p && p.userData && p.userData.compositeDrag;
+          if (comp && comp.target) {
+            groupDrag = {
+              target: comp.target,
+              dragKey: comp.dragKey,
+              startPos: comp.target.position.clone()
+            };
+          }
+        }
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        el.style.cursor = 'grabbing';
+        tooltipEl.style.display = 'none';
+      });
+      el.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - sx, dy = e.clientY - sy;
+        if (groupDrag) {
+          const pxPerUnit = pxToWorldScale(groupDrag.startPos);
+          groupDrag.target.position.set(
+            groupDrag.startPos.x + dx / pxPerUnit,
+            groupDrag.startPos.y - dy / pxPerUnit,
+            groupDrag.startPos.z
+          );
+          modelOffsets[groupDrag.dragKey] = {
+            x: groupDrag.target.position.x,
+            y: groupDrag.target.position.y,
+            z: groupDrag.target.position.z
+          };
+          rebuildPipes();
+        } else {
+          rec.dx = origDx + dx;
+          rec.dy = origDy + dy;
+          if (rec.nodeId) labelOffsets[rec.nodeId] = { dx: rec.dx, dy: rec.dy };
+        }
+      });
+      el.addEventListener('pointerup', e => {
+        if (!dragging) return;
+        dragging = false;
+        groupDrag = null;
+        el.style.cursor = 'grab';
+        try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+      });
+    }
+
+    function addLabel(mesh, text, cls, meta, opts) {
+      const o = opts || {};
+      const el = document.createElement('div');
+      el.className = 'label-3d ' + (cls || '');
+      el.textContent = text;
+      if (o.nodeId) el.dataset.nodeId = o.nodeId;
+      if (meta) {
+        el.addEventListener('mouseenter', e => {
+          tooltipEl.innerHTML = `<div class="tt-title">${escHtml(meta.title || text)}</div><div class="tt-desc">${escHtml(meta.desc || '')}</div>${meta.loc ? `<div class="tt-loc">📁 ${escHtml(meta.loc)}</div>` : ''}`;
+          tooltipEl.style.display = 'block';
+          tooltipEl.style.left = Math.min(window.innerWidth - 440, e.clientX + 14) + 'px';
+          tooltipEl.style.top = Math.min(window.innerHeight - 160, e.clientY + 14) + 'px';
+        });
+        el.addEventListener('mouseleave', () => { tooltipEl.style.display = 'none'; });
+      }
+      (o.layer === 'bridge' ? bridgeLayer : labelLayer).appendChild(el);
+      let lineEl = null, dotEl = null;
+      if (!o.noLeader) {
+        lineEl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        dotEl = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dotEl.setAttribute('r', '2.5');
+        leaderSvg.appendChild(lineEl);
+        leaderSvg.appendChild(dotEl);
+      }
+      const anchorCfg = o.anchorCfg || (
+        String(cls || '').includes('tree-row')
+          ? { ax: 0.37, ay: 0, az: 0, attach: 'left' }
+          : (String(cls || '').includes('t4-cell') ? { ax: 0, ay: -0.32, az: 0, attach: 'top' } : { ax: 0, ay: 0.14, az: 0, attach: 'bottom' })
+      );
+      const saved = o.nodeId ? labelOffsets[o.nodeId] : null;
+      const rec = {
+        mesh, el, lineEl, dotEl,
+        nodeId: o.nodeId || '',
+        dx: saved ? saved.dx : (o.dx || 0),
+        dy: saved ? saved.dy : (o.dy || 0),
+        yOffset: o.yOffset || 0,
+        anchorCfg
+      };
+      makeLabelDraggable(rec);
+      labels.push(rec);
+    }
+
+    function addArchedPipe(mA, mB, colHex, radius, zBow, label, labelCls, desc, loc) {
+      if (!mA || !mB) return;
+      const sp = { mA, mB, colHex, radius, zBow, label, labelCls, desc, loc };
+      pipeSpecs.push(sp);
+      drawPipeSpec(sp, true);
+    }
+
+    function renderGenPoolHtml(gp) {
+      const el = document.getElementById('t7-genpool-card');
+      if (!gp) { el.style.display = 'none'; return; }
+      const total = gp.totalCells || 32;
+      const pageKB = gp.pageKB || 4;
+      const base = gp.baseAddr || '0x0000_0002_0000_1000';
+      const segState = gp.chunkState || 'ready';
+      const runs = gp.usedRuns || [];
+      const own = new Array(total).fill(null);
+      runs.forEach((r, ri) => {
+        for (let i = r.start; i < Math.min(total, r.start + r.len); i++) own[i] = { ...r, ri };
+      });
+      const pxHtml = Array.from({ length: total }, (_, idx) => {
+        const o = own[idx];
+        const val = (o && segState !== 'free') ? '1' : '0';
+        const cls = !o ? 't7-gp-px' : (segState === 'free' ? 't7-gp-px freed' : (segState === 'mapped' ? 't7-gp-px mapped' : 't7-gp-px used'));
+        return `<div class="${cls}" title="bit[${idx}]=${val} @ ${base} + ${idx * pageKB}KB">${val}</div>`;
+      }).join('');
+
+      const segs = [];
+      let cur = 0;
+      while (cur < total) {
+        const o = own[cur];
+        let nxt = cur + 1;
+        while (nxt < total && ((own[nxt] && own[nxt].ri) === (o && o.ri))) nxt++;
+        segs.push({ len: nxt - cur, o });
+        cur = nxt;
+      }
+      const segsHtml = segs.map(sg => {
+        const cls = !sg.o ? 'free' : (segState === 'free' ? 'freed' : (segState === 'mapped' ? 'mapped' : 'used'));
+        const txt = sg.o ? (sg.o.label || `${sg.len * pageKB}KB`) : `${sg.len * pageKB}KB 空`;
+        return `<div class="t7-gp-seg ${cls}" style="flex:${sg.len};">${escHtml(txt)}</div>`;
+      }).join('');
+
+      const msHtml = (gp.memStack || []).map(r =>
+        `<div class="t7-gp-msrow"><span class="rg">${escHtml(r.range)}</span><span>[${escHtml(r.size)}] ${escHtml(r.desc)}</span><span class="pl">${escHtml(r.pill)}</span></div>`
+      ).join('');
+
+      el.innerHTML = `
+        <div class="t7-gp-hdrbar">
+          <span>chunk->bits[] 视窗 32/1,048,575 bit</span>
+          <span>order=12 (1bit=4KB) · first_fit</span>
+        </div>
+        <div class="t7-gp-bwrap">
+          <div class="t7-gp-pxwin" style="flex:0 0 60%;">
+            <div class="t7-gp-pxwin-lbl"><span>0..31 (前 128 KB)</span><span>&lt;0.01%</span></div>
+            <div class="t7-gp-pxgrid">${pxHtml}</div>
+          </div>
+          <div class="t7-gp-fold">
+            <div class="t7-gp-fold-top">…余 1,048,543 bit 全0</div>
+            <div class="t7-gp-fold-sub">4 GB - 132 KB 空闲</div>
+          </div>
+        </div>
+        <div class="t7-gp-ddrtape">
+          <div class="t7-gp-ddrwin" style="flex:0 0 60%;">${segsHtml}</div>
+          <div class="t7-gp-ddrtail">⋯ 余 4 GB - 132 KB 空闲</div>
+        </div>
+        <div class="t7-gp-memstack">
+          <div class="t7-gp-mshdr"><span>物理内存栈 (高地址在上 ↓ 低地址在下)</span><span>状态</span></div>
+          ${msHtml}
+        </div>
+      `;
+    }
+
+    function renderShellHtml(sh) {
+      const sc = document.getElementById('t7-shell-card');
+      if (!sh || !PREFABS.renderKernelStateShellHtml) { sc.style.display = 'none'; return; }
+      const classify = lines => (lines || []).map(s => {
+        const str = String(s);
+        if (str.startsWith('+')) return [str, 't4-sh-line t4-sh-add'];
+        if (str.startsWith('~')) return [str, 't4-sh-line t4-sh-mod'];
+        if (str.startsWith('-')) return [str, 't4-sh-line t4-sh-del'];
+        return [str, 't4-sh-line'];
+      });
+      sc.innerHTML = PREFABS.renderKernelStateShellHtml({
+        title: 'Linux 目录树实态',
+        shellKey: 'lifecycle-shell',
+        badge: sh.badge || '',
+        badgeCls: sh.badgeCls || '',
+        escHtml,
+        sections: [
+          { header: '/dev/', lines: classify(sh.dev) },
+          { header: '/sys/', lines: classify(sh.sys) },
+          { header: '/proc/', lines: classify(sh.proc) }
+        ]
+      });
+      if (PREFABS.mountKernelTreeShell) {
+        PREFABS.mountKernelTreeShell(sc, () => renderShellHtml(sh));
+      }
+    }
+
+    function applyStructBoxVisual(st) {
+      const box = getStructBox(st.structId, st.count);
+      st.box = box;
+      if (st.card) {
+        st.card.style.width = box.w + 'px';
+        st.card.style.height = box.h + 'px';
+      }
+    }
+
+    function buildStructBay(spec, cx, cy, colIdx) {
+      const def = STRUCT_DB[spec.structId];
+      if (!def || !PREFABS.buildMatureStructTower3D) return null;
+      const tw = PREFABS.buildMatureStructTower3D(stageGroup, {
+        cx, cy, def, highlightFields: spec.highlightFields || [], isChild: colIdx > 0
+      });
+      const dragKey = 'struct_' + colIdx;
+      const structId = spec.structId;
+      const fieldCount = (def.fields || []).length;
+      registerDraggableGroup(tw.group, dragKey);
+
+      const card = document.createElement('div');
+      card.className = 't4-struct-card' + (colIdx > 0 ? ' is-child' : '');
+      card.title = '拖标题栏=移动；拖右下角=拉大/缩小外框，让更多字段显示出来（不是放大字）';
+      const hlSet = new Set(spec.highlightFields || []);
+      const ov = spec.overrides || {};
+      const rowsHtml = (def.fields || []).map((f, fi) => {
+        const val = ov[f.name] !== undefined ? ov[f.name] : (f.val || '');
+        const lit = hlSet.has(f.name);
+        return `<div class="t4-sf-row${f.key ? ' is-key' : ''}${lit ? ' is-expanded' : ''}" title="${escHtml(val)}">
+          <div><span style="color:#64748b;">${fi + 1}.</span> ${fieldDeclHtml(f)}</div>
+          <div class="t4-sf-val">${escHtml(val)}</div>
+        </div>`;
+      }).join('');
+      card.innerHTML = `
+        <div class="t4-sc-head" title="按住拖拽：卡片与背后的 3D StructTower 同步移动">
+          <div class="t4-sc-title-row">
+            <span class="t4-sc-name">${escHtml(def.name)}</span>
+            <span style="font-size:9px;color:#38bdf8;">${fieldCount}成员</span>
+          </div>
+          <span class="t4-sc-loc-inline">${escHtml(def.loc || '')}</span>
+        </div>
+        <div class="t4-sc-colhdr"><span>成员</span><span>运行态值 / 作用</span></div>
+        <div class="t4-sc-fields">${rowsHtml}</div>
+        <div class="t4-sc-stretch-hint">拖右下角：拉大框→多显示字段</div>
+        <div class="t4-sc-stretch" title="拖拽改变外框宽高，露出更多成员行"></div>
+      `;
+
+      const initBox = getStructBox(structId, fieldCount);
+      card.style.width = initBox.w + 'px';
+      card.style.height = initBox.h + 'px';
+
+      let sDrag = false, sx0 = 0, sy0 = 0, p0 = null;
+      let rDrag = false, box0 = null, rx0 = 0, ry0 = 0;
+      const stretchHandle = card.querySelector('.t4-sc-stretch');
+
+      card.addEventListener('pointerdown', ev => {
+        if (ev.target.closest('.t4-sc-stretch')) {
+          ev.stopPropagation();
+          ev.preventDefault();
+          rDrag = true; rx0 = ev.clientX; ry0 = ev.clientY;
+          box0 = { ...getStructBox(structId, fieldCount) };
+          try { stretchHandle.setPointerCapture(ev.pointerId); } catch (_) {}
+          return;
+        }
+        if (!ev.target.closest('.t4-sc-head')) return;
+        ev.stopPropagation();
+        sDrag = true; sx0 = ev.clientX; sy0 = ev.clientY;
+        p0 = tw.group.position.clone();
+        try { card.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      card.addEventListener('pointermove', ev => {
+        if (rDrag && box0) {
+          // 直接改外框像素宽高 → fields 可视区域变大 → 更多行露出来
+          setStructBox(structId, {
+            w: box0.w + (ev.clientX - rx0),
+            h: box0.h + (ev.clientY - ry0)
+          });
+          applyStructBoxVisual(stRef);
+          return;
+        }
+        if (!sDrag || !p0) return;
+        const pxPerUnit = pxToWorldScale(p0);
+        tw.group.position.set(p0.x + (ev.clientX - sx0) / pxPerUnit, p0.y - (ev.clientY - sy0) / pxPerUnit, p0.z);
+        modelOffsets[dragKey] = { x: tw.group.position.x, y: tw.group.position.y, z: tw.group.position.z };
+        rebuildPipes();
+      });
+      const endPointer = ev => {
+        if (rDrag) {
+          rDrag = false; box0 = null;
+          try { stretchHandle.releasePointerCapture(ev.pointerId); } catch (_) {}
+        }
+        if (!sDrag) return;
+        sDrag = false;
+        try { card.releasePointerCapture(ev.pointerId); } catch (_) {}
+      };
+      card.addEventListener('pointerup', endPointer);
+      card.addEventListener('pointercancel', endPointer);
+
+      card.addEventListener('wheel', ev => {
+        if (!ev.altKey) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const cur = getStructBox(structId, fieldCount);
+        const dh = ev.deltaY < 0 ? 36 : -36;
+        const dw = ev.deltaY < 0 ? 16 : -16;
+        setStructBox(structId, { w: cur.w + dw, h: cur.h + dh });
+        applyStructBoxVisual(stRef);
+      }, { passive: false });
+
+      structLayer.appendChild(card);
+      const stRef = { tw, card, cx, cy, count: fieldCount, structId, box: getStructBox(structId, fieldCount) };
+      structTowers.push(stRef);
+      return tw;
+    }
+
+    function clearScene() {
+      while (stageGroup.children.length > 0) stageGroup.remove(stageGroup.children[0]);
+      while (pipeGroup.children.length > 0) pipeGroup.remove(pipeGroup.children[0]);
+      beams.forEach(b => scene.remove(b.sp));
+      beams = [];
+      labels = [];
+      structTowers = [];
+      draggables = [];
+      pipeSpecs = [];
+      genPoolAnchor = null;
+      shellMesh = null;
+      shellGroupRef = null;
+      labelLayer.innerHTML = '';
+      structLayer.innerHTML = '';
+      leaderSvg.innerHTML = '';
+      edgeLayer.innerHTML = '';
+      bridgeLayer.innerHTML = '';
+      document.getElementById('t7-genpool-card').style.display = 'none';
+      document.getElementById('t7-shell-card').style.display = 'none';
+    }
+
+    function renderBeat() {
+      const phase = PHASES[curPhaseIdx];
+      const beat = phase.beats[curBeatIdx];
+      clearScene();
+
+      // Update UI buttons & sidebar
+      const tabsEl = document.getElementById('phase-tabs');
+      tabsEl.innerHTML = PHASES.map((p, pi) =>
+        `<button class="phase-btn ${pi === curPhaseIdx ? 'active' : ''}" data-pi="${pi}">${escHtml(p.title)}</button>`
+      ).join('');
+      tabsEl.querySelectorAll('.phase-btn').forEach(b => {
+        b.onclick = () => { stopPlay(); curPhaseIdx = Number(b.dataset.pi); curBeatIdx = 0; renderBeat(); };
+      });
+
+      document.getElementById('phase-caption').textContent = phase.caption;
+      const chipsEl = document.getElementById('beat-chips');
+      chipsEl.innerHTML = phase.beats.map((b, bi) =>
+        `<span class="seq-chip ${bi === curBeatIdx ? 'active' : (bi < curBeatIdx ? 'done' : '')}" data-bi="${bi}">${escHtml(b.label)}</span>`
+      ).join('');
+      chipsEl.querySelectorAll('.seq-chip').forEach(c => {
+        c.onclick = () => { stopPlay(); curBeatIdx = Number(c.dataset.bi); renderBeat(); };
+      });
+
+      const listEl = document.getElementById('beat-list');
+      listEl.innerHTML = phase.beats.map((b, bi) => {
+        const sNames = (b.structs || []).map(s => s.structId).join(', ') || '位图/环境变化';
+        return `<button class="beat-item ${bi === curBeatIdx ? 'active' : (bi < curBeatIdx ? 'done' : '')}" data-bi="${bi}">
+          <span class="beat-fn">${escHtml(b.label)} · ${escHtml(b.func)}</span>
+          <span class="beat-meta"><span>📦 ${escHtml(sNames)}</span></span>
+        </button>`;
+      }).join('');
+      listEl.querySelectorAll('.beat-item').forEach(btn => {
+        btn.onclick = () => { stopPlay(); curBeatIdx = Number(btn.dataset.bi); renderBeat(); };
+      });
+
+      const allMounts = [
+        ['vfs', 'VfsTripleMatrix3D'], ['cdev_map', 'CdevMapProbesRack3D'],
+        ['xarray', 'XArrayDispatchRack3D'], ['genpool', 'GenPoolMemory3D'],
+        ['anon', 'AnonInodesFops3D'], ['struct', 'StructTower3D'], ['shell', 'LiveKernelShell3D']
+      ];
+      document.getElementById('mount-pills').innerHTML = allMounts.map(([k, name]) =>
+        `<span class="m-pill ${beat.mounts.includes(k) ? 'on' : ''}">${name}</span>`
+      ).join('');
+
+      // Code overlay
+      document.getElementById('tl-code-path').textContent = '📁 ' + beat.file;
+      document.getElementById('tl-code-func').textContent = beat.func;
+      document.getElementById('tl-sig-strip').innerHTML = `<strong>签名:</strong> <code>${escHtml(beat.sig)}</code>`;
+      const hlSet = new Set(beat.hl || []);
+      document.getElementById('tl-code-lines').innerHTML = beat.lines.map(([ln, code]) => {
+        const isHl = hlSet.has(ln);
+        return `<div class="tl-cl ${isHl ? 'hl' : ''}"><span class="ln">${isHl ? '▶ ' : ''}${ln}</span><span>${escHtml(code)}</span></div>`;
+      }).join('');
+      document.getElementById('tl-code-note').textContent = '💡 ' + beat.note;
+
+      // Zone 0: Origin-gated
+      let originBridgeMesh = null;
+      let originBridgeKTrig = null;
+      if (phase.origin.kind === 'userspace_to_kernel') {
+        const uTree = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
+          trunkX: -50.0, theme: 'userspace',
+          headerLabel: '用户App调用树\n(Userspace)', hdrNodeId: 'u_hdr',
+          steps: phase.origin.userSteps.map((s, idx) => ({
+            lbl: s.lbl, depth: s.depth, isDone: true,
+            meta: { title: s.lbl, desc: s.desc, loc: s.loc }
+          })),
+          arcs: phase.origin.userSteps.length > 1 ? [{ from: 0, to: 1, kind: 'call' }] : []
+        }, addLabel);
+        registerDraggableGroup(uTree.group, 'u_tree');
+
+        const soList = PREFABS.buildCrossLibLinkedList3D(stageGroup, {
+          cx: -37.5, cy: 0.4,
+          headerLabel: '动态库桥接\n(.so LinkedList)', headLabel: 'App 调用入口',
+          libs: phase.origin.soLibs.map(lb => ({
+            shortName: lb.shortName, kind: lb.kind,
+            meta: { title: lb.shortName, desc: '用户态经此库发起系统调用进入内核 VFS/ioctl。', loc: lb.loc }
+          }))
+        }, addLabel);
+        registerDraggableGroup(soList.group, 'so_list');
+        originBridgeMesh = soList.tailMesh;
+        if (uTree.leafMeshes[uTree.leafMeshes.length - 1] && soList.headMesh) {
+          addArchedPipe(uTree.leafMeshes[uTree.leafMeshes.length - 1], soList.headMesh, 0xa855f7, 0.055, 2.0,
+            '调用', 'call', '用户 App 经动态库封装发起系统调用（ioctl / open / mmap），跨过 libc 边界。', 'bionic / libdmabufheap');
+        }
+      } else {
+        const kTrig = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
+          trunkX: -41.0, theme: 'kernel_trigger',
+          headerLabel: phase.origin.headerLabel, hdrNodeId: 'kt_hdr',
+          steps: phase.origin.steps.map(s => ({
+            lbl: s.lbl, depth: s.depth, isDone: s.state === 'done', isActive: s.state === 'active',
+            meta: { title: s.lbl, desc: s.desc, loc: s.loc }
+          })),
+          arcs: [{ from: 0, to: 1, kind: 'call' }, { from: 1, to: 2, kind: 'call' }]
+        }, addLabel);
+        registerDraggableGroup(kTrig.group, 'k_trig');
+        originBridgeMesh = kTrig.leafMeshes[kTrig.leafMeshes.length - 1];
+        originBridgeKTrig = kTrig;
+      }
+
+      // Zone 1: Kernel ChronoCallTree3D
+      const kSteps = beat.treeSteps || [];
+      const kArcs = [];
+      for (let i = 0; i < kSteps.length - 1; i++) {
+        kArcs.push({ from: i, to: i + 1, kind: 'call', isLit: kSteps[i + 1].state === 'active' });
+      }
+      const kTree = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
+        trunkX: -27.5,
+        headerLabel: '内核函数调用链\n(ChronoCallTree3D)', hdrNodeId: 'k_hdr',
+        steps: kSteps.map(s => ({
+          lbl: s.lbl, depth: s.depth,
+          isActive: s.state === 'active', isDone: s.state === 'done',
+          meta: { title: s.lbl, desc: beat.note, loc: beat.file }
+        })),
+        arcs: kArcs
+      }, addLabel);
+      registerDraggableGroup(kTree.group, 'k_tree');
+
+      if (originBridgeMesh && kTree.leafMeshes[0]) {
+        addArchedPipe(originBridgeMesh, kTree.leafMeshes[0], 0xfbbf24, 0.06, 2.4,
+          '调用', 'call', '起源树的最末一步调用进入被讲解的内核函数链首步。左树是「谁发起」，中树是「内核里怎么走」。', phase.origin.kind);
+      }
+
+      const activeLeaf = kTree.leafMeshes.find((_, idx) => kSteps[idx] && kSteps[idx].state === 'active') || kTree.leafMeshes[0];
+
+      // Zone 2 & 3: Dynamic Mounted Prefabs
+      const m = beat.mounts || [];
+      const hasGp = m.includes('genpool');
+      const hasVfs = m.includes('vfs');
+      const hasAnon = m.includes('anon');
+      const hasCdev = m.includes('cdev_map');
+      const hasProbeList = !!beat.probeList;
+      const hasXa = m.includes('xarray');
+      const hasShell = m.includes('shell');
+      const hasStruct = m.includes('struct') && (beat.structs || []).length > 0;
+
+      let focusTarget = null;
+      let cdevRack = null;
+      let probeList = null;
+
+      function fieldBrickOf(st, fieldName) {
+        if (!st || !st.tw) return null;
+        const def = STRUCT_DB[st.structId];
+        if (!def) return st.tw.focusMesh;
+        const idx = (def.fields || []).findIndex(f => f.name === fieldName);
+        const brick = (idx >= 0 && st.tw.fieldBrickMap) ? st.tw.fieldBrickMap[idx] : null;
+        return brick || st.tw.focusMesh;
+      }
+
+      if (hasVfs && PREFABS.buildMatureVfsTripleMatrix3D) {
+        const vfs = PREFABS.buildMatureVfsTripleMatrix3D(stageGroup, { cx: -3.5, cy: 3.5, state: beat.vfs || { stage: 'devtmpfs_created' } }, addLabel);
+        registerDraggableGroup(vfs.group, 'vfs');
+        focusTarget = vfs.fileAnchorMesh || vfs.dentryAnchorMesh;
+      }
+      if (hasGp && PREFABS.buildMatureGenPoolMemory3D) {
+        const gp = PREFABS.buildMatureGenPoolMemory3D(stageGroup, { cx: 1.0, cy: -1.0, state: beat.genpool }, addLabel);
+        registerDraggableGroup(gp.group, 'genpool');
+        genPoolAnchor = gp;
+        renderGenPoolHtml(beat.genpool);
+        focusTarget = gp.chunkMesh || gp.focusMesh;
+      }
+      if (hasAnon && PREFABS.buildMatureAnonInodes3D) {
+        const anonCx = hasGp ? 24.5 : -2.5;
+        const anonCy = hasGp ? -14.0 : 2.0;
+        const anon = PREFABS.buildMatureAnonInodes3D(stageGroup, { cx: anonCx, cy: anonCy, scale: hasGp ? 0.82 : 1.0, state: beat.anon }, addLabel);
+        registerDraggableGroup(anon.group, 'anon');
+        if (!focusTarget) focusTarget = anon.file2Mesh;
+      }
+      if (hasCdev && PREFABS.buildMatureCdevMapRack3D) {
+        // 链表拍：机架退到左侧，只负责「cdev_map 指针 → struct kobj_map → probes[250] 桶头」，
+        // 真正的节点展开交给下方 ProbesBucketLinkedList3D，不再用「并排柱」冒充链表。
+        const cdevCx = hasProbeList ? -16.0 : (hasVfs ? 8.5 : -1.0);
+        cdevRack = PREFABS.buildMatureCdevMapRack3D(stageGroup, { cx: cdevCx, cy: hasProbeList ? 8.0 : 4.5, quiet: hasProbeList, state: beat.cdev }, addLabel);
+        registerDraggableGroup(cdevRack.group, 'cdev_map');
+        if (!focusTarget) focusTarget = cdevRack.probeAnchorMesh;
+      }
+      if (hasProbeList && PREFABS.buildProbeLinkedList3D) {
+        probeList = PREFABS.buildProbeLinkedList3D(stageGroup, {
+          cx: 6.0, cy: -6.0, scale: 1.7, state: beat.probeList
+        }, addLabel);
+        registerDraggableGroup(probeList.group, 'probe_list');
+        if (!focusTarget) focusTarget = probeList.headMesh;
+      }
+      if (hasXa && PREFABS.buildMatureXArrayRack3D) {
+        const xaCx = hasGp ? 24.5 : 15.5;
+        const xaCy = hasGp ? 14.0 : -7.0;
+        const xa = PREFABS.buildMatureXArrayRack3D(stageGroup, { cx: xaCx, cy: xaCy, state: beat.xa }, addLabel);
+        registerDraggableGroup(xa.group, 'xarray');
+        if (!focusTarget) focusTarget = xa.activeSlotMesh;
+      }
+
+      if (hasStruct) {
+        const list = beat.structs || [];
+        list.forEach((sp, si) => {
+          let sx = hasGp ? 24.5 : (hasCdev ? 24.0 : 16.5);
+          let sy = list.length >= 2 ? (si === 0 ? 11.0 : -11.0) : 3.5;
+          if (beat.linkFopsChain && list.length >= 2) {
+            // ★ 专拍：两塔左右并排；若下方已挂真实链表，则两塔整体右移让出中间主体
+            sx = hasProbeList ? (si === 0 ? 30.0 : 40.0) : (si === 0 ? 10.0 : 35.0);
+            sy = 2.5;
+          }
+          if (hasGp && hasXa) sy = -4.5;
+          else if (hasGp && hasAnon) sy = 10.5;
+          const tw = buildStructBay(sp, sx, sy, si);
+          if (tw && !focusTarget) focusTarget = tw.focusMesh;
+        });
+        // 结构塔占右侧，机架让位；关系拍两塔更宽，再多让 3 个单位
+        if (cdevRack && !hasGp && !hasProbeList && !hasVfs) cdevRack.group.position.x -= (beat.linkFopsChain ? 6.0 : 3.0);
+      }
+
+      // Zone 4: LiveKernelStateShell3D（关系拍不挂载，把右侧让给 cdev 塔）
+      if (hasShell) {
+        const shGrp = new THREE.Group();
+        stageGroup.add(shGrp);
+        const shX = hasGp ? 42.5 : 38.0;
+        const shBar = PREFABS.makeEdgesBox(shellW, 0.24, 0.28, 0x16a34a, 0x4ade80, 0.96, 0.5);
+        shBar.position.set(shX, 14.5, 0);
+        shGrp.add(shBar);
+        addLabel(shBar, 'LiveKernelStateShell3D\n(/dev · /sys · /proc)', 't4-layer-tag shell-tag', {
+          title: 'LiveKernelStateShell3D', desc: '纯净实时 Linux 文件系统路径 Diff（+新增 / ~修改 / -删除）', loc: 'devtmpfs / procfs'
+        }, { nodeId: 'shell_hdr', dy: -5 });
+
+        const shBox = PREFABS.makeEdgesBox(shellW, shellH, shellD, 0x05131f, 0x22c55e, 0.94, 0.42);
+        shBox.position.set(shX, 1.0, 0);
+        shGrp.add(shBox);
+        registerDraggableGroup(shGrp, 'shell');
+        shellGroupRef = shGrp;
+        shellMesh = shBox;
+      }
+      renderShellHtml(hasShell ? beat.shell : null);
+
+      // ============================================================
+      // ★ 主连线（语义分级，箭头指向「动作的承受者」，不是「类型」）
+      //   ① 执行：调用链末步 → cdev_map 这个【指针变量】
+      //   ② 解引用：cdev_map（指针）→ struct kobj_map（实体 / 机架）
+      //   ③ 成员：机架 probes[桶] → 该桶的链表头
+      // ============================================================
+      const ptrNode = cdevRack ? cdevRack.ptrMesh : null;
+      const entityNode = cdevRack ? (cdevRack.entityMesh || cdevRack.probeAnchorMesh) : null;
+
+      // ① 执行：调用链 → 指针变量（这一步箭头绝对不能指向机架）
+      if (activeLeaf && cdevRack && ptrNode) {
+        addArchedPipe(activeLeaf, ptrNode, 0xfde047, 0.065, 2.6,
+          '执行 → 写 cdev_map', '', '调用链上这一步真正被写的变量是 cdev_map —— 一个 8 字节指针（fs/char_dev.c:28）。cdev_add() 把它当第一个参数传给 kobj_map()（char_dev.c:479）。箭头终点是「指针变量」，不是它指向的实体。',
+          'fs/char_dev.c:479');
+      } else if (activeLeaf && focusTarget) {
+        addArchedPipe(activeLeaf, focusTarget, 0xfde047, 0.06, 2.6,
+          '执行', '', '调用链当前步作用到右侧被讲解的对象上。', beat.file);
+      }
+
+      // ② 解引用：指针 → 实体（绿色，与黄色「执行」严格区分）
+      if (ptrNode && entityNode) {
+        addArchedPipe(ptrNode, entityNode, 0x34d399, 0.05, 1.4,
+          '解引用 *cdev_map', 'deref', 'cdev_map 是指针，*cdev_map 才是 struct kobj_map 本体。机架画的就是这个本体：probes[255] 桶头数组 + lock 指针。类型定义在 drivers/base/map.c:19-30（.c 私有，头文件只有前向声明）。',
+          'drivers/base/map.c:19-30');
+      }
+
+      // ③ 成员：机架 → 具体桶（probes[MAJOR%255]）
+      if (cdevRack && cdevRack.probeAnchorMesh) {
+        const bucketNode = cdevRack.probeAnchorMesh;
+        addArchedPipe(entityNode, bucketNode, 0x38bdf8, 0.042, 1.0,
+          '取成员 probes[250]', 'member', '机架里真正装着 probe 链表的是 probes[MAJOR(dev)%255] 这一格。250%255=250 只是巧合；换一个主号就会落到别的桶。', 'drivers/base/map.c:58');
+      }
+
+      // ③b 展开：机架的桶头指针 → 真实链表（这一跳把「数组槽」与「链表节点」接起来）
+      if (cdevRack && cdevRack.probeAnchorMesh && probeList && probeList.headMesh) {
+        addArchedPipe(cdevRack.probeAnchorMesh, probeList.headMesh, 0x38bdf8, 0.05, 1.4,
+          '展开 next 链表', 'member', '机架上的 probes[250] 只是一个桶头指针（struct probe *）；展开后就是下方这条 next 单链表。每个节点 data 指向一个 cdev，链尾是 base 哨兵 → NULL。',
+          'drivers/base/map.c:95-130,135-154');
+      }
+
+      // ④ 结构塔只是「字段级放大镜」，不参与主链（不画线，避免与主链混淆）
+      //    结构塔靠灰色背板与位置区分即可；画线反而让人误以为它是另一个被指向的对象
+
+      // ============================================================
+      // ★★ 关系拍：probe 与 cdev 的字段映射 —— 视觉主体，不是附属两根线
+      //   ① probe.data ──→ &cdev.kobj   指针：cdev_add 把 p 存进 probe->data
+      //   ② probe.dev  ══ cdev.dev      同值：同一个 dev 参数写两处
+      //   ③ probe.range ══ cdev.count   同值：range 就是 count
+      //   ④ cdev.kobj  ← exact_match() 返回 → kobj_lookup → container_of 拿回 cdev
+      //   ⑤ cdev.ops   ──→ &dma_heap_fops
+      // ============================================================
+      if (beat.linkFopsChain && cdevRack) {
+        const probeSt = structTowers.find(s => s.structId === 'probe');
+        const cdevSt = structTowers.find(s => s.structId === 'cdev');
+        // 有真实链表时，fops 顶帽取链表模型里的那份；否则退回机架模拟顶帽
+        const capMesh = (hasProbeList && probeList && probeList.fopsCapMesh)
+          ? probeList.fopsCapMesh
+          : (cdevRack.fopsCapMesh || cdevRack.probeAnchorMesh);
+
+        // 关系桥面板：两塔之间写五条映射。链表拍已经把 data/dev/range/ops 画成实物箭头，
+        // 这里不再叠一块大板遮住主体，只保留字段级放大连线。
+        if (!hasProbeList) {
+          const bridgeGrp = new THREE.Group();
+          stageGroup.add(bridgeGrp);
+          const board = PREFABS.makeEdgesBox(6.4, 12.0, 0.24, 0x0b1528, 0xf59e0b, 0.95, 0.55);
+          board.position.set(22.5, 2.5, -0.6);
+          bridgeGrp.add(board);
+          registerDraggableGroup(bridgeGrp, 'rel_bridge');
+          addLabel(board,
+            'probe  ↔  cdev  字段映射\n' +
+            '① data  ──→  &cdev.kobj\n' +
+            '② dev   ══   dev   (同值)\n' +
+            '③ range ══   count (同值)\n' +
+            '④ kobj  ←  exact_match()\n' +
+            '⑤ ops   ──→  &dma_heap_fops',
+            'rel-bridge-tag', {
+              title: 'probe 与 cdev 的字段映射（不是两个独立结构体）',
+              desc: 'struct probe 只是 map.c 私有的登记节点：data 指针指向 struct cdev；dev/range 是 cdev.dev/count 的同一份值副本。cdev.kobj 被 exact_match() 返回给 kobj_lookup()，open 时 container_of 拿回 cdev，再取 cdev->ops 换 fops。',
+              loc: 'fs/char_dev.c:457-467,479-504 · drivers/base/map.c:19-30'
+            }, { nodeId: 'rel_bridge', layer: 'bridge', dy: 118, dx: 0, anchorCfg: { ax: 0, ay: 0, az: 0, attach: 'center' } });
+        }
+
+        // 链表拍：把右侧 cdev 塔指明为「链表第 0 个 cdev 的字段放大镜」
+        if (hasProbeList && probeList && probeList.cdevMeshes.length && cdevSt && cdevSt.tw) {
+          addArchedPipe(probeList.cdevMeshes[0], cdevSt.tw.focusMesh, 0x34d399, 0.05, 1.6,
+            '字段放大 → cdev', 'deref',
+            '右侧 cdev 塔是链表里 cdev0 的字段级放大：dev/count 镜像 probe.dev/range，ops 指向同一份 &dma_heap_fops。',
+            'include/linux/cdev.h:14-21');
+        }
+
+        const dataBrick = fieldBrickOf(probeSt, 'data');
+        const kobjBrick = fieldBrickOf(cdevSt, 'kobj');
+        const pDev = fieldBrickOf(probeSt, 'dev');
+        const cDev = fieldBrickOf(cdevSt, 'dev');
+        const pRange = fieldBrickOf(probeSt, 'range');
+        const cCount = fieldBrickOf(cdevSt, 'count');
+        const opsBrick = fieldBrickOf(cdevSt, 'ops');
+
+        // ① 指针主链（最粗橙线）：probe.data → cdev.kobj
+        if (dataBrick && kobjBrick) {
+          addArchedPipe(dataBrick, kobjBrick, 0xfbbf24, 0.085, 1.8,
+            '① data → &cdev', 'write',
+            'probe->data 是 void*，cdev_add() 把 &heap_cdev 写进来（char_dev.c:479 的 p 参数）。它指向整个 cdev，不是 fops。',
+            'fs/char_dev.c:479 · drivers/base/map.c probe.data');
+        }
+        // ② 同值镜像：probe.dev ↔ cdev.dev
+        if (pDev && cDev) {
+          addArchedPipe(pDev, cDev, 0x38bdf8, 0.045, 1.2,
+            '② dev ═ dev', 'call',
+            '两个 dev 是同一个值：cdev_add(dev,...) 把同一个 dev 参数写进 probe.dev 与 cdev.dev。',
+            'fs/char_dev.c:479-481 · map.c:45');
+        }
+        // ③ 同值镜像：probe.range ↔ cdev.count
+        if (pRange && cCount) {
+          addArchedPipe(pRange, cCount, 0x38bdf8, 0.045, 1.2,
+            '③ range ═ count', 'call',
+            'probe.range 与 cdev.count 相等，都表示这个 cdev 覆盖的次号个数（dma_heap 每次 cdev_add 传 1）。',
+            'fs/char_dev.c:479-481');
+        }
+        // ④ kobj 桥：cdev.kobj → 机架探针锚点
+        if (kobjBrick && cdevRack.probeAnchorMesh) {
+          addArchedPipe(kobjBrick, cdevRack.probeAnchorMesh, 0x34d399, 0.055, 1.6,
+            '④ exact_match → kobj_lookup', 'deref',
+            'kobj_lookup(cdev_map,i_rdev) 调 exact_match() 返回 &cdev->kobj；open 时 container_of(kobj,struct cdev,kobj) 拿回 cdev。',
+            'fs/char_dev.c:373-418,457-467');
+        }
+        // ⑤ ops → 顶帽
+        if (opsBrick && capMesh) {
+          addArchedPipe(opsBrick, capMesh, 0xa78bfa, 0.07, 2.4,
+            '⑤ ops → &dma_heap_fops', 'member',
+            'cdev->ops 保存 const struct file_operations*；四个 cdev 共用同一份 &dma_heap_fops（dma-heap.c:304）。',
+            'dma-heap.c:304 · include/linux/cdev.h:18');
+        }
+      }
+    }
+
+    function projectOverlays() {
+      const w = hostEl.clientWidth, h = hostEl.clientHeight;
+      const tmpV = new THREE.Vector3(), tmpAnchor = new THREE.Vector3();
+
+      for (const rec of labels) {
+        if (!rec.mesh) continue;
+        rec.mesh.updateMatrixWorld(true);
+        rec.mesh.getWorldPosition(tmpV);
+        const ac = rec.anchorCfg;
+        tmpAnchor.set(ac.ax || 0, ac.ay || 0, ac.az || 0);
+        rec.mesh.localToWorld(tmpAnchor);
+
+        const p = tmpV.clone().project(camera);
+        const pa = tmpAnchor.clone().project(camera);
+        if (p.z > 1) {
+          rec.el.style.display = 'none';
+          if (rec.lineEl) rec.lineEl.style.display = 'none';
+          if (rec.dotEl) rec.dotEl.style.display = 'none';
+          continue;
+        }
+        rec.el.style.display = 'block';
+        const sx = (p.x * 0.5 + 0.5) * w + rec.dx;
+        const sy = (-p.y * 0.5 + 0.5) * h + rec.dy;
+        rec.el.style.left = Math.round(sx) + 'px';
+        rec.el.style.top = Math.round(sy) + 'px';
+
+        if (rec.lineEl && rec.dotEl) {
+          const ax = (pa.x * 0.5 + 0.5) * w;
+          const ay = (-pa.y * 0.5 + 0.5) * h;
+          const r = rec.el.getBoundingClientRect();
+          const hr = hostEl.getBoundingClientRect();
+          let tx = sx, ty = sy;
+          if (r.width > 0) {
+            if (ac.attach === 'left') { tx = r.left - hr.left; ty = r.top - hr.top + r.height * 0.5; }
+            else if (ac.attach === 'bottom') { tx = r.left - hr.left + r.width * 0.5; ty = r.bottom - hr.top; }
+            else { tx = r.left - hr.left + r.width * 0.5; ty = r.top - hr.top; }
+          }
+          rec.lineEl.style.display = 'block';
+          rec.dotEl.style.display = 'block';
+          rec.lineEl.setAttribute('x1', ax);
+          rec.lineEl.setAttribute('y1', ay);
+          rec.lineEl.setAttribute('x2', tx);
+          rec.lineEl.setAttribute('y2', ty);
+          rec.lineEl.setAttribute('stroke', 'rgba(56, 189, 248, 0.45)');
+          rec.lineEl.setAttribute('stroke-width', '1');
+          rec.dotEl.setAttribute('cx', ax);
+          rec.dotEl.setAttribute('cy', ay);
+          rec.dotEl.setAttribute('fill', '#38bdf8');
+        }
+      }
+
+      // Project GenPool card onto bmpFrontMesh
+      const gpEl = document.getElementById('t7-genpool-card');
+      if (gpEl && genPoolAnchor && genPoolAnchor.bmpFrontMesh) {
+        const m = genPoolAnchor.bmpFrontMesh;
+        m.updateMatrixWorld(true);
+        const wp = new THREE.Vector3();
+        m.getWorldPosition(wp);
+        const pC = wp.clone().project(camera);
+        if (pC.z <= 1) {
+          const dist = Math.max(12, camera.position.distanceTo(wp));
+          const zoomK = Math.max(0.55, Math.min(1.6, 122.0 / dist));
+          const halfW = (genPoolAnchor.bmpW || 28.0) * 0.5;
+          const halfH = (genPoolAnchor.bmpH || 15.2) * 0.5;
+          const pLT = new THREE.Vector3(wp.x - halfW, wp.y + halfH, wp.z).project(camera);
+          const pRB = new THREE.Vector3(wp.x + halfW, wp.y - halfH, wp.z).project(camera);
+          const rawW = Math.abs((pRB.x - pLT.x) * 0.5 * w) / Math.max(0.1, zoomK);
+          const rawH = Math.abs((pLT.y - pRB.y) * 0.5 * h) / Math.max(0.1, zoomK);
+          gpEl.style.display = 'flex';
+          gpEl.style.left = Math.round((pC.x * 0.5 + 0.5) * w) + 'px';
+          gpEl.style.top = Math.round((-pC.y * 0.5 + 0.5) * h) + 'px';
+          gpEl.style.width = Math.max(255, Math.min(315, Math.round(rawW * 1.02))) + 'px';
+          gpEl.style.height = Math.max(142, Math.min(168, Math.round(rawH * 1.02))) + 'px';
+          gpEl.style.transform = `translate(-50%, -50%) scale(${zoomK.toFixed(3)})`;
+        } else {
+          gpEl.style.display = 'none';
+        }
+      }
+
+      // Project Shell card onto shellMesh
+      const shEl = document.getElementById('t7-shell-card');
+      if (shEl && shellMesh) {
+        shellMesh.updateMatrixWorld(true);
+        const wp = new THREE.Vector3();
+        shellMesh.getWorldPosition(wp);
+        const pC = wp.clone().project(camera);
+        if (pC.z <= 1) {
+          const dist = Math.max(12, camera.position.distanceTo(wp));
+          const zoomK = Math.max(0.55, Math.min(1.6, 122.0 / dist));
+          shEl.style.display = 'flex';
+          shEl.style.left = Math.round((pC.x * 0.5 + 0.5) * w) + 'px';
+          shEl.style.top = Math.round((-pC.y * 0.5 + 0.5) * h) + 'px';
+          shEl.style.width = '164px';
+          shEl.style.height = '240px';
+          shEl.style.transform = `translate(-50%, -50%) scale(${zoomK.toFixed(3)})`;
+        } else {
+          shEl.style.display = 'none';
+        }
+      }
+
+      // Project Struct2ColCard3D：只用 zoomK 做相机距离补偿；外框宽高由用户拉框决定（露出更多字段）
+      for (const st of structTowers) {
+        st.tw.group.updateMatrixWorld(true);
+        const wp = new THREE.Vector3();
+        st.tw.group.getWorldPosition(wp);
+        const pC = wp.clone().project(camera);
+        if (pC.z <= 1) {
+          const box = getStructBox(st.structId, st.count);
+          st.box = box;
+          // ★ 卡片是「结构体塔的字段放大镜」，尺寸要跟 3D 塔的投影大小挂钩，
+          //   否则近距离时会盖住机架，让读者分不清「谁是实体、谁是注解」
+          const dist = Math.max(12, camera.position.distanceTo(wp));
+          const zoomK = Math.max(0.32, Math.min(0.72, 45.0 / dist));
+          const cardW = Math.round(box.w * zoomK);
+          const cardH = Math.round(box.h * zoomK);
+          st.card.style.display = 'flex';
+          st.card.style.left = Math.round((pC.x * 0.5 + 0.5) * w) + 'px';
+          st.card.style.top = Math.round((-pC.y * 0.5 + 0.5) * h) + 'px';
+          st.card.style.width = cardW + 'px';
+          st.card.style.height = cardH + 'px';
+          // 注意：这里的 scale 只补偿相机远近，不参与「拉框」
+          st.card.style.transform = 'translate(-50%, -50%)';
+        } else {
+          st.card.style.display = 'none';
+        }
+      }
+    }
+
+    function stopPlay() {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      const b = document.getElementById('btn-play');
+      b.classList.remove('playing');
+      b.textContent = '▶ 自动演示';
+    }
+
+    document.getElementById('btn-toggle-left').onclick = () => {
+      const app = document.getElementById('app');
+      app.classList.toggle('left-collapsed');
+      document.getElementById('btn-toggle-left').textContent = app.classList.contains('left-collapsed') ? '▶' : '◀';
+      setTimeout(() => {
+        camera.aspect = Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight);
+        camera.updateProjectionMatrix();
+        renderer.setSize(hostEl.clientWidth, hostEl.clientHeight);
+      }, 180);
+    };
+
+    document.getElementById('btn-first').onclick = () => { stopPlay(); curBeatIdx = 0; renderBeat(); };
+    document.getElementById('btn-prev').onclick = () => {
+      stopPlay();
+      const len = PHASES[curPhaseIdx].beats.length;
+      curBeatIdx = (curBeatIdx - 1 + len) % len;
+      renderBeat();
+    };
+    document.getElementById('btn-next').onclick = () => {
+      stopPlay();
+      const len = PHASES[curPhaseIdx].beats.length;
+      curBeatIdx = (curBeatIdx + 1) % len;
+      renderBeat();
+    };
+    document.getElementById('btn-play').onclick = () => {
+      if (playTimer) { stopPlay(); return; }
+      const b = document.getElementById('btn-play');
+      b.classList.add('playing');
+      b.textContent = '⏸ 暂停演示';
+      playTimer = setInterval(() => {
+        const len = PHASES[curPhaseIdx].beats.length;
+        if (curBeatIdx + 1 < len) {
+          curBeatIdx++;
+        } else {
+          curPhaseIdx = (curPhaseIdx + 1) % PHASES.length;
+          curBeatIdx = 0;
+        }
+        renderBeat();
+      }, 2400);
+    };
+    document.getElementById('btn-drag-mode').onclick = () => {
+      dragMode = !dragMode;
+      const b = document.getElementById('btn-drag-mode');
+      b.classList.toggle('drag-on', dragMode);
+      b.textContent = dragMode ? '🖐 拖拽已开启 (左键拖模型)' : '🖐 拖拽3D模型';
+      renderer.domElement.style.cursor = dragMode ? 'grab' : 'default';
+    };
+
+    document.getElementById('btn-reset-struct-stretch').onclick = () => {
+      Object.keys(structBoxById).forEach(k => { delete structBoxById[k]; });
+      structTowers.forEach(st => {
+        structBoxById[st.structId] = defaultStructBox(st.count);
+        applyStructBoxVisual(st);
+      });
+    };
+
+    document.getElementById('btn-reset-layout').onclick = () => {
+      Object.keys(modelOffsets).forEach(k => delete modelOffsets[k]);
+      Object.keys(labelOffsets).forEach(k => delete labelOffsets[k]);
+      const ov = document.getElementById('tl-code-overlay');
+      if (ov) { ov.style.left = ''; ov.style.top = ''; ov.style.right = '10px'; ov.style.bottom = '8px'; }
+      renderBeat();
+    };
+
+    document.getElementById('btn-reset-cam').onclick = () => {
+      camera.position.set(-2.0, 2.0, 122.0);
+      controls.target.set(-2.0, 2.0, 0);
+      controls.update();
+    };
+    document.getElementById('btn-code-toggle').onclick = () => {
+      const box = document.getElementById('tl-code-lines');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    };
+
+    // 3D Raycast Dragging (Drag Mode button ON OR Shift + Left Drag)
+    window.addEventListener('keydown', e => { if (e.key === 'Shift') shiftDown = true; });
+    window.addEventListener('keyup', e => { if (e.key === 'Shift') shiftDown = false; });
+
+    function setMouse(ev) {
+      const r = renderer.domElement.getBoundingClientRect();
+      mouseVec.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+      mouseVec.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', ev => {
+      if (!(dragMode || shiftDown || ev.shiftKey)) return;
+      setMouse(ev);
+      raycaster.setFromCamera(mouseVec, camera);
+      const hits = raycaster.intersectObjects(draggables, false);
+      if (hits.length > 0) {
+        ev.stopImmediatePropagation();
+        const hitMesh = hits[0].object;
+        let p = hitMesh;
+        while (p && !p.userData.compositeDrag) p = p.parent;
+        const comp = p && p.userData.compositeDrag;
+        const target = (comp && comp.target) || hitMesh.userData.dragTarget || hitMesh;
+        const dragKey = (comp && comp.dragKey) || hitMesh.userData.dragKey || 'unknown';
+        controls.enabled = false;
+        const wp = new THREE.Vector3();
+        hitMesh.getWorldPosition(wp);
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+        dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), wp);
+        raycaster.ray.intersectPlane(dragPlane, dragHit);
+        activeDrag = { target, dragKey, startHit: dragHit.clone(), startPos: target.position.clone() };
+        renderer.domElement.style.cursor = 'grabbing';
+      }
+    }, { capture: true });
+
+    renderer.domElement.addEventListener('pointermove', ev => {
+      setMouse(ev);
+      if (activeDrag) {
+        ev.stopImmediatePropagation();
+        raycaster.setFromCamera(mouseVec, camera);
+        if (raycaster.ray.intersectPlane(dragPlane, dragHit)) {
+          const delta = new THREE.Vector3().subVectors(dragHit, activeDrag.startHit);
+          activeDrag.target.position.set(activeDrag.startPos.x + delta.x, activeDrag.startPos.y + delta.y, activeDrag.startPos.z);
+          modelOffsets[activeDrag.dragKey] = {
+            x: activeDrag.target.position.x, y: activeDrag.target.position.y, z: activeDrag.target.position.z
+          };
+          rebuildPipes();
+        }
+        return;
+      }
+      if (dragMode || shiftDown || ev.shiftKey) {
+        raycaster.setFromCamera(mouseVec, camera);
+        const hits = raycaster.intersectObjects(draggables, false);
+        renderer.domElement.style.cursor = hits.length ? 'grab' : 'default';
+      } else {
+        renderer.domElement.style.cursor = 'default';
+      }
+    }, { capture: true });
+
+    renderer.domElement.addEventListener('pointerup', ev => {
+      if (!activeDrag) return;
+      ev.stopImmediatePropagation();
+      activeDrag = null;
+      controls.enabled = true;
+      renderer.domElement.style.cursor = dragMode ? 'grab' : 'default';
+    }, { capture: true });
+
+    // Drag GenPool card header -> moves GenPool 3D group & pipes
+    const gpCardEl = document.getElementById('t7-genpool-card');
+    if (gpCardEl) {
+      let gDrag = false, gx0 = 0, gy0 = 0, gp0 = null;
+      gpCardEl.addEventListener('pointerdown', ev => {
+        if (!ev.target.closest('.t7-gp-hdrbar') || !genPoolAnchor) return;
+        ev.stopPropagation();
+        gDrag = true; gx0 = ev.clientX; gy0 = ev.clientY;
+        gp0 = genPoolAnchor.group.position.clone();
+        try { gpCardEl.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      gpCardEl.addEventListener('pointermove', ev => {
+        if (!gDrag || !gp0 || !genPoolAnchor) return;
+        const pxPerUnit = pxToWorldScale(gp0);
+        genPoolAnchor.group.position.set(gp0.x + (ev.clientX - gx0) / pxPerUnit, gp0.y - (ev.clientY - gy0) / pxPerUnit, gp0.z);
+        modelOffsets.genpool = { x: genPoolAnchor.group.position.x, y: genPoolAnchor.group.position.y, z: genPoolAnchor.group.position.z };
+        rebuildPipes();
+      });
+      gpCardEl.addEventListener('pointerup', ev => {
+        if (!gDrag) return;
+        gDrag = false;
+        try { gpCardEl.releasePointerCapture(ev.pointerId); } catch (_) {}
+      });
+    }
+
+    // Drag Shell card header -> moves Shell 3D group & pipes
+    const shCardEl = document.getElementById('t7-shell-card');
+    if (shCardEl) {
+      let shDrag = false, sx0 = 0, sy0 = 0, sp0 = null;
+      shCardEl.addEventListener('pointerdown', ev => {
+        if (!ev.target.closest('.t4-sh-head') || ev.target.closest('button') || !shellGroupRef) return;
+        ev.stopPropagation();
+        shDrag = true; sx0 = ev.clientX; sy0 = ev.clientY;
+        sp0 = shellGroupRef.position.clone();
+        try { shCardEl.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      shCardEl.addEventListener('pointermove', ev => {
+        if (!shDrag || !sp0 || !shellGroupRef) return;
+        const pxPerUnit = pxToWorldScale(sp0);
+        shellGroupRef.position.set(sp0.x + (ev.clientX - sx0) / pxPerUnit, sp0.y - (ev.clientY - sy0) / pxPerUnit, sp0.z);
+        modelOffsets.shell = { x: shellGroupRef.position.x, y: shellGroupRef.position.y, z: shellGroupRef.position.z };
+        rebuildPipes();
+      });
+      shCardEl.addEventListener('pointerup', ev => {
+        if (!shDrag) return;
+        shDrag = false;
+        try { shCardEl.releasePointerCapture(ev.pointerId); } catch (_) {}
+      });
+    }
+
+    // Drag Code Overlay header freely
+    const codeOvEl = document.getElementById('tl-code-overlay');
+    if (codeOvEl) {
+      let cDrag = false, cx0 = 0, cy0 = 0, sl0 = 0, st0 = 0;
+      codeOvEl.addEventListener('pointerdown', ev => {
+        if (!ev.target.closest('.tl-code-head') || ev.target.closest('button')) return;
+        ev.stopPropagation();
+        const hr = hostEl.getBoundingClientRect();
+        const cr = codeOvEl.getBoundingClientRect();
+        cDrag = true; cx0 = ev.clientX; cy0 = ev.clientY;
+        sl0 = cr.left - hr.left; st0 = cr.top - hr.top;
+        codeOvEl.style.right = 'auto'; codeOvEl.style.bottom = 'auto';
+        codeOvEl.style.left = sl0 + 'px'; codeOvEl.style.top = st0 + 'px';
+        try { codeOvEl.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      codeOvEl.addEventListener('pointermove', ev => {
+        if (!cDrag) return;
+        const nl = Math.max(4, Math.min(hostEl.clientWidth - 180, sl0 + (ev.clientX - cx0)));
+        const nt = Math.max(44, Math.min(hostEl.clientHeight - 70, st0 + (ev.clientY - cy0)));
+        codeOvEl.style.left = nl + 'px'; codeOvEl.style.top = nt + 'px';
+      });
+      codeOvEl.addEventListener('pointerup', ev => {
+        if (!cDrag) return;
+        cDrag = false;
+        try { codeOvEl.releasePointerCapture(ev.pointerId); } catch (_) {}
+      });
+    }
+
+    // Forward mouse wheel zoom from floating cards onto OrbitControls
+    [gpCardEl, shCardEl, structLayer].forEach(el => {
+      if (!el) return;
+      el.addEventListener('wheel', ev => {
+        const scBody = ev.target.closest('.t4-sc-fields, .t4-sh-body');
+        if (scBody && scBody.scrollHeight > scBody.clientHeight + 2) return;
+        ev.preventDefault();
+        renderer.domElement.dispatchEvent(new WheelEvent('wheel', {
+          deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+          clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey,
+          bubbles: false, cancelable: true
+        }));
+      }, { passive: false });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight);
+      camera.updateProjectionMatrix();
+      renderer.setSize(hostEl.clientWidth, hostEl.clientHeight);
+    });
+
+    /** 调试/自检用：聚焦到某个世界坐标点，便于逐段核对连线语义 */
+    window._focusXArray3D = (x, y, z, dist) => {
+      controls.target.set(x || 0, y || 0, z || 0);
+      camera.position.set((x || 0), (y || 0) + 2, (z || 0) + (dist || 40));
+      camera.lookAt(controls.target);
+      controls.update();
+      return 'focused';
+    };
+
+    window._auditXArray3D = () => {
+      const sh = document.getElementById('t7-shell-card');
+      return {
+        phase: PHASES[curPhaseIdx].id,
+        beat: curBeatIdx,
+        labelCount: labels.length,
+        structCount: structTowers.length,
+        hasGenPoolCard: document.getElementById('t7-genpool-card').style.display !== 'none',
+        shellHasCliDollar: sh && sh.style.display !== 'none' && sh.innerText.includes('$')
+      };
+    };
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      for (const b of beams) {
+        b.t = (b.t + 0.012) % 1;
+        b.sp.position.copy(b.curve.getPoint(b.t));
+      }
+      renderer.render(scene, camera);
+      projectOverlays();
+      projectPipeTags();
+    }
+
+    renderBeat();
+    animate();
+  })();
+  </script>
+</body>
+</html>

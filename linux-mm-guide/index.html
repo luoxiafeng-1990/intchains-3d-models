@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TPS EA6530 真实硬件全链路内存深度研读与 Code Graph 导航中心</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #111b2e;
+      --border: #22324d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --purple: #a78bfa;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 24px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    .sub { color: var(--muted); font-size: 14px; margin: 0; }
+    h2 {
+      font-size: 17px;
+      margin: 26px 0 12px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card:hover { border-color: var(--accent); }
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .card h3 { margin: 0; font-size: 15px; color: #f8fafc; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: ui-monospace, monospace;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      color: var(--green);
+      background: rgba(52, 211, 153, 0.1);
+    }
+    .badge.purple { color: var(--purple); background: rgba(167, 139, 250, 0.1); }
+    .badge.amber { color: var(--amber); background: rgba(251, 191, 36, 0.1); }
+    .desc { margin: 0; font-size: 13px; color: var(--muted); }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; }
+    a.btn {
+      display: inline-block;
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      text-decoration: none;
+      color: #0b1220;
+      background: var(--accent);
+      font-weight: 600;
+    }
+    a.btn.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    a.btn.secondary:hover { border-color: var(--accent); color: var(--accent); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.12);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>TPS EA6530 真实硬件全链路内存深度研读与 Code Graph 导航中心</h1>
+      <p class="sub">基于 <code>workshop-debian</code>（<code>boot/sapos</code> + <code>boot/u-boot</code> + <code>boot/opensbi</code> + <code>linux/</code> 6.6.0-tps / 玄铁 C920 <strong>Sv48</strong>）与飞书真实板卡（实测 <code>192.168.59.207</code> <code>MES20-16A</code> + QEMU <code>Sv39</code> 对照），整合最新 CodeGraph 与 Graphify 图谱。</p>
+    </header>
+
+    <h2>一、真实 TPS EA6530 全链路探索与深度手册（已同步实机）</h2>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>1. EA6530 真实硬件全链路交互探索器</h3>
+            <span class="badge">多 SKU + 12 步推演</span>
+          </div>
+          <p class="desc">支持在 <code>16G 非交织 (MES20-16A 实测)</code> / <code>16G 交织</code> / <code>8G (MES20-8A)</code> / <code>4G</code> / <code>本地 QEMU 2G</code> 间实时切换，从上电 BootROM/E906/SPL LPDDR4X 一直推演至 Sv48 Buddy/VMA/OOM。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./linux_mm_full_explorer.html" target="_blank">打开硬件交互探索器</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>2. EA6530 上电到运行时深度手册</h3>
+            <span class="badge purple">Markdown 实证版</span>
+          </div>
+          <p class="desc">详尽拆解 <code>Boot.fr</code> DBGRAM、<code>lpddr4_4x.c</code> 交织、<code>apply_memory_overrides</code>、OpenSBI <code>mmode_resv</code>、Sv48 26G 线性窗、<code>SPARSEMEM_EXTREME</code>、VMA/LRU/OOM 与 NPU/Carveout 闭环。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./LINUX_MEMORY_SYSTEM_DEEP_DIVE.md" target="_blank">阅读深度手册</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>3. 扩展版知识图谱（Graphify）</h3>
+            <span class="badge amber">6,642 节点 / 18,799 边</span>
+          </div>
+          <p class="desc">纳入上电 SAPOS/SPL/U-Boot/OpenSBI、Linux 6.6 MM 及 NPU/DMAC 驱动共 <strong>120</strong> 份代码，聚为 <strong>179</strong> 个社区，揭示 <code>folio_nr_pages</code>、<code>carveout_heap_mmap</code> 等结构跨层关系。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./linux-mm-src/graphify-out/graph.html" target="_blank">打开全景图谱</a>
+          <a class="btn secondary" href="./linux-mm-src/graphify-out/GRAPH_REPORT.md" target="_blank">图谱报告</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>4. 扩展版 CodeGraph SQLite 索引</h3>
+            <span class="badge">7,456 节点 / 18,672 边</span>
+          </div>
+          <p class="desc">覆盖 <strong>102</strong> 个 C/C++ 文件（<code>boot_ea6530</code> + <code>drivers_ea6530</code> + Linux MM），支持毫秒级查证 <code>spl_board_init</code> → <code>setup_bootmem</code> → <code>vendor_adjust_param</code> 源码坐标。</p>
+        </div>
+        <div class="links">
+          <a class="btn secondary" href="./LINUX_MEMORY_SYSTEM_DEEP_DIVE.md#七扩展版-code-graph-查询与本地导航资源" target="_blank">查看查询示例</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>二、已同步的雷神主机调研与 QEMU 2 GiB 基线（leishen-sync）</h2>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>5. QEMU 2G memblock 实测内存图</h3>
+            <span class="badge">memlab-real</span>
+          </div>
+          <p class="desc">雷神主机的 <code>tps-ea65xx</code> QEMU <code>memblock=debug</code> 实测图，展示 2 GiB 单段下 <code>mmode_resv</code> 切分与 22 条保留区（与真机 <code>0x4020_0000</code> 多 Bank 布局对照）。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./leishen-sync/memlab-real/index.html" target="_blank">打开实测对比图</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>6. 内存管理 9 模块动画实验室</h3>
+            <span class="badge purple">memory-lab</span>
+          </div>
+          <p class="desc">连续分配（First/Next/Best/Worst/Buddy/Seg）与分页置换（FIFO/LRU/Clock）9 大基础算法步进演示。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./leishen-sync/memory-lab/index.html" target="_blank">打开实验室</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>7. 物理图块交割与伙伴分裂动效</h3>
+            <span class="badge amber">delivery_staging</span>
+          </div>
+          <p class="desc"><code>memblock_free_all()</code> 动态可视化、子系统条带与 Carveout 启动条带站点。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="./leishen-sync/memory-report-site/index.html" target="_blank">交付总览</a>
+          <a class="btn secondary" href="./leishen-sync/delivery_staging/linux_memory_dynamic_visualizer.html" target="_blank">动态可视化</a>
+          <a class="btn secondary" href="./leishen-sync/delivery_staging/carveout_boot_memory_strip.html" target="_blank">Carveout 条带</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>8. 雷神主机原始调研 Markdown 报告</h3>
+            <span class="badge">4 份原文</span>
+          </div>
+          <p class="desc">包含引导期过渡内存分析、常驻运行时子系统分析、9 大子系统谱系分析与 QEMU+GDB 单步分析。</p>
+        </div>
+        <div class="links">
+          <a class="btn secondary" href="./leishen-sync/delivery_staging/LINUX_TRANSIENT_BOOT_MEMORY_ANALYSIS.md" target="_blank">引导期报告</a>
+          <a class="btn secondary" href="./leishen-sync/delivery_staging/LINUX_RUNTIME_PERSISTENT_MEMORY_ANALYSIS.md" target="_blank">运行时报告</a>
+          <a class="btn secondary" href="./leishen-sync/delivery_staging/LINUX_MEMORY_SUBSYSTEMS_ANALYSIS.md" target="_blank">9大子系统</a>
+          <a class="btn secondary" href="./leishen-sync/delivery_staging/MEMBLOCK_QEMU_GDB_STEPWISE_ANALYSIS.md" target="_blank">GDB追踪</a>
+        </div>
+      </div>
+    </div>
+
+    <h2>三、关联专题：Carveout / NPU / DMA-Heap 硬件隔离深度解析</h2>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>9. DMA-Heap 全景专题导航</h3>
+            <span class="badge">专题衔接</span>
+          </div>
+          <p class="desc">深入 <code>carveout_heap.c</code>、<code>cma_heap.c</code>、<code>system_heap.c</code>、Sub-FD 切片、<code>/dev/carveout-lookup</code> 跨进程反查与用户态 <code>libdmabufheap</code>。</p>
+        </div>
+        <div class="links">
+          <a class="btn" href="../dma-heap-guide/index.html" target="_blank">进入 DMA-Heap 导航</a>
+          <a class="btn secondary" href="../dma-heap-guide/dma_heap_deep_dive.md" target="_blank">查看专题手册</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

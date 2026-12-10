@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TPS-Robot 测试架构与 ROS2 订阅设计 3D 导览 (7标签页)</title>
+  <style>
+    :root {
+      --bg: #050a14; --panel: #0b1322; --panel-2: #0f172a; --border: #1e293b;
+      --text: #e2e8f0; --muted: #94a3b8; --blue: #38bdf8; --green: #10b981;
+      --amber: #f59e0b; --purple: #a78bfa; --red: #f43f5e;
+      --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 12.5px; display: flex; flex-direction: column; }
+    #top-header { height: auto; min-height: 42px; flex-shrink: 0; background: linear-gradient(90deg, #070f1d, #0d192d); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 4px 10px; gap: 6px; z-index: 60; }
+    #brand { display: flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; }
+    #brand .b-title { font-weight: 800; font-size: 12.5px; color: #f8fafc; }
+    #brand .b-badge { font-size: 9.5px; background: rgba(56,189,248,.16); color: var(--blue); border: 1px solid rgba(56,189,248,.38); padding: 2px 6px; border-radius: 99px; font-weight: 700; }
+    #top-tab-bar { display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; overflow-x: auto; padding: 2px 2px; }
+    .top-tab-btn { background: rgba(15,23,42,.85); color: #94a3b8; border: 1px solid #334155; border-radius: 6px; padding: 3px 6px; font-size: 10.4px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: all .15s; flex-shrink: 0; }
+    .top-tab-btn:hover { color: #e2e8f0; border-color: var(--blue); }
+    .top-tab-btn.active { background: linear-gradient(135deg, rgba(14,165,233,.28), rgba(16,185,129,.2)); color: #fff; border-color: var(--blue); box-shadow: 0 0 12px rgba(56,189,248,.22); }
+    #top-actions { display: flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0; }
+    .hdr-btn { background: rgba(30,41,59,.8); color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 3px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+    .hdr-btn:hover { border-color: var(--blue); color: #fff; }
+    #main-wrap { display: flex; width: 100%; flex: 1; min-height: 0; position: relative; }
+    #left-panel { width: 286px; min-width: 240px; max-width: 340px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; transition: width .18s; z-index: 20; }
+    #left-panel.collapsed { width: 0 !important; min-width: 0 !important; border-right: none; overflow: hidden; }
+    .left-tab-pane { display: none; flex-direction: column; height: 100%; overflow-y: auto; padding: 10px; gap: 8px; }
+    .left-tab-pane.active { display: flex; }
+    #canvas-wrap { flex: 1; position: relative; overflow: hidden; background: var(--bg); }
+    .stage-pane { position: absolute; inset: 0; display: none; overflow: hidden; }
+    .stage-pane.active { display: block; }
+    canvas.gl-host { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+    svg.leader-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+    .label-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
+    #right-panel { width: 318px; min-width: 260px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; padding: 10px; gap: 8px; z-index: 20; transition: width .18s; }
+    #right-panel.collapsed { width: 0 !important; min-width: 0 !important; padding: 0 !important; border-left: none; overflow: hidden; }
+    .sec-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .sec-title { font-size: 11.5px; font-weight: 800; color: var(--blue); display: flex; align-items: center; justify-content: space-between; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip-btn { background: #132036; color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all .14s; }
+    .chip-btn:hover { border-color: var(--blue); color: #fff; }
+    .chip-btn.active { background: rgba(56,189,248,.22); border-color: var(--blue); color: #fff; }
+    .chip-btn.green { border-color: rgba(16,185,129,.45); color: #6ee7b7; }
+    .chip-btn.amber { border-color: rgba(245,158,11,.45); color: #fcd34d; }
+    .chip-btn.red { border-color: rgba(244,63,94,.45); color: #fda4af; }
+    .log-box { background: #040812; border: 1px solid #1e293b; border-radius: 6px; padding: 6px; font-family: var(--mono); font-size: 10.5px; max-height: 112px; overflow-y: auto; color: #94a3b8; }
+    .seq-banner { position: absolute; top: 8px; left: 10px; right: 274px; z-index: 15; background: rgba(9,16,32,.92); border: 1px solid rgba(56,189,248,.38); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; color: #e0f2fe; backdrop-filter: blur(8px); pointer-events: auto; }
+    #t14-shell-layer { position: absolute; top: 8px; right: 10px; width: 256px; z-index: 16; pointer-events: auto; }
+    .t14-shell-box { background: rgba(6,11,22,.94); border: 1px solid #334155; border-radius: 8px; padding: 8px; font-family: var(--mono); font-size: 10.5px; color: #cbd5e1; max-height: calc(100vh - 70px); overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.55); }
+    .sh-hdr { font-weight: 800; color: #38bdf8; border-bottom: 1px solid #1e293b; padding-bottom: 4px; margin-bottom: 6px; font-family: sans-serif; font-size: 11px; }
+    .sh-sec { margin-bottom: 7px; }
+    .sh-sec b { color: #94a3b8; font-size: 10px; display: block; margin-bottom: 2px; }
+    .sh-line { padding: 1px 4px; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; line-height: 1.38; }
+    .label-3d { position: absolute; transform: translate(-50%, -50%); white-space: pre-wrap; text-align: center; font-family: var(--mono); font-size: 10.2px; line-height: 1.25; border-radius: 5px; user-select: none; transition: border-color .15s, box-shadow .15s; }
+    .t4-layer-tag { background: rgba(15,23,42,.92); color: #7dd3fc; border: 1px solid rgba(56,189,248,.48); padding: 1px 6px; font-weight: 800; font-size: 9px; line-height: 1.1; border-radius: 5px; }
+    .chrono-tag { border-color: #38bdf8; color: #bae6fd; }
+    .vfs-tag { border-color: #34d399; color: #a7f3d0; }
+    .map-tag { border-color: #a78bfa; color: #ddd6fe; }
+    .xa-tag { border-color: #c084fc; color: #e9d5ff; }
+    .t4-box { background: #0f172a; color: #e2e8f0; border: 1px solid #475569; padding: 1px 5px; font-weight: 700; font-size: 8.6px; line-height: 1.08; }
+    .t4-cell { background: #091020; color: #cbd5e1; border: 1px solid #334155; padding: 2px 6px; font-size: 9.2px; line-height: 1.14; }
+    .t1-xa-slot { background: #1e1038; color: #e9d5ff; border: 1px solid #8b5cf6; padding: 1px 6px; font-size: 8.8px; line-height: 1.1; white-space: nowrap; }
+    .t1-xa-slot.chain-lit { background: #78350f !important; border-color: #fde047 !important; color: #fef08a !important; font-weight: 800; }
+    .active-field { background: #0c4a6e !important; border-color: #38bdf8 !important; color: #ffffff !important; box-shadow: 0 0 10px rgba(56,189,248,.35); font-weight: 700; }
+    .done-field { background: #064e3b !important; border-color: #10b981 !important; color: #a7f3d0 !important; }
+    .dim-field { background: rgba(15,23,42,.72) !important; border-color: #334155 !important; color: #94a3b8 !important; }
+    .del-field { background: #4c0519 !important; border-color: #f43f5e !important; color: #fda4af !important; font-weight: 700; }
+    .t4-sh-add { color: #34d399 !important; font-weight: 700; }
+    .t4-sh-del { color: #fb7185 !important; text-decoration: line-through; }
+    .t4-sh-warn { color: #fda4af !important; font-weight: 600; }
+    .t4-sh-mod { color: #fbbf24 !important; font-weight: 600; }
+    #tl-code-overlay { position: absolute; left: 10px; right: 274px; bottom: 10px; z-index: 18; background: rgba(6,11,22,.94); border: 1px solid rgba(56,189,248,.45); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 8px 26px rgba(0,0,0,.6); }
+    .tl-code-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; }
+    .tl-code-lines { font-family: var(--mono); font-size: 10.5px; background: #030712; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 8px; max-height: 148px; overflow-y: auto; line-height: 1.38; color: #94a3b8; }
+    .tl-cl { white-space: pre-wrap; word-break: break-word; padding: 1px 4px; border-radius: 3px; }
+    .tl-cl.hl { background: rgba(245,158,11,.22); color: #fde68a; font-weight: 700; }
+    .tl-beat-bar { display: flex; gap: 4px; flex-wrap: wrap; }
+    .t7-beat-btn { background: #132036; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 2px 7px; font-size: 10.5px; cursor: pointer; font-weight: 600; }
+    .t7-beat-btn.active { background: #0ea5e9; color: #fff; border-color: #38bdf8; }
+    /* Tab 5 */
+    #t5-struct-layer { position: absolute; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
+    .t4-struct-card.t5-struct-card { position: absolute; pointer-events: auto; background: rgba(9,16,32,.95); border: 1px solid #38bdf8; border-radius: 8px; padding: 5px 7px 10px; box-shadow: 0 10px 28px rgba(0,0,0,.65); display: flex; flex-direction: column; gap: 2px; min-width: 170px; min-height: 196px; transform: translate(-50%, -50%); overflow: hidden; }
+    .t4-sc-head { cursor: move; border-bottom: 1px solid #1e293b; padding-bottom: 2px; user-select: none; }
+    .t4-sc-title-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .t4-sc-name { font-weight: 800; color: #f8fafc; font-size: 11px; }
+    .t4-sc-actions { display: flex; align-items: center; gap: 4px; }
+    .t4-sc-expand-btn, .t4-sc-close { background: #1e293b; border: 1px solid #475569; color: #cbd5e1; border-radius: 4px; padding: 1px 5px; font-size: 10px; cursor: pointer; }
+    .t4-sc-loc { font-family: var(--mono); font-size: 8.8px; color: #38bdf8; margin-top: 1px; white-space: pre-wrap; word-break: break-all; }
+    .t4-sc-role { font-size: 9.2px; color: #94a3b8; margin-top: 1px; line-height: 1.2; }
+    .t4-sc-colhdr { display: grid; grid-template-columns: 1.08fr .92fr; gap: 5px; font-size: 9px; font-weight: 800; color: #38bdf8; border-bottom: 1px dashed #334155; padding-bottom: 2px; }
+    .t4-sc-fields { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+    .t4-sf-row { display: grid; grid-template-columns: 1.08fr .92fr; gap: 5px; padding: 1.5px 4px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 8.8px; border: 1px solid transparent; align-items: start; }
+    .t4-sf-row:hover { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.4); }
+    .t4-sf-row.has-sub { color: #7dd3fc; }
+    .t4-sf-row.is-expanded { background: rgba(245,158,11,.18); border-color: #f59e0b; }
+    .t4-sf-col1 { display: flex; flex-direction: column; gap: 1px; word-break: normal; overflow-wrap: break-word; }
+    .t4-sf-type { color: #94a3b8; } .t4-sf-fname { color: #f8fafc; font-weight: 700; } .t4-sf-badge { display: inline-block; font-size: 9px; color: #fbbf24; } .t4-sf-val { color: #a7f3d0; word-break: normal; overflow-wrap: break-word; line-height: 1.25; }
+    .t4-sc-resize-r { position: absolute; top: 10px; right: 0; bottom: 14px; width: 6px; cursor: ew-resize; }
+    .t4-sc-resize-b { position: absolute; left: 10px; right: 14px; bottom: 0; height: 6px; cursor: ns-resize; }
+    .t4-sc-resize-grip { position: absolute; right: 1px; bottom: 1px; width: 15px; height: 15px; cursor: nwse-resize; color: #38bdf8; font-size: 11px; display: flex; align-items: center; justify-content: center; user-select: none; }
+    .t4-sc-resize-grip::after { content: '⤢'; }
+    .t5-cat-btn { background: #132036; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 3px 7px; font-size: 10.5px; cursor: pointer; }
+    .t5-cat-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .t5-pick-btn { width: 100%; text-align: left; background: #0f172a; color: #cbd5e1; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 8px; font-size: 11px; cursor: pointer; display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .t5-pick-btn.active, .t5-pick-btn:hover { border-color: var(--blue); background: rgba(56,189,248,.14); color: #fff; }
+    #t5-status-bar { position: absolute; left: 10px; bottom: 10px; right: 10px; z-index: 15; background: rgba(6,11,22,.92); border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; gap: 10px; }
+    #t5-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: #e2e8f0; }
+    #t5-breadcrumb .seq-chip, #t5-breadcrumb button, #t5-breadcrumb span { background: #132036; color: #7dd3fc; border: 1px solid #38bdf8; border-radius: 5px; padding: 2px 7px; font-size: 10.5px; font-weight: 700; }
+    /* Tab 6 */
+    .t6-row { transform: translate(0, -50%) !important; text-align: left !important; font-family: var(--mono); font-size: 9.6px; line-height: 1.15; padding: 1px 6px; border-radius: 4px; background: rgba(6,11,22,.92); border: 1px solid #334155; color: #e2e8f0; white-space: pre; }
+    .t6-dir { font-weight: 800; background: rgba(15,23,42,.96); border-color: #f59e0b; color: #fde68a; }
+    .t6-up, .t6-upstream { border-color: #10b981; color: #a7f3d0; }
+    .t6-mod, .t6-modified { border-color: #f59e0b; color: #fde68a; }
+    .t6-add, .t6-added { border-color: #a855f7; color: #e9d5ff; }
+    .t6-gray { border-color: #475569; color: #64748b; background: rgba(15,23,42,.55); }
+    .t6-collector { background: rgba(15,23,42,.95); border: 1.5px solid #38bdf8; color: #fff; font-weight: 800; padding: 4px 8px; font-size: 10px; }
+    .t6-dir-sb-row, .t6-sfile-row { font-family: var(--mono); font-size: 10.5px; padding: 3px 6px; border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
+    .t6-dir-sb-row { background: #132036; color: #fde68a; font-weight: 700; margin-top: 4px; }
+    .seq-chip { background: #132036; border: 1px solid #334155; border-radius: 5px; padding: 2px 6px; font-size: 10px; cursor: pointer; }
+    /* Tab 7 */
+    #t7-top-hud { position: absolute; top: 8px; left: 10px; right: 245px; z-index: 15; display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+    #t7-top-hud > * { position: static !important; pointer-events: auto; }
+    #t7-usercall-strip { background: rgba(9,16,32,.92); border: 1px solid #334155; border-radius: 7px; padding: 4px 8px; display: none; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 10.5px; }
+    .t7-so-pill { padding: 2px 6px; border-radius: 5px; font-weight: 700; font-size: 10px; cursor: pointer; border: 1px solid #38bdf8; background: rgba(56,189,248,.14); color: #e0f2fe; }
+    .t7-so-pill.app { border-color: #f59e0b; background: rgba(245,158,11,.16); color: #fde68a; }
+    #t7-tl-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .chip-btn.drag-on { border-color: #fbbf24; background: rgba(245,158,11,.24); color: #fef08a; }
+    .tl-beat-chip, .seq-chip.tl-chip { background: #132036; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 2px 7px; font-size: 10px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+    .tl-beat-chip.active, .seq-chip.tl-chip.active { background: #0ea5e9; color: #fff; border-color: #38bdf8; }
+    #tab7-stage .label-3d.tree-row { transform: translate(6px, -50%) !important; text-align: left !important; max-width: 110px; padding: 1.5px 4px; font-size: 7.3px; line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #tab7-stage .tree-row.tree-user { transform: translate(calc(-100% - 6px), -50%) !important; text-align: right !important; max-width: 92px; border-color: #c084fc; background: rgba(76,29,149,.92); color: #f3e8ff; font-size: 6.9px; }
+    #tab7-stage .tree-row.tree-trigger { transform: translate(5px, -50%) !important; text-align: left !important; max-width: 96px; border-color: #34d399; background: rgba(6,78,59,.92); color: #d1fae5; font-size: 7.1px; }
+    #tab7-stage .t4-layer-tag { transform: translate(-50%, -100%) !important; max-width: 74px; padding: 1px 3px; font-size: 6.7px; line-height: 1.05; }
+    .t7-utree-tag { border-color: #a855f7 !important; color: #f3e8ff !important; background: rgba(76,29,149,.92) !important; }
+    .t7-trig-tag { border-color: #34d399 !important; color: #d1fae5 !important; background: rgba(6,78,59,.92) !important; }
+    .t7-so-cell { max-width: 72px !important; font-size: 6.8px !important; line-height: 1.04 !important; }
+    .t7-solist-hdr { max-width: 74px !important; border-color: #a855f7 !important; color: #e9d5ff !important; }
+    #tab7-stage .t4-cell { max-width: 47px; font-size: 6.4px; padding: 1px 2px; line-height: 1.04; }
+    #tab7-stage .t4-cell.t7-list-cell { max-width: 46px; font-size: 6.2px; padding: 1px 2px; line-height: 1.03; }
+    #tab7-stage .t4-box { transform: translate(-50%, -100%) !important; max-width: 46px; font-size: 6.3px; padding: 1px 2px; line-height: 1.04; }
+    #t7-shell-layer { position: absolute; inset: 0; pointer-events: none; z-index: 16; overflow: hidden; }
+    #t7-shell-card { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; background: rgba(6,11,22,.95); border: 1px solid #334155; border-radius: 8px; padding: 7px; font-family: var(--mono); font-size: 9.8px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+    .t4-sh-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; border-bottom: 1px solid #1e293b; padding-bottom: 3px; flex-shrink: 0; cursor: grab; }
+    .t4-sh-title { font-weight: 800; color: #38bdf8; font-family: sans-serif; font-size: 9.8px; white-space: nowrap; flex-shrink: 0; }
+    .t4-sh-badge { font-size: 8.8px; padding: 1px 4px; border-radius: 4px; background: #132036; border: 1px solid #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 118px; }
+    .t4-sh-body { display: flex; flex-direction: column; gap: 4px; }
+    .t4-sh-sec { border-top: 1px solid #1e293b; padding-top: 3px; }
+    .t4-sh-cmd { font-weight: 800; color: #7dd3fc; font-size: 9.0px; margin-bottom: 1px; }
+    .t4-sh-line { white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; font-size: 9.0px; line-height: 1.28; color: #cbd5e1; }
+    .t4-sh-dim { color: #64748b !important; }
+    #t7-live-params-card { position: absolute; transform: translate(-50%, -50%); z-index: 17; display: none; flex-direction: column; gap: 3px; background: rgba(6,11,22,.96); border: 1.5px solid #f59e0b; border-radius: 8px; padding: 4px 7px; box-shadow: 0 8px 24px rgba(0,0,0,.65); pointer-events: auto; overflow: hidden; }
+    .t7-lp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 9.5px; font-weight: 700; color: #fde68a; border-bottom: 1px solid #1e293b; padding-bottom: 2px; cursor: grab; flex-shrink: 0; }
+    .t7-lp-sub { font-size: 8.8px; color: #94a3b8; font-weight: 500; white-space: nowrap; }
+    .t7-lp-grid { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-height: 0; }
+    .t7-lp-col { display: block; flex: 1; min-width: 170px; background: #0b1322; border: 1px solid #334155; border-radius: 5px; padding: 3px 6px; cursor: pointer; overflow-y: auto; }
+    .t7-lp-sig { font-family: var(--mono); font-size: 9.0px; color: #e2e8f0; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t7-lp-sig .tp { color: #7dd3fc; } .t7-lp-sig .nm { color: #fde047; font-weight: 700; } .t7-lp-sig .vl { color: #6ee7b7; }
+    .t7-lp-mems { display: flex; flex-direction: column; gap: 1px; }
+    .t7-lp-mrow { display: flex; justify-content: space-between; gap: 6px; font-family: var(--mono); font-size: 8.4px; line-height: 1.22; color: #94a3b8; border-top: 1px dashed rgba(51,65,85,.35); }
+    .t7-lp-mk { color: #93c5fd; flex-shrink: 0; } .t7-lp-mv { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #t7-code-overlay { position: absolute; left: 10px; right: 245px; bottom: 8px; z-index: 18; background: rgba(6,11,22,.96); border: 1px solid rgba(56,189,248,.48); border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 10px 28px rgba(0,0,0,.65); }
+    #t7-code-overlay.expanded #t7-code-lines { max-height: 250px; }
+    #t7-code-lines { font-family: var(--mono); font-size: 10.5px; background: #030712; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 8px; max-height: 90px; overflow-y: auto; line-height: 1.38; color: #cbd5e1; }
+    .tl-cl .ln { display: inline-block; min-width: 38px; margin-right: 10px; color: #64748b; text-align: right; user-select: none; }
+    #t7-param-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+    .t7-param-chip { background: #1e293b; border: 1px solid #475569; border-radius: 5px; padding: 2px 7px; font-family: var(--mono); font-size: 10.5px; color: #7dd3fc; cursor: pointer; }
+    .t7-file-row { padding: 4px 7px; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 10.5px; border: 1px solid transparent; margin-bottom: 2px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .t7-fname { color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t7-fcnt { color: #38bdf8; font-size: 9.5px; flex-shrink: 0; }
+    .t7-prov-pill { font-size: 8.5px; padding: 0 4px; border-radius: 4px; font-weight: 700; flex-shrink: 0; border: 1px solid transparent; }
+    .t7-prov-up { color: #6ee7b7; border-color: rgba(16,185,129,.5); background: rgba(16,185,129,.15); }
+    .t7-prov-mod { color: #fcd34d; border-color: rgba(245,158,11,.5); background: rgba(245,158,11,.15); }
+    .t7-prov-add { color: #e9d5ff; border-color: rgba(168,85,247,.5); background: rgba(168,85,247,.18); }
+    .t7-file-summary { font-size: 9.6px; color: #94a3b8; line-height: 1.32; padding: 3px 4px; border-bottom: 1px solid #1e293b; margin-bottom: 4px; overflow-wrap: break-word; }
+    .t7-out-row { padding: 3px 6px; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 10.2px; border: 1px solid transparent; margin-bottom: 2px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .t7-out-tree { color: #64748b; flex-shrink: 0; } .t7-out-fn { overflow: hidden; text-overflow: ellipsis; min-width: 0; } .t7-out-meta { flex-shrink: 0; margin-left: auto; font-size: 9.0px; color: #94a3b8; }
+    .t7-out-row.in-chain { background: rgba(56,189,248,.07); }
+    .t7-file-row:hover, .t7-out-row:hover { border-color: rgba(56,189,248,.4); background: rgba(56,189,248,.12); }
+    .t7-file-row.active, .t7-out-row.active { border-color: var(--blue); background: rgba(56,189,248,.22); color: #fff; font-weight: 700; }
+    .t7-out-ghdr { font-size: 10.2px; font-weight: 800; color: var(--amber); margin: 5px 0 3px; cursor: pointer; display: flex; justify-content: space-between; white-space: nowrap; }
+    #tooltip { position: fixed; display: none; z-index: 120; max-width: 360px; background: rgba(6,11,22,.97); border: 1px solid var(--blue); border-radius: 8px; padding: 9px 11px; color: var(--text); font-size: 11.5px; box-shadow: 0 12px 32px rgba(0,0,0,.7); pointer-events: none; }
+    #tooltip.pinned { pointer-events: auto !important; border-color: #fbbf24 !important; }
+    .tt-title { font-weight: 800; font-size: 12.5px; color: #fff; } .tt-pin-hint { font-size: 10px; color: #fbbf24; } .tt-desc { color: #cbd5e1; margin-bottom: 5px; line-height: 1.45; } .tt-loc { font-family: var(--mono); font-size: 10.5px; color: #38bdf8; margin-top: 5px; }
+    #cdev-modal { position: fixed; inset: 0; background: rgba(2,6,23,.82); z-index: 110; display: none; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+    .cdev-modal-card { width: min(860px, 92vw); background: #0b1322; border: 1.5px solid #38bdf8; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.75); }
+    .cdev-stations { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .cdev-st { background: #060b16; border: 1px solid #334155; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 5px; }
+    .cdev-st h4 { color: #38bdf8; font-size: 12px; } .cdev-st code { font-family: var(--mono); font-size: 10.5px; color: #a7f3d0; white-space: pre-wrap; }
+    #insp-code { background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 7px; font-family: var(--mono); font-size: 10.2px; color: #a7f3d0; max-height: 240px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+    #src-preview { background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 7px; font-family: var(--mono); font-size: 10.5px; color: #cbd5e1; max-height: 240px; overflow-y: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <header id="top-header">
+    <div id="brand">
+      <span class="b-title">TPS-Robot 测试例架构与 ROS2 订阅设计 3D 导览</span>
+      <span class="b-badge">V0.6 47+22 · feat-ros2 + test-ros2</span>
+    </div>
+    <nav id="top-tab-bar">
+      <button class="top-tab-btn active" id="btn-tab-1" onclick="switchSceneTab(1)">Tab1 架构与T0→T4</button>
+      <button class="top-tab-btn" id="btn-tab-2" onclick="switchSceneTab(2)">Tab2 怎么测与ROS订阅</button>
+      <button class="top-tab-btn" id="btn-tab-3" onclick="switchSceneTab(3)">Tab3 需求与1:N拓扑</button>
+      <button class="top-tab-btn" id="btn-tab-4" onclick="switchSceneTab(4)">Tab4 排雷与源码Bug</button>
+      <button class="top-tab-btn" id="btn-tab-5" onclick="switchSceneTab(5)">Tab5 结构体与协议</button>
+      <button class="top-tab-btn" id="btn-tab-6" onclick="switchSceneTab(6)">Tab6 双仓编译树</button>
+      <button class="top-tab-btn" id="btn-tab-7" onclick="switchSceneTab(7)">Tab7 VSCode源码台</button>
+    </nav>
+    <div id="top-actions">
+      <button class="hdr-btn" onclick="document.getElementById('left-panel').classList.toggle('collapsed')">◧ 左侧</button>
+      <button class="hdr-btn" onclick="document.getElementById('right-panel').classList.toggle('collapsed')">◨ 右栏</button>
+    </div>
+  </header>
+
+  <main id="main-wrap">
+    <aside id="left-panel">
+      <div id="tab1-left-controls" class="left-tab-pane active">
+        <div class="sec-card">
+          <div class="sec-title"><span>⏱ Tab 1 · 用例运行闭环</span><span style="color:#6ee7b7">T0→T4</span></div>
+          <div class="btn-row">
+            <button class="chip-btn active" data-t1var="online" onclick="TpsTabs1To4.setTab1Variant('online')">在线 (cv_crop)</button>
+            <button class="chip-btn" data-t1var="offline" onclick="TpsTabs1To4.setTab1Variant('offline')">离线 (file_cli)</button>
+            <button class="chip-btn" data-t1var="neg" onclick="TpsTabs1To4.setTab1Variant('neg')">负例 (expect FAIL)</button>
+          </div>
+          <div class="btn-row">
+            <button class="chip-btn" id="btn-t1-play" onclick="TpsTabs1To4.togglePlayTab1()">▶ 播放</button>
+            <button class="chip-btn" onclick="TpsTabs1To4.stepTab1Beat(-1)">◀ 上拍</button>
+            <button class="chip-btn" onclick="TpsTabs1To4.stepTab1Beat(1)">下拍 ▶</button>
+            <button class="chip-btn" onclick="TpsTabs1To4.resetTab1()">↺ 重置</button>
+          </div>
+          <div class="btn-row" id="t1-tl-chips"></div>
+          <button class="chip-btn green" onclick="TpsTabs1To4.openCdevModal()">🔬 查看双仓四站式接力总览</button>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title"><span>📐 架构分层速览</span></div>
+          <p style="font-size:11px;color:#94a3b8;line-height:1.45;">
+            <b>components@feat-ros2:</b> 纯运行引擎，不链 rclcpp。<br/>
+            <b>topsbot_cc@test-ros2:</b> qa_cv 节点（只测不判）+ json/yaml。<br/>
+            <b>tps-test:</b> 视频/图片/.sdf/.nb 测试数据。
+          </p>
+        </div>
+      </div>
+
+      <div id="tab2-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>🧠 Tab 2 · 测试方法与 ROS 订阅设计</span></div>
+          <div class="btn-row">
+            <button class="chip-btn active" data-t2mode="decouple" onclick="TpsTabs1To4.setTab2Mode('decouple')">① 双层解耦对比</button>
+            <button class="chip-btn" data-t2mode="qos" onclick="TpsTabs1To4.setTab2Mode('qos')">② ROS2 QoS 订阅矩阵</button>
+            <button class="chip-btn" data-t2mode="zerocopy" onclick="TpsTabs1To4.setTab2Mode('zerocopy')">③ 零拷贝 & 多消息扩展</button>
+          </div>
+          <div class="btn-row">
+            <button class="chip-btn" onclick="TpsTabs1To4.stepTab2Beat(-1)">◀ 上步</button>
+            <button class="chip-btn" onclick="TpsTabs1To4.stepTab2Beat(1)">下步 ▶</button>
+          </div>
+          <div class="btn-row" id="t2-tl-chips"></div>
+        </div>
+      </div>
+
+      <div id="tab3-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>⛓ Tab 3 · 1:N 多订阅者拓扑演示</span></div>
+          <div class="btn-row">
+            <button class="chip-btn green" onclick="TpsTabs1To4.triggerTab3SubAdd()">➕ 增加订阅者 (1:N)</button>
+            <button class="chip-btn amber" onclick="TpsTabs1To4.replayTab3FromSingle()">⏮ 从单订阅扩展</button>
+          </div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title"><span>📋 要做哪些测试（点击切换）</span></div>
+          <div class="btn-row">
+            <button class="chip-btn" onclick="TpsTabs1To4.setTab3Tier('NODE')">1. 节点测试 (QoS 14项)</button>
+            <button class="chip-btn" onclick="TpsTabs1To4.setTab3Tier('SIM')">2. 仿真 (bag+Gazebo)</button>
+            <button class="chip-btn green" onclick="TpsTabs1To4.setTab3Tier('SOP47')">3. V0.6 SOP (47条)</button>
+            <button class="chip-btn" onclick="TpsTabs1To4.setTab3Tier('SYS')">4. 真机 SYS-* (22条)</button>
+            <button class="chip-btn amber" onclick="TpsTabs1To4.setTab3Tier('GATE')">5. 三级发版门禁</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab4-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>⏱ Tab 4 · topic hz 门禁步进</span></div>
+          <div class="btn-row">
+            <button class="chip-btn" onclick="TpsTabs1To4.setTab4GateStep(0)">0: 相机+WebViz 30s</button>
+            <button class="chip-btn green" onclick="TpsTabs1To4.setTab4GateStep(1)">1: ≥25.00 PASS</button>
+            <button class="chip-btn amber" onclick="TpsTabs1To4.setTab4GateStep(2)">2: [24.5,25) 复采60s</button>
+            <button class="chip-btn red" onclick="TpsTabs1To4.setTab4GateStep(3)">3: &lt;24.50 FAIL</button>
+          </div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title"><span>🩺 排雷与现存源码 Bug 树</span></div>
+          <div class="btn-row">
+            <button class="chip-btn red" onclick="TpsTabs1To4.setTab4BugMode('code_bugs')">① 现有源码 Bug (3处)</button>
+            <button class="chip-btn amber" onclick="TpsTabs1To4.setTab4BugMode('gaps')">② 运行层扩展缺口 (4项)</button>
+            <button class="chip-btn" onclick="TpsTabs1To4.setTab4BugMode('ros2_traps')">③ ROS2/板端 5 大陷阱</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab5-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>🧱 结构体与协议 3D 链</span></div>
+          <input id="t5-struct-search" type="text" placeholder="搜索结构体 / 字段..." style="width:100%;padding:5px 8px;border-radius:6px;border:1px solid #334155;background:#040812;color:#e2e8f0;font-size:11px;" />
+          <div id="t5-cat-bar" class="btn-row"></div>
+          <div id="t5-preset-chains" class="btn-row"></div>
+          <div class="btn-row">
+            <button class="chip-btn" id="btn-t5-overview">🔭 全景</button>
+            <button class="chip-btn" id="btn-t5-reset-cam">↺ 复位</button>
+            <button class="chip-btn" id="btn-t5-trim-root">✂ 收敛</button>
+          </div>
+        </div>
+        <div id="t5-struct-list" style="flex:1;overflow-y:auto;"></div>
+        <div id="t5-log" class="log-box"></div>
+      </div>
+
+      <div id="tab6-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>🌲 双仓编译与 Git 溯源</span></div>
+          <div id="t6-stats-box" style="font-size:11px;color:#94a3b8;"></div>
+          <div id="t6-filter-bar" class="btn-row">
+            <button class="chip-btn active" data-t6filter="all">全部</button>
+            <button class="chip-btn green" data-t6filter="compiled">已编译</button>
+            <button class="chip-btn" data-t6filter="gray">不编/对照(灰)</button>
+          </div>
+          <div id="t6-prov-bar" class="btn-row">
+            <button class="chip-btn active" data-t6prov="all">全部来源</button>
+            <button class="chip-btn green" data-t6prov="upstream">基线</button>
+            <button class="chip-btn amber" data-t6prov="modified">修改</button>
+            <button class="chip-btn" data-t6prov="added">新增</button>
+          </div>
+          <div class="btn-row">
+            <button class="chip-btn" id="btn-t6-expand-all">展开</button>
+            <button class="chip-btn" id="btn-t6-collapse-all">折叠</button>
+            <button class="chip-btn" id="btn-t6-default-view">默认</button>
+            <button class="chip-btn" id="btn-t6-reset-cam">↺ 相机</button>
+          </div>
+          <div id="t6-dir-chips" class="btn-row"></div>
+        </div>
+        <div id="t6-sidebar-tree" style="flex:1;overflow-y:auto;"></div>
+        <div id="t6-log" class="log-box"></div>
+      </div>
+
+      <div id="tab7-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>📁 测试源码文件树</span></div>
+          <div id="t7-vsc-explorer"></div>
+        </div>
+        <div class="sec-card" style="flex:1;min-height:180px;">
+          <div class="sec-title"><span>🧩 函数调用大纲</span></div>
+          <div id="t7-vsc-outline" style="overflow-y:auto;flex:1;"></div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title"><span>🔗 挂载槽位</span></div>
+          <div id="t7-mounted-pills" class="btn-row"></div>
+        </div>
+        <div id="t7-log" class="log-box"></div>
+      </div>
+    </aside>
+
+    <section id="canvas-wrap">
+      <div id="stage-tabs-14" class="stage-pane active">
+        <canvas id="t14-canvas-host" class="gl-host"></canvas>
+        <svg id="t14-leader-svg" class="leader-svg"></svg>
+        <div id="t14-label-layer" class="label-layer"></div>
+        <div id="t14-seq-banner" class="seq-banner">TPS-Robot 测试例架构全景 3D 导览</div>
+        <div id="t14-shell-layer">
+          <div id="tab1-shell-card" class="t14-shell-box"></div>
+          <div id="tab3-shell-card" class="t14-shell-box" style="display:none;"></div>
+          <div id="tab4-shell-card" class="t14-shell-box" style="display:none;"></div>
+        </div>
+        <div id="tl-code-overlay" style="display:none;">
+          <div class="tl-code-hdr">
+            <span><b id="tl-code-path" style="color:#38bdf8;">CaseRunner.cpp</b> <span id="tl-code-badge" class="pill blue">T0</span></span>
+            <div class="tl-beat-bar" id="tl-beat-bar"></div>
+          </div>
+          <div id="tl-code-lines" class="tl-code-lines"></div>
+          <div id="tl-code-note" style="font-size:11px;color:#cbd5e1;"></div>
+        </div>
+      </div>
+
+      <div id="tab5-stage" class="stage-pane">
+        <canvas id="t5-canvas-host" class="gl-host"></canvas>
+        <div id="t5-struct-layer"></div>
+        <div id="t5-status-bar">
+          <span id="t5-breadcrumb" style="color:#38bdf8;font-weight:700;"></span>
+          <span id="t5-status-text" style="color:#94a3b8;">拖拽标题移动 · 拖拽右下角缩放 · 点击子结构体向右递归展开</span>
+        </div>
+      </div>
+
+      <div id="tab6-stage" class="stage-pane">
+        <canvas id="t6-canvas-host" class="gl-host"></canvas>
+        <svg id="t6-leader-svg" class="leader-svg"></svg>
+        <div id="t6-label-layer" class="label-layer"></div>
+        <div id="t6-seq-banner" class="seq-banner" style="right:10px;">Tab 6 · components@feat-ros2 × topsbot_cc@test-ros2 双仓编译与 Git 溯源</div>
+      </div>
+
+      <div id="tab7-stage" class="stage-pane">
+        <canvas id="t7-canvas-host" class="gl-host"></canvas>
+        <svg id="t7-leader-svg" class="leader-svg"></svg>
+        <div id="t7-label-layer" class="label-layer"></div>
+        <div id="t7-top-hud">
+          <div id="t7-seq-banner" class="seq-banner">Tab 7 · 测试源码实战工作台 (CaseRunner + Ros2Plugin + qa_cv)</div>
+          <div id="t7-usercall-strip"></div>
+          <div id="t7-tl-bar">
+            <button class="chip-btn" id="btn-t7-play">▶ 播放</button>
+            <button class="chip-btn" id="btn-t7-prev">◀</button>
+            <button class="chip-btn" id="btn-t7-next">▶</button>
+            <button class="chip-btn" id="btn-t7-reset">↺</button>
+            <button class="chip-btn" id="btn-t7-reset-cam">📷 相机</button>
+            <button class="chip-btn" id="btn-t7-drag-mode">✋ 拖3D模型</button>
+            <div id="t7-tl-chips" class="btn-row"></div>
+          </div>
+        </div>
+        <div id="t7-caption" style="display:none;"></div>
+        <div id="t7-shell-layer"><div id="t7-shell-card"></div></div>
+        <div id="t7-live-params-card"></div>
+        <div id="t7-code-overlay">
+          <div class="tl-code-hdr tl-code-head">
+            <span>📄 <b id="t7-code-path" style="color:#38bdf8;">file</b> · <b id="t7-code-func" style="color:#fbbf24;">func</b></span>
+            <div style="display:flex;gap:4px;">
+              <button class="chip-btn" id="btn-t7-code-expand">⤢ 展开</button>
+              <button class="chip-btn" id="btn-t7-code-close">✕</button>
+            </div>
+          </div>
+          <div id="t7-beat-bar" class="tl-beat-bar"></div>
+          <div id="t7-sig-strip" style="font-family:var(--mono);font-size:10.5px;color:#a7f3d0;"></div>
+          <div id="t7-param-strip"></div>
+          <div id="t7-code-lines"></div>
+          <div id="t7-code-note" style="font-size:11px;color:#cbd5e1;"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="right-panel">
+      <div class="sec-card">
+        <div class="sec-title"><span>🔍 当前选中对象详情</span><button class="chip-btn" onclick="bridgeUnpin()">取消钉住</button></div>
+        <div id="insp-title" style="font-weight:800;font-size:13px;color:#fff;">点击任意 3D 模型或标签查看设计定位</div>
+        <div id="insp-loc" style="font-family:var(--mono);font-size:10.5px;color:var(--blue);">components@feat-ros2 + topsbot_cc@test-ros2</div>
+        <div id="insp-desc" style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">
+          双击任意 3D 标签可 📌 钉住说明卡；单击可查看数据结构与在 Tab 5 展开其字段。
+        </div>
+        <div id="insp-actions" class="btn-row"></div>
+        <pre id="insp-code">// 单击任意 3D 节点后在此显示摘要与位置</pre>
+      </div>
+      <div class="sec-card" style="flex:1;">
+        <div class="sec-title"><span>📌 测试设计核心结论速记</span></div>
+        <div id="src-preview" style="font-size:11px;line-height:1.45;">1. 双仓分工：components (运行引擎，无rclcpp) + topsbot_cc (测量节点+case.json)。
+2. 订阅设计：qa_cv 只统计写入 QA_MEASURE，不判定；目前已支持 qos_depth / reliability / durability。
+3. 待补关键：CaseRunner 需修复非 string 参数跳过 Bug，并扩展 QoS 透传、1:N/N:1 多节点、tb_* 非 Image 探针。
+4. V0.6 需求：47 条 SOP (46 PASS / PPOCR-01 FAIL) + 22 条 SYS-* + 14 项 DDS QoS + 仿真 bag/Gazebo。</div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="tooltip"></div>
+
+  <div id="cdev-modal" onclick="if(event.target===this)TpsTabs1To4.closeCdevModal()">
+    <div class="cdev-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="color:#f8fafc;font-size:15px;">🔬 双仓四站接力全景：从 case.json 到 result.json</h3>
+        <button class="chip-btn red" onclick="TpsTabs1To4.closeCdevModal()">✕ 关闭 (ESC)</button>
+      </div>
+      <div class="cdev-stations">
+        <div class="cdev-st">
+          <h4>① 数据与用例描述</h4>
+          <p style="font-size:11px;color:#94a3b8;">tps-test 放素材；topsbot_cc/cases/ 放 case.json + params.yaml（{work_dir} 运行时展开）。</p>
+          <code>cv_crop.json + cv_crop.yaml</code>
+        </div>
+        <div class="cdev-st">
+          <h4>② 测试发布者 qa_cv_pub</h4>
+          <p style="font-size:11px;color:#94a3b8;">替代真实相机，按 rate_hz 回放 jpg 或 publish_empty:=true 制造空帧负例。</p>
+          <code>qa_cv_pub --ros-args -p topic:=/image_raw</code>
+        </div>
+        <div class="cdev-st">
+          <h4>③ 测试订阅者 qa_cv</h4>
+          <p style="font-size:11px;color:#94a3b8;">按指定 QoS 建订阅，只记录帧数、首帧延迟、到达间隔与 checksum，写 QA_MEASURE。</p>
+          <code>===== QA_MEASURE_BEGIN/END =====</code>
+        </div>
+        <div class="cdev-st">
+          <h4>④ CaseRunner 引擎判定</h4>
+          <p style="font-size:11px;color:#94a3b8;">Sub→Launch→Pub 逆序 killpg 后，对照 criterion 与 expect_result 输出 result.json。</p>
+          <code>exit 0(PASS) | 1(FAIL) | 2(SETUP)</code>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./tps_structs_data.js"></script>
+  <script src="./tps_makefile_tree_data.js"></script>
+  <script src="./tps_tab7_sources.js"></script>
+  <script src="./tps_tab7_workbench_data.js"></script>
+
+  <script>
+    (function () {
+      const tooltipEl = document.getElementById('tooltip');
+      const ttPin = { active: false, key: null };
+      function escHtml(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+      function unpinTooltip() { ttPin.active = false; ttPin.key = null; if (tooltipEl) { tooltipEl.classList.remove('pinned'); tooltipEl.style.display = 'none'; } }
+      function togglePinTooltip(key, renderFn) {
+        if (ttPin.active && ttPin.key === key) { unpinTooltip(); return; }
+        ttPin.active = true; ttPin.key = key;
+        if (renderFn) renderFn();
+        if (tooltipEl) { tooltipEl.classList.add('pinned'); tooltipEl.style.display = 'block'; }
+      }
+      function isObjVisible(obj) { let c = obj; while (c) { if (c.visible === false) return false; c = c.parent; } return true; }
+      function inspectMeta(meta) {
+        if (!meta) return;
+        document.getElementById('insp-title').textContent = meta.title || '对象信息';
+        document.getElementById('insp-loc').textContent = meta.loc || 'tps-robot';
+        document.getElementById('insp-desc').textContent = meta.desc || '';
+        document.getElementById('insp-code').textContent = meta.code || ('📍 ' + (meta.loc || 'tps-robot-guide'));
+        const act = document.getElementById('insp-actions');
+        act.innerHTML = '';
+        if (meta.structId && window.PROJECT_STRUCT_DB && window.PROJECT_STRUCT_DB[meta.structId]) {
+          const btn = document.createElement('button');
+          btn.className = 'chip-btn active';
+          btn.textContent = `🧱 在 Tab 5 展开 ${meta.structId}`;
+          btn.onclick = () => { window.switchSceneTab(5); if (window._t5OpenStructChain) window._t5OpenStructChain([meta.structId]); };
+          act.appendChild(btn);
+        }
+      }
+      function attachStructCardResize(cardEl, twRec) {
+        if (!cardEl || !twRec || cardEl._t5ResizeWired) return;
+        cardEl._t5ResizeWired = true;
+        const head = cardEl.querySelector('.t4-sc-head');
+        const grip = cardEl.querySelector('.t4-sc-resize-grip');
+        const edgeR = cardEl.querySelector('.t4-sc-resize-r');
+        const edgeB = cardEl.querySelector('.t4-sc-resize-b');
+        const expBtn = cardEl.querySelector('.t4-sc-expand-btn');
+        const startOp = (ev, mode) => {
+          ev.preventDefault(); ev.stopPropagation();
+          const sx = ev.clientX, sy = ev.clientY, r = cardEl.getBoundingClientRect();
+          const sw = twRec.userW || r.width, sh = twRec.userH || r.height, sdx = twRec.userDx || 0, sdy = twRec.userDy || 0;
+          const onMove = mv => {
+            const dx = mv.clientX - sx, dy = mv.clientY - sy;
+            if (mode === 'move') { twRec.userDx = sdx + dx; twRec.userDy = sdy + dy; }
+            else {
+              if (mode === 'r' || mode === 'both') twRec.userW = Math.max(175, Math.min(620, sw + dx));
+              if (mode === 'b' || mode === 'both') twRec.userH = Math.max(180, Math.min(720, sh + dy));
+            }
+          };
+          const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        };
+        if (head) head.addEventListener('pointerdown', ev => { if (!ev.target.closest('button')) startOp(ev, 'move'); });
+        if (grip) grip.addEventListener('pointerdown', ev => startOp(ev, 'both'));
+        if (edgeR) edgeR.addEventListener('pointerdown', ev => startOp(ev, 'r'));
+        if (edgeB) edgeB.addEventListener('pointerdown', ev => startOp(ev, 'b'));
+        if (expBtn) expBtn.addEventListener('click', ev => { ev.stopPropagation(); if (twRec.userW && twRec.userW > 380) { twRec.userW = null; twRec.userH = null; } else { twRec.userW = 420; twRec.userH = 520; } });
+      }
+      window.bridgeUnpin = unpinTooltip;
+      window.DMA_HEAP_3D_BRIDGE = { inspectMeta, escHtml, isObjVisible, tooltipEl, attachStructCardResize, ttPin, togglePinTooltip, unpinTooltip };
+    })();
+  </script>
+
+  <script src="./assets/prefab_builders_kit.js"></script>
+  <script src="./tps_tabs_1to4.js"></script>
+  <script src="./assets/tab5_structs_3d.js"></script>
+  <script src="./assets/tab6_makefile_tree_3d.js"></script>
+  <script src="./assets/tab7_workbench_3d.js"></script>
+
+  <script>
+    (function () {
+      let currentTab = 1;
+      const host = document.getElementById('t5-preset-chains');
+      if (host && window.PROJECT_STRUCT_PRESETS) {
+        host.innerHTML = window.PROJECT_STRUCT_PRESETS.map(p =>
+          `<button class="chip-btn" data-t5chain="${p.chain.join(',')}">${window.DMA_HEAP_3D_BRIDGE.escHtml(p.label)}</button>`
+        ).join('');
+      }
+      window.switchSceneTab = function (n) {
+        currentTab = n;
+        window.DMA_HEAP_3D_BRIDGE.unpinTooltip();
+        for (let i = 1; i <= 7; i++) {
+          const btn = document.getElementById('btn-tab-' + i);
+          const ctrl = document.getElementById(`tab${i}-left-controls`);
+          if (btn) btn.classList.toggle('active', i === n);
+          if (ctrl) ctrl.classList.toggle('active', i === n);
+        }
+        document.getElementById('stage-tabs-14').classList.toggle('active', n >= 1 && n <= 4);
+        document.getElementById('tab5-stage').classList.toggle('active', n === 5);
+        document.getElementById('tab6-stage').classList.toggle('active', n === 6);
+        document.getElementById('tab7-stage').classList.toggle('active', n === 7);
+
+        if (n >= 1 && n <= 4) window.TpsTabs1To4.activateTab(n);
+        else if (n === 5) {
+          if (window._initTab5IfNeeded) window._initTab5IfNeeded();
+          if (!window._t5TpsBooted) {
+            window._t5TpsBooted = true;
+            if (window._t5OpenStructChain && window.PROJECT_STRUCT_DEFAULT_CHAIN) {
+              window._t5OpenStructChain(window.PROJECT_STRUCT_DEFAULT_CHAIN);
+            }
+          }
+          if (window._t5SyncSize) window._t5SyncSize();
+        }
+        else if (n === 6) { if (window._initTab6IfNeeded) window._initTab6IfNeeded(); if (window._t6SyncSize) window._t6SyncSize(); }
+        else if (n === 7) { if (window._initTab7IfNeeded) window._initTab7IfNeeded(); if (window._t7SyncSize) window._t7SyncSize(); }
+      };
+      window.addEventListener('keydown', ev => { if (ev.key === 'Escape') { window.DMA_HEAP_3D_BRIDGE.unpinTooltip(); window.TpsTabs1To4.closeCdevModal(); } });
+      window.addEventListener('resize', () => {
+        if (currentTab <= 4) window.TpsTabs1To4.syncSize();
+        else if (currentTab === 5 && window._t5SyncSize) window._t5SyncSize();
+        else if (currentTab === 6 && window._t6SyncSize) window._t6SyncSize();
+        else if (currentTab === 7 && window._t7SyncSize) window._t7SyncSize();
+      });
+      function animate() {
+        requestAnimationFrame(animate);
+        if (currentTab <= 4) window.TpsTabs1To4.tickFrame();
+        else if (currentTab === 5 && window._t5TickFrame) window._t5TickFrame();
+        else if (currentTab === 6 && window._t6TickFrame) window._t6TickFrame();
+        else if (currentTab === 7 && window._t7TickFrame) window._t7SyncSize ? window._t7TickFrame() : window._t7TickFrame();
+      }
+      const params = new URLSearchParams(window.location.search);
+      const initialTab = Math.max(1, Math.min(7, parseInt(params.get('tab') || '1', 10) || 1));
+      window.switchSceneTab(initialTab);
+      animate();
+    })();
+  </script>
+</body>
+</html>

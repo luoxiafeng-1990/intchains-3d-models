@@ -1,0 +1,3767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DMA-BUF Heap 驱动全链路端到端物理内存条带动态演进系统</title>
+<style>
+  :root {
+    --bg-main: #070a13;
+    --bg-card: #0f172a;
+    --bg-inner: #0b1120;
+    --border-color: #1e293b;
+    --border-hl: #38bdf8;
+    --text-primary: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent-blue: #38bdf8;
+    --accent-purple: #c084fc;
+    --accent-amber: #fbbf24;
+    --accent-green: #34d399;
+    --accent-rose: #f43f5e;
+    --accent-orange: #fb923c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "JetBrains Mono", monospace; }
+  body {
+    background: var(--bg-main);
+    color: var(--text-primary);
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 24px;
+    gap: 16px;
+  }
+
+  /* 顶部导航与大标题 */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 12px;
+  }
+  .title-group { display: flex; align-items: baseline; gap: 14px; }
+  .title-group h1 { font-size: 22px; font-weight: 800; color: #60a5fa; letter-spacing: -0.5px; }
+  .title-group .sub { font-size: 13px; color: var(--text-muted); }
+  .badges-group { display: flex; gap: 8px; }
+  .badge {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-weight: 600;
+    background: #1e293b;
+    border: 1px solid #334155;
+    letter-spacing: 0.3px;
+  }
+  .badge-cyan { background: #083344; color: #38bdf8; border-color: #0284c7; }
+  .badge-purple { background: #3b0764; color: #c084fc; border-color: #9333ea; }
+  .badge-amber { background: #451a03; color: #fbbf24; border-color: #d97706; }
+  .badge-green { background: #064e3b; color: #34d399; border-color: #059669; }
+
+  /* 上半部：代码与调用架构双视窗 (高度 510px) */
+  .top-section {
+    display: grid;
+    grid-template-columns: 480px 1fr;
+    gap: 18px;
+    height: 500px;
+  }
+
+  /* 左侧：调用拓扑与变量监视 */
+  .call-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 8px;
+  }
+  .panel-title { font-size: 14px; font-weight: 700; color: #93c5fd; text-transform: uppercase; letter-spacing: 0.5px; }
+  .phase-pill { font-size: 12px; font-weight: 700; color: #fbbf24; background: #78350f33; padding: 2px 8px; border-radius: 4px; border: 1px solid #d97706; }
+
+  .stack-card {
+    background: var(--bg-inner);
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 12px;
+  }
+  .stack-label { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 6px; }
+  .stack-val { font-size: 13px; font-weight: 600; color: #38bdf8; font-family: monospace; word-break: break-all; }
+
+  .vars-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    flex: 1;
+  }
+  .var-box {
+    background: var(--bg-inner);
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .var-name { font-size: 11px; color: #94a3b8; font-weight: 600; }
+  .var-value { font-size: 13px; font-family: monospace; font-weight: 700; color: #f1f5f9; margin-top: 2px; }
+
+  /* 右侧：高清晰度代码高亮视窗 */
+  .code-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  .code-header {
+    background: #0b1120;
+    padding: 10px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1e293b;
+  }
+  .code-file { font-size: 13px; font-weight: 600; color: #94a3b8; font-family: monospace; }
+  .code-func { font-size: 13px; font-weight: 700; color: #38bdf8; font-family: monospace; }
+  .code-body {
+    flex: 1;
+    padding: 14px 16px;
+    background: #050811;
+    overflow-y: auto;
+    font-size: 14.5px;
+    line-height: 1.6;
+    font-family: "JetBrains Mono", Consolas, monospace;
+  }
+  .code-line {
+    display: flex;
+    align-items: center;
+    white-space: pre;
+    padding: 1px 8px;
+    border-radius: 4px;
+    transition: all 0.15s ease;
+  }
+  .line-num {
+    width: 38px;
+    color: #475569;
+    user-select: none;
+    font-size: 12px;
+    text-align: right;
+    margin-right: 14px;
+  }
+  .line-text { color: #cbd5e1; }
+  .line-active {
+    background: rgba(245, 158, 11, 0.22);
+    border-left: 4px solid #f59e0b;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.15);
+  }
+  .line-active .line-num { color: #fbbf24; font-weight: 700; }
+  .line-active .line-text { color: #ffffff; font-weight: 600; }
+
+  /* 下半部：表格一行多列核心物理内存池条带模型 (高度 470px) */
+  .strip-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  .strip-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .strip-title-box { display: flex; align-items: center; gap: 10px; }
+  .strip-main-title { font-size: 16px; font-weight: 800; color: #38bdf8; letter-spacing: -0.3px; }
+  .strip-sub-title { font-size: 12px; color: var(--text-muted); font-family: monospace; }
+  
+  .legend-box { display: flex; gap: 14px; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: #94a3b8; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* 核心 16 列横向物理条带大图 */
+  .strip-grid {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 8px;
+    background: #050811;
+    padding: 14px 12px;
+    border-radius: 8px;
+    border: 1px solid #1e293b;
+    align-items: stretch;
+    height: 190px;
+  }
+  .chunk-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #0b1120;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 8px 6px;
+    transition: all 0.25s ease;
+    position: relative;
+  }
+  .chunk-col.hl {
+    transform: translateY(-4px);
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.4);
+    border-color: #38bdf8;
+  }
+  .chunk-head { font-size: 10.5px; font-weight: 700; color: #64748b; text-align: center; }
+  .chunk-pfn { font-size: 9.5px; color: #475569; text-align: center; font-family: monospace; }
+  
+  .chunk-block {
+    flex: 1;
+    margin: 8px 0;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+  }
+  .chunk-addr { font-size: 9px; font-family: monospace; color: #64748b; text-align: center; }
+
+  /* Chunk 各五态真实物理配色 */
+  .state-FREE {
+    background: #111827;
+    border-color: #1f2937;
+    color: #4b5563;
+  }
+  .state-ALLOCATING {
+    background: #78350f33;
+    border-color: #f59e0b;
+    color: #fbbf24;
+    animation: pulse 1s infinite;
+  }
+  .state-ALLOCATED {
+    background: linear-gradient(180deg, #1e40af, #1d4ed8);
+    border-color: #3b82f6;
+    color: #ffffff;
+    box-shadow: inset 0 0 8px rgba(59, 130, 246, 0.4);
+  }
+  .state-DMA_BUF_EXP {
+    background: linear-gradient(180deg, #6b21a8, #7e22ce);
+    border-color: #c084fc;
+    color: #f3e8ff;
+    box-shadow: inset 0 0 8px rgba(192, 132, 252, 0.4);
+  }
+  .state-VMA_MAPPED {
+    background: linear-gradient(180deg, #c2410c, #ea580c);
+    border-color: #fb923c;
+    color: #fff7ed;
+    box-shadow: inset 0 0 8px rgba(251, 146, 60, 0.4);
+  }
+  .state-DATA_WRITTEN {
+    background: linear-gradient(180deg, #047857, #059669);
+    border-color: #34d399;
+    color: #ecfdf5;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.35);
+  }
+  .state-RECLAIMING {
+    background: linear-gradient(180deg, #9f1239, #be123c);
+    border-color: #fb7185;
+    color: #fff1f2;
+    animation: pulse 0.8s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  /* 底部解释与推进指示横幅 */
+  .strip-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #050811;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 10px 16px;
+  }
+  .action-text {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #f1f5f9;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .action-tag {
+    background: #0284c7;
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #f8fafc;
+    padding: 5px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn:hover { background: #334155; }
+  .btn-primary { background: #0284c7; border-color: #38bdf8; }
+</style>
+</head>
+<body>
+
+  <!-- 顶部标题与元数据 -->
+  <div class="header">
+    <div class="title-group">
+      <h1>DMA-BUF Heap 驱动全链路端到端物理内存条带动态演进系统</h1>
+      <span class="sub">从应用层打开设备到驱动第一个函数、底层内存池切片、VMA映射访问至最后一个函数资源销毁全生命周期</span>
+    </div>
+    <div class="badges-group">
+      <div class="badge badge-cyan">Linux DMA-BUF Core &amp; Heap</div>
+      <div class="badge badge-purple">4MB 连续物理池 [0x80000000..0x80400000]</div>
+      <div class="badge badge-amber" id="step-indicator">Step 1 / 24</div>
+    </div>
+  </div>
+
+  <!-- 上半部：代码与调用架构双视窗 -->
+  <div class="top-section">
+    <!-- 左侧调用与变量 -->
+    <div class="call-panel">
+      <div class="panel-header">
+        <div class="panel-title" id="step-title">系统启动与设备树探测</div>
+        <div class="phase-pill" id="step-phase">阶段 1/6 · 驱动加载与物理内存池创建</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-label">当前端到端穿透调用栈 (Call Stack Trace)</div>
+        <div class="stack-val" id="step-stack">start_kernel() -> do_initcalls() -> carveout_heap_init()</div>
+      </div>
+      <div class="vars-grid" id="vars-container">
+        <!-- 动态注入变量 -->
+      </div>
+    </div>
+
+    <!-- 右侧代码视窗 -->
+    <div class="code-panel">
+      <div class="code-header">
+        <div class="code-file" id="code-file">kernel/drivers/dma-buf/heaps/carveout_heap.c</div>
+        <div class="code-func" id="code-func">carveout_heap_init()</div>
+      </div>
+      <div class="code-body" id="code-body">
+        <!-- 逐行代码动态注入 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 下半部：核心“表格一行多列”物理条带模型 -->
+  <div class="strip-section">
+    <div class="strip-header">
+      <div class="strip-title-box">
+        <div class="strip-main-title">“表格一行多列” 4MB 物理内存池状态条带模型 (16 × 256KB Chunks)</div>
+        <div class="strip-sub-title">Base: 0x80000000 | 1024 Pages (PFN: 0x80000 ~ 0x803FF)</div>
+      </div>
+      <div class="legend-box">
+        <div class="legend-item"><div class="legend-dot" style="background:#4b5563;"></div>FREE 空闲</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f59e0b;"></div>ALLOCATING 扫描</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#3b82f6;"></div>ALLOCATED 物理切片</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#c084fc;"></div>DMA_BUF 导出</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fb923c;"></div>VMA_MAPPED 映射</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#34d399;"></div>DATA 业务写载荷</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f43f5e;"></div>RECLAIMING 归还</div>
+      </div>
+    </div>
+
+    <!-- 16 列大图 -->
+    <div class="strip-grid" id="strip-grid">
+      <!-- 动态生成 16 个 Chunk 单元格 -->
+    </div>
+
+    <!-- 底部操作解释与交互按钮 -->
+    <div class="strip-footer">
+      <div class="action-text">
+        <span class="action-tag">物理行为剖析</span>
+        <span id="explanation-text">正在加载...</span>
+      </div>
+      <div class="controls">
+        <button class="btn" onclick="prevStep()">◀ 上一步</button>
+        <button class="btn btn-primary" id="play-btn" onclick="togglePlay()">自动演进 ❚❚</button>
+        <button class="btn" onclick="nextStep()">下一步 ▶</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const STEPS = [
+  {
+    "step": 1,
+    "title": "系统启动与设备树探测 (DTS Probe)",
+    "phase": "阶段 1/6 · 驱动加载与物理内存池创建",
+    "file": "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    "func": "carveout_heap_init()",
+    "line_no": 755,
+    "code": [
+      "static int __init carveout_heap_init(void)",
+      "{",
+      "    struct device_node *rmem_node, *node;",
+      "    int ret;",
+      "",
+      "    rmem_node = of_find_node_by_path(\"/reserved-memory\");",
+      "    if (!rmem_node)",
+      "        return 0;",
+      "",
+      "    for_each_child_of_node(rmem_node, node) {",
+      "        if (!of_device_is_compatible(node, \"carved-out\"))",
+      "            continue;",
+      "        ret = carveout_heap_setup(node);",
+      "        if (ret) return ret;",
+      "    }",
+      "    return 0;",
+      "}",
+      "module_init(carveout_heap_init);"
+    ],
+    "active_line": 13,
+    "call_stack": "start_kernel() -> do_initcalls() -> carveout_heap_init()",
+    "vars": {
+      "DTS Node": "/reserved-memory/carveout@80000000",
+      "Base Addr": "0x80000000",
+      "Pool Size": "4194304 (4MB)",
+      "Driver State": "PROBING"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [],
+    "explanation": "系统引导期间，内核解析设备树中的 /reserved-memory 预留内存节点。匹配到 compatible = 'carved-out' 节点后，进入驱动初始化设置函数 carveout_heap_setup()。"
+  },
+  {
+    "step": 2,
+    "title": "创建 GenAlloc 物理内存池 (gen_pool_create)",
+    "phase": "阶段 1/6 · 驱动加载与物理内存池创建",
+    "file": "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    "func": "carveout_heap_setup()",
+    "line_no": 585,
+    "code": [
+      "    priv = kzalloc(sizeof(*priv), GFP_KERNEL);",
+      "    if (!priv) return -ENOMEM;",
+      "",
+      "    /* 创建按 PAGE_SHIFT (4KB) 对齐粒度的通用内存池 */",
+      "    pool = gen_pool_create(PAGE_SHIFT, NUMA_NO_NODE);",
+      "    if (!pool) {",
+      "        ret = -ENOMEM;",
+      "        goto err_cleanup_heap;",
+      "    }",
+      "    priv->pool = pool;",
+      "",
+      "    /* 将预留物理地址范围注册进内存池位图 */",
+      "    ret = gen_pool_add(pool, rmem->base, rmem->size, NUMA_NO_NODE);",
+      "    if (ret) goto err_release_mem_region;"
+    ],
+    "active_line": 5,
+    "call_stack": "carveout_heap_init() -> carveout_heap_setup() -> gen_pool_create()",
+    "vars": {
+      "priv": "0xffff888100123000",
+      "gen_pool": "0xffff888100124800",
+      "min_alloc_order": "12 (PAGE_SHIFT = 4KB)",
+      "nid": "NUMA_NO_NODE (-1)"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [],
+    "explanation": "调用 gen_pool_create(PAGE_SHIFT) 初始化位图分配器，最小颗粒度设为 4KB（1页），分配池描述结构 priv->pool。"
+  },
+  {
+    "step": 3,
+    "title": "向内存池注入预留物理基址 (gen_pool_add)",
+    "phase": "阶段 1/6 · 驱动加载与物理内存池创建",
+    "file": "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    "func": "carveout_heap_setup()",
+    "line_no": 593,
+    "code": [
+      "    priv->pool = pool;",
+      "",
+      "    /* 将预留物理地址范围 0x80000000..0x80400000 (4MB) 注册进 pool */",
+      "    ret = gen_pool_add(pool, rmem->base, rmem->size, NUMA_NO_NODE);",
+      "    if (ret)",
+      "        goto err_release_mem_region;",
+      "",
+      "    exp_info.name = \"carveout\";",
+      "    exp_info.ops = &carveout_heap_ops;",
+      "    exp_info.priv = priv;",
+      "",
+      "    /* 向内核注册 dma-heap 字符设备节点 */",
+      "    heap = dma_heap_add(&exp_info);",
+      "    if (IS_ERR(heap)) return PTR_ERR(heap);"
+    ],
+    "active_line": 4,
+    "call_stack": "carveout_heap_setup() -> gen_pool_add()",
+    "vars": {
+      "rmem->base": "0x80000000 (Physical)",
+      "rmem->size": "0x00400000 (4MB)",
+      "Total Pages": "1024 Pages",
+      "Bitmap Bits": "1024 bits (128 Bytes)"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "explanation": "gen_pool_add 将物理地址 [0x80000000, 0x80400000) 划分为 16 个 256KB 大块（1024 个 4KB 页），位图初始化为全 0（全部处于 FREE 空闲可用状态）。"
+  },
+  {
+    "step": 4,
+    "title": "注册 DMA-HEAP 字符设备 (dma_heap_add)",
+    "phase": "阶段 1/6 · 驱动加载与物理内存池创建",
+    "file": "kernel/drivers/dma-buf/dma-heap.c",
+    "func": "dma_heap_add()",
+    "line_no": 272,
+    "code": [
+      "struct dma_heap *dma_heap_add(const struct dma_heap_export_info *exp_info)",
+      "{",
+      "    struct dma_heap *heap;",
+      "    dev_t devt;",
+      "",
+      "    heap = kzalloc(sizeof(*heap), GFP_KERNEL);",
+      "    heap->name = exp_info->name;",
+      "    heap->ops = exp_info->ops;",
+      "    heap->priv = exp_info->priv;",
+      "",
+      "    /* 分配主次设备号并在 /dev/dma_heap/ 下创建设备节点 */",
+      "    cdev_init(&heap->heap_cdev, &dma_heap_fops);",
+      "    ret = cdev_add(&heap->heap_cdev, devt, 1);",
+      "    heap->dev = device_create(dma_heap_class, NULL, devt, ...);",
+      "    return heap;",
+      "}"
+    ],
+    "active_line": 14,
+    "call_stack": "carveout_heap_setup() -> dma_heap_add() -> device_create()",
+    "vars": {
+      "Device Node": "/dev/dma_heap/carveout",
+      "Major:Minor": "248:0",
+      "Heap Ops": "&carveout_heap_ops",
+      "Heap Status": "REGISTERED_ONLINE"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [],
+    "explanation": "dma_heap_add 注册字符设备 /dev/dma_heap/carveout，绑定 dma_heap_fops，将驱动第一个可供用户空间打开的 VFS 入口暴露就绪。"
+  },
+  {
+    "step": 5,
+    "title": "应用层打开堆设备节点 (open /dev/dma_heap/carveout)",
+    "phase": "阶段 2/6 · 应用层请求穿透与 VFS 握手",
+    "file": "userspace/libdmabufheap/BufferAllocator.cpp",
+    "func": "BufferAllocator::Open()",
+    "line_no": 74,
+    "code": [
+      "int BufferAllocator::Open(const std::string& heap_name) {",
+      "    if (dmabuf_heap_fds_.find(heap_name) != dmabuf_heap_fds_.end())",
+      "        return dmabuf_heap_fds_[heap_name];",
+      "",
+      "    std::string heap_path = \"/dev/dma_heap/\" + heap_name;",
+      "",
+      "    /* 打开设备文件，获取堆操作句柄 */",
+      "    int fd = open(heap_path.c_str(), O_RDONLY | O_CLOEXEC);",
+      "    if (fd < 0) return -errno;",
+      "",
+      "    dmabuf_heap_fds_[heap_name] = fd;",
+      "    return fd;",
+      "}"
+    ],
+    "active_line": 8,
+    "call_stack": "main() -> DmabufHeapAlloc() -> BufferAllocator::Open() -> sys_open()",
+    "vars": {
+      "heap_name": "\"carveout\"",
+      "heap_path": "\"/dev/dma_heap/carveout\"",
+      "flags": "O_RDONLY | O_CLOEXEC",
+      "Process PID": "3421 (test_app)"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [],
+    "explanation": "应用层（用户态）通过系统调用 open(\"/dev/dma_heap/carveout\") 发起对内核 DMA-BUF 堆驱动的初次握手请求。"
+  },
+  {
+    "step": 6,
+    "title": "内核响应驱动首个函数 (dma_heap_open)",
+    "phase": "阶段 2/6 · 应用层请求穿透与 VFS 握手",
+    "file": "kernel/drivers/dma-buf/dma-heap.c",
+    "func": "dma_heap_open()",
+    "line_no": 197,
+    "code": [
+      "static int dma_heap_open(struct inode *inode, struct file *file)",
+      "{",
+      "    struct dma_heap *heap;",
+      "",
+      "    /* 通过 inode 次设备号索引找到注册的 heap 实例 */",
+      "    heap = xa_load(&dma_heap_minors, iminor(inode));",
+      "    if (!heap) {",
+      "        pr_err(\"dma_heap: minor %d unknown.\\n\", iminor(inode));",
+      "        return -ENODEV;",
+      "    }",
+      "",
+      "    /* 将 heap 实例指针存入 file->private_data，供后续 ioctl 快速读取 */",
+      "    file->private_data = heap;",
+      "    nonseekable_open(inode, file);",
+      "",
+      "    return 0;",
+      "}"
+    ],
+    "active_line": 13,
+    "call_stack": "sys_open() -> chrdev_open() -> dma_heap_fops.open() -> dma_heap_open()",
+    "vars": {
+      "inode->i_rdev": "248:0 (iminor=0)",
+      "file->private_data": "0xffff888100234000 (struct dma_heap*)",
+      "heap->name": "\"carveout\"",
+      "Return FD": "3 (heap_fd)"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [],
+    "explanation": "驱动首个被调用的核心函数 dma_heap_open() 被激活。从全局 xarray 中通过次设备号定位 heap，并将指针存入 file->private_data，用户态顺利拿到 heap_fd = 3。"
+  },
+  {
+    "step": 7,
+    "title": "应用层发起内存分配请求 (ioctl DMA_HEAP_IOCTL_ALLOC)",
+    "phase": "阶段 3/6 · IOCTL 分发与底层物理池切片",
+    "file": "userspace/libdmabufheap/BufferAllocator.cpp",
+    "func": "BufferAllocator::DmabufAlloc()",
+    "line_no": 92,
+    "code": [
+      "    struct dma_heap_allocation_data heap_data{",
+      "        .len = 1048576,                     // 请求分配 1MB 内存 (4 个 256KB 块)",
+      "        .fd = 0,                            // 驱动回填输出的 DMA-BUF 文件描述符",
+      "        .fd_flags = O_RDWR | O_CLOEXEC,     // 导出文件读写标志",
+      "        .heap_flags = 0,                    // 堆标志",
+      "    };",
+      "",
+      "    /* 通过 ioctl 发送分配指令 */",
+      "    ret = ioctl(heap_fd, DMA_HEAP_IOCTL_ALLOC, &heap_data);",
+      "    if (ret < 0) {",
+      "        PLOG(ERROR) << \"Unable to allocate from DMA-BUF heap\";",
+      "        return ret;",
+      "    }",
+      "    return heap_data.fd;"
+    ],
+    "active_line": 9,
+    "call_stack": "main() -> DmabufHeapAlloc() -> ioctl(heap_fd=3, DMA_HEAP_IOCTL_ALLOC, ...)",
+    "vars": {
+      "heap_data.len": "1048576 Bytes (1MB)",
+      "heap_data.fd": "0 (Expected Out)",
+      "heap_data.fd_flags": "O_RDWR | O_CLOEXEC (0x80002)",
+      "heap_fd": "3"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [],
+    "explanation": "用户态准备好 1MB 的分配请求结构体，通过系统调用 ioctl(3, DMA_HEAP_IOCTL_ALLOC, &heap_data) 进入内核层。"
+  },
+  {
+    "step": 8,
+    "title": "内核分发 IOCTL 命令 (dma_heap_ioctl)",
+    "phase": "阶段 3/6 · IOCTL 分发与底层物理池切片",
+    "file": "kernel/drivers/dma-buf/dma-heap.c",
+    "func": "dma_heap_ioctl()",
+    "line_no": 260,
+    "code": [
+      "static long dma_heap_ioctl(struct file *file, unsigned int cmd, unsigned long arg)",
+      "{",
+      "    struct dma_heap *heap = file->private_data;",
+      "    char stack_kdata[128];",
+      "    void *kdata = stack_kdata;",
+      "",
+      "    /* 将用户空间入参拷贝到内核栈 */",
+      "    if (copy_from_user(kdata, (void __user *)arg, _IOC_SIZE(cmd)))",
+      "        return -EFAULT;",
+      "",
+      "    switch (cmd) {",
+      "    case DMA_HEAP_IOCTL_ALLOC:",
+      "        ret = dma_heap_ioctl_allocate(file, kdata);",
+      "        break;",
+      "    default:",
+      "        return -ENOTTY;",
+      "    }",
+      "    return ret;",
+      "}"
+    ],
+    "active_line": 13,
+    "call_stack": "sys_ioctl() -> vfs_ioctl() -> dma_heap_fops.unlocked_ioctl() -> dma_heap_ioctl()",
+    "vars": {
+      "cmd": "DMA_HEAP_IOCTL_ALLOC (0xC0184800)",
+      "heap->name": "\"carveout\"",
+      "kdata->len": "1048576 (1MB)",
+      "kdata->fd_flags": "0x80002"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [],
+    "explanation": "VFS 将 IOCTL 路由至 dma_heap_ioctl()，内核从用户空间拷贝参数到内核栈，识别出 DMA_HEAP_IOCTL_ALLOC 命令并分发至分配校验器。"
+  },
+  {
+    "step": 9,
+    "title": "入参校验与页面对齐 (dma_heap_ioctl_allocate)",
+    "phase": "阶段 3/6 · IOCTL 分发与底层物理池切片",
+    "file": "kernel/drivers/dma-buf/dma-heap.c",
+    "func": "dma_heap_ioctl_allocate()",
+    "line_no": 170,
+    "code": [
+      "static int dma_heap_buffer_alloc_internal(struct dma_heap *heap, size_t len, ...)",
+      "{",
+      "    struct dma_buf *dmabuf;",
+      "    int fd;",
+      "",
+      "    /* 强制页面对齐 (4KB) 校验 */",
+      "    len = PAGE_ALIGN(len);",
+      "    if (!len) return -EINVAL;",
+      "",
+      "    /* 调用底层具体 Heap 驱动的回调 allocate 函数 */",
+      "    dmabuf = heap->ops->allocate(heap, len, fd_flags, heap_flags);",
+      "    if (IS_ERR(dmabuf))",
+      "        return PTR_ERR(dmabuf);",
+      "",
+      "    fd = dma_buf_fd(dmabuf, fd_flags);",
+      "    return fd;",
+      "}"
+    ],
+    "active_line": 11,
+    "call_stack": "dma_heap_ioctl() -> dma_heap_ioctl_allocate() -> heap->ops->allocate()",
+    "vars": {
+      "len (in)": "1048576 (1MB)",
+      "len (aligned)": "1048576 (256 Pages)",
+      "ops->allocate": "carveout_heap_allocate()",
+      "fd_flags": "O_RDWR | O_CLOEXEC"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [],
+    "explanation": "校验传入长度确保按 PAGE_ALIGN 对齐，确认标志合法后，通过多态函数指针 heap->ops->allocate 调用底层 carveout_heap_allocate()。"
+  },
+  {
+    "step": 10,
+    "title": "进入 Carveout 底层分配 (carveout_heap_allocate)",
+    "phase": "阶段 3/6 · IOCTL 分发与底层物理池切片",
+    "file": "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    "func": "carveout_heap_allocate()",
+    "line_no": 480,
+    "code": [
+      "static struct dma_buf *carveout_heap_allocate(struct dma_heap *heap, size_t len, ...)",
+      "{",
+      "    struct carveout_heap_priv *priv = dma_heap_get_drvdata(heap);",
+      "    struct carveout_heap_backing *backing;",
+      "    struct dma_buf *buf;",
+      "    phys_addr_t paddr;",
+      "",
+      "    /* 从物理内存池分配连续物理内存 */",
+      "    paddr = gen_pool_alloc(priv->pool, len);",
+      "    if (!paddr) return ERR_PTR(-ENOMEM);",
+      "",
+      "    /* 创建跟踪物理块生命周期的 backing 结构体 */",
+      "    backing = carveout_heap_backing_create(priv, paddr, len, false);",
+      "    if (IS_ERR(backing)) { gen_pool_free(priv->pool, paddr, len); return ...; }",
+      "    ...",
+      "}"
+    ],
+    "active_line": 9,
+    "call_stack": "dma_heap_ioctl_allocate() -> carveout_heap_allocate() -> gen_pool_alloc()",
+    "vars": {
+      "priv->pool": "0xffff888100124800",
+      "Requested Len": "1048576 (1MB = 4 Chunks)",
+      "Alloc State": "BITMAP_SEARCHING",
+      "Candidate Base": "0x80000000"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "ALLOCATING",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "ALLOCATING",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "ALLOCATING",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "ALLOCATING",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "进入 carveout_heap_allocate()，调用内核底层 gen_pool_alloc 从 4MB 物理池中寻找满足 1MB 连续长度的空闲物理块。"
+  },
+  {
+    "step": 11,
+    "title": "物理内存池条带切片成功 (gen_pool_alloc Slicing)",
+    "phase": "阶段 3/6 · IOCTL 分发与底层物理池切片",
+    "file": "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    "func": "gen_pool_alloc()",
+    "line_no": 489,
+    "code": [
+      "    /* gen_pool 位图扫描并置位 256 位 (4 个 256KB 块) */",
+      "    paddr = gen_pool_alloc(priv->pool, len);",
+      "    if (!paddr)",
+      "        return ERR_PTR(-ENOMEM);",
+      "",
+      "    /* 成功获得连续物理地址 0x80000000..0x80100000 */",
+      "    pr_debug(\"carveout-heap: alloc phys: 0x%llx, len: %zu\\n\",",
+      "             (u64)paddr, len);",
+      "",
+      "    /* 构造 backing 结构，初始引用计数为 1 */",
+      "    backing = carveout_heap_backing_create(priv, paddr, len, false);",
+      "    if (IS_ERR(backing)) {",
+      "        gen_pool_free(priv->pool, paddr, len);",
+      "        return ERR_CAST(backing);",
+      "    }"
+    ],
+    "active_line": 6,
+    "call_stack": "carveout_heap_allocate() -> gen_pool_alloc() [OK: 0x80000000]",
+    "vars": {
+      "Allocated paddr": "0x80000000",
+      "Allocated End": "0x80100000",
+      "Chunks Occupied": "Chunk #0, #1, #2, #3",
+      "Pool Free Left": "3145728 Bytes (3MB / 12 Chunks)"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "ALLOCATED",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "ALLOCATED",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "ALLOCATED",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "ALLOCATED",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "【表格一行多列核心演进】gen_pool 位图命中前 4 个 Chunk（物理地址 0x80000000 到 0x80100000，共 256 个物理页框）。条带中 Chunk #0~#3 状态由 FREE 立即迁移为 ALLOCATED（蓝色高亮），完成物理切片！"
+  },
+  {
+    "step": 12,
+    "title": "构造物理块生命周期对象 (carveout_heap_backing)",
+    "phase": "阶段 3/6 · IOCTL 分发与底层物理池切片",
+    "file": "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    "func": "carveout_heap_backing_create()",
+    "line_no": 125,
+    "code": [
+      "static struct carveout_heap_backing *carveout_heap_backing_create(...)",
+      "{",
+      "    struct carveout_heap_backing *backing;",
+      "",
+      "    backing = kzalloc(sizeof(*backing), GFP_KERNEL);",
+      "    if (!backing) return ERR_PTR(-ENOMEM);",
+      "",
+      "    kref_init(&backing->refcount);           // 初始化引用计数为 1",
+      "    dma_resv_init(&backing->resv);           // 初始化 DMA 预留锁",
+      "    backing->heap = priv;",
+      "    backing->paddr = paddr;",
+      "    backing->size = size;",
+      "    backing->cacheable = cacheable;",
+      "    carveout_heap_phys_map_add(backing);     // 注册入全局物理地址映射表",
+      "    return backing;",
+      "}"
+    ],
+    "active_line": 8,
+    "call_stack": "carveout_heap_allocate() -> carveout_heap_backing_create() -> kref_init()",
+    "vars": {
+      "backing": "0xffff8881023a4100",
+      "backing->refcount": "kref = 1",
+      "backing->paddr": "0x80000000",
+      "backing->size": "1048576 (1MB)",
+      "phys_map": "INSERTED [0x80000000]"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "ALLOCATED",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "ALLOCATED",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "ALLOCATED",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "ALLOCATED",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "创建 backing 实例，设置 kref = 1，将物理基址 0x80000000 注册入物理地址反查 XArray，确保后续物理寻址与跨设备共享的安全保障。"
+  },
+  {
+    "step": 13,
+    "title": "导出封装 DMA-BUF 对象 (dma_buf_export)",
+    "phase": "阶段 4/6 · DMA-BUF 封装与 FD 返回",
+    "file": "kernel/drivers/dma-buf/dma-buf.c",
+    "func": "dma_buf_export()",
+    "line_no": 768,
+    "code": [
+      "struct dma_buf *dma_buf_export(const struct dma_buf_export_info *exp_info)",
+      "{",
+      "    struct dma_buf *dmabuf;",
+      "    struct file *file;",
+      "",
+      "    dmabuf = kzalloc(sizeof(*dmabuf), GFP_KERNEL);",
+      "    dmabuf->priv = exp_info->priv;           // 绑定 backing 对象",
+      "    dmabuf->ops = exp_info->ops;             // 挂载 carveout_heap_buf_ops",
+      "    dmabuf->size = exp_info->size;           // 1MB",
+      "    dmabuf->resv = exp_info->resv;",
+      "",
+      "    /* 创建匿名 inode 关联的虚拟文件 (anon_inode) */",
+      "    file = dma_buf_getfile(dmabuf, exp_info->flags);",
+      "    dmabuf->file = file;",
+      "    return dmabuf;",
+      "}"
+    ],
+    "active_line": 13,
+    "call_stack": "carveout_heap_allocate() -> dma_buf_export() -> dma_buf_getfile()",
+    "vars": {
+      "dmabuf": "0xffff888102a4b000",
+      "dmabuf->ops": "&carveout_heap_buf_ops",
+      "dmabuf->size": "1048576 (1MB)",
+      "dmabuf->file": "anon_inode:[dma_buf]"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "【表格多列状态演进】调用通用 DMA-BUF 核心函数 dma_buf_export，将物理块封装为具备跨驱动交换能力的 struct dma_buf，条带状态迁移至 DMA_BUF_EXP（紫色高亮）。"
+  },
+  {
+    "step": 14,
+    "title": "分配进程文件描述符 (dma_buf_fd)",
+    "phase": "阶段 4/6 · DMA-BUF 封装与 FD 返回",
+    "file": "kernel/drivers/dma-buf/dma-buf.c",
+    "func": "dma_buf_fd()",
+    "line_no": 860,
+    "code": [
+      "int dma_buf_fd(struct dma_buf *dmabuf, int flags)",
+      "{",
+      "    int fd;",
+      "",
+      "    if (!dmabuf || !dmabuf->file)",
+      "        return -EINVAL;",
+      "",
+      "    /* 从当前进程的 files_struct 中获取未使用的最小 fd */",
+      "    fd = get_unused_fd_flags(flags);",
+      "    if (fd < 0) return fd;",
+      "",
+      "    /* 将 dmabuf 对应的 anon_inode 文件安装入进程文件描述符表 */",
+      "    fd_install(fd, dmabuf->file);",
+      "    return fd;",
+      "}"
+    ],
+    "active_line": 13,
+    "call_stack": "dma_heap_bufferfd_alloc() -> dma_buf_fd() -> fd_install(fd=7)",
+    "vars": {
+      "Allocated fd": "7",
+      "Process files": "current->files",
+      "fd_flags": "O_RDWR | O_CLOEXEC",
+      "file object": "dmabuf->file"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "dma_buf_fd() 在当前进程的文件表中分配空闲文件描述符 fd = 7，并调用 fd_install 将虚拟文件安装入用户可见的文件系统视图。"
+  },
+  {
+    "step": 15,
+    "title": "回写描述符并返回应用层 (copy_to_user)",
+    "phase": "阶段 4/6 · DMA-BUF 封装与 FD 返回",
+    "file": "kernel/drivers/dma-buf/dma-heap.c",
+    "func": "dma_heap_ioctl_allocate()",
+    "line_no": 235,
+    "code": [
+      "    fd = dma_heap_buffer_alloc_internal(heap, heap_allocation->len, ...);",
+      "    if (fd < 0)",
+      "        return fd;",
+      "",
+      "    /* 将分配到的 DMA-BUF 文件描述符回写到结构体 */",
+      "    heap_allocation->fd = fd;",
+      "",
+      "    /* 退出 switch-case，外层 dma_heap_ioctl 执行 copy_to_user */",
+      "    if (copy_to_user((void __user *)arg, kdata, sizeof(*heap_allocation))) {",
+      "        put_unused_fd(fd);",
+      "        return -EFAULT;",
+      "    }",
+      "    return 0;"
+    ],
+    "active_line": 9,
+    "call_stack": "dma_heap_ioctl() -> copy_to_user(arg, fd=7) -> return 0 to userspace",
+    "vars": {
+      "heap_data.fd": "7 (DMA-BUF fd)",
+      "heap_data.len": "1048576",
+      "VFS IOCTL Status": "SUCCESS (0)",
+      "User Land": "Receiving fd = 7"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "将分配到的句柄 fd = 7 通过 copy_to_user 安全复制回用户态内存空间，IOCTL 系统调用成功返回 0，应用层成功拿到 DMA-BUF 句柄。"
+  },
+  {
+    "step": 16,
+    "title": "应用层请求内存映射 (mmap DMA-BUF fd)",
+    "phase": "阶段 5/6 · MMAP 映射与物理内存访问",
+    "file": "userspace/libdmabufheap/tests/dmabuf_heap_test.c",
+    "func": "libdmabufheaptest()",
+    "line_no": 48,
+    "code": [
+      "    /* 应用层使用分配到的 dmabuf_fd 发起 mmap 映射 */",
+      "    void *ptr = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);",
+      "    if (ptr == MAP_FAILED) {",
+      "        perror(\"mmap failed\\n\");",
+      "        goto cleanup;",
+      "    }",
+      "",
+      "    printf(\"Buffer successfully mapped at user virtual address: %p\\n\", ptr);",
+      "    memset(ptr, 0xAA, len); // 写入测试特征码"
+    ],
+    "active_line": 2,
+    "call_stack": "main() -> libdmabufheaptest() -> mmap(len=1MB, fd=7) -> sys_mmap()",
+    "vars": {
+      "mmap len": "1048576 (1MB)",
+      "prot": "PROT_READ | PROT_WRITE",
+      "flags": "MAP_SHARED",
+      "Target fd": "7 (dmabuf_fd)"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "用户空间发起 mmap(NULL, 1MB, PROT_READ|PROT_WRITE, MAP_SHARED, 7, 0)，请求为 DMA-BUF 分配进程用户态虚拟地址空间（VMA）。"
+  },
+  {
+    "step": 17,
+    "title": "内核 DMA-BUF 层截获映射 (dma_buf_mmap)",
+    "phase": "阶段 5/6 · MMAP 映射与物理内存访问",
+    "file": "kernel/drivers/dma-buf/dma-buf.c",
+    "func": "dma_buf_mmap()",
+    "line_no": 1634,
+    "code": [
+      "int dma_buf_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma, unsigned long pgoff)",
+      "{",
+      "    if (!dmabuf || !vma)",
+      "        return -EINVAL;",
+      "",
+      "    /* 校验映射范围不能越界 */",
+      "    if (vma->vm_pgoff + vma_pages(vma) > (dmabuf->size >> PAGE_SHIFT))",
+      "        return -EINVAL;",
+      "",
+      "    /* 回调具体堆驱动注册的 mmap 实现 */",
+      "    return dmabuf->ops->mmap(dmabuf, vma);",
+      "}"
+    ],
+    "active_line": 11,
+    "call_stack": "sys_mmap() -> vm_mmap_pgoff() -> dma_buf_file_fops.mmap() -> dma_buf_mmap()",
+    "vars": {
+      "vma->vm_start": "0x7f9a20000000",
+      "vma->vm_end": "0x7f9a20100000",
+      "vma_pages(vma)": "256 Pages (1MB)",
+      "ops->mmap": "carveout_heap_mmap()"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "VFS 将虚拟文件 mmap 调用转至 dma_buf_mmap()。校验通过后，转发至驱动注册的 carveout_heap_mmap() 回调。"
+  },
+  {
+    "step": 18,
+    "title": "建立物理页帧到用户 VMA 映射 (remap_pfn_range)",
+    "phase": "阶段 5/6 · MMAP 映射与物理内存访问",
+    "file": "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    "func": "carveout_heap_mmap()",
+    "line_no": 215,
+    "code": [
+      "static int carveout_heap_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma)",
+      "{",
+      "    struct carveout_heap_backing *backing = dmabuf->priv;",
+      "    unsigned long pfn;",
+      "    int ret;",
+      "",
+      "    pfn = backing->paddr >> PAGE_SHIFT; // 0x80000000 >> 12 = 0x80000",
+      "",
+      "    /* 将物理页帧范围批量填入进程页表 (PTE) */",
+      "    ret = remap_pfn_range(vma, vma->vm_start, pfn, vma->vm_end - vma->vm_start, ...);",
+      "    if (ret) return ret;",
+      "",
+      "    return 0;",
+      "}"
+    ],
+    "active_line": 10,
+    "call_stack": "dma_buf_mmap() -> carveout_heap_mmap() -> remap_pfn_range()",
+    "vars": {
+      "pfn (Physical Frame)": "0x80000",
+      "vma->vm_start": "0x7f9a20000000",
+      "vma->vm_page_prot": "pgprot_writecombine",
+      "Mapped Chunks": "Chunk #0..#3"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "VMA_MAPPED",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "VMA_MAPPED",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "VMA_MAPPED",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "VMA_MAPPED",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "【表格多列状态演进】carveout_heap_mmap 执行 remap_pfn_range，将连续物理页框号 0x80000~0x800FF 绑定至用户态虚拟地址 0x7f9a20000000。条带中 Chunk #0~#3 状态变为 VMA_MAPPED（橙色高亮）。"
+  },
+  {
+    "step": 19,
+    "title": "应用层读写访问物理内存 (Direct Memory Access)",
+    "phase": "阶段 5/6 · MMAP 映射与物理内存访问",
+    "file": "userspace/libdmabufheap/tests/dmabuf_heap_test.c",
+    "func": "libdmabufheaptest()",
+    "line_no": 54,
+    "code": [
+      "    /* 应用层直接通过指针对物理内存进行高速写入 */",
+      "    unsigned char *byte_ptr = (unsigned char *)ptr;",
+      "    for (size_t i = 0; i < len; i++) {",
+      "        byte_ptr[i] = 0xAA; // 写入特征字节",
+      "    }",
+      "",
+      "    /* 核验数据完整性 */",
+      "    if (byte_ptr[0] == 0xAA && byte_ptr[len - 1] == 0xAA) {",
+      "        printf(\"Memory verification PASSED!\\n\");",
+      "    }"
+    ],
+    "active_line": 4,
+    "call_stack": "main() -> CPU Store Instruction -> Direct Access to Physical RAM [0x80000000]",
+    "vars": {
+      "vaddr": "0x7f9a20000000",
+      "Physical Target": "0x80000000..0x80100000",
+      "Written Payload": "0xAA 0xAA 0xAA...",
+      "Bus Traffic": "PCIe / AXI Direct Write"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "DATA_WRITTEN",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "DATA_WRITTEN",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "DATA_WRITTEN",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "DATA_WRITTEN",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "【表格多列状态演进】应用层 CPU 执行内存存储指令，数据直接穿透写入底层物理颗粒度内存，条带 Chunk #0~#3 变更为 DATA_WRITTEN（翡翠绿高亮），承载有效业务负载！"
+  },
+  {
+    "step": 20,
+    "title": "应用层解除内存映射 (munmap)",
+    "phase": "阶段 6/6 · 引用计数归零与资源销毁",
+    "file": "userspace/libdmabufheap/tests/dmabuf_heap_test.c",
+    "func": "libdmabufheaptest()",
+    "line_no": 65,
+    "code": [
+      "    /* 业务操作完成，解除虚拟地址空间映射 */",
+      "    munmap(ptr, len);",
+      "",
+      "    /* 关闭 DMA-BUF 文件描述符 */",
+      "    close(fd);",
+      "",
+      "    /* 关闭主堆设备描述符 */",
+      "    close(heap_fd);",
+      "    return 0;"
+    ],
+    "active_line": 2,
+    "call_stack": "main() -> munmap(0x7f9a20000000, 1MB) -> sys_munmap()",
+    "vars": {
+      "Unmap vaddr": "0x7f9a20000000",
+      "Unmap len": "1048576 (1MB)",
+      "PTE Status": "TLB_FLUSHED & CLEARED",
+      "VMA State": "DESTROYED"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "DMA_BUF_EXP",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "应用层执行 munmap 解除映射，内核清理进程页表项并刷新 TLB。物理条带解除 VMA 绑定，但 backing 仍被 dmabuf 文件持有。"
+  },
+  {
+    "step": 21,
+    "title": "应用层关闭 DMA-BUF 描述符 (close dmabuf_fd)",
+    "phase": "阶段 6/6 · 引用计数归零与资源销毁",
+    "file": "userspace/libdmabufheap/tests/dmabuf_heap_test.c",
+    "func": "libdmabufheaptest()",
+    "line_no": 68,
+    "code": [
+      "    /* 关闭 DMA-BUF 文件描述符，触发文件引用计数递减 */",
+      "    close(fd); // fd = 7",
+      "",
+      "    /* 关闭 carveout heap 文件句柄 */",
+      "    close(heap_fd);",
+      "    return 0;"
+    ],
+    "active_line": 2,
+    "call_stack": "main() -> close(fd=7) -> sys_close() -> __fput()",
+    "vars": {
+      "Closing fd": "7",
+      "dmabuf->file f_count": "1 -> 0",
+      "Trigger": "dma_buf_file_fops.release"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "RECLAIMING",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "RECLAIMING",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "RECLAIMING",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "RECLAIMING",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "应用层调用 close(7)。文件引用计数减至 0，VFS 异步触发 __fput()，调用 dma_buf_release。"
+  },
+  {
+    "step": 22,
+    "title": "内核释放 DMA-BUF 实例 (dma_buf_release)",
+    "phase": "阶段 6/6 · 引用计数归零与资源销毁",
+    "file": "kernel/drivers/dma-buf/dma-buf.c",
+    "func": "dma_buf_release()",
+    "line_no": 82,
+    "code": [
+      "static void dma_buf_release(struct dentry *dentry)",
+      "{",
+      "    struct dma_buf *dmabuf = dentry->d_fsdata;",
+      "",
+      "    /* 回调底层驱动 release 函数释放私有 backing 数据 */",
+      "    if (dmabuf->ops->release)",
+      "        dmabuf->ops->release(dmabuf);",
+      "",
+      "    dma_resv_fini(dmabuf->resv);",
+      "    kfree(dmabuf);",
+      "}"
+    ],
+    "active_line": 7,
+    "call_stack": "sys_close() -> __fput() -> dma_buf_release() -> ops->release()",
+    "vars": {
+      "dmabuf": "0xffff888102a4b000",
+      "ops->release": "carveout_heap_dma_buf_release()",
+      "Status": "RELEASING_BACKING"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "RECLAIMING",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "RECLAIMING",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "RECLAIMING",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "RECLAIMING",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "dma_buf_release 销毁 dma_buf 结构体，调用驱动 carveout_heap_dma_buf_release() 递减 backing 的引用计数。"
+  },
+  {
+    "step": 23,
+    "title": "物理内存归还物理池 (gen_pool_free)",
+    "phase": "阶段 6/6 · 引用计数归零与资源销毁",
+    "file": "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    "func": "carveout_heap_backing_release()",
+    "line_no": 104,
+    "code": [
+      "static void carveout_heap_backing_release(struct kref *ref)",
+      "{",
+      "    struct carveout_heap_backing *backing;",
+      "    backing = container_of(ref, struct carveout_heap_backing, refcount);",
+      "",
+      "    carveout_heap_phys_map_del(backing);",
+      "",
+      "    /* 将物理块 0x80000000 (1MB) 安全还回通用内存池 */",
+      "    gen_pool_free(backing->heap->pool, backing->paddr, backing->size);",
+      "",
+      "    dma_resv_fini(&backing->resv);",
+      "    kfree(backing);",
+      "}"
+    ],
+    "active_line": 9,
+    "call_stack": "carveout_heap_dma_buf_release() -> kref_put() -> carveout_heap_backing_release() -> gen_pool_free()",
+    "vars": {
+      "Freed paddr": "0x80000000",
+      "Freed size": "1048576 (1MB)",
+      "Pool Free After": "4194304 (4MB 全空闲)",
+      "Chunks Restored": "Chunk #0..#3 -> FREE"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "explanation": "【表格多列状态演进】引用计数归零，carveout_heap_backing_release() 执行 gen_pool_free(pool, 0x80000000, 1MB)。条带中 Chunk #0~#3 瞬间恢复为 FREE（无缝归还物理池，无任何内存泄露）！"
+  },
+  {
+    "step": 24,
+    "title": "关闭堆设备并达到最终全闭环 (Complete Lifecycle Closed)",
+    "phase": "阶段 6/6 · 引用计数归零与资源销毁",
+    "file": "kernel/drivers/dma-buf/dma-heap.c",
+    "func": "dma_heap_release()",
+    "line_no": 326,
+    "code": [
+      "static void dma_heap_release(struct kref *ref)",
+      "{",
+      "    /* 当堆注销或设备引用清零时的终极销毁函数 */",
+      "    struct dma_heap *heap = container_of(ref, struct dma_heap, refcount);",
+      "    device_destroy(dma_heap_class, heap->heap_devt);",
+      "    cdev_del(&heap->heap_cdev);",
+      "    kfree(heap);",
+      "}",
+      "/* 闭环达成：应用层打开设备 -> 驱动探测创建池 -> 申请切片 -> DMA-BUF导出 -> 用户态映射读写 -> 逐级解绑释放闭环！*/"
+    ],
+    "active_line": 9,
+    "call_stack": "main() -> close(heap_fd=3) -> 驱动第一个函数至最后一个函数全覆盖闭环！",
+    "vars": {
+      "heap_fd": "CLOSED",
+      "dmabuf_fd": "CLOSED",
+      "Memory Leak": "0 Bytes (Clean)",
+      "Full Chain": "100% VERIFIED CLOSED"
+    },
+    "chunks": [
+      {
+        "id": 0,
+        "state": "FREE",
+        "paddr": "0x80000000",
+        "pfn": "0x80000"
+      },
+      {
+        "id": 1,
+        "state": "FREE",
+        "paddr": "0x80040000",
+        "pfn": "0x80040"
+      },
+      {
+        "id": 2,
+        "state": "FREE",
+        "paddr": "0x80080000",
+        "pfn": "0x80080"
+      },
+      {
+        "id": 3,
+        "state": "FREE",
+        "paddr": "0x800C0000",
+        "pfn": "0x800C0"
+      },
+      {
+        "id": 4,
+        "state": "FREE",
+        "paddr": "0x80100000",
+        "pfn": "0x80100"
+      },
+      {
+        "id": 5,
+        "state": "FREE",
+        "paddr": "0x80140000",
+        "pfn": "0x80140"
+      },
+      {
+        "id": 6,
+        "state": "FREE",
+        "paddr": "0x80180000",
+        "pfn": "0x80180"
+      },
+      {
+        "id": 7,
+        "state": "FREE",
+        "paddr": "0x801C0000",
+        "pfn": "0x801C0"
+      },
+      {
+        "id": 8,
+        "state": "FREE",
+        "paddr": "0x80200000",
+        "pfn": "0x80200"
+      },
+      {
+        "id": 9,
+        "state": "FREE",
+        "paddr": "0x80240000",
+        "pfn": "0x80240"
+      },
+      {
+        "id": 10,
+        "state": "FREE",
+        "paddr": "0x80280000",
+        "pfn": "0x80280"
+      },
+      {
+        "id": 11,
+        "state": "FREE",
+        "paddr": "0x802C0000",
+        "pfn": "0x802C0"
+      },
+      {
+        "id": 12,
+        "state": "FREE",
+        "paddr": "0x80300000",
+        "pfn": "0x80300"
+      },
+      {
+        "id": 13,
+        "state": "FREE",
+        "paddr": "0x80340000",
+        "pfn": "0x80340"
+      },
+      {
+        "id": 14,
+        "state": "FREE",
+        "paddr": "0x80380000",
+        "pfn": "0x80380"
+      },
+      {
+        "id": 15,
+        "state": "FREE",
+        "paddr": "0x803C0000",
+        "pfn": "0x803C0"
+      }
+    ],
+    "highlight_chunks": [],
+    "explanation": "应用层 close(heap_fd) 完成终态清理。从应用层发起，经过驱动注册、打开、分配、条带切片、导出、映射、写操作，直至销毁与释放，整套驱动每个核心接口与内部函数 100% 全覆盖讲解大功告成！"
+  }
+];
+let currentStepIdx = 0;
+let isPlaying = false;
+let playInterval = null;
+
+function renderStep(idx) {
+  if (idx < 0) idx = 0;
+  if (idx >= STEPS.length) idx = STEPS.length - 1;
+  currentStepIdx = idx;
+  const data = STEPS[idx];
+
+  // 1. 顶部指示
+  document.getElementById('step-indicator').textContent = `Step ${data.step} / ${STEPS.length}`;
+  document.getElementById('step-title').textContent = data.title;
+  document.getElementById('step-phase').textContent = data.phase;
+  document.getElementById('step-stack').textContent = data.call_stack;
+
+  // 2. 变量卡片
+  const varsContainer = document.getElementById('vars-container');
+  varsContainer.innerHTML = '';
+  for (const [k, v] of Object.entries(data.vars)) {
+    const box = document.createElement('div');
+    box.className = 'var-box';
+    box.innerHTML = `<div class="var-name">${k}</div><div class="var-value">${v}</div>`;
+    varsContainer.appendChild(box);
+  }
+
+  // 3. 代码视窗
+  document.getElementById('code-file').textContent = '📁 ' + data.file;
+  document.getElementById('code-func').textContent = 'λ ' + data.func;
+  const codeBody = document.getElementById('code-body');
+  codeBody.innerHTML = '';
+  data.code.forEach((line, lIdx) => {
+    const lineDiv = document.createElement('div');
+    lineDiv.className = 'code-line' + (lIdx === data.active_line ? ' line-active' : '');
+    lineDiv.innerHTML = `<span class="line-num">${data.line_no + lIdx}</span><span class="line-text">${escapeHtml(line)}</span>`;
+    codeBody.appendChild(lineDiv);
+  });
+
+  // 4. 表格多列物理条带
+  const stripGrid = document.getElementById('strip-grid');
+  stripGrid.innerHTML = '';
+  data.chunks.forEach((chunk) => {
+    const isHl = data.highlight_chunks.includes(chunk.id);
+    const col = document.createElement('div');
+    col.className = 'chunk-col' + (isHl ? ' hl' : '');
+    
+    col.innerHTML = `
+      <div class="chunk-head">Chunk #${chunk.id}</div>
+      <div class="chunk-pfn">PFN ${chunk.pfn}</div>
+      <div class="chunk-block state-${chunk.state}">
+        <span>${chunk.state}</span>
+        <span style="font-size:9.5px; opacity:0.85;">256 KB</span>
+      </div>
+      <div class="chunk-addr">${chunk.paddr}</div>
+    `;
+    stripGrid.appendChild(col);
+  });
+
+  // 5. 说明
+  document.getElementById('explanation-text').textContent = data.explanation;
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function nextStep() {
+  if (currentStepIdx < STEPS.length - 1) {
+    renderStep(currentStepIdx + 1);
+  } else {
+    renderStep(0);
+  }
+}
+
+function prevStep() {
+  if (currentStepIdx > 0) renderStep(currentStepIdx - 1);
+}
+
+function togglePlay() {
+  const btn = document.getElementById('play-btn');
+  if (isPlaying) {
+    clearInterval(playInterval);
+    isPlaying = false;
+    btn.textContent = '自动演进 ▶';
+  } else {
+    isPlaying = true;
+    btn.textContent = '暂停 ❚❚';
+    playInterval = setInterval(nextStep, 2000);
+  }
+}
+
+// 支持 URL 参数 ?step=N (用于视频离线抽帧)
+window.addEventListener('DOMContentLoaded', () => {
+  const urlParams = new URLSearchParams(window.location.search);
+  const stepParam = urlParams.get('step');
+  if (stepParam) {
+    const stepNum = parseInt(stepParam, 10);
+    if (!isNaN(stepNum) && stepNum >= 1 && stepNum <= STEPS.length) {
+      renderStep(stepNum - 1);
+      return;
+    }
+  }
+  renderStep(0);
+});
+</script>
+</body>
+</html>

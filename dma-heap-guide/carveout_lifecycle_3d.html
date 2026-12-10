@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Carveout Heap 全生命周期 3D 动态推演 (Alloc · Map · Sync · Free)</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: rgba(11, 18, 32, 0.95);
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    }
+    #top-bar {
+      height: 40px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; background: #070d1a; border-bottom: 1px solid #1e293b; gap: 10px; z-index: 40; position: relative;
+    }
+    .phase-group { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+    .phase-btn {
+      width: auto; padding: 5px 11px; font-size: 11.5px; font-weight: 700; border-radius: 6px;
+      border: 1px solid #334155; background: rgba(15, 23, 42, 0.92); color: #94a3b8;
+      cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
+    }
+    .phase-btn:hover { border-color: #38bdf8; color: #f8fafc; }
+    .phase-btn.active {
+      border-color: #fbbf24; background: rgba(120, 53, 15, 0.72); color: #fef08a;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.28);
+    }
+    .top-sub { font-size: 10.5px; color: #64748b; font-family: ui-monospace, monospace; white-space: nowrap; }
+
+    #app {
+      display: grid; grid-template-columns: 285px 1fr; width: 100vw; height: calc(100vh - 40px);
+      transition: grid-template-columns 0.16s ease;
+    }
+    #app.left-collapsed { grid-template-columns: 0px 1fr; }
+    .sidebar {
+      min-width: 0; min-height: 0; height: 100%; background: var(--panel);
+      border-right: 1px solid var(--border); padding: 10px 11px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 8px; z-index: 20;
+    }
+    #app.left-collapsed .sidebar { padding: 0; border: none; overflow: hidden; opacity: 0; pointer-events: none; }
+    .edge-toggle {
+      position: absolute; top: 120px; left: 0; z-index: 30; width: 20px; height: 60px; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(15, 23, 42, 0.94); color: #38bdf8; border: 1px solid #334155;
+      border-left: none; border-radius: 0 8px 8px 0; cursor: pointer; font-weight: 700;
+    }
+    .brand h1 { margin: 0 0 3px; font-size: 13.5px; color: #f8fafc; }
+    .brand p { margin: 0; font-size: 10.5px; color: var(--muted); line-height: 1.4; }
+    .sec-title {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent);
+      font-weight: 700; margin: 2px 0;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.86); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .axiom-grid { display: grid; grid-template-columns: 1fr; gap: 5px; font-size: 10.2px; }
+    .axiom-pill {
+      padding: 4px 6px; border-radius: 5px; border: 1px solid #1e3a5f; background: rgba(7, 16, 34, 0.9);
+      line-height: 1.35;
+    }
+    .axiom-pill b { color: #fde047; }
+    .beat-list { display: flex; flex-direction: column; gap: 4px; }
+    .beat-item {
+      text-align: left; padding: 6px 8px; border-radius: 6px; border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.8); color: #cbd5e1; cursor: pointer; font-size: 10.8px;
+      display: flex; flex-direction: column; gap: 2px; transition: all 0.12s;
+    }
+    .beat-item:hover { border-color: #38bdf8; }
+    .beat-item.active {
+      border-color: #fbbf24; background: rgba(120, 53, 15, 0.62); color: #fef08a;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.2);
+    }
+    .beat-item.done { border-left: 3px solid #10b981; }
+    .beat-fn { font-family: ui-monospace, monospace; font-weight: 700; font-size: 10.6px; }
+    .beat-meta { font-size: 9.6px; color: #94a3b8; display: flex; justify-content: space-between; gap: 4px; }
+    .beat-item.active .beat-meta { color: #fde68a; }
+    .mount-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+    .m-pill {
+      font-size: 9.6px; padding: 1.5px 6px; border-radius: 999px; font-family: ui-monospace, monospace;
+      border: 1px solid #334155; background: #0f172a; color: #94a3b8;
+    }
+    .m-pill.on { border-color: #34d399; color: #a7f3d0; background: rgba(6, 78, 59, 0.45); }
+
+    #viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    #canvas-host { width: 100%; height: 100%; }
+    #leader-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+    #label-layer { position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none; }
+    #shell-layer { position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none; }
+    #struct-layer { position: absolute; inset: 0; overflow: hidden; z-index: 8; pointer-events: none; }
+
+    .hud-top {
+      position: absolute; top: 8px; left: 10px; right: 10px; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 12;
+    }
+    .legend {
+      display: flex; flex-wrap: nowrap; gap: 8px; background: rgba(5, 10, 20, 0.88);
+      border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px; font-size: 10.5px;
+      pointer-events: auto; backdrop-filter: blur(6px); overflow: hidden; white-space: nowrap;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+    .seq-banner {
+      position: absolute; top: 42px; left: 10px; max-width: calc(100% - 20px);
+      background: rgba(5, 10, 20, 0.92); border: 1px solid #334155; border-radius: 8px;
+      padding: 5px 9px; font-size: 10.5px; z-index: 12; display: flex; flex-direction: column; gap: 4px;
+    }
+    .tl-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .tl-btn {
+      width: auto; padding: 2px 8px; font-size: 10.2px; border-radius: 4px; font-weight: 700;
+      border: 1px solid #38bdf8; background: rgba(14, 165, 233, 0.16); color: #e0f2fe; cursor: pointer;
+    }
+    .tl-btn.playing { border-color: #f59e0b; background: rgba(245, 158, 11, 0.25); color: #fef3c7; }
+    .tl-btn.drag-on { border-color: #fbbf24; background: #92400e; color: #fef08a; box-shadow: 0 0 10px rgba(251, 191, 36, 0.38); }
+    .tl-btn.subtle { border-color: #475569; background: rgba(15, 23, 42, 0.92); color: #cbd5e1; font-weight: 500; }
+    .t4-sc-head, .t7-gp-hdrbar, .t4-sh-head, .tl-code-head { cursor: grab; user-select: none; }
+    .t4-sc-head:active, .t7-gp-hdrbar:active, .t4-sh-head:active, .tl-code-head:active { cursor: grabbing; }
+    .seq-chip {
+      padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 9.8px;
+      border: 1px solid #334155; color: var(--muted); cursor: pointer; white-space: nowrap;
+    }
+    .seq-chip.active { border-color: var(--amber); color: #fef08a; background: rgba(251, 191, 36, 0.2); font-weight: 700; }
+    .seq-chip.done { border-color: var(--green); color: #a7f3d0; background: rgba(52, 211, 153, 0.12); }
+    .tl-caption { font-size: 10.5px; color: #bae6fd; font-family: ui-monospace, monospace; border-top: 1px dashed #1e293b; padding-top: 3px; }
+
+    /* Shared 3D labels matching dma_heap_3d.html grammar */
+    .label-3d {
+      position: absolute; transform: translate(-50%, -100%);
+      font-size: 9.5px; font-family: ui-monospace, monospace; color: #f8fafc;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 4px; padding: 1.5px 5px; white-space: nowrap;
+      pointer-events: auto; cursor: grab; user-select: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .label-3d:hover { border-color: #fbbf24; z-index: 20; }
+    .label-3d.tree-row {
+      transform: translate(8px, -50%); text-align: left; font-size: 8.2px; padding: 1.5px 5px;
+      border-left: 3px solid #38bdf8; max-width: 146px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .label-3d.tree-row.tree-user {
+      border-left: 3px solid #a855f7 !important; border-color: #8b5cf6 !important;
+      background: rgba(46, 16, 101, 0.94) !important; color: #e9d5ff !important; max-width: 120px;
+    }
+    .label-3d.tree-row.tree-trigger {
+      border-left: 3px solid #10b981 !important; border-color: #059669 !important;
+      background: rgba(6, 78, 59, 0.94) !important; color: #d1fae5 !important; max-width: 120px;
+    }
+    .label-3d.tree-row.tree-active-now {
+      border-color: #fde047 !important; border-left: 4px solid #fde047 !important;
+      background: rgba(120, 53, 15, 0.96) !important; color: #fef08a !important; font-weight: 700;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.65); z-index: 16;
+    }
+    .label-3d.tree-row.tree-done { border-left-color: #10b981 !important; color: #a7f3d0; }
+    .label-3d.tree-row.tree-pending { opacity: 0.78; color: #94a3b8; border-left-color: #475569; }
+    .label-3d.t4-layer-tag {
+      font-size: 7.4px; padding: 1.5px 5px; border-radius: 5px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.94); border: 1px dashed #38bdf8; color: #bae6fd;
+      max-width: 125px; white-space: pre-line; text-align: center; line-height: 1.15;
+    }
+    .label-3d.t4-layer-tag.t7-utree-tag { border-color: #a855f7; color: #f3e8ff; }
+    .label-3d.t4-layer-tag.t7-trig-tag { border-color: #10b981; color: #d1fae5; background: rgba(6, 78, 59, 0.9); }
+    .label-3d.t4-layer-tag.t7-solist-hdr { border-color: #a855f7; color: #e9d5ff; }
+    .label-3d.t4-layer-tag.anon-tag { border-color: #c084fc; color: #e9d5ff; max-width: 170px; }
+    .label-3d.t4-layer-tag.xa-tag { border-color: #a78bfa; color: #ddd6fe; }
+    .label-3d.t4-layer-tag.map-tag { border-color: #10b981; color: #a7f3d0; }
+    .label-3d.t4-layer-tag.shell-tag { border-color: #22c55e; color: #bbf7d0; }
+    .label-3d.t4-layer-tag.t7-gp-hdr { max-width: 240px; white-space: nowrap; }
+    .label-3d.t4-box {
+      font-size: 7.2px; padding: 1.5px 4px; border-radius: 5px; font-weight: 700;
+      background: rgba(11, 19, 36, 0.96); border: 1px solid #38bdf8; color: #e2e8f0;
+      max-width: 68px; white-space: pre-line; text-align: center; line-height: 1.12;
+    }
+    .label-3d.t4-cell {
+      font-size: 6.8px; padding: 1px 3px; border-radius: 4px; line-height: 1.1;
+      max-width: 68px; white-space: pre-line; overflow-wrap: anywhere; text-align: center;
+      background: rgba(11, 19, 36, 0.95); border: 1px solid #334155; color: #cbd5e1;
+      transform: translate(-50%, 0%);
+    }
+    .label-3d.t4-cell.t7-so-cell {
+      max-width: 96px; font-size: 7.2px; border-color: #a855f7; background: rgba(30, 16, 68, 0.94); color: #f3e8ff;
+    }
+    .label-3d.t4-cell.active-field, .label-3d.t4-box.active-field {
+      border-color: #fde047; color: #fef08a; background: rgba(120, 53, 15, 0.96); font-weight: 700;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+    }
+    .label-3d.t4-cell.done-field { border-color: #10b981; color: #a7f3d0; background: rgba(6, 78, 59, 0.92); }
+    .label-3d.t4-cell.del-field { border-color: #f43f5e; color: #fecdd3; background: rgba(136, 19, 55, 0.92); text-decoration: line-through; }
+    .label-3d.t4-cell.dim-field { opacity: 0.78; color: #94a3b8; border-color: #475569; }
+    .label-3d.t1-xa-slot {
+      font-size: 7.4px; padding: 1px 4px; border-radius: 4px; max-width: 112px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+      background: rgba(30, 16, 68, 0.95); border: 1px solid #a78bfa; color: #e9d5ff; transform: translate(-50%, -50%);
+    }
+    .label-3d.chain-lit { border-color: #fbbf24 !important; background: rgba(30, 27, 15, 0.96); color: #fef08a; font-weight: 700; }
+    .label-3d.t4-cell.t7-gp-wide { transform: translate(-50%, 0%) !important; max-width: 240px; font-size: 6.8px; text-align: center; }
+
+    /* Struct2ColCard3D */
+    .t4-struct-card {
+      position: absolute; pointer-events: auto; display: flex; flex-direction: column;
+      background: rgba(8, 15, 30, 0.95); border: 1.5px solid #38bdf8; border-radius: 9px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75); overflow: hidden; transform: translate(-50%, -50%);
+    }
+    .t4-struct-card.is-child { border-color: #fbbf24; }
+    .t4-sc-head { padding: 4px 7px; background: rgba(15, 23, 42, 0.98); border-bottom: 1px solid #1e3a5f; }
+    .t4-sc-title-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .t4-sc-name { font-family: ui-monospace, monospace; font-size: 10.6px; font-weight: 800; color: #7dd3fc; }
+    .t4-struct-card.is-child .t4-sc-name { color: #fde047; }
+    .t4-sc-loc-inline { font-family: ui-monospace, monospace; font-size: 8.2px; color: #34d399; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    .t4-sc-colhdr {
+      display: grid; grid-template-columns: minmax(86px, 46%) 1fr; gap: 5px;
+      padding: 2px 7px; background: rgba(14, 116, 144, 0.22); border-bottom: 1px solid #1e3a5f;
+      font-family: ui-monospace, monospace; font-size: 8.2px; font-weight: 800; color: #7dd3fc;
+    }
+    .t4-sc-fields {
+      flex: 1; overflow-y: auto; padding: 3px 4px; display: flex; flex-direction: column; gap: 1.5px;
+      font-family: ui-monospace, monospace; font-size: 8.5px;
+    }
+    .t4-sf-row {
+      padding: 2px 5px; border-radius: 4px; border: 1px solid #1e293b; background: rgba(15, 23, 42, 0.8);
+      display: grid; grid-template-columns: minmax(86px, 46%) 1fr; gap: 5px; align-items: start; cursor: pointer;
+    }
+    .t4-sf-row.is-key { border-left: 3px solid #34d399; }
+    .t4-sf-row.is-expanded { border-color: #fde047; background: rgba(120, 53, 15, 0.72); box-shadow: 0 0 8px rgba(251, 191, 36, 0.35); }
+    .t4-sf-type { color: #94a3b8; font-size: 7.8px; }
+    .t4-sf-fname { color: #38bdf8; font-weight: 700; }
+    .t4-sf-val { color: #a7f3d0; font-size: 8.1px; line-height: 1.24; word-break: break-word; }
+
+    /* GenPoolBitmap3D card */
+    .t7-gp-card {
+      position: absolute; pointer-events: auto; display: flex; flex-direction: column; justify-content: space-between;
+      gap: 3px; padding: 5px 7px; border-radius: 8px; background: rgba(4, 15, 24, 0.96);
+      border: 1.5px solid #10b981; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.78);
+      transform: translate(-50%, -50%); overflow: hidden; font-family: ui-monospace, monospace; color: #e2e8f0;
+    }
+    .t7-gp-hdrbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 8.2px;
+      font-weight: 700; color: #6ee7b7; border-bottom: 1px solid rgba(16, 185, 129, 0.28); padding-bottom: 2px;
+    }
+    .t7-gp-hdrbar span:last-child { color: #fde047; font-size: 7.6px; }
+    .t7-gp-bwrap { display: flex; align-items: stretch; gap: 4px; flex: 1; min-width: 0; }
+    .t7-gp-pxwin {
+      display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0;
+      border: 1px dashed rgba(56, 189, 248, 0.48); border-radius: 4px; padding: 2px 3px; background: rgba(8, 47, 73, 0.28);
+    }
+    .t7-gp-pxwin-lbl { font-size: 5.8px; font-weight: 800; color: #7dd3fc; display: flex; justify-content: space-between; }
+    .t7-gp-pxgrid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 1.5px; }
+    .t7-gp-px {
+      height: 12px; border-radius: 3px; border: 1px solid #065f46; background: rgba(16, 185, 129, 0.18);
+      color: #a7f3d0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 7.2px;
+    }
+    .t7-gp-px.used { background: rgba(217, 119, 6, 0.62); border-color: #fde047; color: #ffffff; }
+    .t7-gp-px.mapped { background: rgba(124, 58, 237, 0.62); border-color: #e9d5ff; color: #ffffff; }
+    .t7-gp-px.freed { background: rgba(136, 19, 55, 0.55); border-color: #fb7185; color: #ffe4e6; }
+    .t7-gp-fold {
+      flex: 1 1 0; min-width: 0; border: 1px dashed rgba(148, 163, 184, 0.55); border-radius: 4px;
+      background: repeating-linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.92) 4px, rgba(30, 41, 59, 0.72) 4px, rgba(30, 41, 59, 0.72) 8px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2px;
+    }
+    .t7-gp-fold-top { font-size: 6.4px; font-weight: 800; color: #fde68a; }
+    .t7-gp-fold-sub { font-size: 5.8px; color: #cbd5e1; }
+    .t7-gp-ddrtape {
+      height: 20px; width: 100%; border: 1.5px solid #2563eb; border-radius: 5px; background: #071224;
+      display: flex; align-items: stretch; padding: 2px; gap: 2px;
+    }
+    .t7-gp-ddrwin { display: flex; align-items: stretch; gap: 2px; border-right: 1.5px dashed #7dd3fc; padding-right: 2px; }
+    .t7-gp-ddrtail {
+      flex: 1 1 0; border-radius: 3px; border: 1px dashed rgba(100, 116, 139, 0.65); color: #94a3b8;
+      font-size: 6.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+    .t7-gp-seg { border-radius: 3px; display: flex; align-items: center; justify-content: center; padding: 0 4px; font-size: 7.5px; white-space: nowrap; }
+    .t7-gp-seg.free { background: rgba(15, 41, 74, 0.9); border: 1px solid rgba(56, 189, 248, 0.36); color: #93c5fd; }
+    .t7-gp-seg.used { background: rgba(180, 83, 9, 0.78); border: 1px solid #fde047; color: #ffffff; font-weight: 700; }
+    .t7-gp-seg.mapped { background: rgba(109, 40, 217, 0.72); border: 1px solid #e9d5ff; color: #ffffff; font-weight: 700; }
+    .t7-gp-seg.freed { background: rgba(136, 19, 55, 0.68); border: 1px solid #fb7185; color: #ffe4e6; font-weight: 700; }
+    .t7-gp-memstack {
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 4px; background: rgba(4, 10, 20, 0.94);
+      padding: 2px 4px; display: flex; flex-direction: column; gap: 1px;
+    }
+    .t7-gp-mshdr { display: flex; justify-content: space-between; font-size: 6.5px; font-weight: 800; color: #7dd3fc; border-bottom: 1px solid rgba(56, 189, 248, 0.22); }
+    .t7-gp-msrow { display: flex; justify-content: space-between; gap: 3px; font-size: 6.1px; color: #cbd5e1; white-space: nowrap; }
+    .t7-gp-msrow .rg { color: #bae6fd; font-weight: 700; }
+    .t7-gp-msrow .pl { font-size: 5.7px; font-weight: 800; padding: 0 3px; border-radius: 3px; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(148, 163, 184, 0.35); }
+
+    /* LiveKernelStateShell3D */
+    .t4-shell-card {
+      position: absolute; pointer-events: auto; display: flex; flex-direction: column;
+      background: rgba(3, 10, 18, 0.95); border: 1.5px solid #22c55e; border-radius: 8px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78); transform: translate(-50%, -50%); overflow: hidden;
+      font-family: ui-monospace, monospace;
+    }
+    .t4-sh-head {
+      padding: 4px 7px; background: rgba(10, 25, 42, 0.98); border-bottom: 1px solid #14532d;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+    .t4-sh-title { font-size: 8.6px; font-weight: 800; color: #86efac; }
+    .t4-sh-badge { font-size: 7.6px; padding: 0 4px; border-radius: 999px; font-weight: 700; background: rgba(34, 197, 94, 0.16); border: 1px solid #22c55e; color: #bbf7d0; }
+    .t4-sh-badge.diff-mod { background: rgba(251, 191, 36, 0.18); border-color: #fbbf24; color: #fef08a; }
+    .t4-sh-badge.diff-del { background: rgba(244, 63, 94, 0.22); border-color: #f43f5e; color: #fecdd3; }
+    .t4-sh-body { flex: 1; overflow-y: auto; padding: 4px 5px; font-size: 7.8px; line-height: 1.28; color: #cbd5e1; }
+    .t4-tree-toggle-all { width: auto; padding: 0 4px; font-size: 8px; border: 1px solid #1e3a5f; background: #0f172a; color: #7dd3fc; cursor: pointer; border-radius: 3px; }
+    .t4-tree-dir { display: flex; align-items: center; gap: 3px; padding: 1px 2px; cursor: pointer; color: #93c5fd; font-weight: 700; white-space: nowrap; }
+    .t4-tree-dir.has-add { color: #86efac; }
+    .t4-tree-dir.has-mod { color: #fde047; }
+    .t4-tree-guide { color: #475569; white-space: pre; flex-shrink: 0; }
+    .t4-tree-cnt { margin-left: auto; font-size: 6.8px; color: #64748b; }
+    .t4-tree-file { display: flex; align-items: flex-start; gap: 3px; padding: 1px 2px; }
+    .t4-sh-add { color: #bbf7d0; background: rgba(21, 128, 61, 0.56); border-left: 3px solid #4ade80; border-radius: 3px; font-weight: 700; }
+    .t4-sh-mod { color: #fef08a; background: rgba(146, 64, 14, 0.58); border-left: 3px solid #fbbf24; border-radius: 3px; font-weight: 700; }
+    .t4-sh-del { color: #fecdd3; background: rgba(159, 18, 57, 0.58); border-left: 3px solid #f43f5e; border-radius: 3px; font-weight: 700; text-decoration: line-through; }
+
+    /* Bottom Code-Beat Overlay */
+    #tl-code-overlay {
+      position: absolute; bottom: 8px; right: 10px; width: min(740px, calc(100% - 20px));
+      background: rgba(8, 15, 29, 0.96); border: 1px solid #0ea5e9; border-radius: 9px;
+      z-index: 25; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px); overflow: hidden;
+    }
+    .tl-code-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 10px; background: rgba(15, 23, 42, 0.98); border-bottom: 1px solid #1e293b; flex-wrap: wrap;
+    }
+    .tl-code-path { font-family: ui-monospace, monospace; font-size: 10px; color: #34d399; font-weight: 700; }
+    .tl-code-func { font-family: ui-monospace, monospace; font-size: 10.5px; color: #38bdf8; font-weight: 700; background: rgba(56, 189, 248, 0.14); padding: 1px 6px; border-radius: 4px; }
+    .tl-code-close { width: auto; padding: 1px 6px; font-size: 10px; border: 1px solid #475569; background: #0f172a; color: #94a3b8; border-radius: 4px; cursor: pointer; }
+    #tl-sig-strip {
+      padding: 4px 10px; background: rgba(14, 116, 144, 0.2); border-bottom: 1px solid #1e3a5f;
+      font-family: ui-monospace, monospace; font-size: 10px; color: #bae6fd;
+    }
+    #tl-code-lines { padding: 4px 0; max-height: 112px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 10.5px; line-height: 1.4; }
+    .tl-cl { display: grid; grid-template-columns: 44px 1fr; gap: 6px; padding: 1px 10px; color: #94a3b8; border-left: 3px solid transparent; white-space: pre-wrap; }
+    .tl-cl .ln { text-align: right; color: #64748b; user-select: none; }
+    .tl-cl.hl { background: rgba(251, 191, 36, 0.16); border-left-color: #fbbf24; color: #fef3c7; font-weight: 700; }
+    .tl-cl.hl .ln { color: #fbbf24; }
+    .tl-code-note { padding: 5px 10px; font-size: 10.5px; line-height: 1.38; color: #bae6fd; background: rgba(14, 165, 233, 0.1); border-top: 1px dashed #1e293b; }
+
+    #tooltip {
+      position: fixed; pointer-events: none; display: none; z-index: 50;
+      background: rgba(11, 18, 34, 0.98); border: 1px solid var(--accent); border-radius: 8px;
+      padding: 9px 12px; font-size: 11px; max-width: 420px; line-height: 1.45; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8);
+    }
+    .tt-title { color: #7dd3fc; font-weight: 700; font-size: 12px; margin-bottom: 3px; }
+    .tt-desc { color: #cbd5e1; font-size: 10.5px; }
+    .tt-loc { color: #34d399; font-family: ui-monospace, monospace; font-size: 10px; margin-top: 5px; }
+  </style>
+</head>
+<body>
+  <header id="top-bar">
+    <div class="phase-group" id="phase-tabs"></div>
+    <div class="top-sub">复用 CodeExplainer3D 标准 16 模型 · 1:1 Code-Beat 因果同步</div>
+  </header>
+
+  <div id="app">
+    <button id="btn-toggle-left" class="edge-toggle" title="折叠/展开左侧导读面板">◀</button>
+
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Carveout Heap 工程师视角全链路</h1>
+        <p>遵循 <code>human-centric-code-reading</code> 四维公理：点击上方阶段或下方节拍，右侧 3D 模型、结构体与内存池同步演化。</p>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">1. 先立宏观坐标（为什么这么设计？）</div>
+        <div class="axiom-grid">
+          <div class="axiom-pill"><b>双层分离 (`backing` vs `view`)</b>：1 块连续物理内存 (<code>backing</code>) 可导出多个 <code>view/fd</code>，靠 <code>kref</code> 归零才还池。</div>
+          <div class="axiom-pill"><b>缓存对照 (`cacheable` vs `uncacheable`)</b>：同一片 <code>gen_pool</code> 导出两个 <code>/dev/dma_heap/*</code>，决定是否走 <code>pgprot_writecombine</code> 与 <code>arch_sync</code>。</div>
+          <div class="axiom-pill"><b>实例基数 (`1 : M : K`)</b>：1 块 DTS 保留内存 → 2 个堆节点 → K 次 Alloc/Map/Sync/Free。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">2. 当前阶段执行节拍（点选单步）</div>
+        <div id="beat-list" class="beat-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">3. 本拍实时挂载的 3D 模型</div>
+        <div id="mount-pills" class="mount-pills"></div>
+      </div>
+    </aside>
+
+    <main id="viewport">
+      <div id="canvas-host"></div>
+      <svg id="leader-svg"></svg>
+      <div id="label-layer"></div>
+      <div id="shell-layer">
+        <div id="t7-shell-card" class="t4-shell-card" style="display:none;"></div>
+        <div id="t7-genpool-card" class="t7-gp-card" style="display:none;"></div>
+      </div>
+      <div id="struct-layer"></div>
+
+      <div class="hud-top">
+        <div class="legend">
+          <span><i class="dot" style="background:#a855f7;"></i>左: 用户App + .so链表</span>
+          <span><i class="dot" style="background:#d97706;"></i>中左: 内核调用树</span>
+          <span><i class="dot" style="background:#10b981;"></i>中: gen_pool位图 / VFS / Anon</span>
+          <span><i class="dot" style="background:#38bdf8;"></i>中右: StructTower3D</span>
+          <span><i class="dot" style="background:#22c55e;"></i>右: Live Linux目录树</span>
+        </div>
+      </div>
+
+      <div class="seq-banner">
+        <div class="tl-row">
+          <button id="btn-first" class="tl-btn subtle">⏮ 首拍</button>
+          <button id="btn-prev" class="tl-btn subtle">◀ 上一拍</button>
+          <button id="btn-play" class="tl-btn">▶ 自动演示</button>
+          <button id="btn-next" class="tl-btn subtle">下一拍 ▶</button>
+          <button id="btn-drag-mode" class="tl-btn subtle" title="开启后直接左键拖拽任意 3D 模型模块；关闭时按住 Shift+左键 也可拖拽">🖐 拖拽3D模型</button>
+          <button id="btn-reset-layout" class="tl-btn subtle" title="恢复所有 3D 模块、结构体卡片与标签的初始位置">↺ 复位布局</button>
+          <button id="btn-reset-cam" class="tl-btn subtle">⟳ 重置视角</button>
+          <div id="beat-chips" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+        </div>
+        <div id="phase-caption" class="tl-caption"></div>
+      </div>
+
+      <div id="tl-code-overlay">
+        <div class="tl-code-head">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span id="tl-code-path" class="tl-code-path"></span>
+            <span id="tl-code-func" class="tl-code-func"></span>
+          </div>
+          <button id="btn-code-toggle" class="tl-code-close">收起/展开源码</button>
+        </div>
+        <div id="tl-sig-strip"></div>
+        <div id="tl-code-lines"></div>
+        <div id="tl-code-note" class="tl-code-note"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="tooltip"></div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./project_structs_data.js"></script>
+  <script src="./prefab_builders_kit.js"></script>
+
+  <script>
+  (function () {
+    const PREFABS = window.CodeExplainer3DPrefabs || {};
+    const STRUCT_DB = window.PROJECT_STRUCT_DB || {};
+
+    // vm_area_struct 已并入 project_structs_data.js 全量定义（include/linux/mm_types.h:565-660），
+    // 这里不再放「只有 8 个字段」的节选副本，避免与真实结构体冲突。
+
+    const PHASES = [
+      {
+        id: 'init',
+        title: '0. 启动建池 (Init)',
+        caption: 'kernel_initcall 自举（0 App / 0 .so）：读 DTS 保留内存 → 建 gen_pool 位图池 → 注册双 /dev/dma_heap/* 设备',
+        origin: {
+          kind: 'kernel_initcall',
+          headerLabel: '内核启动自举\n(subsys/module_init)',
+          steps: [
+            { lbl: 'K0: do_one_initcall', depth: 0, state: 'done', loc: 'init/main.c', desc: '内核启动阶段逐一执行 initcall，无任何用户态进程参与。' },
+            { lbl: 'K1: dma_heap_init()', depth: 1, state: 'done', loc: 'drivers/dma-buf/dma-heap.c:478', desc: '申请主设备号 250，创建 dma_heap 类。' },
+            { lbl: 'K2: carveout_heap_init()', depth: 1, state: 'active', loc: 'drivers/dma-buf/heaps/carveout_heap.c:755', desc: '扫描 DTS /reserved-memory 注册 carveout 堆与 /dev/carveout-lookup。' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/4 扫DTS+建空gen_pool',
+            func: 'carveout_heap_setup()',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:564-590',
+            sig: 'static int __init carveout_heap_setup(struct device_node *node)',
+            hl: [577, 581, 585],
+            lines: [
+              [577, 'rmem = of_reserved_mem_lookup(node);'],
+              [581, 'priv = kzalloc(sizeof(*priv), GFP_KERNEL);'],
+              [585, 'pool = gen_pool_create(PAGE_SHIFT, NUMA_NO_NODE);'],
+              [590, 'priv->pool = pool;']
+            ],
+            note: '先把 DTS 保留节点查出来，再用 gen_pool_create(PAGE_SHIFT=12) 建好“空位图管理器”（此时 avail=0，物理地址尚未挂入）。',
+            treeSteps: [
+              { lbl: 'carveout_heap_init()', depth: 0, state: 'done' },
+              { lbl: 'carveout_heap_setup()', depth: 1, state: 'active' },
+              { lbl: 'gen_pool_create(12)', depth: 2, state: 'active' },
+              { lbl: 'gen_pool_add()', depth: 2, state: 'pending' },
+              { lbl: 'dma_heap_add() ×2', depth: 2, state: 'pending' }
+            ],
+            mounts: ['struct', 'shell'],
+            structs: [
+              { structId: 'carveout_heap_priv', highlightFields: ['pool'], overrides: { heap: 'NULL（尚未 dma_heap_add）', pool: '★ struct gen_pool* (min_alloc_order=12, chunks=空)' } },
+              { structId: 'gen_pool', highlightFields: ['min_alloc_order', 'chunks'], overrides: { min_alloc_order: '★ 12 (1 bit = 4 KB)', chunks: 'LIST_HEAD(空，尚未 gen_pool_add)' } }
+            ],
+            shell: { badge: '仅DTS就绪', dev: ['/dev/mem [1:1]'], sys: [], proc: ['/proc/iomem: 200001000-2ffffffff carved-out'] }
+          },
+          {
+            label: '2/4 gen_pool_add挂物理段',
+            func: 'gen_pool_add()',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:592 / lib/genalloc.c:184',
+            sig: 'int gen_pool_add_owner(struct gen_pool *pool, unsigned long virt, phys_addr_t phys, size_t size, int nid, void *owner)',
+            hl: [592],
+            lines: [
+              [592, 'ret = gen_pool_add(pool, rmem->base, rmem->size, NUMA_NO_NODE);'],
+              [593, 'if (ret) goto err_release_mem_region;']
+            ],
+            note: '把 DTS 保留区 0x0000_0002_0000_1000（大小 4 GB - 4 KB）挂入 gen_pool_chunk，按 4KB 页分配出全 0 的空闲位图 bits[]！',
+            treeSteps: [
+              { lbl: 'carveout_heap_init()', depth: 0, state: 'done' },
+              { lbl: 'carveout_heap_setup()', depth: 1, state: 'done' },
+              { lbl: 'gen_pool_create(12)', depth: 2, state: 'done' },
+              { lbl: 'gen_pool_add()', depth: 2, state: 'active' },
+              { lbl: 'dma_heap_add() ×2', depth: 2, state: 'pending' }
+            ],
+            mounts: ['genpool', 'struct', 'shell'],
+            genpool: {
+              mode: 'genpool', hdrLabel: 'GenPoolBitmap3D (gen_pool_add 建立 4GB-4KB 位图)',
+              order: 12, pageKB: 4, algo: 'first_fit', baseAddr: '0x0000_0002_0000_1000', endAddr: '0x0000_0002_ffff_ffff',
+              sizeLabel: '4 GB - 4 KB', totalCells: 32, cols: 16, chunkState: 'ready', usedRuns: [],
+              memStack: [
+                { range: '0x0000_0002_0000_1000 ~ 0x0000_0002_ffff_ffff', size: '4 GB - 4 KB', desc: '全空闲位图 bits[]=0', pill: '🔵 FREE', edge: 'top_bot' }
+              ]
+            },
+            structs: [
+              { structId: 'gen_pool_chunk', highlightFields: ['start_addr', 'end_addr', 'avail', 'bits'], overrides: { start_addr: '★ 0x0000_0002_0000_1000', end_addr: '0x0000_0002_ffff_ffff', avail: '★ 4 GB - 4 KB', bits: '全 0 位图（1 bit = 4 KB）' } }
+            ],
+            shell: { badge: '物理池已建', dev: ['/dev/mem [1:1]'], sys: [], proc: ['/proc/iomem: 200001000-2ffffffff carved-out'] }
+          },
+          {
+            label: '3/4 dma_heap_add建双节点',
+            func: 'dma_heap_add()',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:614-634 / dma-heap.c:383',
+            sig: 'struct dma_heap *dma_heap_add(const struct dma_heap_export_info *exp_info)',
+            hl: [617, 629],
+            lines: [
+              [614, 'exp_info.ops = &carveout_heap_ops; // uncacheable'],
+              [617, 'heap = dma_heap_add(&exp_info);'],
+              [625, 'exp_info.name = "carveout-heap-cacheable";'],
+              [626, 'exp_info.ops = &carveout_heap_cacheable_ops;'],
+              [629, 'heap = dma_heap_add(&exp_info);']
+            ],
+            note: '【关键设计】同一个 gen_pool 隐私数据 priv 被注册成两个字符设备（共用主号 250，不同次号 0 和 1），分别提供无缓存与带缓存分配策略！',
+            treeSteps: [
+              { lbl: 'carveout_heap_init()', depth: 0, state: 'done' },
+              { lbl: 'carveout_heap_setup()', depth: 1, state: 'done' },
+              { lbl: 'gen_pool_create(12)', depth: 2, state: 'done' },
+              { lbl: 'gen_pool_add()', depth: 2, state: 'done' },
+              { lbl: 'dma_heap_add() ×2', depth: 2, state: 'active' }
+            ],
+            mounts: ['cdev_map', 'vfs', 'xarray', 'shell'],
+            cdev: { mode: 'dual', lit: 'pillar0', activeMinor: 1 },
+            vfs: { stage: 'devtmpfs_created' },
+            xa: { slots: 2, litIdx: 1 },
+            shell: {
+              badge: '+2个/dev节点',
+              dev: ['+/dev/dma_heap/carveout-heap [250:0]', '+/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: ['+/sys/class/dma_heap/carveout-heap', '+/sys/class/dma_heap/carveout-heap-cacheable'],
+              proc: ['/proc/devices: 250 dma_heap']
+            }
+          },
+          {
+            label: '4/4 misc_register反查设备',
+            func: 'misc_register(&carveout_lookup_dev)',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:748-778',
+            sig: 'int misc_register(struct miscdevice *misc)',
+            hl: [775],
+            lines: [
+              [748, 'static struct miscdevice carveout_lookup_dev = {'],
+              [750, '    .name = "carveout-lookup", .fops = &carveout_lookup_fops'],
+              [752, '};'],
+              [775, 'ret = misc_register(&carveout_lookup_dev);']
+            ],
+            note: '额外注册 misc(10:126) /dev/carveout-lookup，供跨进程消费方通过物理地址反查重新导出同一个 backing 的 dmabuf fd。',
+            treeSteps: [
+              { lbl: 'carveout_heap_init()', depth: 0, state: 'done' },
+              { lbl: 'carveout_heap_setup()', depth: 1, state: 'done' },
+              { lbl: 'dma_heap_add() ×2', depth: 2, state: 'done' },
+              { lbl: 'misc_register(lookup)', depth: 1, state: 'active' }
+            ],
+            mounts: ['cdev_map', 'shell'],
+            cdev: { mode: 'misc10', lit: 'misc' },
+            shell: {
+              badge: '+misc设备',
+              dev: ['/dev/dma_heap/carveout-heap [250:0]', '/dev/dma_heap/carveout-heap-cacheable [250:1]', '+/dev/carveout-lookup [10:126]'],
+              sys: ['/sys/class/misc/carveout-lookup'],
+              proc: ['/proc/misc: 126 carveout-lookup']
+            }
+          }
+        ]
+      },
+
+      {
+        id: 'alloc',
+        title: '1. Alloc 分配',
+        caption: 'DmabufHeapAlloc() → open + ioctl(DMA_HEAP_IOCTL_ALLOC) → gen_pool_alloc() → dma_buf_export() + dma_buf_fd()',
+        origin: {
+          kind: 'userspace_to_kernel',
+          userSteps: [
+            { lbl: 'U1: CreateAllocator()', depth: 0, loc: 'tacv_sample_jpeg_dec.cpp:49', desc: '构造用户态 BufferAllocator 实例。' },
+            { lbl: 'U2: DmabufHeapAlloc()', depth: 1, loc: 'tacv_sample_jpeg_dec.cpp:58', desc: '请求分配 24KB cacheable DMA-BUF，返回整数 fd。' }
+          ],
+          soLibs: [
+            { shortName: 'libdmabufheap.so\nBufferAllocator::Alloc', kind: 'lib', loc: 'BufferAllocator.cpp:122' },
+            { shortName: 'syscall bridge\nopen() + ioctl()', kind: 'bridge', loc: 'BufferAllocator.cpp:75,97' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/5 open设备节点',
+            func: 'BufferAllocator::OpenDmabufHeap → dma_heap_open()',
+            file: 'BufferAllocator.cpp:75 → dma-heap.c:197-212',
+            sig: 'static int dma_heap_open(struct inode *inode, struct file *file)',
+            hl: [201, 208],
+            lines: [
+              [75, '// [用户态] open("/dev/dma_heap/carveout-heap-cacheable", O_RDONLY|O_CLOEXEC);'],
+              [201, 'heap = xa_load(&dma_heap_minors, iminor(inode));'],
+              [208, 'file->private_data = heap;']
+            ],
+            note: '用户态 open() 触发 VFS 创建 struct file #1；chrdev_open 按主号 250 换上 &dma_heap_fops，再用 iminor(inode)=1 从 dma_heap_minors 查出 cacheable 堆指针挂入 file->private_data。',
+            treeSteps: [
+              { lbl: 'dma_heap_open()', depth: 0, state: 'active' },
+              { lbl: 'dma_heap_ioctl()', depth: 0, state: 'pending' },
+              { lbl: 'carveout_heap_do_allocate()', depth: 1, state: 'pending' },
+              { lbl: 'carveout_heap_backing_alloc()', depth: 2, state: 'pending' },
+              { lbl: 'gen_pool_alloc_algo_owner()', depth: 3, state: 'pending' },
+              { lbl: 'carveout_heap_export_view()', depth: 2, state: 'pending' }
+            ],
+            mounts: ['vfs', 'xarray', 'struct', 'shell'],
+            vfs: { stage: 'fops_swapped' },
+            xa: { slots: 2, litIdx: 1 },
+            structs: [
+              { structId: 'file', highlightFields: ['f_op', 'private_data', 'f_inode'], overrides: { f_op: '★ &dma_heap_fops (chrdev_open 替换)', private_data: '★ struct dma_heap* (carveout-heap-cacheable)' } }
+            ],
+            shell: {
+              badge: '+打开heap_fd=3',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['+/proc/self/fd/3 -> /dev/dma_heap/carveout-heap-cacheable']
+            }
+          },
+          {
+            label: '2/5 ioctl页对齐分发',
+            func: 'dma_heap_ioctl() → dma_heap_buffer_alloc_internal()',
+            file: 'BufferAllocator.cpp:97 → dma-heap.c:170-185, 244-290',
+            sig: 'static int dma_heap_buffer_alloc_internal(struct dma_heap *heap, size_t len, unsigned int fd_flags, unsigned int heap_flags)',
+            hl: [181, 185],
+            lines: [
+              [97, '// [用户态] ioctl(heap_fd, DMA_HEAP_IOCTL_ALLOC, &heap_data);'],
+              [181, 'len = PAGE_ALIGN(len); // 向上 4KB 页对齐 -> 24KB'],
+              [185, 'dmabuf = heap->ops->allocate(heap, len, fd_flags, heap_flags);']
+            ],
+            note: 'copy_from_user 把用户态 struct dma_heap_allocation_data 拷入内核栈，强制 PAGE_ALIGN(4KB) 对齐后，通过多态指针 heap->ops->allocate 跳进 carveout_heap 驱动！',
+            treeSteps: [
+              { lbl: 'dma_heap_open()', depth: 0, state: 'done' },
+              { lbl: 'dma_heap_ioctl()', depth: 0, state: 'active' },
+              { lbl: 'dma_heap_buffer_alloc_internal()', depth: 1, state: 'active' },
+              { lbl: 'carveout_heap_do_allocate()', depth: 2, state: 'pending' },
+              { lbl: 'carveout_heap_backing_alloc()', depth: 3, state: 'pending' },
+              { lbl: 'carveout_heap_export_view()', depth: 3, state: 'pending' }
+            ],
+            mounts: ['struct', 'shell'],
+            structs: [
+              { structId: 'dma_heap_allocation_data', highlightFields: ['len', 'fd_flags', 'fd'], overrides: { len: '★ 24576 (PAGE_ALIGN 后 24KB)', fd_flags: 'O_RDWR | O_CLOEXEC', fd: '0（等待分配后回填）' } }
+            ],
+            shell: {
+              badge: 'ioctl入内核',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd/3 -> /dev/dma_heap/carveout-heap-cacheable']
+            }
+          },
+          {
+            label: '3/5 驱动接管+gen_pool分配',
+            func: 'carveout_heap_backing_alloc() → gen_pool_alloc_algo_owner()',
+            file: 'carveout_heap.c:119-160 → lib/genalloc.c:277-324',
+            sig: 'static struct carveout_heap_backing *carveout_heap_backing_alloc(struct carveout_heap_priv *heap_priv, size_t size, bool cacheable)',
+            hl: [127, 131, 137, 152],
+            lines: [
+              [127, 'backing = kzalloc(sizeof(*backing), GFP_KERNEL);'],
+              [131, 'paddr = gen_pool_alloc(heap_priv->pool, size); // -> gen_pool_alloc_algo_owner'],
+              [137, 'kref_init(&backing->refcount); backing->cacheable = cacheable;'],
+              [152, 'ret = carveout_heap_phys_map_add(backing); // xa_store(&carveout_phys_map)']
+            ],
+            note: '【核心分配】gen_pool_alloc_algo_owner() 在位图上 first-fit 找到连续 6 个 4KB 页并无锁置 1，得到连续物理地址 0x0000_0002_0000_1000；创建 backing(kref=1) 并登记入全局 XArray！',
+            treeSteps: [
+              { lbl: 'dma_heap_ioctl()', depth: 0, state: 'done' },
+              { lbl: 'carveout_heap_cacheable_allocate()', depth: 1, state: 'done' },
+              { lbl: 'carveout_heap_do_allocate()', depth: 2, state: 'done' },
+              { lbl: 'carveout_heap_backing_alloc()', depth: 3, state: 'active' },
+              { lbl: 'gen_pool_alloc_algo_owner()', depth: 4, state: 'active' },
+              { lbl: 'carveout_heap_export_view()', depth: 3, state: 'pending' }
+            ],
+            mounts: ['genpool', 'xarray', 'struct', 'shell'],
+            genpool: {
+              mode: 'genpool', hdrLabel: 'GenPoolBitmap3D (gen_pool_alloc 位图置 1 → 切出 24KB)',
+              order: 12, pageKB: 4, algo: 'first_fit', baseAddr: '0x0000_0002_0000_1000', endAddr: '0x0000_0002_ffff_ffff',
+              sizeLabel: '4 GB - 4 KB', totalCells: 32, cols: 16, chunkState: 'alloc',
+              usedRuns: [{ start: 0, len: 6, label: 'backing#1 (24KB)' }],
+              memStack: [
+                { range: '0x0000_0002_0000_7000 ~ 0x0000_0002_ffff_ffff', size: '4 GB - 28 KB', desc: 'carveout 剩余空闲', pill: '🔵 FREE', edge: 'top' },
+                { range: '0x0000_0002_0000_1000 ~ 0x0000_0002_0000_6fff', size: '24 KB (6×4KB)', desc: '★ backing#1 物理实体', pill: '🟢 ALLOCATED', edge: 'bot' }
+              ]
+            },
+            xa: { slots: 1, litIdx: 0, prefix: 'PHYS_XA' },
+            structs: [
+              { structId: 'carveout_heap_backing', highlightFields: ['refcount', 'paddr', 'size', 'cacheable'], overrides: { refcount: '★ kref_init(1)', paddr: '★ 0x0000_0002_0000_1000', size: '24 KB (0x6000)', cacheable: '★ true' } }
+            ],
+            shell: {
+              badge: '物理块已划拨',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd/3 -> /dev/dma_heap/carveout-heap-cacheable']
+            }
+          },
+          {
+            label: '4/5 封装view+导出dma_buf',
+            func: 'carveout_heap_export_view() → dma_buf_export()',
+            file: 'carveout_heap.c:163-208 → dma-buf.c:768-840',
+            sig: 'static struct dma_buf *carveout_heap_export_view(struct carveout_heap_backing *backing, ...)',
+            hl: [173, 190, 199],
+            lines: [
+              [173, 'view = kzalloc(sizeof(*view), GFP_KERNEL);'],
+              [190, 'kref_get(&backing->refcount); // kref: 1 -> 2'],
+              [199, 'buf = dma_buf_export(&exp_info); // 建匿名 file#2 + struct dma_buf'],
+              [524, 'carveout_heap_backing_put(backing); // 释放临时引用: kref 2 -> 1']
+            ],
+            note: '【双层解耦核心】分配 view 视图并把 backing->refcount 增至 2；随后 dma_buf_export() 在 anon_inodefs 创建无路径匿名文件 file#2，最后 backing_put 归还分配期临时引用（稳态 kref=1 由 view 持有）。',
+            treeSteps: [
+              { lbl: 'carveout_heap_backing_alloc()', depth: 1, state: 'done' },
+              { lbl: 'carveout_heap_export_view()', depth: 1, state: 'active' },
+              { lbl: 'dma_buf_export()', depth: 2, state: 'active' },
+              { lbl: 'dma_buf_getfile()', depth: 3, state: 'active' },
+              { lbl: 'dma_buf_fd()', depth: 1, state: 'pending' }
+            ],
+            mounts: ['anon', 'struct', 'shell'],
+            anon: { state: 'dmabuf_ready' },
+            structs: [
+              { structId: 'carveout_heap_view', highlightFields: ['backing', 'offset', 'size', 'cacheable'], overrides: { backing: '★ -> backing#1 (kref: 2→1)', offset: '0', size: '24 KB', cacheable: 'true' } },
+              { structId: 'dma_buf', highlightFields: ['ops', 'priv', 'file', 'resv'], overrides: { ops: '★ &carveout_heap_buf_ops', priv: '★ struct carveout_heap_view *view', file: '★ anon_inode:dmabuf (file#2)', resv: '&backing->resv' } }
+            ],
+            shell: {
+              badge: '+anon:dmabuf',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: ['+/sys/kernel/dmabuf/buffers/1001/size'],
+              proc: ['/proc/self/fd/3 -> /dev/dma_heap/carveout-heap-cacheable']
+            }
+          },
+          {
+            label: '5/5 安装fd回用户态',
+            func: 'dma_buf_fd() + copy_to_user()',
+            file: 'dma-buf.c:860-874 / dma-heap.c:235, 296',
+            sig: 'int dma_buf_fd(struct dma_buf *dmabuf, int flags)',
+            hl: [867, 871],
+            lines: [
+              [867, 'fd = get_unused_fd_flags(flags); // 分配进程空闲槽位 fd=4'],
+              [871, 'fd_install(fd, dmabuf->file); // 绑定 fd=4 到匿名 file#2'],
+              [296, 'copy_to_user((void __user *)arg, kdata, out_size); // 回传给用户态']
+            ],
+            note: '用户态拿回 input_fd=4！注意此时 CPU 页表尚未映射（还没有虚地址指针），物理内存只是“被预留且由 fd=4 唯一指代”。',
+            treeSteps: [
+              { lbl: 'carveout_heap_export_view()', depth: 1, state: 'done' },
+              { lbl: 'dma_buf_fd()', depth: 1, state: 'active' },
+              { lbl: 'get_unused_fd_flags + fd_install', depth: 2, state: 'active' },
+              { lbl: 'copy_to_user() → 返回 fd=4', depth: 0, state: 'active' }
+            ],
+            mounts: ['anon', 'genpool', 'struct', 'shell'],
+            anon: { state: 'dmabuf_ready' },
+            genpool: {
+              mode: 'genpool', hdrLabel: 'GenPoolBitmap3D (分配完成 · 等待 mmap/DMA)',
+              order: 12, pageKB: 4, algo: 'first_fit', baseAddr: '0x0000_0002_0000_1000', endAddr: '0x0000_0002_ffff_ffff',
+              sizeLabel: '4 GB - 4 KB', totalCells: 32, cols: 16, chunkState: 'alloc',
+              usedRuns: [{ start: 0, len: 6, label: 'fd=4 (24KB)' }],
+              memStack: [
+                { range: '0x0000_0002_0000_7000 ~ 0x0000_0002_ffff_ffff', size: '4 GB - 28 KB', desc: 'carveout 剩余空闲', pill: '🔵 FREE', edge: 'top' },
+                { range: '0x0000_0002_0000_1000 ~ 0x0000_0002_0000_6fff', size: '24 KB (6×4KB)', desc: 'fd=4 持有物理段', pill: '🟢 ALLOCATED', edge: 'bot' }
+              ]
+            },
+            structs: [
+              { structId: 'dma_heap_allocation_data', highlightFields: ['fd'], overrides: { len: '24576', fd_flags: 'O_RDWR | O_CLOEXEC', fd: '★ 4（已写回用户态）' } }
+            ],
+            shell: {
+              badge: '+fd=4已返回',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: ['/sys/kernel/dmabuf/buffers/1001/size'],
+              proc: ['/proc/self/fd/3 -> /dev/dma_heap/carveout-heap-cacheable', '+/proc/self/fd/4 -> anon_inode:dmabuf', '+/proc/dma_buf/bufinfo: 24KB exp=carveout-heap-cacheable']
+            }
+          }
+        ]
+      },
+
+      {
+        id: 'map',
+        title: '2. Map 映射 (mmap)',
+        caption: 'mmap(MAP_SHARED, fd=4) → dma_buf_mmap_internal() → carveout_heap_mmap() [挂vm_ops] → 首次读写缺页 carveout_heap_vm_fault()',
+        origin: {
+          kind: 'userspace_to_kernel',
+          userSteps: [
+            { lbl: 'U1: mmap(MAP_SHARED, fd=4)', depth: 0, loc: 'tacv_sample_jpeg_dec.cpp:66', desc: '把 fd=4 映射到当前进程虚拟地址空间。' },
+            { lbl: 'U2: fread / memset(ptr)', depth: 1, loc: 'tacv_sample_jpeg_dec.cpp:76', desc: '首次解引用虚拟地址触发硬件 Page Fault。' }
+          ],
+          soLibs: [
+            { shortName: 'libc.so\nmmap() syscall', kind: 'bridge', loc: 'unistd / sys/mman.h' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/3 mmap框架校验越界',
+            func: 'dma_buf_mmap_internal()',
+            file: 'drivers/dma-buf/dma-buf.c:152-171',
+            sig: 'static int dma_buf_mmap_internal(struct file *file, struct vm_area_struct *vma)',
+            hl: [159, 166, 170],
+            lines: [
+              [159, 'dmabuf = file->private_data;'],
+              [166, 'if (vma->vm_pgoff + vma_pages(vma) > dmabuf->size >> PAGE_SHIFT) return -EINVAL;'],
+              [170, 'return dmabuf->ops->mmap(dmabuf, vma);']
+            ],
+            note: '内核 do_mmap 建好 VMA 区间后转入 file#2->f_op->mmap（即 dma_buf_mmap_internal），校验偏移+长度不超过 dmabuf->size 后回调 carveout_heap_mmap()。',
+            treeSteps: [
+              { lbl: 'ksys_mmap_pgoff()', depth: 0, state: 'done' },
+              { lbl: 'dma_buf_mmap_internal()', depth: 1, state: 'active' },
+              { lbl: 'carveout_heap_mmap()', depth: 2, state: 'pending' },
+              { lbl: 'carveout_heap_vm_fault()', depth: 1, state: 'pending' }
+            ],
+            mounts: ['anon', 'struct', 'shell'],
+            anon: { state: 'dmabuf_ready' },
+            structs: [
+              { structId: 'vm_area_struct', highlightFields: ['vm_start', 'vm_end', 'vm_file'], overrides: { vm_ops: 'NULL（等待 ops->mmap 挂载）', vm_private_data: 'NULL' } }
+            ],
+            shell: {
+              badge: 'VMA已创建',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd/4 -> anon_inode:dmabuf', '+/proc/self/maps: 3f8a000000-3f8a006000 rw-s (待填PTE)']
+            }
+          },
+          {
+            label: '2/3 carveout_heap_mmap设属性',
+            func: 'carveout_heap_mmap()',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:338-353',
+            sig: 'static int carveout_heap_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma)',
+            hl: [343, 346, 347, 349, 350],
+            lines: [
+              [343, 'if ((vma->vm_flags & (VM_SHARED | VM_MAYSHARE)) == 0) return -EINVAL;'],
+              [346, 'vma->vm_ops = &carveout_heap_vm_ops;'],
+              [347, 'vma->vm_private_data = view;'],
+              [349, 'if (!view->cacheable)'],
+              [350, '    vma->vm_page_prot = pgprot_writecombine(vma->vm_page_prot);']
+            ],
+            note: '【惰性建表真相】mmap() 并不一次性填完所有页表 PTE！它只做两件事：① 挂上缺页钩子 carveout_heap_vm_ops 并把 view 存进 vm_private_data；② 若是 uncacheable 堆则降为 writecombine，若是 cacheable 堆则保留正常带缓存页属性。',
+            treeSteps: [
+              { lbl: 'ksys_mmap_pgoff()', depth: 0, state: 'done' },
+              { lbl: 'dma_buf_mmap_internal()', depth: 1, state: 'done' },
+              { lbl: 'carveout_heap_mmap()', depth: 2, state: 'active' },
+              { lbl: 'carveout_heap_vm_fault()', depth: 1, state: 'pending' }
+            ],
+            mounts: ['struct', 'shell'],
+            structs: [
+              { structId: 'vm_area_struct', highlightFields: ['vm_ops', 'vm_private_data', 'vm_page_prot'], overrides: { vm_ops: '★ &carveout_heap_vm_ops (.fault)', vm_private_data: '★ struct carveout_heap_view *view', vm_page_prot: '★ cacheable=true → Cached Normal' } },
+              { structId: 'carveout_heap_view', highlightFields: ['cacheable', 'offset'], overrides: { cacheable: '★ true (决定 vm_page_prot)', offset: '0' } }
+            ],
+            shell: {
+              badge: 'vm_ops已挂',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd/4 -> anon_inode:dmabuf', '~/proc/self/maps: 3f8a000000-3f8a006000 rw-s (vm_ops就绪)']
+            }
+          },
+          {
+            label: '3/3 首次访存缺页填PTE',
+            func: 'carveout_heap_vm_fault()',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:319-332',
+            sig: 'static vm_fault_t carveout_heap_vm_fault(struct vm_fault *vmf)',
+            hl: [324, 327, 329],
+            lines: [
+              [324, 'if (vmf->pgoff >= view->pagecount) return VM_FAULT_SIGBUS;'],
+              [327, 'vmf->page = pfn_to_page(PFN_DOWN(carveout_heap_view_paddr(view)) + vmf->pgoff);'],
+              [329, 'get_page(vmf->page);']
+            ],
+            note: '【按需缺页建立映射】当用户态 fread()/memset() 首次踩到虚拟地址时，CPU 抛出 Page Fault 进入 carveout_heap_vm_fault()，根据 backing->paddr + view->offset + pgoff 算出真实物理页 struct page 写入页表 PTE！',
+            treeSteps: [
+              { lbl: 'dma_buf_mmap_internal()', depth: 0, state: 'done' },
+              { lbl: 'carveout_heap_mmap()', depth: 1, state: 'done' },
+              { lbl: 'CPU Page Fault 异常', depth: 0, state: 'active' },
+              { lbl: 'carveout_heap_vm_fault()', depth: 1, state: 'active' }
+            ],
+            mounts: ['genpool', 'struct', 'shell'],
+            genpool: {
+              mode: 'genpool', hdrLabel: 'GenPoolBitmap3D (vm_fault 缺页建表 → CPU 已映射)',
+              order: 12, pageKB: 4, algo: 'first_fit', baseAddr: '0x0000_0002_0000_1000', endAddr: '0x0000_0002_ffff_ffff',
+              sizeLabel: '4 GB - 4 KB', totalCells: 32, cols: 16, chunkState: 'mapped',
+              usedRuns: [{ start: 0, len: 6, label: 'VA↔PA 24KB' }],
+              memStack: [
+                { range: '0x0000_0002_0000_7000 ~ 0x0000_0002_ffff_ffff', size: '4 GB - 28 KB', desc: 'carveout 空闲区', pill: '🔵 FREE', edge: 'top' },
+                { range: '0x0000_0002_0000_1000 ~ 0x0000_0002_0000_6fff', size: '24 KB (6×4KB)', desc: '★ VA 3f8a000000 已建 PTE', pill: '🟣 MAPPED', edge: 'bot' }
+              ]
+            },
+            structs: [
+              { structId: 'vm_area_struct', highlightFields: ['vm_start', 'vm_private_data'], overrides: { vm_ops: '&carveout_heap_vm_ops', vm_private_data: '→ view (paddr=0x2_0000_1000)' } },
+              { structId: 'carveout_heap_backing', highlightFields: ['paddr', 'cacheable'], overrides: { paddr: '★ 0x0000_0002_0000_1000 → PTE', cacheable: 'true (走 CPU D-Cache)' } }
+            ],
+            shell: {
+              badge: 'PTE页表已建立',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd/4 -> anon_inode:dmabuf', '~/proc/self/maps: 3f8a000000-3f8a006000 rw-s (PTE活跃)']
+            }
+          }
+        ]
+      },
+
+      {
+        id: 'sync',
+        title: '3. Sync 缓存同步',
+        caption: 'DmabufHeapCpuSyncStart/End() → ioctl(DMA_BUF_IOCTL_SYNC) → 等待 dma_resv fence → arch_sync_dma_for_cpu/device()',
+        origin: {
+          kind: 'userspace_to_kernel',
+          userSteps: [
+            { lbl: 'U1: CpuSyncStart(fd, WRITE)', depth: 0, loc: 'BufferAllocator.cpp:189', desc: 'CPU 写之前：等硬件用完 + Invalidate Cache。' },
+            { lbl: 'U2: CpuSyncEnd(fd, WRITE)', depth: 1, loc: 'BufferAllocator.cpp:195', desc: 'CPU 写之后：Clean Cache 刷回 DDR 供 DMA 读。' }
+          ],
+          soLibs: [
+            { shortName: 'libdmabufheap.so\nBufferAllocator::DoSync', kind: 'lib', loc: 'BufferAllocator.cpp:181' },
+            { shortName: 'syscall bridge\nioctl(DMA_BUF_IOCTL_SYNC)', kind: 'bridge', loc: 'BufferAllocator.cpp:186' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/2 dma_buf_ioctl等fence',
+            func: 'dma_buf_ioctl() → dma_buf_begin_cpu_access()',
+            file: 'drivers/dma-buf/dma-buf.c:603-629, 1567-1588',
+            sig: 'int dma_buf_begin_cpu_access(struct dma_buf *dmabuf, enum dma_data_direction direction)',
+            hl: [627, 1577, 1585],
+            lines: [
+              [627, 'ret = dma_buf_begin_cpu_access(dmabuf, direction);'],
+              [1577, 'if (dmabuf->ops->begin_cpu_access)'],
+              [1578, '    ret = dmabuf->ops->begin_cpu_access(dmabuf, direction);'],
+              [1585, 'ret = __dma_buf_begin_cpu_access(dmabuf, direction); // dma_resv_wait_timeout']
+            ],
+            note: '调用 DMA_BUF_IOCTL_SYNC 时，dma_buf 框架先调驱动的 begin/end_cpu_access 做 Cache 维护，并在 begin 时通过 dmabuf->resv 等待硬件隐式 DMA fence 完成。',
+            treeSteps: [
+              { lbl: 'dma_buf_ioctl(SYNC)', depth: 0, state: 'active' },
+              { lbl: 'dma_buf_begin/end_cpu_access()', depth: 1, state: 'active' },
+              { lbl: 'carveout_heap_*_cpu_access()', depth: 2, state: 'pending' },
+              { lbl: 'arch_sync_dma_for_cpu/device()', depth: 3, state: 'pending' }
+            ],
+            mounts: ['anon', 'struct', 'shell'],
+            anon: { state: 'dmabuf_ready', ioctlLit: 'SYNC' },
+            structs: [
+              { structId: 'dma_buf', highlightFields: ['ops', 'resv'], overrides: { ops: '&carveout_heap_buf_ops', resv: '★ &backing->resv (dma_resv_wait_timeout)' } }
+            ],
+            shell: {
+              badge: 'SYNC_IOCTL',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd/4 -> anon_inode:dmabuf', '/proc/dma_buf/bufinfo: 24KB sync中']
+            }
+          },
+          {
+            label: '2/2 驱动Cache分支与刷回',
+            func: 'carveout_heap_dma_buf_begin/end_cpu_access()',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:285-317',
+            sig: 'static int carveout_heap_dma_buf_end_cpu_access(struct dma_buf *dmabuf, enum dma_data_direction direction)',
+            hl: [291, 295, 308, 312],
+            lines: [
+              [291, 'if (!view->cacheable) return 0; // uncacheable 堆直接跳过！'],
+              [295, 'arch_sync_dma_for_cpu(carveout_heap_view_paddr(view), view->size, direction);'],
+              [308, 'if (!view->cacheable) return 0;'],
+              [312, 'arch_sync_dma_for_device(carveout_heap_view_paddr(view), view->size, direction);']
+            ],
+            note: '【双堆差异落地】非缓存堆因为映射时已用 pgprot_writecombine 绕过 Cache，这里直接 return 0；而 cacheable 堆必须调用 arch_sync_dma_for_cpu/device() 对物理区间执行刷/失效 Cache！',
+            treeSteps: [
+              { lbl: 'dma_buf_ioctl(SYNC)', depth: 0, state: 'done' },
+              { lbl: 'dma_buf_begin/end_cpu_access()', depth: 1, state: 'done' },
+              { lbl: 'carveout_heap_*_cpu_access()', depth: 2, state: 'active' },
+              { lbl: 'arch_sync_dma_for_cpu/device()', depth: 3, state: 'active' }
+            ],
+            mounts: ['anon', 'genpool', 'struct', 'shell'],
+            anon: { state: 'dmabuf_ready', ioctlLit: 'SYNC' },
+            genpool: {
+              mode: 'genpool', hdrLabel: 'GenPoolBitmap3D (arch_sync_dma_* 刷新 Cache ↔ DDR)',
+              order: 12, pageKB: 4, algo: 'first_fit', baseAddr: '0x0000_0002_0000_1000', endAddr: '0x0000_0002_ffff_ffff',
+              sizeLabel: '4 GB - 4 KB', totalCells: 32, cols: 16, chunkState: 'mapped',
+              usedRuns: [{ start: 0, len: 6, label: 'Cache⇄DDR同步' }],
+              memStack: [
+                { range: '0x0000_0002_0000_7000 ~ 0x0000_0002_ffff_ffff', size: '4 GB - 28 KB', desc: 'carveout 空闲区', pill: '🔵 FREE', edge: 'top' },
+                { range: '0x0000_0002_0000_1000 ~ 0x0000_0002_0000_6fff', size: '24 KB', desc: '★ CPU D-Cache ↔ DDR 一致性已同步', pill: '🟢 SYNCED', edge: 'bot' }
+              ]
+            },
+            structs: [
+              { structId: 'carveout_heap_view', highlightFields: ['cacheable', 'offset', 'size'], overrides: { cacheable: '★ true → 必须 arch_sync_dma_*', offset: '0 (paddr+offset)', size: '24 KB' } },
+              { structId: 'carveout_heap_backing', highlightFields: ['paddr', 'cacheable'], overrides: { paddr: '★ 0x0000_0002_0000_1000 (刷Cache区间)', cacheable: 'true' } }
+            ],
+            shell: {
+              badge: 'Cache已同步',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd/4 -> anon_inode:dmabuf', '/proc/dma_buf/bufinfo: 24KB synced']
+            }
+          }
+        ]
+      },
+
+      {
+        id: 'close',
+        title: '4. Free 释放归池',
+        caption: 'munmap + close(fd=4) → dma_buf_release() → carveout_heap_dma_buf_release() → kref=0 → gen_pool_free() 归还位图',
+        origin: {
+          kind: 'userspace_to_kernel',
+          userSteps: [
+            { lbl: 'U1: munmap(ptr, size)', depth: 0, loc: 'tacv_sample_jpeg_dec.cpp:78', desc: '解除 VMA 对 file#2 的引用并销毁页表 PTE。' },
+            { lbl: 'U2: close(input_fd)', depth: 1, loc: 'tacv_sample_jpeg_dec.cpp:79', desc: '关闭 fd=4，若 file#2 引用归零则触发内核回收链。' }
+          ],
+          soLibs: [
+            { shortName: 'libc.so\nmunmap() + close()', kind: 'bridge', loc: 'unistd.h / sys/mman.h' }
+          ]
+        },
+        beats: [
+          {
+            label: '1/3 VFS引用归零毁dmabuf',
+            func: 'dma_buf_file_release() → dma_buf_release()',
+            file: 'drivers/dma-buf/dma-buf.c:82-126',
+            sig: 'static void dma_buf_release(struct dentry *dentry)',
+            hl: [100, 108, 121],
+            lines: [
+              [121, 'list_del(&dmabuf->list_node); // 从全局 db_list 摘除'],
+              [100, 'dmabuf->ops->release(dmabuf); // 调 carveout_heap_dma_buf_release'],
+              [108, 'kfree(dmabuf);']
+            ],
+            note: '只有 munmap + close(fd=4) 且无其它硬件驱动持有 dma_buf 时，file#2 计数归零，VFS 经 d_release 调到 dma_buf_release() 并转交驱动 release。',
+            treeSteps: [
+              { lbl: 'dma_buf_file_release()', depth: 0, state: 'active' },
+              { lbl: 'dma_buf_release()', depth: 1, state: 'active' },
+              { lbl: 'carveout_heap_dma_buf_release()', depth: 2, state: 'pending' },
+              { lbl: 'carveout_heap_backing_put()', depth: 3, state: 'pending' },
+              { lbl: 'carveout_heap_backing_release()', depth: 4, state: 'pending' }
+            ],
+            mounts: ['anon', 'struct', 'shell'],
+            anon: { state: 'released' },
+            structs: [
+              { structId: 'dma_buf', highlightFields: ['list_node', 'ops', 'file'], overrides: { list_node: '★ list_del (已摘链)', ops: '→ carveout_heap_dma_buf_release', file: 'f_count == 0 (即将 kfree)' } }
+            ],
+            shell: {
+              badge: '-fd=4已关闭', badgeCls: 'diff-del',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: ['-/sys/kernel/dmabuf/buffers/1001/size'],
+              proc: ['/proc/self/fd/3 -> /dev/dma_heap/carveout-heap-cacheable', '-/proc/self/fd/4 -> anon_inode:dmabuf', '-/proc/self/maps: 3f8a000000-3f8a006000']
+            }
+          },
+          {
+            label: '2/3 释放view+kref_put',
+            func: 'carveout_heap_dma_buf_release() → backing_put()',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:114-117, 438-449',
+            sig: 'static void carveout_heap_dma_buf_release(struct dma_buf *buf)',
+            hl: [442, 447, 448],
+            lines: [
+              [442, 'kfree(view->pages);'],
+              [443, 'if (view->parent) dma_buf_put(view->parent);'],
+              [447, 'carveout_heap_backing_put(view->backing); // kref_put(1 -> 0)'],
+              [448, 'kfree(view);']
+            ],
+            note: '【双层释放】先销毁本次 fd 对应的 view 视图；再通过 kref_put 递减物理实体 backing 的引用计数——如果还有子切片/跨进程 view 活着，物理内存就不会提前释放！',
+            treeSteps: [
+              { lbl: 'dma_buf_release()', depth: 0, state: 'done' },
+              { lbl: 'carveout_heap_dma_buf_release()', depth: 1, state: 'active' },
+              { lbl: 'carveout_heap_backing_put()', depth: 2, state: 'active' },
+              { lbl: 'carveout_heap_backing_release()', depth: 3, state: 'pending' }
+            ],
+            mounts: ['struct', 'shell'],
+            structs: [
+              { structId: 'carveout_heap_view', highlightFields: ['backing', 'pages'], overrides: { backing: '即将 kfree(view)', pages: 'kfree(view->pages)' } },
+              { structId: 'carveout_heap_backing', highlightFields: ['refcount'], overrides: { refcount: '★ kref_put: 1 → 0 (触发 release!)', paddr: '0x0000_0002_0000_1000' } }
+            ],
+            shell: {
+              badge: 'view销毁·kref→0', badgeCls: 'diff-del',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd/3 -> /dev/dma_heap/carveout-heap-cacheable']
+            }
+          },
+          {
+            label: '3/3 删XArray+gen_pool_free',
+            func: 'carveout_heap_backing_release()',
+            file: 'drivers/dma-buf/heaps/carveout_heap.c:103-112 / lib/genalloc.c',
+            sig: 'static void carveout_heap_backing_release(struct kref *ref)',
+            hl: [108, 109, 111],
+            lines: [
+              [108, 'carveout_heap_phys_map_del(backing); // 先 xa_erase 防跨进程竞态!'],
+              [109, 'gen_pool_free(backing->heap->pool, backing->paddr, backing->size);'],
+              [110, 'dma_resv_fini(&backing->resv);'],
+              [111, 'kfree(backing);']
+            ],
+            note: '【闭环归位】先从全局 carveout_phys_map XArray 抹掉物理页帧索引（防止刚释放就被 lookup 拿到悬空指针），再调用 gen_pool_free() 把位图置回 0 归还给物理内存池！',
+            treeSteps: [
+              { lbl: 'carveout_heap_dma_buf_release()', depth: 0, state: 'done' },
+              { lbl: 'carveout_heap_backing_put()', depth: 1, state: 'done' },
+              { lbl: 'carveout_heap_backing_release()', depth: 2, state: 'active' },
+              { lbl: 'xa_erase + gen_pool_free()', depth: 3, state: 'active' }
+            ],
+            mounts: ['genpool', 'xarray', 'shell'],
+            genpool: {
+              mode: 'genpool', hdrLabel: 'GenPoolBitmap3D (gen_pool_free 位图清零归还 DDR)',
+              order: 12, pageKB: 4, algo: 'first_fit', baseAddr: '0x0000_0002_0000_1000', endAddr: '0x0000_0002_ffff_ffff',
+              sizeLabel: '4 GB - 4 KB', totalCells: 32, cols: 16, chunkState: 'free',
+              usedRuns: [{ start: 0, len: 6, label: '归还 24KB → 0' }],
+              memStack: [
+                { range: '0x0000_0002_0000_7000 ~ 0x0000_0002_ffff_ffff', size: '4 GB - 28 KB', desc: 'carveout 原空闲区', pill: '🔵 FREE', edge: 'top' },
+                { range: '0x0000_0002_0000_1000 ~ 0x0000_0002_0000_6fff', size: '24 KB (6×4KB)', desc: '★ gen_pool_free 已清零归位', pill: '🔵 FREE', edge: 'bot' }
+              ]
+            },
+            xa: { slots: 0, litIdx: -1, prefix: 'PHYS_XA' },
+            shell: {
+              badge: '物理内存已归还',
+              dev: ['/dev/dma_heap/carveout-heap-cacheable [250:1]'],
+              sys: [],
+              proc: ['/proc/self/fd/3 -> /dev/dma_heap/carveout-heap-cacheable']
+            }
+          }
+        ]
+      }
+    ];
+
+    let curPhaseIdx = 1; // Open directly on Alloc!
+    let curBeatIdx = 0;
+    let playTimer = null;
+
+    const hostEl = document.getElementById('canvas-host');
+    const labelLayer = document.getElementById('label-layer');
+    const structLayer = document.getElementById('struct-layer');
+    const leaderSvg = document.getElementById('leader-svg');
+    const tooltipEl = document.getElementById('tooltip');
+
+    // Three.js bootstrap
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050a14);
+    scene.fog = new THREE.FogExp2(0x050a14, 0.00045);
+
+    const camera = new THREE.PerspectiveCamera(42, Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight), 0.1, 1500);
+    camera.position.set(-2.0, 2.0, 122.0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(Math.max(1, hostEl.clientWidth), Math.max(1, hostEl.clientHeight));
+    hostEl.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(-2.0, 2.0, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 12;
+    controls.maxDistance = 360;
+
+    scene.add(new THREE.AmbientLight(0xf1f5f9, 1.2));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    keyLight.position.set(16, 28, 26);
+    scene.add(keyLight);
+
+    const grid = new THREE.GridHelper(110, 44, 0x1e3a5f, 0x0f172a);
+    grid.position.set(-2, -16.5, 0);
+    scene.add(grid);
+
+    const stageGroup = new THREE.Group();
+    const pipeGroup = new THREE.Group();
+    scene.add(stageGroup);
+    scene.add(pipeGroup);
+
+    let labels = [];
+    let genPoolAnchor = null;
+    let shellMesh = null;
+    let shellGroupRef = null;
+    let structTowers = [];
+    let draggables = [];
+    let pipeSpecs = [];
+    let beams = [];
+    let dragMode = false;
+    let shiftDown = false;
+    let activeDrag = null;
+    const raycaster = new THREE.Raycaster();
+    const mouseVec = new THREE.Vector2();
+    const dragPlane = new THREE.Plane();
+    const dragHit = new THREE.Vector3();
+    const modelOffsets = {};
+    const labelOffsets = {};
+    const shellW = 13.6, shellH = 24.0, shellD = 0.65;
+
+    function registerDraggableGroup(grp, key) {
+      if (!grp || !key) return grp;
+      const off = modelOffsets[key];
+      if (off) grp.position.set(off.x, off.y, off.z);
+      grp.userData.compositeDrag = { target: grp, dragKey: key };
+      grp.traverse(obj => {
+        if (obj.isMesh) {
+          obj.userData.dragTarget = grp;
+          obj.userData.dragKey = key;
+          if (!draggables.includes(obj)) draggables.push(obj);
+        }
+      });
+      return grp;
+    }
+
+    function pxToWorldScale(wp) {
+      const targetPos = wp || controls.target;
+      const dist = camera.position.distanceTo(targetPos);
+      const visH = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+      return Math.max(1, hostEl.clientHeight) / Math.max(1, visH);
+    }
+
+    function drawPipeSpec(sp, withBeam) {
+      if (!sp || !sp.mA || !sp.mB) return;
+      sp.mA.updateMatrixWorld(true);
+      sp.mB.updateMatrixWorld(true);
+      const p1 = new THREE.Vector3(), p2 = new THREE.Vector3();
+      sp.mA.getWorldPosition(p1);
+      sp.mB.getWorldPosition(p2);
+      if (p1.distanceToSquared(p2) < 0.05) return;
+      const mid = new THREE.Vector3().lerpVectors(p1, p2, 0.5);
+      mid.z += (sp.zBow || 2.2);
+      const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 22, sp.radius || 0.055, 8, false),
+        new THREE.MeshStandardMaterial({ color: sp.colHex, emissive: sp.colHex, emissiveIntensity: 0.62, transparent: true, opacity: 0.9 })
+      );
+      pipeGroup.add(tube);
+      if (withBeam) {
+        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshBasicMaterial({ color: sp.colHex }));
+        scene.add(sphere);
+        beams.push({ sp: sphere, curve, t: 0 });
+      }
+    }
+
+    function rebuildPipes() {
+      while (pipeGroup.children.length > 0) pipeGroup.remove(pipeGroup.children[0]);
+      pipeSpecs.forEach(sp => drawPipeSpec(sp, false));
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+function fieldDeclHtml(f) {
+    // 优先使用与源码逐字一致的 decl；type/name 仅在缺 decl 时拼接
+    if (f && f.decl) return escHtml(String(f.decl));
+    const t = String(f && f.type || '');
+    const n = String(f && f.name || '');
+    if (/\(\*[A-Za-z_]/.test(t) && t.indexOf(n) >= 0) return escHtml(t);
+    if (/\[[^\]]*\]$/.test(n)) return escHtml(t + ' ' + n);
+    const star = /[*\s]$/.test(t) ? '' : ' ';
+    return escHtml(t + star + n);
+    }
+
+
+    function makeLabelDraggable(rec) {
+      const el = rec.el;
+      let dragging = false, sx = 0, sy = 0, origDx = 0, origDy = 0;
+      let groupDrag = null;
+      el.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        dragging = true;
+        sx = e.clientX; sy = e.clientY;
+        origDx = rec.dx; origDy = rec.dy;
+        groupDrag = null;
+        if (dragMode || shiftDown || e.shiftKey) {
+          let p = rec.mesh;
+          while (p && !(p.userData && p.userData.compositeDrag)) p = p.parent;
+          const comp = p && p.userData && p.userData.compositeDrag;
+          if (comp && comp.target) {
+            groupDrag = {
+              target: comp.target,
+              dragKey: comp.dragKey,
+              startPos: comp.target.position.clone()
+            };
+          }
+        }
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        el.style.cursor = 'grabbing';
+        tooltipEl.style.display = 'none';
+      });
+      el.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - sx, dy = e.clientY - sy;
+        if (groupDrag) {
+          const pxPerUnit = pxToWorldScale(groupDrag.startPos);
+          groupDrag.target.position.set(
+            groupDrag.startPos.x + dx / pxPerUnit,
+            groupDrag.startPos.y - dy / pxPerUnit,
+            groupDrag.startPos.z
+          );
+          modelOffsets[groupDrag.dragKey] = {
+            x: groupDrag.target.position.x,
+            y: groupDrag.target.position.y,
+            z: groupDrag.target.position.z
+          };
+          rebuildPipes();
+        } else {
+          rec.dx = origDx + dx;
+          rec.dy = origDy + dy;
+          if (rec.nodeId) labelOffsets[rec.nodeId] = { dx: rec.dx, dy: rec.dy };
+        }
+      });
+      el.addEventListener('pointerup', e => {
+        if (!dragging) return;
+        dragging = false;
+        groupDrag = null;
+        el.style.cursor = 'grab';
+        try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+      });
+    }
+
+    function addLabel(mesh, text, cls, meta, opts) {
+      const o = opts || {};
+      const el = document.createElement('div');
+      el.className = 'label-3d ' + (cls || '');
+      el.textContent = text;
+      if (o.nodeId) el.dataset.nodeId = o.nodeId;
+      if (meta) {
+        el.addEventListener('mouseenter', e => {
+          tooltipEl.innerHTML = `<div class="tt-title">${escHtml(meta.title || text)}</div><div class="tt-desc">${escHtml(meta.desc || '')}</div>${meta.loc ? `<div class="tt-loc">📁 ${escHtml(meta.loc)}</div>` : ''}`;
+          tooltipEl.style.display = 'block';
+          tooltipEl.style.left = Math.min(window.innerWidth - 440, e.clientX + 14) + 'px';
+          tooltipEl.style.top = Math.min(window.innerHeight - 160, e.clientY + 14) + 'px';
+        });
+        el.addEventListener('mouseleave', () => { tooltipEl.style.display = 'none'; });
+      }
+      labelLayer.appendChild(el);
+      let lineEl = null, dotEl = null;
+      if (!o.noLeader) {
+        lineEl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        dotEl = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dotEl.setAttribute('r', '2.5');
+        leaderSvg.appendChild(lineEl);
+        leaderSvg.appendChild(dotEl);
+      }
+      const anchorCfg = o.anchorCfg || (
+        String(cls || '').includes('tree-row')
+          ? { ax: 0.37, ay: 0, az: 0, attach: 'left' }
+          : (String(cls || '').includes('t4-cell') ? { ax: 0, ay: -0.32, az: 0, attach: 'top' } : { ax: 0, ay: 0.14, az: 0, attach: 'bottom' })
+      );
+      const saved = o.nodeId ? labelOffsets[o.nodeId] : null;
+      const rec = {
+        mesh, el, lineEl, dotEl,
+        nodeId: o.nodeId || '',
+        dx: saved ? saved.dx : (o.dx || 0),
+        dy: saved ? saved.dy : (o.dy || 0),
+        yOffset: o.yOffset || 0,
+        anchorCfg
+      };
+      makeLabelDraggable(rec);
+      labels.push(rec);
+    }
+
+    function addArchedPipe(mA, mB, colHex, radius, zBow) {
+      if (!mA || !mB) return;
+      const sp = { mA, mB, colHex, radius, zBow };
+      pipeSpecs.push(sp);
+      drawPipeSpec(sp, true);
+    }
+
+    function renderGenPoolHtml(gp) {
+      const el = document.getElementById('t7-genpool-card');
+      if (!gp) { el.style.display = 'none'; return; }
+      const total = gp.totalCells || 32;
+      const pageKB = gp.pageKB || 4;
+      const base = gp.baseAddr || '0x0000_0002_0000_1000';
+      const segState = gp.chunkState || 'ready';
+      const runs = gp.usedRuns || [];
+      const own = new Array(total).fill(null);
+      runs.forEach((r, ri) => {
+        for (let i = r.start; i < Math.min(total, r.start + r.len); i++) own[i] = { ...r, ri };
+      });
+      const pxHtml = Array.from({ length: total }, (_, idx) => {
+        const o = own[idx];
+        const val = (o && segState !== 'free') ? '1' : '0';
+        const cls = !o ? 't7-gp-px' : (segState === 'free' ? 't7-gp-px freed' : (segState === 'mapped' ? 't7-gp-px mapped' : 't7-gp-px used'));
+        return `<div class="${cls}" title="bit[${idx}]=${val} @ ${base} + ${idx * pageKB}KB">${val}</div>`;
+      }).join('');
+
+      const segs = [];
+      let cur = 0;
+      while (cur < total) {
+        const o = own[cur];
+        let nxt = cur + 1;
+        while (nxt < total && ((own[nxt] && own[nxt].ri) === (o && o.ri))) nxt++;
+        segs.push({ len: nxt - cur, o });
+        cur = nxt;
+      }
+      const segsHtml = segs.map(sg => {
+        const cls = !sg.o ? 'free' : (segState === 'free' ? 'freed' : (segState === 'mapped' ? 'mapped' : 'used'));
+        const txt = sg.o ? (sg.o.label || `${sg.len * pageKB}KB`) : `${sg.len * pageKB}KB 空`;
+        return `<div class="t7-gp-seg ${cls}" style="flex:${sg.len};">${escHtml(txt)}</div>`;
+      }).join('');
+
+      const msHtml = (gp.memStack || []).map(r =>
+        `<div class="t7-gp-msrow"><span class="rg">${escHtml(r.range)}</span><span>[${escHtml(r.size)}] ${escHtml(r.desc)}</span><span class="pl">${escHtml(r.pill)}</span></div>`
+      ).join('');
+
+      el.innerHTML = `
+        <div class="t7-gp-hdrbar">
+          <span>chunk->bits[] 视窗 32/1,048,575 bit</span>
+          <span>order=12 (1bit=4KB) · first_fit</span>
+        </div>
+        <div class="t7-gp-bwrap">
+          <div class="t7-gp-pxwin" style="flex:0 0 60%;">
+            <div class="t7-gp-pxwin-lbl"><span>0..31 (前 128 KB)</span><span>&lt;0.01%</span></div>
+            <div class="t7-gp-pxgrid">${pxHtml}</div>
+          </div>
+          <div class="t7-gp-fold">
+            <div class="t7-gp-fold-top">…余 1,048,543 bit 全0</div>
+            <div class="t7-gp-fold-sub">4 GB - 132 KB 空闲</div>
+          </div>
+        </div>
+        <div class="t7-gp-ddrtape">
+          <div class="t7-gp-ddrwin" style="flex:0 0 60%;">${segsHtml}</div>
+          <div class="t7-gp-ddrtail">⋯ 余 4 GB - 132 KB 空闲</div>
+        </div>
+        <div class="t7-gp-memstack">
+          <div class="t7-gp-mshdr"><span>物理内存栈 (高地址在上 ↓ 低地址在下)</span><span>状态</span></div>
+          ${msHtml}
+        </div>
+      `;
+    }
+
+    function renderShellHtml(sh) {
+      const sc = document.getElementById('t7-shell-card');
+      if (!sh || !PREFABS.renderKernelStateShellHtml) { sc.style.display = 'none'; return; }
+      const classify = lines => (lines || []).map(s => {
+        const str = String(s);
+        if (str.startsWith('+')) return [str, 't4-sh-line t4-sh-add'];
+        if (str.startsWith('~')) return [str, 't4-sh-line t4-sh-mod'];
+        if (str.startsWith('-')) return [str, 't4-sh-line t4-sh-del'];
+        return [str, 't4-sh-line'];
+      });
+      sc.innerHTML = PREFABS.renderKernelStateShellHtml({
+        title: 'Linux 目录树实态',
+        shellKey: 'lifecycle-shell',
+        badge: sh.badge || '',
+        badgeCls: sh.badgeCls || '',
+        escHtml,
+        sections: [
+          { header: '/dev/', lines: classify(sh.dev) },
+          { header: '/sys/', lines: classify(sh.sys) },
+          { header: '/proc/', lines: classify(sh.proc) }
+        ]
+      });
+      if (PREFABS.mountKernelTreeShell) {
+        PREFABS.mountKernelTreeShell(sc, () => renderShellHtml(sh));
+      }
+    }
+
+    function buildStructBay(spec, cx, cy, colIdx) {
+      const def = STRUCT_DB[spec.structId];
+      if (!def || !PREFABS.buildMatureStructTower3D) return null;
+      const tw = PREFABS.buildMatureStructTower3D(stageGroup, {
+        cx, cy, def, highlightFields: spec.highlightFields || [], isChild: colIdx > 0
+      });
+      const dragKey = 'struct_' + colIdx;
+      registerDraggableGroup(tw.group, dragKey);
+
+      const card = document.createElement('div');
+      card.className = 't4-struct-card' + (colIdx > 0 ? ' is-child' : '');
+      const hlSet = new Set(spec.highlightFields || []);
+      const ov = spec.overrides || {};
+      const rowsHtml = (def.fields || []).map((f, fi) => {
+        const val = ov[f.name] !== undefined ? ov[f.name] : (f.val || '');
+        const lit = hlSet.has(f.name);
+        return `<div class="t4-sf-row${f.key ? ' is-key' : ''}${lit ? ' is-expanded' : ''}" title="${escHtml(val)}">
+          <div><span style="color:#64748b;">${fi + 1}.</span> ${fieldDeclHtml(f)}</div>
+          <div class="t4-sf-val">${escHtml(val)}</div>
+        </div>`;
+      }).join('');
+      card.innerHTML = `
+        <div class="t4-sc-head" title="按住拖拽：卡片与背后的 3D StructTower 同步移动">
+          <div class="t4-sc-title-row">
+            <span class="t4-sc-name">${escHtml(def.name)}</span>
+            <span style="font-size:8px;color:#38bdf8;">${(def.fields || []).length}成员</span>
+          </div>
+          <span class="t4-sc-loc-inline">${escHtml(def.loc || '')}</span>
+        </div>
+        <div class="t4-sc-colhdr"><span>成员</span><span>运行态值 / 作用</span></div>
+        <div class="t4-sc-fields">${rowsHtml}</div>
+      `;
+
+      let sDrag = false, sx0 = 0, sy0 = 0, p0 = null;
+      card.addEventListener('pointerdown', ev => {
+        if (!ev.target.closest('.t4-sc-head')) return;
+        ev.stopPropagation();
+        sDrag = true; sx0 = ev.clientX; sy0 = ev.clientY;
+        p0 = tw.group.position.clone();
+        try { card.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      card.addEventListener('pointermove', ev => {
+        if (!sDrag || !p0) return;
+        const pxPerUnit = pxToWorldScale(p0);
+        tw.group.position.set(p0.x + (ev.clientX - sx0) / pxPerUnit, p0.y - (ev.clientY - sy0) / pxPerUnit, p0.z);
+        modelOffsets[dragKey] = { x: tw.group.position.x, y: tw.group.position.y, z: tw.group.position.z };
+        rebuildPipes();
+      });
+      card.addEventListener('pointerup', ev => {
+        if (!sDrag) return;
+        sDrag = false;
+        try { card.releasePointerCapture(ev.pointerId); } catch (_) {}
+      });
+
+      structLayer.appendChild(card);
+      structTowers.push({ tw, card, cx, cy, count: (def.fields || []).length });
+      return tw;
+    }
+
+    function clearScene() {
+      while (stageGroup.children.length > 0) stageGroup.remove(stageGroup.children[0]);
+      while (pipeGroup.children.length > 0) pipeGroup.remove(pipeGroup.children[0]);
+      beams.forEach(b => scene.remove(b.sp));
+      beams = [];
+      labels = [];
+      structTowers = [];
+      draggables = [];
+      pipeSpecs = [];
+      genPoolAnchor = null;
+      shellMesh = null;
+      shellGroupRef = null;
+      labelLayer.innerHTML = '';
+      structLayer.innerHTML = '';
+      leaderSvg.innerHTML = '';
+      document.getElementById('t7-genpool-card').style.display = 'none';
+      document.getElementById('t7-shell-card').style.display = 'none';
+    }
+
+    function renderBeat() {
+      const phase = PHASES[curPhaseIdx];
+      const beat = phase.beats[curBeatIdx];
+      clearScene();
+
+      // Update UI buttons & sidebar
+      const tabsEl = document.getElementById('phase-tabs');
+      tabsEl.innerHTML = PHASES.map((p, pi) =>
+        `<button class="phase-btn ${pi === curPhaseIdx ? 'active' : ''}" data-pi="${pi}">${escHtml(p.title)}</button>`
+      ).join('');
+      tabsEl.querySelectorAll('.phase-btn').forEach(b => {
+        b.onclick = () => { stopPlay(); curPhaseIdx = Number(b.dataset.pi); curBeatIdx = 0; renderBeat(); };
+      });
+
+      document.getElementById('phase-caption').textContent = phase.caption;
+      const chipsEl = document.getElementById('beat-chips');
+      chipsEl.innerHTML = phase.beats.map((b, bi) =>
+        `<span class="seq-chip ${bi === curBeatIdx ? 'active' : (bi < curBeatIdx ? 'done' : '')}" data-bi="${bi}">${escHtml(b.label)}</span>`
+      ).join('');
+      chipsEl.querySelectorAll('.seq-chip').forEach(c => {
+        c.onclick = () => { stopPlay(); curBeatIdx = Number(c.dataset.bi); renderBeat(); };
+      });
+
+      const listEl = document.getElementById('beat-list');
+      listEl.innerHTML = phase.beats.map((b, bi) => {
+        const sNames = (b.structs || []).map(s => s.structId).join(', ') || '位图/环境变化';
+        return `<button class="beat-item ${bi === curBeatIdx ? 'active' : (bi < curBeatIdx ? 'done' : '')}" data-bi="${bi}">
+          <span class="beat-fn">${escHtml(b.label)} · ${escHtml(b.func)}</span>
+          <span class="beat-meta"><span>📦 ${escHtml(sNames)}</span></span>
+        </button>`;
+      }).join('');
+      listEl.querySelectorAll('.beat-item').forEach(btn => {
+        btn.onclick = () => { stopPlay(); curBeatIdx = Number(btn.dataset.bi); renderBeat(); };
+      });
+
+      const allMounts = [
+        ['vfs', 'VfsTripleMatrix3D'], ['cdev_map', 'CdevMapProbesRack3D'],
+        ['xarray', 'XArrayDispatchRack3D'], ['genpool', 'GenPoolMemory3D'],
+        ['anon', 'AnonInodesFops3D'], ['struct', 'StructTower3D'], ['shell', 'LiveKernelShell3D']
+      ];
+      document.getElementById('mount-pills').innerHTML = allMounts.map(([k, name]) =>
+        `<span class="m-pill ${beat.mounts.includes(k) ? 'on' : ''}">${name}</span>`
+      ).join('');
+
+      // Code overlay
+      document.getElementById('tl-code-path').textContent = '📁 ' + beat.file;
+      document.getElementById('tl-code-func').textContent = beat.func;
+      document.getElementById('tl-sig-strip').innerHTML = `<strong>签名:</strong> <code>${escHtml(beat.sig)}</code>`;
+      const hlSet = new Set(beat.hl || []);
+      document.getElementById('tl-code-lines').innerHTML = beat.lines.map(([ln, code]) => {
+        const isHl = hlSet.has(ln);
+        return `<div class="tl-cl ${isHl ? 'hl' : ''}"><span class="ln">${isHl ? '▶ ' : ''}${ln}</span><span>${escHtml(code)}</span></div>`;
+      }).join('');
+      document.getElementById('tl-code-note').textContent = '💡 ' + beat.note;
+
+      // Zone 0: Origin-gated
+      let originBridgeMesh = null;
+      if (phase.origin.kind === 'userspace_to_kernel') {
+        const uTree = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
+          trunkX: -50.0, theme: 'userspace',
+          headerLabel: '用户App调用树\n(Userspace)', hdrNodeId: 'u_hdr',
+          steps: phase.origin.userSteps.map((s, idx) => ({
+            lbl: s.lbl, depth: s.depth, isDone: true,
+            meta: { title: s.lbl, desc: s.desc, loc: s.loc }
+          })),
+          arcs: phase.origin.userSteps.length > 1 ? [{ from: 0, to: 1, kind: 'call' }] : []
+        }, addLabel);
+        registerDraggableGroup(uTree.group, 'u_tree');
+
+        const soList = PREFABS.buildCrossLibLinkedList3D(stageGroup, {
+          cx: -37.5, cy: 0.4,
+          headerLabel: '动态库桥接\n(.so LinkedList)', headLabel: 'App 调用入口',
+          libs: phase.origin.soLibs.map(lb => ({
+            shortName: lb.shortName, kind: lb.kind,
+            meta: { title: lb.shortName, desc: '用户态经此库发起系统调用进入内核 VFS/ioctl。', loc: lb.loc }
+          }))
+        }, addLabel);
+        registerDraggableGroup(soList.group, 'so_list');
+        originBridgeMesh = soList.tailMesh;
+        if (uTree.leafMeshes[uTree.leafMeshes.length - 1] && soList.headMesh) {
+          addArchedPipe(uTree.leafMeshes[uTree.leafMeshes.length - 1], soList.headMesh, 0xa855f7, 0.055, 2.0);
+        }
+      } else {
+        const kTrig = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
+          trunkX: -41.0, theme: 'kernel_trigger',
+          headerLabel: phase.origin.headerLabel, hdrNodeId: 'kt_hdr',
+          steps: phase.origin.steps.map(s => ({
+            lbl: s.lbl, depth: s.depth, isDone: s.state === 'done', isActive: s.state === 'active',
+            meta: { title: s.lbl, desc: s.desc, loc: s.loc }
+          })),
+          arcs: [{ from: 0, to: 1, kind: 'call' }, { from: 1, to: 2, kind: 'call' }]
+        }, addLabel);
+        registerDraggableGroup(kTrig.group, 'k_trig');
+        originBridgeMesh = kTrig.leafMeshes[kTrig.leafMeshes.length - 1];
+      }
+
+      // Zone 1: Kernel ChronoCallTree3D
+      const kSteps = beat.treeSteps || [];
+      const kArcs = [];
+      for (let i = 0; i < kSteps.length - 1; i++) {
+        kArcs.push({ from: i, to: i + 1, kind: 'call', isLit: kSteps[i + 1].state === 'active' });
+      }
+      const kTree = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
+        trunkX: -27.5,
+        headerLabel: '内核函数调用链\n(ChronoCallTree3D)', hdrNodeId: 'k_hdr',
+        steps: kSteps.map(s => ({
+          lbl: s.lbl, depth: s.depth,
+          isActive: s.state === 'active', isDone: s.state === 'done',
+          meta: { title: s.lbl, desc: beat.note, loc: beat.file }
+        })),
+        arcs: kArcs
+      }, addLabel);
+      registerDraggableGroup(kTree.group, 'k_tree');
+
+      if (originBridgeMesh && kTree.leafMeshes[0]) {
+        addArchedPipe(originBridgeMesh, kTree.leafMeshes[0], 0xfbbf24, 0.06, 2.4);
+      }
+
+      const activeLeaf = kTree.leafMeshes.find((_, idx) => kSteps[idx] && kSteps[idx].state === 'active') || kTree.leafMeshes[0];
+
+      // Zone 2 & 3: Dynamic Mounted Prefabs
+      const m = beat.mounts || [];
+      const hasGp = m.includes('genpool');
+      const hasVfs = m.includes('vfs');
+      const hasAnon = m.includes('anon');
+      const hasCdev = m.includes('cdev_map');
+      const hasXa = m.includes('xarray');
+      const hasStruct = m.includes('struct') && (beat.structs || []).length > 0;
+
+      let focusTarget = null;
+
+      if (hasVfs && PREFABS.buildMatureVfsTripleMatrix3D) {
+        const vfs = PREFABS.buildMatureVfsTripleMatrix3D(stageGroup, { cx: -3.5, cy: 3.5, state: beat.vfs || { stage: 'devtmpfs_created' } }, addLabel);
+        registerDraggableGroup(vfs.group, 'vfs');
+        focusTarget = vfs.fileAnchorMesh || vfs.dentryAnchorMesh;
+      }
+      if (hasGp && PREFABS.buildMatureGenPoolMemory3D) {
+        const gp = PREFABS.buildMatureGenPoolMemory3D(stageGroup, { cx: 1.0, cy: -1.0, state: beat.genpool }, addLabel);
+        registerDraggableGroup(gp.group, 'genpool');
+        genPoolAnchor = gp;
+        renderGenPoolHtml(beat.genpool);
+        focusTarget = gp.chunkMesh || gp.focusMesh;
+      }
+      if (hasAnon && PREFABS.buildMatureAnonInodes3D) {
+        const anonCx = hasGp ? 24.5 : -2.5;
+        const anonCy = hasGp ? -14.0 : 2.0;
+        const anon = PREFABS.buildMatureAnonInodes3D(stageGroup, { cx: anonCx, cy: anonCy, scale: hasGp ? 0.82 : 1.0, state: beat.anon }, addLabel);
+        registerDraggableGroup(anon.group, 'anon');
+        if (!focusTarget) focusTarget = anon.file2Mesh;
+      }
+      if (hasCdev && PREFABS.buildMatureCdevMapRack3D) {
+        const cdevCx = hasVfs ? 10.5 : -1.0;
+        const cdev = PREFABS.buildMatureCdevMapRack3D(stageGroup, { cx: cdevCx, cy: 4.5, state: beat.cdev }, addLabel);
+        registerDraggableGroup(cdev.group, 'cdev_map');
+        if (!focusTarget) focusTarget = cdev.probeAnchorMesh;
+      }
+      if (hasXa && PREFABS.buildMatureXArrayRack3D) {
+        const xaCx = hasGp ? 24.5 : 10.5;
+        const xaCy = hasGp ? 14.0 : -5.5;
+        const xa = PREFABS.buildMatureXArrayRack3D(stageGroup, { cx: xaCx, cy: xaCy, state: beat.xa }, addLabel);
+        registerDraggableGroup(xa.group, 'xarray');
+        if (!focusTarget) focusTarget = xa.activeSlotMesh;
+      }
+
+      if (hasStruct) {
+        const list = beat.structs || [];
+        list.forEach((sp, si) => {
+          const sx = hasGp ? 24.5 : (hasCdev ? 21.0 : 16.5);
+          let sy = list.length >= 2 ? (si === 0 ? 11.0 : -11.0) : 3.5;
+          if (hasGp && hasXa) sy = -4.5;
+          else if (hasGp && hasAnon) sy = 10.5;
+          const tw = buildStructBay(sp, sx, sy, si);
+          if (si === 0 && tw && !focusTarget) focusTarget = tw.focusMesh;
+        });
+      }
+
+      // Zone 4: LiveKernelStateShell3D (dedicated draggable shell group)
+      const shGrp = new THREE.Group();
+      stageGroup.add(shGrp);
+      const shX = hasGp ? 42.5 : 32.0;
+      const shBar = PREFABS.makeEdgesBox(shellW, 0.24, 0.28, 0x16a34a, 0x4ade80, 0.96, 0.5);
+      shBar.position.set(shX, 14.5, 0);
+      shGrp.add(shBar);
+      addLabel(shBar, 'LiveKernelStateShell3D\n(/dev · /sys · /proc)', 't4-layer-tag shell-tag', {
+        title: 'LiveKernelStateShell3D', desc: '纯净实时 Linux 文件系统路径 Diff（+新增 / ~修改 / -删除）', loc: 'devtmpfs / procfs'
+      }, { nodeId: 'shell_hdr', dy: -5 });
+
+      const shBox = PREFABS.makeEdgesBox(shellW, shellH, shellD, 0x05131f, 0x22c55e, 0.94, 0.42);
+      shBox.position.set(shX, 1.0, 0);
+      shGrp.add(shBox);
+      registerDraggableGroup(shGrp, 'shell');
+      shellGroupRef = shGrp;
+      shellMesh = shBox;
+      renderShellHtml(beat.shell);
+
+      if (activeLeaf && focusTarget) addArchedPipe(activeLeaf, focusTarget, 0xfde047, 0.06, 2.6);
+      if (activeLeaf && structTowers[0] && structTowers[0].tw.focusMesh !== focusTarget) {
+        addArchedPipe(activeLeaf, structTowers[0].tw.focusMesh, 0x38bdf8, 0.045, 2.0);
+      }
+    }
+
+    function projectOverlays() {
+      const w = hostEl.clientWidth, h = hostEl.clientHeight;
+      const tmpV = new THREE.Vector3(), tmpAnchor = new THREE.Vector3();
+
+      for (const rec of labels) {
+        if (!rec.mesh) continue;
+        rec.mesh.updateMatrixWorld(true);
+        rec.mesh.getWorldPosition(tmpV);
+        const ac = rec.anchorCfg;
+        tmpAnchor.set(ac.ax || 0, ac.ay || 0, ac.az || 0);
+        rec.mesh.localToWorld(tmpAnchor);
+
+        const p = tmpV.clone().project(camera);
+        const pa = tmpAnchor.clone().project(camera);
+        if (p.z > 1) {
+          rec.el.style.display = 'none';
+          if (rec.lineEl) rec.lineEl.style.display = 'none';
+          if (rec.dotEl) rec.dotEl.style.display = 'none';
+          continue;
+        }
+        rec.el.style.display = 'block';
+        const sx = (p.x * 0.5 + 0.5) * w + rec.dx;
+        const sy = (-p.y * 0.5 + 0.5) * h + rec.dy;
+        rec.el.style.left = Math.round(sx) + 'px';
+        rec.el.style.top = Math.round(sy) + 'px';
+
+        if (rec.lineEl && rec.dotEl) {
+          const ax = (pa.x * 0.5 + 0.5) * w;
+          const ay = (-pa.y * 0.5 + 0.5) * h;
+          const r = rec.el.getBoundingClientRect();
+          const hr = hostEl.getBoundingClientRect();
+          let tx = sx, ty = sy;
+          if (r.width > 0) {
+            if (ac.attach === 'left') { tx = r.left - hr.left; ty = r.top - hr.top + r.height * 0.5; }
+            else if (ac.attach === 'bottom') { tx = r.left - hr.left + r.width * 0.5; ty = r.bottom - hr.top; }
+            else { tx = r.left - hr.left + r.width * 0.5; ty = r.top - hr.top; }
+          }
+          rec.lineEl.style.display = 'block';
+          rec.dotEl.style.display = 'block';
+          rec.lineEl.setAttribute('x1', ax);
+          rec.lineEl.setAttribute('y1', ay);
+          rec.lineEl.setAttribute('x2', tx);
+          rec.lineEl.setAttribute('y2', ty);
+          rec.lineEl.setAttribute('stroke', 'rgba(56, 189, 248, 0.45)');
+          rec.lineEl.setAttribute('stroke-width', '1');
+          rec.dotEl.setAttribute('cx', ax);
+          rec.dotEl.setAttribute('cy', ay);
+          rec.dotEl.setAttribute('fill', '#38bdf8');
+        }
+      }
+
+      // Project GenPool card onto bmpFrontMesh
+      const gpEl = document.getElementById('t7-genpool-card');
+      if (gpEl && genPoolAnchor && genPoolAnchor.bmpFrontMesh) {
+        const m = genPoolAnchor.bmpFrontMesh;
+        m.updateMatrixWorld(true);
+        const wp = new THREE.Vector3();
+        m.getWorldPosition(wp);
+        const pC = wp.clone().project(camera);
+        if (pC.z <= 1) {
+          const dist = Math.max(12, camera.position.distanceTo(wp));
+          const zoomK = Math.max(0.55, Math.min(1.6, 122.0 / dist));
+          const halfW = (genPoolAnchor.bmpW || 28.0) * 0.5;
+          const halfH = (genPoolAnchor.bmpH || 15.2) * 0.5;
+          const pLT = new THREE.Vector3(wp.x - halfW, wp.y + halfH, wp.z).project(camera);
+          const pRB = new THREE.Vector3(wp.x + halfW, wp.y - halfH, wp.z).project(camera);
+          const rawW = Math.abs((pRB.x - pLT.x) * 0.5 * w) / Math.max(0.1, zoomK);
+          const rawH = Math.abs((pLT.y - pRB.y) * 0.5 * h) / Math.max(0.1, zoomK);
+          gpEl.style.display = 'flex';
+          gpEl.style.left = Math.round((pC.x * 0.5 + 0.5) * w) + 'px';
+          gpEl.style.top = Math.round((-pC.y * 0.5 + 0.5) * h) + 'px';
+          gpEl.style.width = Math.max(255, Math.min(315, Math.round(rawW * 1.02))) + 'px';
+          gpEl.style.height = Math.max(142, Math.min(168, Math.round(rawH * 1.02))) + 'px';
+          gpEl.style.transform = `translate(-50%, -50%) scale(${zoomK.toFixed(3)})`;
+        } else {
+          gpEl.style.display = 'none';
+        }
+      }
+
+      // Project Shell card onto shellMesh
+      const shEl = document.getElementById('t7-shell-card');
+      if (shEl && shellMesh) {
+        shellMesh.updateMatrixWorld(true);
+        const wp = new THREE.Vector3();
+        shellMesh.getWorldPosition(wp);
+        const pC = wp.clone().project(camera);
+        if (pC.z <= 1) {
+          const dist = Math.max(12, camera.position.distanceTo(wp));
+          const zoomK = Math.max(0.55, Math.min(1.6, 122.0 / dist));
+          shEl.style.display = 'flex';
+          shEl.style.left = Math.round((pC.x * 0.5 + 0.5) * w) + 'px';
+          shEl.style.top = Math.round((-pC.y * 0.5 + 0.5) * h) + 'px';
+          shEl.style.width = '164px';
+          shEl.style.height = '240px';
+          shEl.style.transform = `translate(-50%, -50%) scale(${zoomK.toFixed(3)})`;
+        } else {
+          shEl.style.display = 'none';
+        }
+      }
+
+      // Project Struct2ColCard3D onto StructTower3D
+      for (const st of structTowers) {
+        st.tw.group.updateMatrixWorld(true);
+        const wp = new THREE.Vector3();
+        st.tw.group.getWorldPosition(wp);
+        const pC = wp.clone().project(camera);
+        if (pC.z <= 1) {
+          const dist = Math.max(12, camera.position.distanceTo(wp));
+          const zoomK = Math.max(0.55, Math.min(1.6, 122.0 / dist));
+          st.card.style.display = 'flex';
+          st.card.style.left = Math.round((pC.x * 0.5 + 0.5) * w) + 'px';
+          st.card.style.top = Math.round((-pC.y * 0.5 + 0.5) * h) + 'px';
+          st.card.style.width = '184px';
+          st.card.style.height = Math.min(205, 68 + st.count * 22) + 'px';
+          st.card.style.transform = `translate(-50%, -50%) scale(${zoomK.toFixed(3)})`;
+        } else {
+          st.card.style.display = 'none';
+        }
+      }
+    }
+
+    function stopPlay() {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      const b = document.getElementById('btn-play');
+      b.classList.remove('playing');
+      b.textContent = '▶ 自动演示';
+    }
+
+    document.getElementById('btn-toggle-left').onclick = () => {
+      const app = document.getElementById('app');
+      app.classList.toggle('left-collapsed');
+      document.getElementById('btn-toggle-left').textContent = app.classList.contains('left-collapsed') ? '▶' : '◀';
+      setTimeout(() => {
+        camera.aspect = Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight);
+        camera.updateProjectionMatrix();
+        renderer.setSize(hostEl.clientWidth, hostEl.clientHeight);
+      }, 180);
+    };
+
+    document.getElementById('btn-first').onclick = () => { stopPlay(); curBeatIdx = 0; renderBeat(); };
+    document.getElementById('btn-prev').onclick = () => {
+      stopPlay();
+      const len = PHASES[curPhaseIdx].beats.length;
+      curBeatIdx = (curBeatIdx - 1 + len) % len;
+      renderBeat();
+    };
+    document.getElementById('btn-next').onclick = () => {
+      stopPlay();
+      const len = PHASES[curPhaseIdx].beats.length;
+      curBeatIdx = (curBeatIdx + 1) % len;
+      renderBeat();
+    };
+    document.getElementById('btn-play').onclick = () => {
+      if (playTimer) { stopPlay(); return; }
+      const b = document.getElementById('btn-play');
+      b.classList.add('playing');
+      b.textContent = '⏸ 暂停演示';
+      playTimer = setInterval(() => {
+        const len = PHASES[curPhaseIdx].beats.length;
+        if (curBeatIdx + 1 < len) {
+          curBeatIdx++;
+        } else {
+          curPhaseIdx = (curPhaseIdx + 1) % PHASES.length;
+          curBeatIdx = 0;
+        }
+        renderBeat();
+      }, 2400);
+    };
+    document.getElementById('btn-drag-mode').onclick = () => {
+      dragMode = !dragMode;
+      const b = document.getElementById('btn-drag-mode');
+      b.classList.toggle('drag-on', dragMode);
+      b.textContent = dragMode ? '🖐 拖拽已开启 (左键拖模型)' : '🖐 拖拽3D模型';
+      renderer.domElement.style.cursor = dragMode ? 'grab' : 'default';
+    };
+
+    document.getElementById('btn-reset-layout').onclick = () => {
+      Object.keys(modelOffsets).forEach(k => delete modelOffsets[k]);
+      Object.keys(labelOffsets).forEach(k => delete labelOffsets[k]);
+      const ov = document.getElementById('tl-code-overlay');
+      if (ov) { ov.style.left = ''; ov.style.top = ''; ov.style.right = '10px'; ov.style.bottom = '8px'; }
+      renderBeat();
+    };
+
+    document.getElementById('btn-reset-cam').onclick = () => {
+      camera.position.set(-2.0, 2.0, 122.0);
+      controls.target.set(-2.0, 2.0, 0);
+      controls.update();
+    };
+    document.getElementById('btn-code-toggle').onclick = () => {
+      const box = document.getElementById('tl-code-lines');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    };
+
+    // 3D Raycast Dragging (Drag Mode button ON OR Shift + Left Drag)
+    window.addEventListener('keydown', e => { if (e.key === 'Shift') shiftDown = true; });
+    window.addEventListener('keyup', e => { if (e.key === 'Shift') shiftDown = false; });
+
+    function setMouse(ev) {
+      const r = renderer.domElement.getBoundingClientRect();
+      mouseVec.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+      mouseVec.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', ev => {
+      if (!(dragMode || shiftDown || ev.shiftKey)) return;
+      setMouse(ev);
+      raycaster.setFromCamera(mouseVec, camera);
+      const hits = raycaster.intersectObjects(draggables, false);
+      if (hits.length > 0) {
+        ev.stopImmediatePropagation();
+        const hitMesh = hits[0].object;
+        let p = hitMesh;
+        while (p && !p.userData.compositeDrag) p = p.parent;
+        const comp = p && p.userData.compositeDrag;
+        const target = (comp && comp.target) || hitMesh.userData.dragTarget || hitMesh;
+        const dragKey = (comp && comp.dragKey) || hitMesh.userData.dragKey || 'unknown';
+        controls.enabled = false;
+        const wp = new THREE.Vector3();
+        hitMesh.getWorldPosition(wp);
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+        dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), wp);
+        raycaster.ray.intersectPlane(dragPlane, dragHit);
+        activeDrag = { target, dragKey, startHit: dragHit.clone(), startPos: target.position.clone() };
+        renderer.domElement.style.cursor = 'grabbing';
+      }
+    }, { capture: true });
+
+    renderer.domElement.addEventListener('pointermove', ev => {
+      setMouse(ev);
+      if (activeDrag) {
+        ev.stopImmediatePropagation();
+        raycaster.setFromCamera(mouseVec, camera);
+        if (raycaster.ray.intersectPlane(dragPlane, dragHit)) {
+          const delta = new THREE.Vector3().subVectors(dragHit, activeDrag.startHit);
+          activeDrag.target.position.set(activeDrag.startPos.x + delta.x, activeDrag.startPos.y + delta.y, activeDrag.startPos.z);
+          modelOffsets[activeDrag.dragKey] = {
+            x: activeDrag.target.position.x, y: activeDrag.target.position.y, z: activeDrag.target.position.z
+          };
+          rebuildPipes();
+        }
+        return;
+      }
+      if (dragMode || shiftDown || ev.shiftKey) {
+        raycaster.setFromCamera(mouseVec, camera);
+        const hits = raycaster.intersectObjects(draggables, false);
+        renderer.domElement.style.cursor = hits.length ? 'grab' : 'default';
+      } else {
+        renderer.domElement.style.cursor = 'default';
+      }
+    }, { capture: true });
+
+    renderer.domElement.addEventListener('pointerup', ev => {
+      if (!activeDrag) return;
+      ev.stopImmediatePropagation();
+      activeDrag = null;
+      controls.enabled = true;
+      renderer.domElement.style.cursor = dragMode ? 'grab' : 'default';
+    }, { capture: true });
+
+    // Drag GenPool card header -> moves GenPool 3D group & pipes
+    const gpCardEl = document.getElementById('t7-genpool-card');
+    if (gpCardEl) {
+      let gDrag = false, gx0 = 0, gy0 = 0, gp0 = null;
+      gpCardEl.addEventListener('pointerdown', ev => {
+        if (!ev.target.closest('.t7-gp-hdrbar') || !genPoolAnchor) return;
+        ev.stopPropagation();
+        gDrag = true; gx0 = ev.clientX; gy0 = ev.clientY;
+        gp0 = genPoolAnchor.group.position.clone();
+        try { gpCardEl.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      gpCardEl.addEventListener('pointermove', ev => {
+        if (!gDrag || !gp0 || !genPoolAnchor) return;
+        const pxPerUnit = pxToWorldScale(gp0);
+        genPoolAnchor.group.position.set(gp0.x + (ev.clientX - gx0) / pxPerUnit, gp0.y - (ev.clientY - gy0) / pxPerUnit, gp0.z);
+        modelOffsets.genpool = { x: genPoolAnchor.group.position.x, y: genPoolAnchor.group.position.y, z: genPoolAnchor.group.position.z };
+        rebuildPipes();
+      });
+      gpCardEl.addEventListener('pointerup', ev => {
+        if (!gDrag) return;
+        gDrag = false;
+        try { gpCardEl.releasePointerCapture(ev.pointerId); } catch (_) {}
+      });
+    }
+
+    // Drag Shell card header -> moves Shell 3D group & pipes
+    const shCardEl = document.getElementById('t7-shell-card');
+    if (shCardEl) {
+      let shDrag = false, sx0 = 0, sy0 = 0, sp0 = null;
+      shCardEl.addEventListener('pointerdown', ev => {
+        if (!ev.target.closest('.t4-sh-head') || ev.target.closest('button') || !shellGroupRef) return;
+        ev.stopPropagation();
+        shDrag = true; sx0 = ev.clientX; sy0 = ev.clientY;
+        sp0 = shellGroupRef.position.clone();
+        try { shCardEl.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      shCardEl.addEventListener('pointermove', ev => {
+        if (!shDrag || !sp0 || !shellGroupRef) return;
+        const pxPerUnit = pxToWorldScale(sp0);
+        shellGroupRef.position.set(sp0.x + (ev.clientX - sx0) / pxPerUnit, sp0.y - (ev.clientY - sy0) / pxPerUnit, sp0.z);
+        modelOffsets.shell = { x: shellGroupRef.position.x, y: shellGroupRef.position.y, z: shellGroupRef.position.z };
+        rebuildPipes();
+      });
+      shCardEl.addEventListener('pointerup', ev => {
+        if (!shDrag) return;
+        shDrag = false;
+        try { shCardEl.releasePointerCapture(ev.pointerId); } catch (_) {}
+      });
+    }
+
+    // Drag Code Overlay header freely
+    const codeOvEl = document.getElementById('tl-code-overlay');
+    if (codeOvEl) {
+      let cDrag = false, cx0 = 0, cy0 = 0, sl0 = 0, st0 = 0;
+      codeOvEl.addEventListener('pointerdown', ev => {
+        if (!ev.target.closest('.tl-code-head') || ev.target.closest('button')) return;
+        ev.stopPropagation();
+        const hr = hostEl.getBoundingClientRect();
+        const cr = codeOvEl.getBoundingClientRect();
+        cDrag = true; cx0 = ev.clientX; cy0 = ev.clientY;
+        sl0 = cr.left - hr.left; st0 = cr.top - hr.top;
+        codeOvEl.style.right = 'auto'; codeOvEl.style.bottom = 'auto';
+        codeOvEl.style.left = sl0 + 'px'; codeOvEl.style.top = st0 + 'px';
+        try { codeOvEl.setPointerCapture(ev.pointerId); } catch (_) {}
+      });
+      codeOvEl.addEventListener('pointermove', ev => {
+        if (!cDrag) return;
+        const nl = Math.max(4, Math.min(hostEl.clientWidth - 180, sl0 + (ev.clientX - cx0)));
+        const nt = Math.max(44, Math.min(hostEl.clientHeight - 70, st0 + (ev.clientY - cy0)));
+        codeOvEl.style.left = nl + 'px'; codeOvEl.style.top = nt + 'px';
+      });
+      codeOvEl.addEventListener('pointerup', ev => {
+        if (!cDrag) return;
+        cDrag = false;
+        try { codeOvEl.releasePointerCapture(ev.pointerId); } catch (_) {}
+      });
+    }
+
+    // Forward mouse wheel zoom from floating cards onto OrbitControls
+    [gpCardEl, shCardEl, structLayer].forEach(el => {
+      if (!el) return;
+      el.addEventListener('wheel', ev => {
+        const scBody = ev.target.closest('.t4-sc-fields, .t4-sh-body');
+        if (scBody && scBody.scrollHeight > scBody.clientHeight + 2) return;
+        ev.preventDefault();
+        renderer.domElement.dispatchEvent(new WheelEvent('wheel', {
+          deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+          clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey,
+          bubbles: false, cancelable: true
+        }));
+      }, { passive: false });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight);
+      camera.updateProjectionMatrix();
+      renderer.setSize(hostEl.clientWidth, hostEl.clientHeight);
+    });
+
+    window._auditCarveout3D = () => {
+      const sh = document.getElementById('t7-shell-card');
+      return {
+        phase: PHASES[curPhaseIdx].id,
+        beat: curBeatIdx,
+        labelCount: labels.length,
+        structCount: structTowers.length,
+        hasGenPoolCard: document.getElementById('t7-genpool-card').style.display !== 'none',
+        shellHasCliDollar: sh && sh.style.display !== 'none' && sh.innerText.includes('$')
+      };
+    };
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      for (const b of beams) {
+        b.t = (b.t + 0.012) % 1;
+        b.sp.position.copy(b.curve.getPoint(b.t));
+      }
+      renderer.render(scene, camera);
+      projectOverlays();
+    }
+
+    renderBeat();
+    animate();
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>memblock 真实内存图 · tps-ea65xx (2 GiB) · Linux 6.6.0-tps</title>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171c25; --panel2:#1d232e; --line:#2b3441;
+    --txt:#e8edf5; --dim:#93a0b4; --dim2:#6b7789;
+    --nomap:#e5484d; --kern:#4c8dff; --initrd:#f5a524; --cma:#a855f7;
+    --vmem:#14b8a6; --sparse:#2dd4bf; --fdt:#eab308; --free:#2a3240;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    line-height:1.7;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:36px 22px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.3px}
+  h2{font-size:19px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--kern)}
+  h3{font-size:15px;margin:22px 0 8px;color:#c8d3e3}
+  p{margin:8px 0;color:#cfd8e5;font-size:14.5px}
+  .sub{color:var(--dim);font-size:13.5px;margin:0 0 22px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:16px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .n{font-size:21px;font-weight:700;letter-spacing:.2px}
+  .kpi .l{font-size:12.5px;color:var(--dim);margin-top:2px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:12.5px;background:#141922}
+  td.mono,th.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.3px}
+  code{background:#101620;border:1px solid #253040;border-radius:5px;padding:1px 5px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.3px;color:#a8d5ff}
+  pre{background:#0b1018;border:1px solid #223041;border-radius:10px;padding:14px 16px;overflow:auto;
+    font-size:12.4px;line-height:1.65;color:#b9c9dd}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:600;
+    border:1px solid transparent;white-space:nowrap}
+  .p-red{background:rgba(229,72,77,.14);color:#ff8b8f;border-color:rgba(229,72,77,.4)}
+  .p-blue{background:rgba(76,141,255,.14);color:#8ab4ff;border-color:rgba(76,141,255,.4)}
+  .p-org{background:rgba(245,165,36,.14);color:#ffc46b;border-color:rgba(245,165,36,.4)}
+  .p-pur{background:rgba(168,85,247,.14);color:#cf9bff;border-color:rgba(168,85,247,.4)}
+  .p-tea{background:rgba(20,184,166,.14);color:#5eead4;border-color:rgba(20,184,166,.4)}
+  .p-yel{background:rgba(234,179,8,.14);color:#f7d45e;border-color:rgba(234,179,8,.4)}
+  .p-gray{background:rgba(147,160,180,.12);color:#a9b6c8;border-color:rgba(147,160,180,.35)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0 4px;font-size:12.5px;color:var(--dim)}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  svg{display:block;width:100%;height:auto}
+  .cap{font-size:12px;color:var(--dim2);margin-top:6px}
+  .note{border-left:3px solid var(--initrd);background:rgba(245,165,36,.06);padding:12px 14px;border-radius:0 8px 8px 0;margin:12px 0;font-size:13.5px;color:#e3cfa6}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:10px 0}
+  .step{flex:1 1 150px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+  .step .t{font-size:12px;color:var(--dim2);letter-spacing:.6px}
+  .step .h{font-size:13.5px;font-weight:700;margin:3px 0 5px}
+  .step .d{font-size:12px;color:var(--dim);line-height:1.55}
+  .step .c{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#8ab4ff;margin-top:6px}
+  hr{border:0;border-top:1px solid var(--line);margin:30px 0}
+  .foot{color:var(--dim2);font-size:12px;margin-top:34px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>memblock 到底把这块内存切成了什么</h1>
+<p class="sub">实测对象：tps-ea65xx（XuanTie C900 ×8）· Linux 6.6.0-tps（git tag <code>tps-firmware-1.8</code>）· 2 GiB DRAM · 数据来自真实启动日志，不是示意</p>
+
+<div class="grid3">
+  <div class="kpi"><div class="n">0x40000000 – 0xBFFFFFFF</div><div class="l">唯一一段物理 DRAM，2 GiB</div></div>
+  <div class="kpi"><div class="n">memory.cnt = 2</div><div class="l">不是两段内存，是 1 段被 NOMAP 切开</div></div>
+  <div class="kpi"><div class="n">reserved.cnt = 22</div><div class="l">22 个保留区，其中 14 个只有 44–47 字节</div></div>
+</div>
+
+<div class="note">
+<b>先说结论，纠正上一版图的错误：</b>上一版画成"两块内存"是错的。真实情况是 <b>DT 里只有 1 个 memory 节点</b>（<code>reg = &lt;0x00 0x40000000 0x00 0x80000000&gt;</code>），
+内核跑完 <code>memblock_add()</code> 后 <code>memory.cnt</code> 本来是 <b>1</b>；后来 OpenSBI 把自己占的 512 KiB 标记成 <code>MEMBLOCK_NOMAP</code>，
+<code>memblock</code> 必须把这一段从 memory 里"切"出来，才变成 <b>2</b> 条。所以那两条是"一段内存 + 一个禁止映射的洞"，不是两个物理块。
+</div>
+
+<h2>一、真实地址空间（同一份数据，三个视角）</h2>
+<p>2 GiB 铺在 1000px 上，512 KiB 只有 0.24px——所以下面先给全景，再给三处按真实比例的放大。</p>
+
+<div class="card">
+  <svg viewBox="0 0 1000 200" role="img" aria-label="2GiB 物理内存全景">
+    <defs>
+      <linearGradient id="gfree" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2f3a4a"/><stop offset="1" stop-color="#242d3a"/>
+      </linearGradient>
+    </defs>
+    <!-- free background -->
+    <rect x="0" y="96" width="1000" height="26" fill="url(#gfree)" stroke="#3a4759" stroke-width="1" rx="3"/>
+
+    <!-- segments -->
+    <rect x="0" y="96" width="3" height="26" fill="#e5484d"/>
+    <rect x="0.98" y="96" width="8.6" height="26" fill="#4c8dff"/>
+    <rect x="63.5" y="96" width="44.2" height="26" fill="#f5a524"/>
+    <rect x="436.5" y="96" width="62.5" height="26" fill="#a855f7"/>
+    <rect x="975.6" y="96" width="15.6" height="26" fill="#14b8a6"/>
+    <rect x="992.0" y="96" width="7.8" height="26" fill="#2dd4bf"/>
+    <rect x="999.2" y="96" width="0.8" height="26" fill="#eab308"/>
+
+    <!-- axis ticks -->
+    <g stroke="#3a4759" stroke-width="1">
+      <line x1="0" y1="128" x2="0" y2="136"/>
+      <line x1="244" y1="128" x2="244" y2="136"/>
+      <line x1="488" y1="128" x2="488" y2="136"/>
+      <line x1="732" y1="128" x2="732" y2="136"/>
+      <line x1="999" y1="128" x2="999" y2="136"/>
+    </g>
+    <g fill="#7d8a9c" font-size="11.5" font-family="ui-monospace,Menlo,monospace">
+      <text x="0" y="151">0x40000000</text>
+      <text x="222" y="151">0x60000000</text>
+      <text x="466" y="151">0x80000000</text>
+      <text x="710" y="151">0xA0000000</text>
+      <text x="930" y="151">0xBFFFFFFF</text>
+    </g>
+
+    <!-- callouts top -->
+    <g stroke="#5a6a80" stroke-width="1" stroke-dasharray="3 3">
+      <line x1="5" y1="70" x2="5" y2="96"/>
+      <line x1="64" y1="70" x2="64" y2="96"/>
+      <line x1="975" y1="70" x2="975" y2="96"/>
+    </g>
+    <g font-size="12" fill="#c8d3e3">
+      <text x="8" y="52" fill="#ff8b8f">① NOMAP 512K</text>
+      <text x="8" y="68" font-size="11.5" fill="#7d8a9c" font-family="ui-monospace,Menlo,monospace">0x40000000–0x4007FFFF</text>
+      <text x="8" y="86" font-size="11.5" fill="#8ab4ff">内核 0x40200000</text>
+
+      <text x="64" y="30" fill="#ffc46b">② initrd 90.4 MiB</text>
+      <text x="64" y="46" font-size="11.5" fill="#7d8a9c" font-family="ui-monospace,Menlo,monospace">0x48200000–0x4DC80FFF</text>
+      <text x="64" y="62" font-size="11.5" fill="#8ab4ff">内核+页表在 0x40200000 起</text>
+
+      <text x="975" y="20" text-anchor="end" fill="#5eead4">③ 页描述符 + DT（顶端 64 MiB）</text>
+      <text x="975" y="36" text-anchor="end" font-size="11.5" fill="#7d8a9c" font-family="ui-monospace,Menlo,monospace">0xBCE00000 / 0xBEFA5600 / 0xBFFA6B48</text>
+    </g>
+
+    <!-- CMA callout bottom -->
+    <g stroke="#5a6a80" stroke-width="1" stroke-dasharray="3 3"><line x1="468" y1="122" x2="468" y2="170"/></g>
+    <text x="468" y="186" text-anchor="middle" fill="#cf9bff" font-size="12">CMA 128 MiB · 0x77E00000–0x7FDFFFFF</text>
+    <text x="468" y="200" text-anchor="middle" fill="#7d8a9c" font-size="11">（由 DT linux,cma 的 alloc-ranges 从高往低分配）</text>
+  </svg>
+  <div class="legend">
+    <span><i style="background:#e5484d"></i>NOMAP（OpenSBI M 态）</span>
+    <span><i style="background:#4c8dff"></i>内核镜像</span>
+    <span><i style="background:#f5a524"></i>initrd</span>
+    <span><i style="background:#a855f7"></i>CMA</span>
+    <span><i style="background:#14b8a6"></i>vmemmap</span>
+    <span><i style="background:#2dd4bf"></i>sparse mem_section</span>
+    <span><i style="background:#eab308"></i>DTB / FDT</span>
+    <span><i style="background:#2a3240;border:1px solid #3a4759"></i>空闲（最终进 buddy）</span>
+  </div>
+  <div class="cap">全景按 1 px = 2.1 MiB 线性绘制；小段必然看不见，所以下面放大。</div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin-top:0">放大 A · 0x40000000 起 36 MiB</h3>
+    <svg viewBox="0 0 1000 118" role="img" aria-label="低端 36MiB 放大">
+      <rect x="0" y="52" width="1000" height="26" fill="url(#gfree)" stroke="#3a4759" rx="3"/>
+      <rect x="0" y="52" width="13.9" height="26" fill="#e5484d"/>
+      <rect x="55.6" y="52" width="490" height="26" fill="#4c8dff"/>
+      <rect x="944.4" y="52" width="4" height="26" fill="#eab308"/>
+      <g stroke="#5a6a80" stroke-dasharray="3 3"><line x1="7" y1="34" x2="7" y2="52"/></g>
+      <text x="4" y="26" fill="#ff8b8f" font-size="11.5">NOMAP 512K</text>
+      <text x="300" y="26" fill="#8ab4ff" font-size="11.5" text-anchor="middle">内核镜像 0x40200000–0x412BEA2F（16.4 MiB，_start→_end）</text>
+      <text x="946" y="98" fill="#f7d45e" font-size="11">DTB 73 KiB</text>
+      <text x="0" y="112" fill="#6b7789" font-size="10.5" font-family="ui-monospace,Menlo,monospace">0x40000000</text>
+      <text x="930" y="112" fill="#6b7789" font-size="10.5" font-family="ui-monospace,Menlo,monospace">0x42400000</text>
+    </svg>
+    <div class="cap">1 px = 36.9 KiB。内核之后 0x412BEA30–0x421FFFFF 空闲；0x42200000 那 73 KiB 是 <b>DTB</b>（OpenSBI 交给内核的 a1 就指向这里），不是页表。</div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">放大 B · initrd 窗口 96 MiB</h3>
+    <svg viewBox="0 0 1000 118" role="img" aria-label="initrd 放大">
+      <rect x="0" y="52" width="1000" height="26" fill="url(#gfree)" stroke="#3a4759" rx="3"/>
+      <rect x="20.8" y="52" width="943" height="26" fill="#f5a524"/>
+      <text x="492" y="34" fill="#ffc46b" font-size="11.5" text-anchor="middle">initrd（initramfs.cpio.gz）90.44 MiB</text>
+      <text x="492" y="98" fill="#93a0b4" font-size="11" text-anchor="middle">0x48200000 – 0x4DC80FFF　·　reserve_initrd_mem() 保留，8.0s 时 “Freeing initrd memory: 92672K” 释放</text>
+      <text x="0" y="112" fill="#6b7789" font-size="10.5" font-family="ui-monospace,Menlo,monospace">0x48000000</text>
+      <text x="930" y="112" fill="#6b7789" font-size="10.5" font-family="ui-monospace,Menlo,monospace">0x4E000000</text>
+    </svg>
+    <div class="cap">1 px = 98.3 KiB。initrd 在启动早期是"reserved"，解压进 rootfs 后被 <code>memblock_free()</code> 还给 buddy。</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">放大 C · 顶端 64 MiB（0xBC000000 – 0xC0000000）</h3>
+  <svg viewBox="0 0 1000 132" role="img" aria-label="顶端 64MiB 放大">
+    <rect x="0" y="56" width="1000" height="26" fill="url(#gfree)" stroke="#3a4759" rx="3"/>
+    <rect x="218.75" y="56" width="500" height="26" fill="#14b8a6"/>
+    <rect x="744.4" y="56" width="250.1" height="26" fill="#2dd4bf"/>
+    <rect x="994.5" y="56" width="5.5" height="26" fill="#eab308"/>
+    <g stroke="#5a6a80" stroke-dasharray="3 3">
+      <line x1="468" y1="36" x2="468" y2="56"/>
+      <line x1="860" y1="36" x2="860" y2="56"/>
+      <line x1="996" y1="36" x2="996" y2="56"/>
+    </g>
+    <text x="468" y="28" fill="#5eead4" font-size="11.5" text-anchor="middle">vmemmap 32 MiB（struct page，2G/4K×64B）</text>
+    <text x="860" y="28" fill="#5eead4" font-size="11.5" text-anchor="middle">sparse mem_section 16 MiB</text>
+    <text x="996" y="14" fill="#f7d45e" font-size="11" text-anchor="end">DT 展开 353 KiB + FDT</text>
+    <text x="219" y="104" fill="#6b7789" font-size="10.5" font-family="ui-monospace,Menlo,monospace">0xBCE00000</text>
+    <text x="744" y="104" fill="#6b7789" font-size="10.5" font-family="ui-monospace,Menlo,monospace">0xBEFA5600</text>
+    <text x="880" y="122" fill="#6b7789" font-size="10.5" font-family="ui-monospace,Menlo,monospace">0xBFFA687F 0xBFFFFFFF</text>
+    <text x="0" y="104" fill="#6b7789" font-size="10.5" font-family="ui-monospace,Menlo,monospace">0xBC000000</text>
+  </svg>
+  <div class="cap">1 px = 67.1 KiB。这是"越靠上越挤"的真实原因：页描述符和 DT 都从高地址往下 <code>memblock_alloc</code>，与 CMA 的 alloc-ranges 抢同一片高位空间。</div>
+</div>
+
+<h2>二、22 个保留区，一条不漏（<code>memblock=debug</code> 原始转储）</h2>
+<table>
+<thead><tr><th>#</th><th class="mono">base – end</th><th class="mono">size</th><th>谁保留的（日志调用点）</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td>0</td><td class="mono">0x40200000–0x412BEA2F</td><td class="mono">16.4 MiB</td><td>paging_init+0xcc</td><td>内核镜像 <code>_start…_end</code>（text/rodata/data/bss/init）</td></tr>
+<tr><td>1</td><td class="mono">0x42200000–0x42211E15</td><td class="mono">73 KiB</td><td>paging_init+0x16c（init.c:275）</td><td><b>DTB</b>：OpenSBI 传入 a1=0x42200000，fdt_totalsize=73,238</td></tr>
+<tr><td>2</td><td class="mono">0x48200000–0x4DC80FFF</td><td class="mono">90.4 MiB</td><td>reserve_initrd_mem+0x98</td><td>initrd（initramfs）</td></tr>
+<tr><td>3</td><td class="mono">0x77E00000–0x7FDFFFFF</td><td class="mono">128 MiB</td><td>early_init_dt_alloc_reserved_memory_arch</td><td>CMA 池（DT <code>linux,cma</code>，reusable）</td></tr>
+<tr><td>4</td><td class="mono">0xBCE00000–0xBEDFFFFF</td><td class="mono">32 MiB</td><td>memmap_alloc+0x1a</td><td>vmemmap：2 GiB / 4 KiB × 64 B 的 struct page 数组</td></tr>
+<tr><td>5</td><td class="mono">0xBEF94000–0xBEFA4FFF</td><td class="mono">68 KiB</td><td>__earlyonly_bootmem_alloc ×17</td><td>early_pgtable 的 PTE 页，被合并成一条</td></tr>
+<tr><td>6</td><td class="mono">0xBEFA5600–0xBFFA687F</td><td class="mono">16.0 MiB + 4.6 KiB</td><td>sparse_init+0x90</td><td>SPARSEMEM 的 mem_section 数组（+ sparse_index 4 KiB）</td></tr>
+<tr><td>7–20</td><td class="mono">0xBFFA68A0–0xBFFA6B46</td><td class="mono">14 × 44–47 B</td><td>early_init_dt_alloc_memory_arch</td><td>展开 DT 时每个节点的 property 小块，<b>互不相邻所以不合并</b></td></tr>
+<tr><td>21</td><td class="mono">0xBFFA6B48–0xBFFFFFFF</td><td class="mono">358 KiB</td><td>early_init_dt_alloc_memory_arch</td><td>DT 展开的节点/属性内存 + FDT 本体（DTB 文件仅 70 KiB）</td></tr>
+</tbody>
+</table>
+<p class="cap">转储时刻：<code>memory size = 0x80000000</code>（2 GiB）、<code>reserved size = 0x11BBD1F7</code>（283.7 MiB）、<code>memory.cnt = 2</code>、<code>reserved.cnt = 0x16 = 22</code>。</p>
+
+<div class="note">
+这 22 条里有 <b>14 条只有 44–47 字节</b>——它们正是"memblock 不是画几个矩形就完了"的证据：<code>reserved</code> 是一个<b>按地址排序、能合并的数组</b>，
+相邻的会被 <code>memblock_merge_regions()</code> 并成一条（第 5、6 条就是被并出来的），不相邻的哪怕只有 44 字节也各占一条。
+</div>
+
+<div class="note" style="border-left-color:#e5484d;background:rgba(229,72,77,.07);color:#f0c9ca">
+<b>这一条是我上一版标错的，必须更正：</b>0x42200000 那 73 KiB 不是页表，是 <b>DTB</b>。<br>
+证据链：① OpenSBI 日志 <code>Domain0 Next Arg1 = 0x42200000</code>；② 内核在 <code>setup_bootmem()</code> 用
+<code>memblock_reserve(dtb_early_pa, fdt_totalsize())</code> 保留它，长度 0x11E16 = 73,238 = DTB 总长；
+③ 用 QEMU monitor 在该地址读到 <code>d0 0d fe ed</code>（FDT 魔数）。<br>
+<b>顺带一个真实细节：</b>QEMU 自己把 <code>-dtb</code> 放在 0xBFE00000（那里也能读到魔数），但内核实际用的是 OpenSBI 挪到 0x42200000 的那一份；
+0xBFE00000 的原始拷贝后来被 sparse 的 16 MiB mem_section 数组整段覆盖，现在读出来全是 0x00。
+</div>
+
+<h2>三、六个阶段：从 DT 到 buddy，cnt 是怎么长出来的</h2>
+<div class="flow">
+  <div class="step"><div class="t">STAGE 1</div><div class="h">扫 DT 建 memory</div><div class="d">遍历 <code>/memory</code> 节点，逐个 <code>memblock_add()</code>。此时没有任何保留区。</div><div class="c">memory.cnt 0→1<br>reserved.cnt 0</div></div>
+  <div class="step"><div class="t">STAGE 2</div><div class="h">setup_bootmem</div><div class="d">保留内核镜像 → 保留 initrd → 扫 <code>/reserved-memory</code>（CMA、OpenSBI 的 nomap）→ 保留 DTB。</div><div class="c">memory.cnt →2（NOMAP 切分）<br>reserved.cnt →6</div></div>
+  <div class="step"><div class="t">STAGE 3</div><div class="h">paging_init</div><div class="d">建页表，每级页表用 <code>memblock_phys_alloc(PAGE_SIZE)</code> 现要现拿。</div><div class="c">reserved.cnt →8</div></div>
+  <div class="step"><div class="t">STAGE 4</div><div class="h">sparse_init</div><div class="d">按 2 GiB 算 struct page 32 MiB + mem_section 16 MiB，一次性精确分配。</div><div class="c">reserved.cnt →10</div></div>
+  <div class="step"><div class="t">STAGE 5</div><div class="h">unflatten DT</div><div class="d">把扁平 DTB 展开成树，节点/属性全用 memblock 分配，产生 14 个 44 B 小块。</div><div class="c">reserved.cnt →22</div></div>
+  <div class="step"><div class="t">STAGE 6</div><div class="h">mem_init</div><div class="d"><code>memblock_free_all()</code> 把"memory − reserved"全部还给 buddy，memblock 退役。</div><div class="c">buddy 516096 页<br>可用 1802404K</div></div>
+</div>
+
+<table>
+<thead><tr><th>阶段</th><th class="mono">代码位置</th><th>干了什么</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="mono">drivers/of/fdt.c:1098 / :1259</td><td><code>early_init_dt_scan_memory()</code> → <code>memblock_add(base,size)</code>，DT 里只有 1 个 memory 节点，所以只加 1 条 2 GiB</td></tr>
+<tr><td>2</td><td class="mono">arch/riscv/mm/init.c:196–277</td><td>:219 保留内核；:232 保留 initrd；:262 <code>early_init_fdt_scan_reserved_mem()</code>；:275 保留 DTB；:277 <code>dma_contiguous_reserve()</code> 建 CMA</td></tr>
+<tr><td>2'</td><td class="mono">drivers/of/fdt.c:492</td><td>带 <code>no-map</code> 的 reserved-memory 走 <code>memblock_mark_nomap()</code>，<b>只打标记不进 reserved</b>，所以 OpenSBI 那 512 KiB 不在 22 条里，而是留在 memory 中带 flag=0x4</td></tr>
+<tr><td>3</td><td class="mono">arch/riscv/mm/init.c:361/442/506/544</td><td><code>early_pgtable_alloc()</code> 每次 <code>memblock_phys_alloc(PAGE_SIZE,PAGE_SIZE)</code>，从低地址往上找</td></tr>
+<tr><td>4</td><td class="mono">mm/sparse.c: sparse_init</td><td>32 MiB vmemmap 用 <code>memblock_alloc_exact_nid_raw</code>（2 MiB 对齐、精确命中）</td></tr>
+<tr><td>6</td><td class="mono">arch/riscv/mm/init.c:172 → mm/memblock.c:2174</td><td><code>memblock_free_all()</code> → <code>free_low_memory_core_early()</code>，只放行"memory 且未被 reserved、且非 NOMAP"的页</td></tr>
+</tbody>
+</table>
+
+<h2>四、memblock 真正在做什么（数据结构 + 三条不变量）</h2>
+<div class="grid2">
+  <div class="card" style="margin:0">
+    <h3 style="margin-top:0">三个数组，不是一张图</h3>
+    <p><code>struct memblock</code> 里只有三样东西：</p>
+    <table style="margin-top:4px">
+      <tr><td class="mono">memory</td><td>物理上存在的 RAM，本机 2 条（1 段 + 1 个 NOMAP 洞）</td></tr>
+      <tr><td class="mono">reserved</td><td>已被占用的区间，本机 22 条，含 14 个 44 B 碎片</td></tr>
+      <tr><td class="mono">physmem</td><td>可分配窗口（本机为空，未启用 <code>memblock_add_physmem</code>）</td></tr>
+    </table>
+    <p style="font-size:13px;color:#93a0b4;margin-top:10px">每个 region = <code>{base, size, flags, nid}</code>。flags 只有 4 个位：<code>0x1 HOTPLUG</code>、<code>0x2 MIRROR</code>、<code>0x4 NOMAP</code>、<code>0x8 DRIVER_MANAGED</code>。</p>
+  </div>
+  <div class="card" style="margin:0">
+    <h3 style="margin-top:0">三条不变量（这才是"逻辑"）</h3>
+    <p><b>① 有序 + 不重叠。</b><code>memblock_add_range()</code> 插入前先 <code>memblock_isolate_range()</code> 把已有区间切开，插完再 <code>merge_regions()</code> 合并。所以"加一段"可能让 cnt 先 +2 再 −1。</p>
+    <p><b>② 标记会切分。</b><code>memblock_mark_nomap()</code> 本质是 <code>setclr_flag()</code>：先把 512 KiB 从 2 GiB 里 isolate 出来，才能单独打 flag。这就是 <code>memory.cnt</code> 从 1 变 2 的唯一原因。</p>
+    <p><b>③ 分配方向不同。</b>页表用 <code>memblock_phys_alloc</code>（低地址向上，first-fit）；CMA / vmemmap 用 <code>memblock_alloc_range_nid</code>（高地址向下 + 对齐）。所以内核在低端、页描述符在顶端，中间大片是空闲。</p>
+  </div>
+</div>
+
+<h3>为什么不能"一张图讲完"</h3>
+<p>一张地址图只能表达<b>某一瞬间</b>的快照。memblock 阶段真正要讲清的是三件事，缺一不可：</p>
+<table>
+<thead><tr><th>要表达的东西</th><th>用什么形式</th><th>为什么图不行</th></tr></thead>
+<tbody>
+<tr><td>某一时刻内存被切成什么样（base/size/flags）</td><td>地址空间图（本页第一、二节）</td><td>图可以，但 2 GiB 里 512 KiB 只有 0.24 px，必须放大 + 配表</td></tr>
+<tr><td>这些区间是<b>按什么顺序</b>长出来的</td><td>时序 / cnt 变化（第三节）</td><td>静态图没有时间轴，看不出"先 add 后 reserve 再 alloc"</td></tr>
+<tr><td>插入、切分、合并的<b>规则</b></td><td>数据结构 + 不变量（本节）</td><td>图只能画结果，画不出 <code>isolate→insert→merge</code></td></tr>
+</tbody>
+</table>
+<p>所以正确画法是<b>"1 张地址图 + 1 条时序 + 1 组不变量"</b>，而不是把 memblock 硬塞成几个矩形。</p>
+
+<h2>四·补、内核文档怎么定义它，我上一版漏了哪三块</h2>
+<p><code>Documentation/core-api/boot-time-mm.rst</code> 本身只有两句硬定义：memblock 是 boot time 的临时分配器，由 <code>setup_arch</code> 建立、<code>mem_init</code> 拆除。
+真正的语义在它自动引入的 <code>mm/memblock.c</code> 顶部 <code>DOC: memblock overview</code> 里，那段明确写了三件事——也正是我上一版没讲透的：</p>
+<table>
+<thead><tr><th>文档原话（要点）</th><th>本机实况</th><th>为什么"图"表达不了</th></tr></thead>
+<tbody>
+<tr><td>三种集合：<code>memory</code> / <code>reserved</code> / <code>physmem</code>；<code>memory</code> 可被 <code>mem=</code> 裁剪，<code>physmem</code> 记录真实物理内存</td><td>memory 2 条、reserved 22 条、physmem 为空（未启用）</td><td>图只画得出 memory，画不出"还有第三个集合"</td></tr>
+<tr><td>数组初始容量 <code>INIT_MEMBLOCK_REGIONS=128</code>，physmem 4；要 <code>memblock_allow_resize()</code> 才会自动扩容</td><td>reserved.cnt=22，未触发扩容；但扩容代码路径真实存在</td><td>图看不出"数组会满、满了要搬家"</td></tr>
+<tr><td>除非 <code>CONFIG_ARCH_KEEP_MEMBLOCK</code>，初始化完成后 memblock 数据结构被丢弃</td><td>该配置<b>未开</b>，所以 <code>/sys/kernel/debug/memblock</code> 在正式系统里不存在</td><td>图是"某一刻"，表达不了"之后它就不在了"</td></tr>
+</tbody>
+</table>
+
+<h3>漏掉的三条逻辑（这才是 memblock 不简单的地方）</h3>
+<p><b>① 扩容的内存要从 memblock 自己身上拿。</b><code>memblock_double_array()</code> 在 <code>reserved</code> 数组满时，用 <code>memblock_find_in_range</code> 找一块新空间把旧数组搬过去；
+如果这时候线性映射还没建好，新数组可能落到 initrd 头上。所以 <code>memblock_allow_resize()</code> 被刻意放在 <code>paging_init()</code> 的<b>最后一行</b>（<code>arch/riscv/mm/init.c:1503</code>），
+不是随手一调。本机 22 &lt; 128 没触发，但这条规则决定了调用时序。</p>
+<p><b>② 生命周期是"建 → 用 → 拆"三段，不是常驻。</b><code>setup_arch → paging_init</code> 建；<code>misc_mem_init → sparse_init</code> 用；<code>mem_init → memblock_free_all</code> 交给 buddy；
+未开 <code>ARCH_KEEP_MEMBLOCK</code> 时再 <code>memblock_discard()</code> 把两个数组释放掉。所以"memblock 图"只在 <code>0.000000</code> 那一瞬间成立。</p>
+<p><b>③ <code>reserve</code> 和 <code>alloc</code> 是两回事。</b><code>memblock_reserve()</code> 只是记账（内核镜像、initrd、DTB 都走它）；<code>memblock_alloc*()</code> 是"找空闲 + 记账"一步到位（页表、vmemmap、DT 节点走它）。
+日志里能一眼分开：前者只有 <code>memblock_reserve:</code> 一行，后者前面一定有一行 <code>memblock_alloc_try_nid:</code> 或 <code>memblock_phys_alloc_range:</code>。</p>
+
+<h3>本机几个配置决定了上面这些数字</h3>
+<table>
+<thead><tr><th class="mono">配置</th><th>值</th><th>直接后果</th></tr></thead>
+<tbody>
+<tr><td class="mono">CONFIG_STRICT_KERNEL_RWX</td><td>n</td><td>内核保留区止于 <code>_end</code>=0x412BEA2F，<b>不</b>向上做 2 MiB 对齐（否则会到 0x41400000）</td></tr>
+<tr><td class="mono">CONFIG_SPARSEMEM_EXTREME</td><td>y</td><td>mem_section 数组 16 MiB，就是 0xBEFA5600 那一块</td></tr>
+<tr><td class="mono">CONFIG_SPARSEMEM_VMEMMAP</td><td>y</td><td>struct page 连续映射，32 MiB @0xBCE00000</td></tr>
+<tr><td class="mono">CONFIG_CMA / CMA_AREAS</td><td>y / 7</td><td>DT 的 linux,cma 被实例化成 128 MiB 池</td></tr>
+<tr><td class="mono">CONFIG_ARCH_KEEP_MEMBLOCK</td><td>未开</td><td>启动完成后 memblock 自身被 discard</td></tr>
+</tbody>
+</table>
+
+<h2>五、和 DT 逐字对得上的地方</h2>
+<table>
+<thead><tr><th>DT 里写的</th><th>memblock 里的结果</th><th class="mono">验证</th></tr></thead>
+<tbody>
+<tr><td class="mono">memory@40000000 { reg = &lt;0 0x40000000 0 0x80000000&gt; }</td><td>memory 覆盖 0x40000000–0xBFFFFFFF，共 2 GiB</td><td class="mono">memory size = 0x80000000</td></tr>
+<tr><td class="mono">linux,cma { size = &lt;0 0x8000000&gt;; alloc-ranges = &lt;0 0x70000000 0 0xfe00000&gt; }</td><td>128 MiB 落在 0x77E00000（区间顶端对齐后向下）</td><td class="mono">reserved[3]</td></tr>
+<tr><td class="mono">ramoops@7FE00000 { status = "disabled" }</td><td>不生效，0x7FE00000 处无保留</td><td class="mono">日志无 ramoops 记录</td></tr>
+<tr><td>DT 里<b>没有</b> OpenSBI 的保留区</td><td>OpenSBI 运行时往 DTB 注入 <code>mmode_resv0/1</code>，各 256 KiB</td><td class="mono">reserved mem: nomap non-reusable</td></tr>
+<tr><td>DT 本身的位置</td><td>QEMU 把 <code>-dtb</code> 放在 0xBFE00000，OpenSBI 把 a1 指向 0x42200000，内核用的是后者</td><td class="mono">Next Arg1=0x42200000；xp 读到 d0 0d fe ed</td></tr>
+</tbody>
+</table>
+
+<h2>六、复现命令（一条不差）</h2>
+<pre>cd /home/ubuntu/qemu-sim
+timeout 45 ./bin/qemu-system-riscv64 -accel tcg,thread=single \
+  -M tps-ea65xx -smp 8 -m 2G -nographic \
+  -bios  images/fw_jump.bin \
+  -kernel images/Image \
+  -initrd images/initramfs.cpio.gz \
+  -dtb   images/tps-ea65xx-evb-fast.dtb \
+  -append 'earlycon console=ttyPS0,115200 nokaslr loglevel=8 rdinit=/init <b>memblock=debug</b>' \
+  &gt; /tmp/memblock_debug.log 2&gt;&amp;1
+
+# 关键几行
+grep -n 'MEMBLOCK configuration' -A 30 /tmp/memblock_debug.log
+grep -n 'memory.cnt\|reserved.cnt\|reserved size' /tmp/memblock_debug.log
+grep -n 'OF: reserved mem' /tmp/memblock_debug.log</pre>
+<p class="cap">内核源码：<code>/workshop-debian/linux</code>（6.6.0，git tag <code>tps-firmware-1.8</code>）。文档：<code>Documentation/core-api/boot-time-mm.rst</code> 明确写了 memblock 是"boot-time 临时分配器、最终由 <code>memblock_free_all()</code> 交给 buddy"。</p>
+
+<div class="foot">
+数据来源：<code>/home/ubuntu/qemu-sim/images/tps-ea65xx-evb-fast.dts:228–262</code>（memory / reserved-memory 节点）·
+<code>/tmp/memblock_debug.log:77–194</code>（memblock=debug 全量转储）·
+<code>smoke_test.log:77–110</code>（CMA / zone / Memory 汇总）·
+<code>smoke_test.log:51</code>（OpenSBI <code>Next Arg1 = 0x42200000</code>）·
+QEMU monitor <code>xp/4bx</code> 运行态取证（0x42200000 读到 FDT 魔数，0xBFE00000 已被 sparse 清零）·
+内核 <code>arch/riscv/mm/init.c</code>、<code>mm/memblock.c</code>、<code>drivers/of/fdt.c</code>、<code>Documentation/core-api/boot-time-mm.rst</code>，行号已在正文标注。
+</div>
+
+</div>
+</body>
+</html>

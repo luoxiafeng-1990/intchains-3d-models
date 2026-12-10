@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Viplite (viplite-9200o) 全栈业务与驱动架构图解</title>
+  <style>
+    :root {
+      --bg: #020617;
+      --panel: #0b1222;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 36px 24px 60px; background: var(--bg); color: var(--text);
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+      line-height: 1.72; font-size: 14.5px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .hero {
+      padding: 26px 28px; border-radius: 16px;
+      background: linear-gradient(145deg, rgba(14, 165, 233, 0.14), rgba(15, 23, 42, 0.92));
+      border: 1px solid rgba(56, 189, 248, 0.35); margin-bottom: 24px;
+    }
+    .eyebrow { font-size: 11.5px; letter-spacing: 2px; color: var(--cyan); font-weight: 800; margin-bottom: 8px; }
+    h1 { margin: 0 0 10px; font-size: 30px; color: #f8fafc; line-height: 1.25; }
+    .sub { margin: 0 0 18px; color: #cbd5e1; font-size: 14px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 9px;
+      font-weight: 800; font-size: 13.5px; text-decoration: none; border: 1px solid #334155;
+      color: #f8fafc; background: #0f172a; transition: all 0.15s ease;
+    }
+    .btn.primary {
+      background: linear-gradient(135deg, #0284c7, #6d28d9); border-color: #38bdf8;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.28);
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--amber); }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+    .metric {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .metric strong { display: block; font-size: 24px; color: #f8fafc; }
+    .metric span { font-size: 12px; color: var(--muted); }
+
+    h2 {
+      font-size: 20px; margin: 34px 0 14px; padding-bottom: 8px;
+      border-bottom: 1px solid var(--border); color: #f8fafc;
+    }
+    .q-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .q-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 8px;
+      transition: all 0.15s ease;
+    }
+    .q-card:hover { border-color: var(--cyan); background: #0f1930; transform: translateY(-2px); }
+    .q-tag { font-size: 11px; font-weight: 800; color: var(--cyan); letter-spacing: 0.4px; }
+    .q-title { font-size: 15px; font-weight: 800; color: #f8fafc; line-height: 1.38; }
+    .q-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); background: #070d1b; }
+    code { color: #7dd3fc; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+    pre {
+      margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.55;
+      color: #cbd5e1; white-space: pre; overflow-x: auto;
+    }
+    @media (max-width: 900px) {
+      .metrics, .q-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="eyebrow">VIP9200o / EA6530 NPU FULL-STACK EXPLORER</div>
+      <h1>Viplite (<code>viplite-9200o</code>) 全栈业务逻辑与驱动架构图解</h1>
+      <p class="sub">
+        覆盖 <code>vipcore.ko</code> + <code>vendor/tps</code> + <code>libVIPhal.so</code> + <code>nbg_fmt/libNBGlinker.so</code>
+        + <code>AcuityLLM_Runtime (vip_llm / processor / tokenizer)</code> 以及下游 <code>ta-runtime</code> / <code>model-hub</code>。
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="./viplite_3d.html?tab=1">进入统一 7 标签页 3D 数字孪生 (Tab 1–Tab 7)</a>
+        <a class="btn" href="./viplite_deep_dive.md">阅读完整深度文档 (Makefile · 目录 · 入口)</a>
+      </div>
+    </section>
+
+    <div class="metrics">
+      <div class="metric"><strong>550 文件 / 620,088 行</strong><span>115 C · 90 C++ · 198 H/HPP · 40 构建脚本</span></div>
+      <div class="metric"><strong>6 大产出层</strong><span>vipcore.ko → VIPhal → NBGlinker → vipllm → acuityllm_rt</span></div>
+      <div class="metric"><strong>10+ 模型/模态</strong><span>CV NBG + Qwen2.5/3.5 + VL + Whisper/ASR + TTS + SDXL</span></div>
+      <div class="metric"><strong>28 路 ioctl · 11 分配器</strong><span>40-bit VA MTLB/STLB + parallel_sync + PM 状态机</span></div>
+    </div>
+
+    <h2>以人类提问方式交互探索（直达 3D 场景）</h2>
+    <div class="q-grid">
+      <a class="q-card" href="./viplite_3d.html?tab=1">
+        <span class="q-tag">Tab 1 · 全景 &amp; vipcore 四区闭环</span>
+        <div class="q-title">默认 drvType=0 / M199 如何建节点、撞 probes[199]、wrap dma-buf？</div>
+        <div class="q-desc">严格 1:1 复刻标准四区架构 + <code>drvType=1 M10 misc</code> 对照 + 无命令行 <code>LiveKernelStateShell3D</code> + 逐拍零剧透 <code>TimelineCodeBeatSync</code> + 四站寻址弹窗。</div>
+      </a>
+      <a class="q-card" href="./viplite_3d.html?tab=2">
+        <span class="q-tag">Tab 2 · 业务逻辑: CV .nb &amp; AcuityLLM 多模态</span>
+        <div class="q-title">对比传统重复拷贝与 Weight-Tie + LOCK_VA+FILL_PA 如何加速大模型与 CV？</div>
+        <div class="q-desc">包含「方案前后宏微对比」、<code>'VPMN'</code> 16 张动态表与 Y 型分流，以及 AcuityLLM 5 模态（Chat/Qwen-VL/Whisper+Qwen3-ASR/TTS/SDXL）调度环。</div>
+      </a>
+      <a class="q-card" href="./viplite_3d.html?tab=3">
+        <span class="q-tag">Tab 3 · 核心队列 tskTCB_queue (1D条带) &amp; PM状态机</span>
+        <div class="q-title">任务队列头插、双核 Wait-Link 并发与 6 态电源自动降功怎么走？</div>
+        <div class="q-desc">标准 1D 条带队列（支持 <code>list_add</code> 头插与空队列重放）、Core0/1 执行核及 <code>OFF/IDLE(200ms)/READY/RUN/SUSPEND</code> 六态图。</div>
+      </a>
+      <a class="q-card" href="./viplite_3d.html?tab=4">
+        <span class="q-tag">Tab 4 · TPS 实板 · 40VA MMU · 排障 Bug 树</span>
+        <div class="q-title">TPS "tps,npu" 实板如何映射 40VA MTLB→STLB？单页 TLB 漏刷/Hang 怎么排查？</div>
+        <div class="q-desc">TPS DTS <code>0x180000000</code> 堆与 Dual-Bus <code>0x47/0x24</code> + 40VA 页表步进 + 3 棵真实故障 <code>ChronoCallTree3D</code> 归因树。</div>
+      </a>
+      <a class="q-card" href="./viplite_3d.html?tab=5">
+        <span class="q-tag">Tab 5 · 结构体 3D 递归图谱 (Struct2ColCard3D)</span>
+        <div class="q-title">34 个核心内核/driver/MMU/NBG/LLM C/C++ 结构体怎么嵌套互指？</div>
+        <div class="q-desc">左列成员与指针名 + 右列指针类型 <code>struct*</code>，支持拖拽移动与四角 <code>⤡/⤢</code> 自由拉伸缩放及全链路一键切换。</div>
+      </a>
+      <a class="q-card" href="./viplite_3d.html?tab=6">
+        <span class="q-tag">Tab 6 · Makefile × .o/.ko/.so &amp; Git 实证溯源树</span>
+        <div class="q-title">哪个文件是原生 Vivante、公司改造或公司新增？哪些被灰显跳过？</div>
+        <div class="q-desc">可折叠木纹目录树 + 真实 <code>git log --follow</code> 三色溯源 + 双维度开关过滤（编译态 × Git 血统）。</div>
+      </a>
+      <a class="q-card" href="./viplite_3d.html?tab=7">
+        <span class="q-tag">Tab 7 · VSCode 文件→大纲→1:1 成熟四区工作台</span>
+        <div class="q-title">如何选定源码文件与函数大纲，在 3D 四区中回放完整 A→B→C→D 调用闭环？</div>
+        <div class="q-desc">8 个全栈主力源码文件 × 189 个真实 AST 函数大纲 + 上层 <code>.so</code> 调用链顶冠 + 四区 1:1 实时演进 + 全局双击钉住 Tooltip。</div>
+      </a>
+    </div>
+
+    <h2>Makefile 与 CMake 编译依赖图（先从这里建立全景）</h2>
+    <div class="card">
+      <pre>viplite-9200o.mk (BUILDTYPE=release VENDOR_NAME=tps ENABLE_40BITVA=1 ENABLE_LLM=1)
+  │
+  ├──▶ makefile.linux
+  │      ├──▶ vip_drv/src/Kbuild ──(VENDOR_NAME=tps)──▶ vipcore.ko  (+ os/linux/vendor/tps/vip_drv_device_platform.c)
+  │      ├──▶ vip_hal/src/makefile.linux           ──▶ libVIPhal.so (user-space ioctl / heap / cache bridge)
+  │      └──▶ nbg_linker/makefile.linux (+nbg_fmt +llm) ─▶ libNBGlinker.so (NBGv2 + segment + group + llm_task)
+  │             └── 被外部SDK ta-runtime (libta_runtime.so) 与 model-hub (EA65xxRuntime) 调用
+  │
+  ├──▶ vpm_run / vpm_init / ebf_loader / nbg_linker/offline ──▶ vpm_run, vpm_init, ebf_main
+  │
+  └──▶ AcuityLLM_Runtime/CMakeLists.txt (C++17, Release)
+         ├── third_party/cJSON + ICU 72.1 (+ 外部 eigen / stb / libjpeg-turbo / OpenNMT_Tokenizer)
+         ├── tokenizer/           ──▶ libacuity-llm-tokenizer.a + acuity-llm-tokenize/detokenize
+         ├── processor/           ──▶ libprocessor.a + libfeature-extractor.a
+         ├── vip_llm/             ──▶ libvipllm.a + libviplite_llm.so ──▶ vpm-llm-run
+         └── src/ (builtin-backends) ─▶ libacuityllm_rt.so ──▶ acuity-llm-{cli,asr-cli,image-cli,sd-cli,tts-cli}</pre>
+    </div>
+
+    <h2>核心模块与入口速查</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>层 / 域</th><th>真实目录</th><th>首要入口文件与符号</th><th>核心职责</th></tr></thead>
+        <tbody>
+          <tr><td>Buildroot 构建</td><td><code>/ (root)</code></td><td><code>viplite-9200o.mk</code> / <code>makefile.linux.def</code></td><td>定义宏开关、目标工具链与安装路径</td></tr>
+          <tr><td>Kernel Platform</td><td><code>vip_drv/src/os/linux/vendor/tps</code></td><td><code>vip_drv_device_platform.c</code> (<code>vipcore_dev_match</code>)</td><td>匹配 <code>"tps,npu"</code>、dual-bus 配比、cluster0/1 regulator、DT reserved-mem</td></tr>
+          <tr><td>Kernel Core &amp; MMU</td><td><code>vip_drv/src</code></td><td><code>vip_drv_vipcore_device.c</code> / <code>vip_drv_interface.c</code> / <code>vip_drv_mmu.c</code></td><td><code>/dev/vipcore</code> 28路 ioctl 分发、MTLB→STLB 40VA 页表、11 分配器</td></tr>
+          <tr><td>Task &amp; PM</td><td><code>vip_drv/src/task</code></td><td><code>vip_drv_task_parallel_sync.c</code> / <code>vip_drv_pm.c</code></td><td>每设备 daemon 工作线程分派双核、Wait-Link + IRQ、6 态 PM FSM</td></tr>
+          <tr><td>HAL User Bridge</td><td><code>vip_hal/src</code></td><td><code>vip_hal.c</code> / <code>os/linux/vip_hal_os.c</code></td><td><code>viphal_init</code> / <code>viphal_lock_videomemory</code> / <code>viphal_os_call_drv</code></td></tr>
+          <tr><td>NBG Format &amp; Linker</td><td><code>nbg_fmt</code> &amp; <code>nbg_linker</code></td><td><code>nbg_fmt_v2.c</code> / <code>nbg_lk_network.c</code> / <code>nbg_lk_group.c</code></td><td>解析 <code>'VPMN'</code> 16表、分段、VIP-SRAM 预载、40VA 补丁、Group 合批、Coeff 共享</td></tr>
+          <tr><td>AcuityLLM &amp; vip_llm</td><td><code>AcuityLLM_Runtime</code></td><td><code>acuityllm_runtime.cc</code> / <code>vip_llm_phase_initializer.cc</code> / <code>vip_llm_transformer_*.cc</code></td><td>多模态前端 (9 Processor / 9 Tokenizer)、多 Phase 编排、PA KV 扩页、Weight-Tie CPU 解码</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>

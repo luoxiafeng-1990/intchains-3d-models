@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>unify-9200O 本机代码全景与 3D 交互导航中心</title>
+  <style>
+    :root { --bg:#0b1220; --card:#111b2e; --border:#22324d; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --green:#34d399; --purple:#a78bfa; --amber:#fbbf24; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:28px 24px 48px; background:var(--bg); color:var(--text); font-family:"Noto Sans CJK SC","Noto Sans SC",system-ui,sans-serif; line-height:1.55; }
+    .wrap { max-width:1080px; margin:0 auto; }
+    header { border-bottom:1px solid var(--border); padding-bottom:18px; margin-bottom:24px; }
+    h1 { margin:0 0 8px; font-size:24px; }
+    .sub { color:var(--muted); font-size:14px; margin:0; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; display:flex; flex-direction:column; justify-content:space-between; gap:12px; }
+    .card:hover { border-color:var(--accent); }
+    .title-row { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+    .card h3 { margin:0; font-size:15.5px; color:#f8fafc; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; font-family:ui-monospace,monospace; border:1px solid var(--border); color:var(--green); background:rgba(52,211,153,0.1); white-space:nowrap; }
+    .badge.purple { color:var(--purple); background:rgba(167,139,250,0.1); }
+    .desc { margin:0; font-size:13px; color:var(--muted); }
+    a.btn { display:inline-block; padding:6px 12px; border-radius:6px; font-size:12.5px; text-decoration:none; color:#0b1220; background:var(--accent); font-weight:700; }
+    code { font-family:ui-monospace,monospace; font-size:12px; color:#cbd5e1; background:rgba(148,163,184,0.12); padding:1px 5px; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>unify-9200O (VIP9200O 双核 NPU 全栈) 本机代码全景中心</h1>
+      <p class="sub">立足 EA6530 (玄铁 C920 + 双核 VIP9200O) 实际硬件与 <code>/home/ubuntu/intchains/test/packages/unify-9200O</code> 本地源码，严格遵循 <code>human-centric-code-reading</code> 与 <code>code-explainer-3d</code> 规范产出。</p>
+    </header>
+    <div class="grid">
+      <div class="card" style="border-color:var(--accent);">
+        <div>
+          <div class="title-row">
+            <h3>1. unify-9200O 13大标准模型 3D 因果全景与源码工作台 (7 Tabs)</h3>
+            <span class="badge">13 Models · 离线 Three.js</span>
+          </div>
+          <p class="desc">严格按 <code>code-explainer-3d</code> 领域重构：Tab 1 S0..S8 全区驱动+实时视图；Tab 2 Without-NBG(4652行·14.58s) vs With-NBG+5后端数组；Tab 3 ta_op/CL30/5大实查Bug/全板cdev；Tab 4 open→vm_mmap→WAIT-LINK 闭环；Tab 5 47核心结构体3D递归高塔；Tab 6 Makefile <code>.o</code>+git血统可折叠树；Tab 7 VSCode 文件×大纲×函数链工作台。</p>
+        </div>
+        <div><a class="btn" href="./unify9200_3d.html" target="_blank">打开 3D 交互模型</a></div>
+      </div>
+      <div class="card">
+        <div>
+          <div class="title-row">
+            <h3>2. 6 阶段人类思维精读文档</h3>
+            <span class="badge purple">Makefile → 契约 → 因果 → 排雷</span>
+          </div>
+          <p class="desc">涵盖 galcore.ko、libGAL.so、ta_op (libvx.so)、nbrun + OVXLIB、libOpenVX.so、libCL30 + ovx 教程，附结构体成员、1:M:K 基数、Without/With 对比与全部源码行号证据。</p>
+        </div>
+        <div><a class="btn" href="./unify9200_deep_dive.md" target="_blank">打开精读报告 (.md)</a></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>内存管理实验室 · 9 模块动态讲解</title>
+<style>
+  :root{
+    --bg:#0b1017; --panel:#111823; --panel2:#0e151d; --line:#1e2733;
+    --txt:#e6edf3; --dim:#8b949e; --dim2:#5a6675;
+    --acc:#58a6ff; --ok:#3fb950; --warn:#d29922; --err:#f85149; --purple:#bc8cff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:radial-gradient(1200px 600px at 20% -10%, #12202f 0%, var(--bg) 55%);
+    color:var(--txt);font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{display:flex;flex-direction:column;height:100vh;padding:14px 16px 10px;gap:12px}
+  /* ---------- header ---------- */
+  .top{display:flex;flex-direction:column;gap:10px}
+  .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .brand b{font-size:17px;letter-spacing:.3px}
+  .brand b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:8px;vertical-align:2px;box-shadow:0 0 10px var(--acc)}
+  .brand span{font-size:12px;color:var(--dim2)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{
+    appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--dim);
+    padding:6px 10px 6px 8px;border-radius:8px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;
+    transition:.18s;font-family:inherit;line-height:1.2;
+  }
+  .tab i{font-style:normal;font-size:10px;width:16px;height:16px;border-radius:4px;background:#1b2534;color:var(--dim2);
+    display:grid;place-items:center;flex:none}
+  .tab:hover{border-color:#2c3a4d;color:var(--txt)}
+  .tab.on{background:#16273c;border-color:#2f5c8f;color:#cfe6ff}
+  .tab.on i{background:var(--acc);color:#07131f;font-weight:700}
+  /* ---------- grid ---------- */
+  .grid{display:grid;grid-template-columns:296px minmax(0,1fr) 430px;gap:12px;flex:1;min-height:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:0;display:flex;flex-direction:column}
+  .panel.info{padding:14px;overflow:auto}
+  .panel.center{padding:14px;gap:10px;overflow:auto}
+  .panel.code{padding:0;overflow:hidden}
+  /* ---------- info ---------- */
+  .mname{font-size:15px;font-weight:700;margin-bottom:2px}
+  .mtag{font-size:11px;color:var(--acc);margin-bottom:12px;line-height:1.5}
+  .idea{font-size:12.5px;line-height:1.75;color:#c2ccd8;background:var(--panel2);border:1px solid var(--line);
+    border-left:2px solid var(--acc);border-radius:8px;padding:10px 12px;margin-bottom:14px}
+  .sub{font-size:11px;color:var(--dim2);letter-spacing:.5px;margin:14px 0 7px;display:flex;align-items:center;gap:6px}
+  .sub::after{content:"";flex:1;height:1px;background:var(--line)}
+  ul.pc{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+  ul.pc li{font-size:12px;line-height:1.6;color:#aab6c4;padding-left:18px;position:relative}
+  ul.pc.pro li::before{content:"+";position:absolute;left:4px;color:var(--ok);font-weight:700}
+  ul.pc.con li::before{content:"−";position:absolute;left:4px;color:var(--err);font-weight:700}
+  .scene{font-size:12px;line-height:1.7;color:#aab6c4}
+  .chips{display:flex;flex-wrap:wrap;gap:5px}
+  .chip{font-size:11px;font-family:ui-monospace,Menlo,Consolas,monospace;padding:3px 7px;border-radius:6px;
+    background:#152030;border:1px solid #22303f;color:#9fb2c6}
+  .chip.free{color:var(--warn);border-color:#3a2f14;background:#1d1a10}
+  /* ---------- stage ---------- */
+  .stage-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--dim2);margin-bottom:8px}
+  .stage-head b{color:var(--dim);font-weight:500;font-size:12px}
+  .ruler{position:relative;height:16px;font-size:10px;color:var(--dim2);font-family:ui-monospace,monospace}
+  .ruler span{position:absolute;transform:translateX(-50%)}
+  .ruler span:first-child{transform:none}
+  .ruler span:last-child{transform:translateX(-100%)}
+  .bar{position:relative;height:190px;background:
+      linear-gradient(90deg,#0a0f16 0%,#0d141d 100%);
+    border:1px solid var(--line);border-radius:10px;margin-top:2px}
+  .bar::after{content:"";position:absolute;inset:0;border-radius:10px;pointer-events:none;
+    background-image:linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:25% 100%}
+  .blk{
+    position:absolute;top:10px;bottom:10px;border-radius:8px;overflow:hidden;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    font-size:12px;font-weight:600;color:#06101b;
+    transition:left .4s cubic-bezier(.34,.9,.3,1),width .4s cubic-bezier(.34,.9,.3,1),
+               background .3s,box-shadow .3s;
+  }
+  .blk .tag{font-size:12px;letter-spacing:.3px}
+  .blk .sz{font-size:10px;opacity:.75;font-weight:500;font-family:ui-monospace,monospace}
+  .blk.free{background:repeating-linear-gradient(45deg,#151d27,#151d27 5px,#101821 5px,#101821 10px)!important;
+    border:1px dashed #2b3644;color:#7d8b9c;font-weight:500}
+  .blk.hl{box-shadow:0 0 0 2px var(--acc),0 0 20px rgba(88,166,255,.45);z-index:4}
+  .cursor{position:absolute;top:-8px;display:none;width:0;height:0;border-left:7px solid transparent;
+    border-right:7px solid transparent;border-top:9px solid var(--warn);transition:left .4s;z-index:5}
+  .cursor::after{content:"cursor";position:absolute;top:-16px;left:-16px;font-size:9px;color:var(--warn);
+    font-family:ui-monospace,monospace}
+  /* frames */
+  .frames{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;position:relative;padding-top:18px}
+  .frame{height:150px;border-radius:12px;border:1px solid var(--line);background:#0c131b;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    transition:background .3s,box-shadow .3s,transform .25s;position:relative;overflow:hidden}
+  .frame .fno{font-size:10px;color:var(--dim2);font-family:ui-monospace,monospace}
+  .frame .fpage{font-size:13px;font-weight:700}
+  .frame .fmeta{font-size:9.5px;opacity:.7;font-family:ui-monospace,monospace}
+  .frame.empty{color:#3f4a58}
+  .frame.empty .fpage{font-weight:500;font-size:12px}
+  .frame.used{color:#06101b;font-weight:700}
+  .frame.hl{box-shadow:0 0 0 2px var(--acc),0 0 22px rgba(88,166,255,.5);transform:translateY(-4px)}
+  .hand{position:absolute;top:0;display:none;color:var(--warn);font-size:13px;transition:left .3s;transform:translateX(-50%)}
+  .ptable{margin-top:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .pthead{font-size:11px;color:var(--dim2);padding:7px 10px;background:#0d141c;border-bottom:1px solid var(--line)}
+  .ptrow{display:flex;justify-content:space-between;padding:6px 10px;font-size:11.5px;
+    font-family:ui-monospace,monospace;border-bottom:1px solid #151d26}
+  .ptrow:last-child{border-bottom:0}
+  .ptrow b{color:#aab6c4;font-weight:500}
+  .ptrow span{color:var(--ok)}
+  .ptrow span i{color:var(--err);font-style:normal}
+  /* narration */
+  .narration{font-size:12.5px;line-height:1.5;padding:9px 12px;border-radius:9px;background:var(--panel2);
+    border:1px solid var(--line);border-left:3px solid var(--dim2);min-height:38px;display:flex;align-items:center;
+    transition:.2s;color:#c8d3df}
+  .narration.req{border-left-color:var(--acc)}
+  .narration.found{border-left-color:var(--purple)}
+  .narration.ok,.narration.hit{border-left-color:var(--ok)}
+  .narration.split{border-left-color:#39c5cf}
+  .narration.merge{border-left-color:#7ee787}
+  .narration.fail,.narration.evict{border-left-color:var(--err)}
+  .narration.miss{border-left-color:var(--warn)}
+  .narration.clock{border-left-color:var(--warn)}
+  .narration .k{font-family:ui-monospace,monospace;font-size:10px;padding:2px 6px;border-radius:4px;
+    background:#1b2534;color:var(--dim);margin-right:8px;flex:none;text-transform:uppercase}
+  /* controls */
+  .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:#c2ccd8;
+    padding:7px 12px;border-radius:8px;font-size:12px;cursor:pointer;font-family:inherit;transition:.16s}
+  .btn:hover{border-color:#33445a;color:#fff}
+  .btn.primary{background:#16273c;border-color:#2f5c8f;color:#cfe6ff}
+  .btn.primary:hover{background:#1b3450;border-color:#3d76b0}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  select{appearance:none;border:1px solid var(--line);background:var(--panel2);color:#c2ccd8;
+    padding:7px 10px;border-radius:8px;font-size:12px;font-family:inherit;cursor:pointer}
+  .spacer{flex:1}
+  .stepno{font-size:11px;color:var(--dim2);font-family:ui-monospace,monospace}
+  /* timeline */
+  .timeline{display:flex;gap:3px;height:6px}
+  .dot{flex:1;height:6px;border-radius:3px;background:#1b2531;cursor:pointer;transition:.18s}
+  .dot.past{background:#2c3b4d}
+  .dot.on{background:var(--acc);box-shadow:0 0 8px rgba(88,166,255,.7)}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}
+  .st{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+  .st .l{font-size:10px;color:var(--dim2);margin-bottom:3px;white-space:nowrap}
+  .st .v{font-size:14px;font-weight:700;font-family:ui-monospace,monospace}
+  .st .v.g{color:var(--ok)} .st .v.r{color:var(--err)} .st .v.y{color:var(--warn)} .st .v.b{color:var(--acc)}
+  /* strip */
+  .strip{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding-top:2px}
+  .strip .lab{font-size:10px;color:var(--dim2);margin-right:2px;flex:none}
+  .strip .s{font-family:ui-monospace,monospace;font-size:10.5px;padding:2px 6px;border-radius:5px;
+    background:#141d29;color:#7d8b9c;border:1px solid #1e2733;cursor:pointer;transition:.15s}
+  .strip .s:hover{color:#dbe6f2}
+  .strip .s.ok{color:#7ee787;border-color:#1d3524;background:#0f1d15}
+  .strip .s.bad{color:#ff9d95;border-color:#3d1f1d;background:#1f1210}
+  .strip .s.on{box-shadow:0 0 0 1px var(--acc);color:#e8f3ff}
+  /* code */
+  .code-head{font-size:11px;color:var(--dim);padding:9px 14px;background:#0d141c;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:7px}
+  .code-head::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--acc)}
+  .code-head:nth-of-type(2){border-top:1px solid var(--line)}
+  pre.code{margin:0;padding:8px 0;overflow:auto;flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:11.5px;line-height:1.62;background:#0a1017}
+  pre.code:first-of-type{flex:0 0 auto;max-height:44%}
+  .ln{display:flex;padding:0 14px 0 0;transition:background .18s;border-left:2px solid transparent}
+  .ln .n{flex:none;width:30px;text-align:right;padding-right:10px;color:#38434f;user-select:none;font-size:10.5px}
+  .ln .t{white-space:pre;color:#9fb0c2}
+  .ln.on{background:linear-gradient(90deg,rgba(88,166,255,.16),rgba(88,166,255,.03));border-left-color:var(--acc)}
+  .ln.on .t{color:#e8f3ff}
+  .hidden{display:none!important}
+  /* ---------- overview ---------- */
+  .overview{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;
+    overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+  .ov-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .ov-head b{font-size:14px}
+  .ov-head span{font-size:11.5px;color:var(--dim2)}
+  .ov-legend{font-size:11px;color:var(--dim2);line-height:1.75;background:var(--panel2);border:1px solid var(--line);
+    border-radius:8px;padding:8px 12px}
+  .ov-group{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .ov-ghead{padding:8px 12px;background:#0d141c;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--dim);
+    display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .ov-ghead em{font-style:normal;color:var(--dim2);font-size:11px}
+  .ov-row{display:grid;grid-template-columns:210px minmax(80px,1fr) 84px 84px 84px 92px;gap:12px;align-items:center;
+    padding:8px 12px;border-bottom:1px solid #151d26;font-size:12px;cursor:pointer;transition:.15s}
+  .ov-row:last-child{border-bottom:0}
+  .ov-row:not(.hd):hover{background:#141e2b}
+  .ov-row.hd{background:#0b121a;color:var(--dim2);font-size:10.5px;letter-spacing:.4px;cursor:default}
+  .ov-row.hd>div:nth-child(n+3){text-align:right}
+  .ov-name{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .ov-name b{font-size:12px;font-weight:600;color:#dbe6f2}
+  .ov-name span{font-size:10.5px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ov-bar{height:7px;border-radius:4px;background:#1b2531;overflow:hidden;position:relative}
+  .ov-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;display:block}
+  .ov-num{font-family:ui-monospace,monospace;font-size:11.5px;text-align:right;color:#aab6c4}
+  .ov-num.g{color:var(--ok)} .ov-num.r{color:var(--err)} .ov-num.y{color:var(--warn)}
+  @media (max-width:1240px){
+    .grid{grid-template-columns:1fr;overflow:auto}
+    .panel.code{max-height:420px}
+    .app{height:auto}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brand">
+      <b>内存管理实验室</b>
+      <span>9 个模块 · 同族同一套骨架 · 逐帧动态演示（每步都有状态快照）</span>
+    </div>
+    <div class="tabs" id="tabs"><button class="tab" data-id="all"><i>≡</i>总览 · 9 个模块对比</button></div>
+  </div>
+
+  <div class="grid" id="mainGrid">
+    <aside class="panel info" id="info"></aside>
+
+    <section class="panel center">
+      <div class="stage">
+        <div class="stage-head"><b id="stageTitle">连续内存布局</b><span id="stageSub"></span></div>
+        <div id="linearView">
+          <div class="ruler" id="ruler"></div>
+          <div class="bar" id="bar"><div class="cursor" id="cursor"></div></div>
+          <div class="ptable hidden" id="segtable"></div>
+        </div>
+        <div id="frameView" class="hidden">
+          <div class="frames" id="frames"></div>
+          <div class="ptable" id="ptable"></div>
+        </div>
+      </div>
+
+      <div class="narration" id="narration"></div>
+
+      <div class="controls">
+        <button class="btn" id="btnReset">⏮ 重置</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <select id="speed">
+          <option value="1600">0.5×</option>
+          <option value="1000" selected>1×</option>
+          <option value="600">1.5×</option>
+          <option value="320">3×</option>
+        </select>
+        <div class="spacer"></div>
+        <div class="stepno" id="stepno">0 / 0</div>
+      </div>
+
+      <div class="timeline" id="timeline"></div>
+      <div class="stats" id="stats"></div>
+      <div class="strip" id="strip"></div>
+    </section>
+
+    <aside class="panel code">
+      <div class="code-head">① 本模块策略 · 唯一的差异点</div>
+      <pre class="code" id="code1"></pre>
+      <div class="code-head">② 统一骨架 · 同族逐行一致</div>
+      <pre class="code" id="code2"></pre>
+    </aside>
+  </div>
+
+  <section class="overview hidden" id="overview"></section>
+</div>
+
+<script>
+/* ============================================================
+ * mem.core.js —— 内存管理实验室 · 计算引擎
+ * 9 个模块 = 2 个族，族内共用同一套骨架，只有策略函数不同
+ *   连续分配族：first / next / best / worst / buddy / seg
+ *   分页置换族：fifo / lru / clock
+ * 每个动作都产生一条 trace 快照，前端据此做动态演示
+ * ============================================================ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MEMLAB = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const pow2 = (n) => Math.pow(2, Math.ceil(Math.log2(n)));
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+  /* ============================================================
+   * 一、连续分配族
+   * ============================================================ */
+  class LinearMM {
+    constructor(opts) {
+      opts = opts || {};
+      this.total = opts.total || 1024;
+      this.unit = opts.unit || 64;
+      this.policy = opts.policy || 'first';
+      this.reset();
+    }
+
+    reset() {
+      this.blocks = [{ id: 'b0', start: 0, size: this.total, pid: null, level: this._lvl(this.total) }];
+      this.blockSeq = 1;
+      this.cursor = 0;        // next-fit 的游标
+      this.segs = [];         // 分段族专用：段表
+      this.segSeq = 1;
+      this.trace = [];
+      this.okCount = 0;
+      this.failCount = 0;
+      this.reqCount = 0;
+      this._snap('init', '初始化连续内存 ' + this.total + 'B（最小分配单位 ' + this.unit + 'B）');
+    }
+
+    _lvl(size) { return Math.round(Math.log2(size)); }
+
+    _norm(size) {
+      if (this.policy === 'buddy') return Math.max(this.unit, pow2(size));
+      return Math.max(this.unit, Math.ceil(size / this.unit) * this.unit);
+    }
+
+    _snap(action, msg, hl, extra) {
+      const st = {
+        kind: 'linear',
+        total: this.total,
+        unit: this.unit,
+        cursor: this.cursor,
+        segs: this.segs.map((s) => ({ ...s })),
+        blocks: this.blocks.map((b) => ({ ...b }))
+      };
+      this.trace.push(Object.assign({ i: this.trace.length, action, msg, hl: hl || [], state: st }, extra || {}));
+    }
+
+    /* ---------- 策略：唯一的差异点 ---------- */
+    _pick(size) {
+      const B = this.blocks;
+      const free = (b) => b.pid === null && b.size >= size;
+      switch (this.policy) {
+        case 'next': {
+          const n = B.length;
+          for (let k = 0; k < n; k++) {
+            const i = (this.cursor + k) % n;
+            if (free(B[i])) return i;
+          }
+          return -1;
+        }
+        case 'best': {
+          let r = -1;
+          for (let i = 0; i < B.length; i++) {
+            if (!free(B[i])) continue;
+            if (r < 0 || B[i].size < B[r].size) r = i;
+          }
+          return r;
+        }
+        case 'worst': {
+          let r = -1;
+          for (let i = 0; i < B.length; i++) {
+            if (!free(B[i])) continue;
+            if (r < 0 || B[i].size > B[r].size) r = i;
+          }
+          return r;
+        }
+        case 'buddy': {
+          // 伙伴系统：取能满足要求的「最小 2 次幂」块
+          let r = -1;
+          for (let i = 0; i < B.length; i++) {
+            if (!free(B[i])) continue;
+            if (r < 0 || B[i].size < B[r].size) r = i;
+          }
+          return r;
+        }
+        default: {
+          // first / seg：从头扫，第一个够大的就给
+          for (let i = 0; i < B.length; i++) if (free(B[i])) return i;
+          return -1;
+        }
+      }
+    }
+
+    /* ---------- 统一骨架 ---------- */
+    request(pid, size) {
+      this.reqCount++;
+      size = this._norm(size);
+      this._snap('req', 'P' + pid + ' 申请 ' + size + 'B', []);
+      const idx = this._pick(size);
+      if (idx < 0) {
+        this.failCount++;
+        this._snap('fail', '找不到 ≥' + size + 'B 的空闲区 → 申请失败（外部碎片）', [], { pid: pid });
+        return false;
+      }
+      const b = this.blocks[idx];
+      this._snap('found', '选中 [' + b.start + ', ' + (b.start + b.size) + ') 共 ' + b.size + 'B', [b.id]);
+
+      if (this.policy === 'buddy') {
+        while (b.size > size) {
+          const half = b.size / 2;
+          const right = { id: 'b' + this.blockSeq++, start: b.start + half, size: half, pid: null, level: this._lvl(half) };
+          b.size = half; b.level = this._lvl(half);
+          this.blocks.splice(this.blocks.indexOf(b) + 1, 0, right);
+          this._snap('split', '伙伴分裂 ' + half * 2 + 'B → ' + half + 'B + ' + half + 'B', [b.id, right.id]);
+        }
+      } else if (b.size > size) {
+        const rest = { id: 'b' + this.blockSeq++, start: b.start + size, size: b.size - size, pid: null };
+        b.size = size;
+        this.blocks.splice(this.blocks.indexOf(b) + 1, 0, rest);
+        this._snap('split', '切分：切出 ' + size + 'B，余 ' + rest.size + 'B 留在空闲链', [b.id, rest.id]);
+      }
+
+      b.pid = pid;
+      const at = this.blocks.indexOf(b);
+      if (this.policy === 'next') this.cursor = (at + 1) % this.blocks.length;
+      if (this.policy === 'seg') {
+        // 分段：登记段表（段号 → 基址 + 限长）
+        const no = this.segSeq++;
+        const seg = { no, owner: pid, base: b.start, limit: b.size, name: this._segName(pid) };
+        this.segs.push(seg);
+        b.seg = no;
+        this._snap('seg', '写段表：段 ' + no + '（' + seg.name + '）base=' + seg.base + ' limit=' + seg.limit, [b.id]);
+      }
+      this.okCount++;
+      this._snap('ok', '分配成功：P' + pid + ' 占用 [' + b.start + ', ' + (b.start + b.size) + ')', [b.id], { pid: pid });
+      return true;
+    }
+
+    release(pid) {
+      const hit = this.blocks.filter((b) => b.pid === pid);
+      if (!hit.length) {
+        this._snap('warn', 'P' + pid + ' 没有占用任何块', []);
+        return false;
+      }
+      hit.forEach((b) => { b.pid = null; b.level = this._lvl(b.size); delete b.seg; });
+      if (this.policy === 'seg') this.segs = this.segs.filter((s) => s.owner !== pid);
+      this._snap('free', 'P' + pid + ' 释放 ' + hit.length + ' 块：' + hit.map((b) => b.size + 'B').join(' + '), hit.map((b) => b.id));
+      this._merge();
+      return true;
+    }
+
+    /* 分段专用：段名（按进程内段序号轮换） */
+    _segName(pid) {
+      const list = ['代码段', '数据段', '堆段', '栈段', '共享库'];
+      const n = this.segs.filter((s) => s.owner === pid).length;
+      return list[n % list.length];
+    }
+
+    /* 分段专用：地址变换 + 越界保护（段号 → 基址 + 偏移） */
+    translate(segNo, offset) {
+      const ex = { seg: segNo, tr: true };
+      this._snap('req', '访问 段' + segNo + ' 偏移 ' + offset + '（做一次地址变换）', [], ex);
+      const s = this.segs.find((x) => x.no === segNo);
+      if (!s) {
+        this._snap('fail', '段表中没有段 ' + segNo + ' → 段错误（Segmentation Fault）', [], Object.assign({ reason: 'noseg' }, ex));
+        return false;
+      }
+      if (offset >= s.limit) {
+        this._snap('fail', '偏移 ' + offset + ' ≥ 限长 ' + s.limit + ' → 越界中断，进程被保护', [], Object.assign({ reason: 'bounds' }, ex));
+        return false;
+      }
+      this._snap('ok', '段表命中：基址 ' + s.base + ' + 偏移 ' + offset + ' = 物理地址 ' + (s.base + offset), [], ex);
+      return true;
+    }
+
+    _merge() {
+      let merged = true;
+      let guard = 0;
+      while (merged && guard++ < 64) {
+        merged = false;
+        for (let i = 0; i < this.blocks.length - 1; i++) {
+          const a = this.blocks[i], c = this.blocks[i + 1];
+          if (a.pid !== null || c.pid !== null) continue;
+          if (this.policy === 'buddy') {
+            // 只有「大小相同且互为伙伴」才能合并
+            if (a.size === c.size && a.start % (a.size * 2) === 0) {
+              a.size *= 2; a.level = this._lvl(a.size);
+              this.blocks.splice(i + 1, 1);
+              this._snap('merge', '伙伴合并 → ' + a.size + 'B', [a.id]);
+              merged = true; break;
+            }
+          } else {
+            a.size += c.size; a.level = this._lvl(a.size);
+            this.blocks.splice(i + 1, 1);
+            this._snap('merge', '相邻空闲块合并 → ' + a.size + 'B', [a.id]);
+            merged = true; break;
+          }
+        }
+      }
+      if (!merged) this._snap('done', '合并结束', []);
+    }
+
+    /* ---------- 统计 ---------- */
+    stats() {
+      const used = this.blocks.filter((b) => b.pid !== null).reduce((s, b) => s + b.size, 0);
+      const freeBlocks = this.blocks.filter((b) => b.pid === null);
+      const maxFree = freeBlocks.reduce((m, b) => Math.max(m, b.size), 0);
+      return {
+        used,
+        free: this.total - used,
+        util: used / this.total,
+        holes: freeBlocks.length,
+        maxFree,
+        frag: used < this.total ? 1 - maxFree / (this.total - used) : 0,
+        ok: this.okCount,
+        fail: this.failCount
+      };
+    }
+  }
+
+  /* ============================================================
+   * 二、分页置换族
+   * ============================================================ */
+  class FrameMM {
+    constructor(opts) {
+      opts = opts || {};
+      this.frames = opts.frames || 8;
+      this.unit = opts.unit || 128;
+      this.policy = opts.policy || 'fifo';
+      this.reset();
+    }
+
+    reset() {
+      this.mem = new Array(this.frames).fill(null); // {pid, page, load, last, ref}
+      this.hand = 0;
+      this.tick = 0;
+      this.trace = [];
+      this.hits = 0;
+      this.faults = 0;
+      this.evicts = 0;
+      this.refs = [];          // 完整访问串，用于算 OPT 参照线
+      this._snap('init', '初始化 ' + this.frames + ' 个物理帧，页大小 ' + this.unit + 'B');
+    }
+
+    _snap(action, msg, hl, extra) {
+      const st = {
+        kind: 'frame',
+        frames: this.frames,
+        unit: this.unit,
+        hand: this.hand,
+        mem: this.mem.map((f) => (f ? { ...f } : null))
+      };
+      this.trace.push(Object.assign({ i: this.trace.length, action, msg, hl: hl || [], state: st }, extra || {}));
+    }
+
+    /* ---------- 策略：唯一的差异点 ---------- */
+    _victim() {
+      const M = this.mem;
+      if (this.policy === 'fifo') {
+        let r = 0;
+        for (let i = 1; i < M.length; i++) if (M[i].load < M[r].load) r = i;
+        return r;
+      }
+      if (this.policy === 'lru') {
+        let r = 0;
+        for (let i = 1; i < M.length; i++) if (M[i].last < M[r].last) r = i;
+        return r;
+      }
+      // clock：二次机会，转一圈清引用位
+      let guard = 0;
+      while (guard++ < this.frames * 3) {
+        const f = M[this.hand];
+        if (!f || f.ref === 0) {
+          const v = this.hand;
+          this.hand = (this.hand + 1) % this.frames;
+          return v;
+        }
+        f.ref = 0;
+        this._snap('clock', '帧 ' + this.hand + ' 引用位=1 → 给第二次机会，指针下移', [this.hand]);
+        this.hand = (this.hand + 1) % this.frames;
+      }
+      return this.hand;
+    }
+
+    /* ---------- 统一骨架 ---------- */
+    access(pid, page) {
+      this.tick++;
+      this.refs.push(page);
+      this._snap('req', 'P' + pid + ' 访问第 ' + page + ' 页', [], { page: page });
+      const f = this.mem.findIndex((x) => x && x.pid === pid && x.page === page);
+      if (f >= 0) {
+        this.hits++;
+        this.mem[f].last = this.tick;
+        this.mem[f].ref = 1;
+        this._snap('hit', '命中：P' + pid + ' 第' + page + '页 已在帧 ' + f, [f], { page: page });
+        return true;
+      }
+      this.faults++;
+      const free = this.mem.indexOf(null);
+      if (free >= 0) {
+        this.mem[free] = { pid, page, load: this.tick, last: this.tick, ref: 1 };
+        this._snap('miss', '缺页：P' + pid + ' 第' + page + '页 装入空闲帧 ' + free, [free], { page: page });
+        return false;
+      }
+      const v = this._victim();
+      const old = this.mem[v];
+      this.evicts++;
+      this._snap('evict', '淘汰 P' + old.pid + ' 第' + old.page + '页（帧 ' + v + '）', [v], { page: page, victim: old.page });
+      this.mem[v] = { pid, page, load: this.tick, last: this.tick, ref: 1 };
+      this._snap('miss', '装入 帧 ' + v + '：P' + pid + ' 第' + page + '页', [v], { page: page });
+      return false;
+    }
+
+    /* 批量请求 = 连续访问 0..n-1 页 */
+    request(pid, size) {
+      const pages = Math.max(1, Math.ceil(size / this.unit));
+      for (let p = 0; p < pages; p++) this.access(pid, p);
+      return true;
+    }
+
+    release(pid) {
+      let n = 0;
+      this.mem.forEach((f, i) => {
+        if (f && f.pid === pid) { this.mem[i] = null; n++; }
+      });
+      this._snap('free', n ? 'P' + pid + ' 释放 ' + n + ' 个帧' : 'P' + pid + ' 没有驻留页', []);
+      return n > 0;
+    }
+
+    stats() {
+      const used = this.mem.filter(Boolean).length;
+      const total = this.hits + this.faults;
+      return {
+        used,
+        free: this.frames - used,
+        util: used / this.frames,
+        hits: this.hits,
+        faults: this.faults,
+        evicts: this.evicts,
+        opt: optFaults(this.refs, this.frames),
+        hitRate: total ? this.hits / total : 0,
+        faultRate: total ? this.faults / total : 0
+      };
+    }
+  }
+
+  /* 最优置换（Belady）——只用来当参照线，不是可实现的算法 */
+  function optFaults(refs, n) {
+    const mem = [];
+    let faults = 0;
+    for (let i = 0; i < refs.length; i++) {
+      const p = refs[i];
+      if (mem.indexOf(p) >= 0) continue;
+      faults++;
+      if (mem.length < n) { mem.push(p); continue; }
+      let far = -1, vi = 0;
+      mem.forEach((q, k) => {
+        let nx = refs.indexOf(q, i + 1);
+        if (nx < 0) nx = Infinity;
+        if (nx > far) { far = nx; vi = k; }
+      });
+      mem[vi] = p;
+    }
+    return faults;
+  }
+
+  /* ============================================================
+   * 三、9 个模块的元数据（讲稿 + 代码 + 演示序列）
+   * ============================================================ */
+  const MODULES = [
+    {
+      id: 'first', family: 'linear', policy: 'first',
+      name: '首次适应 First Fit',
+      tag: '最快命中，低地址先被填满',
+      idea: '从内存低地址开始扫描，遇到第一个「够大」的空闲区就切一块给它，不做任何比较。',
+      pros: ['实现最简单，只需一次线性扫描', '分配开销小，高地址大块容易被保留'],
+      cons: ['低地址被反复切碎，形成大量小碎片', '大请求越来越难满足'],
+      scene: '通用 malloc 的早期实现、嵌入式小内存池',
+      seq: [[1, 256], [2, 128], [3, 192], [2, 0], [4, 320], [1, 0], [5, 256]],
+      code: [
+        '// 策略：从低地址起，第一个够大的空闲块',
+        'function pick(size) {',
+        '  for (let i = 0; i < blocks.length; i++) {',
+        '    const b = blocks[i];',
+        '    if (b.free && b.size >= size) return i;   // ← 立刻返回',
+        '  }',
+        '  return -1;',
+        '}'
+      ],
+      hl: { found: [3, 4, 5] }
+    },
+    {
+      id: 'next', family: 'linear', policy: 'next',
+      name: '循环首次适应 Next Fit',
+      tag: '从上次结束处继续，碎片更均匀',
+      idea: '记一个游标，每次都从上次分配结束的位置往后找，扫到尾部再绕回开头。',
+      pros: ['空闲区分布更均匀，不会全挤在低地址', '平均扫描距离比 First Fit 短'],
+      cons: ['会破坏高地址的大空闲区', '回收质量略差于首次适应'],
+      scene: '请求大小波动大的常驻服务进程',
+      seq: [[1, 192], [2, 128], [3, 256], [1, 0], [4, 192], [2, 0], [5, 320]],
+      code: [
+        '// 策略：从 cursor 开始环形扫描',
+        'function pick(size) {',
+        '  for (let k = 0; k < blocks.length; k++) {',
+        '    const i = (cursor + k) % blocks.length;   // ← 环形',
+        '    if (blocks[i].free && blocks[i].size >= size) {',
+        '      cursor = (i + 1) % blocks.length;       // 记住位置',
+        '      return i;',
+        '    }',
+        '  }',
+        '  return -1;',
+        '}'
+      ],
+      hl: { found: [3, 4, 5, 6] }
+    },
+    {
+      id: 'best', family: 'linear', policy: 'best',
+      name: '最佳适应 Best Fit',
+      tag: '切得最省，但留下满地针尖碎片',
+      idea: '扫描全部空闲区，挑「够用且最小」的那一个，尽量少浪费空间。',
+      pros: ['单次浪费最小，大块被保留下来', '内存利用率在理论上有优势'],
+      cons: ['留下大量无法使用的小碎片（外部碎片最严重）', '每次都要全表扫描'],
+      scene: '请求大小高度一致的场景（可预先按 size class 分桶）',
+      seq: [[1, 128], [2, 320], [3, 96], [1, 0], [4, 128], [5, 64], [2, 0]],
+      code: [
+        '// 策略：所有够大的空闲块里，选最小的',
+        'function pick(size) {',
+        '  let best = -1;',
+        '  for (let i = 0; i < blocks.length; i++) {',
+        '    const b = blocks[i];',
+        '    if (!b.free || b.size < size) continue;',
+        '    if (best < 0 || b.size < blocks[best].size) best = i;  // ← 最小者胜',
+        '  }',
+        '  return best;',
+        '}'
+      ],
+      hl: { found: [4, 5, 6, 7] }
+    },
+    {
+      id: 'worst', family: 'linear', policy: 'worst',
+      name: '最坏适应 Worst Fit',
+      tag: '专挑最大的洞，切完还能用',
+      idea: '反过来挑「最大」的空闲区，切走需要的部分，剩下的块仍然很大、仍可用。',
+      pros: ['剩余块足够大，可继续满足后续请求', '碎片不会碎成针尖'],
+      cons: ['大空闲区被迅速消耗掉', '遇到大请求时容易直接失败'],
+      scene: '大小请求交替出现、且大请求不频繁的场景',
+      seq: [[1, 128], [2, 256], [3, 128], [4, 192], [1, 0], [5, 256]],
+      code: [
+        '// 策略：所有够大的空闲块里，选最大的',
+        'function pick(size) {',
+        '  let worst = -1;',
+        '  for (let i = 0; i < blocks.length; i++) {',
+        '    const b = blocks[i];',
+        '    if (!b.free || b.size < size) continue;',
+        '    if (worst < 0 || b.size > blocks[worst].size) worst = i;  // ← 最大者胜',
+        '  }',
+        '  return worst;',
+        '}'
+      ],
+      hl: { found: [4, 5, 6, 7] }
+    },
+    {
+      id: 'buddy', family: 'linear', policy: 'buddy',
+      name: '伙伴系统 Buddy System',
+      tag: '2 的幂分裂 + O(1) 合并',
+      idea: '整块内存按 2 的幂切分。需要 100B 就找 128B 的块，从大块一层层对半裂开；释放时只跟「同大小、地址对齐」的伙伴合并。',
+      pros: ['合并极快，只需看伙伴位', '不会产生无法合并的零散碎片'],
+      cons: ['内部碎片（申请 100B 实占 128B）', '只能按 2 的幂分配'],
+      scene: 'Linux 内核页框分配、jemalloc / tcmalloc 的小对象层',
+      seq: [[1, 96], [2, 200], [3, 64], [1, 0], [4, 128], [2, 0], [5, 256]],
+      code: [
+        '// 策略：取满足要求的最小 2 次幂块',
+        'function pick(size) {',
+        '  size = nextPow2(size);              // 100 → 128',
+        '  let best = -1;',
+        '  for (let i = 0; i < blocks.length; i++) {',
+        '    const b = blocks[i];',
+        '    if (b.free && b.size >= size && (best < 0 || b.size < blocks[best].size)) best = i;',
+        '  }',
+        '  return best;',
+        '}',
+        '// 分裂：while (b.size > size) 对半切，另一半成为伙伴',
+        '// 合并：仅当 a.size === b.size 且 a.addr % (2*size) === 0'
+      ],
+      hl: { found: [3, 5, 6, 7], split: [10], merge: [11] }
+    },
+    {
+      id: 'seg', family: 'linear', policy: 'seg',
+      name: '分段管理 Segmentation',
+      tag: '按逻辑单位切，段表 + 段内偏移',
+      idea: '按程序的逻辑结构（代码段、数据段、栈段）划分，每段长度可变，用段表记录「段号 → 基址 + 限长」。',
+      pros: ['符合程序逻辑结构，便于共享与保护', '段内偏移越界检查天然成立'],
+      cons: ['段长可变 → 外部碎片不可避免', '段表需要额外内存与两次访存'],
+      scene: 'x86 保护模式的历史方案、编译器的段布局（.text/.data/.bss）',
+      seq: [[1, 128], [2, 256], [3, 64], [1, 0], [4, 192], [2, 0], [5, 128]],
+      tail: [[3, 20], [3, 999], [9, 0]],
+      note: '最后三步是地址变换演示：段表命中 → 偏移越界 → 段号不存在。',
+      code: [
+        '// 策略：按段长找洞（同 First Fit），但记录段表',
+        'function pick(size) {',
+        '  for (let i = 0; i < blocks.length; i++) {',
+        '    const b = blocks[i];',
+        '    if (b.free && b.size >= size) return i;',
+        '  }',
+        '  return -1;',
+        '}',
+        '// 分配成功后写入段表：{ seg, base: b.start, limit: size }',
+        '// 访存：if (offset >= limit) 越界异常'
+      ],
+      hl: { found: [3, 4, 5], ok: [8] }
+    },
+    {
+      id: 'fifo', family: 'frame', policy: 'fifo',
+      name: '分页 + FIFO 置换',
+      tag: '先进先出，实现最省事，但会踢掉热页',
+      idea: '物理内存切成固定大小的页框，进程地址空间切页，靠页表映射。缺页且无空闲帧时，淘汰「最早进入」的那一页。',
+      pros: ['实现最简单，只需一个队列', '页框固定 → 完全没有外部碎片'],
+      cons: ['Belady 异常：帧变多反而缺页更多', '会把还在频繁使用的老页踢出去'],
+      scene: '教学演示、对命中率不敏感的批处理场景',
+      seq: [], pages: [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5],
+      note: '这条访问串是 FIFO 的「陷阱串」：热页 1、2 反复被用到，却因为「进得早」被先踢出去。',
+      code: [
+        '// 策略：淘汰 load 时间最早的那一帧',
+        'function victim() {',
+        '  let r = 0;',
+        '  for (let i = 1; i < frames.length; i++) {',
+        '    if (frames[i].load < frames[r].load) r = i;   // ← 最先进来的',
+        '  }',
+        '  return r;',
+        '}'
+      ],
+      hl: { evict: [3, 4, 5] }
+    },
+    {
+      id: 'lru', family: 'frame', policy: 'lru',
+      name: '分页 + LRU 置换',
+      tag: '踢掉最久没碰的，命中率最高',
+      idea: '记录每页最近一次访问时间，缺页时淘汰「最久未被访问」的页，符合程序的局部性原理。',
+      pros: ['命中率通常最高，贴近最优算法', '对循环工作集友好'],
+      cons: ['需要维护访问序（链表 / 时间戳），硬件成本高', '每次访存都要更新，开销大'],
+      scene: '数据库缓冲池、Redis 近似 LRU、CPU TLB 替换',
+      seq: [], pages: [4, 1, 5, 1, 3, 4, 5, 2, 5, 5, 2, 6, 4, 5],
+      note: '和 Clock 用同一条访问串，方便直接对比两者的缺页次数。',
+      code: [
+        '// 策略：淘汰 last 时间最小（最久未访问）的帧',
+        'function victim() {',
+        '  let r = 0;',
+        '  for (let i = 1; i < frames.length; i++) {',
+        '    if (frames[i].last < frames[r].last) r = i;   // ← 最久没碰的',
+        '  }',
+        '  return r;',
+        '}'
+      ],
+      hl: { evict: [3, 4, 5] }
+    },
+    {
+      id: 'clock', family: 'frame', policy: 'clock',
+      name: '分页 + Clock 置换',
+      tag: 'LRU 的低成本近似，一圈指针搞定',
+      idea: '每帧一个引用位。指针顺时针转：位=1 说明最近用过，清零并跳过；位=0 就是受害者。用一次硬件位模拟 LRU。',
+      pros: ['接近 LRU 的效果，但开销极小', '不需要维护访问链表'],
+      cons: ['精度不如真 LRU，可能多转几圈', '引用位需要硬件配合'],
+      scene: 'Linux / Windows 的实际页替换内核实现',
+      seq: [], pages: [4, 1, 5, 1, 3, 4, 5, 2, 5, 5, 2, 6, 4, 5],
+      note: '与 LRU 同一条访问串：指针转几圈才找到引用位为 0 的帧，就是它多付出的代价。',
+      code: [
+        '// 策略：指针扫描 + 引用位二次机会',
+        'function victim() {',
+        '  while (true) {',
+        '    const f = frames[hand];',
+        '    if (f.ref === 0) { const v = hand; hand = (hand+1) % n; return v; }',
+        '    f.ref = 0;                      // ← 给第二次机会',
+        '    hand = (hand + 1) % n;',
+        '  }',
+        '}'
+      ],
+      hl: { evict: [4, 5], clock: [5, 6] }
+    }
+  ];
+
+  /* ============================================================
+   * 四、两套「逐行一致」的骨架代码（给代码面板展示）
+   * ============================================================ */
+  const SKELETON = {
+    linear: [
+      'class MemManager {                       // 6 个连续分配模块共用',
+      '  request(pid, size) {                   // ① 申请入口',
+      '    size = norm(size);                   // 对齐到单位 / 2 的幂',
+      '    i = pick(size);                      // ② ← 唯一的策略差异',
+      '    if (i < 0) return fail("碎片不足");',
+      '    split(i, size);                      // ③ 切分空闲块',
+      '    blocks[i].owner = pid;               // ④ 标记占用',
+      '    return ok(blocks[i].addr);',
+      '  }',
+      '  release(pid) {',
+      '    blocks.filter(b => b.owner === pid).forEach(free);',
+      '    merge();                             // ⑤ 相邻/伙伴合并',
+      '  }',
+      '}'
+    ],
+    frame: [
+      'class FrameManager {                     // 3 个分页模块共用',
+      '  access(pid, page) {                    // ① 访存入口',
+      '    f = lookup(pageTable, pid, page);    // 查页表',
+      '    if (f) { frames[f].ref = 1; return hit(f); }',
+      '    f = freeFrame() ?? victim();         // ② ← 唯一的策略差异',
+      '    load(f, pid, page);                  // ③ 装入页框',
+      '    return fault(f);                     // 缺页处理完成',
+      '  }',
+      '}'
+    ]
+  };
+
+  const SKELETON_HL = {
+    linear: { req: [1, 2], found: [3], split: [5], ok: [6], fail: [4], seg: [6, 7], free: [9, 10], merge: [11] },
+    frame: { req: [1], hit: [3], evict: [4], miss: [5, 6] }
+  };
+
+  /* ============================================================
+   * 五、工厂 + 自检
+   * ============================================================ */
+  function create(id, opts) {
+    const m = MODULES.find((x) => x.id === id);
+    if (!m) throw new Error('unknown module: ' + id);
+    if (m.family === 'linear') {
+      return new LinearMM({ total: 1024, unit: 64, policy: m.policy });
+    }
+    return new FrameMM({ frames: 4, unit: 128, policy: m.policy });
+  }
+
+  function run(id, seq) {
+    const mm = create(id);
+    const mod = MODULES.find((x) => x.id === id);
+    if (mod.family === 'frame') {
+      const pages = seq || mod.pages;
+      pages.forEach((p) => mm.access(1, p));
+      return mm;
+    }
+    (seq || mod.seq).forEach(([pid, size]) => {
+      if (size === 0) mm.release(pid);
+      else mm.request(pid, size);
+    });
+    // 分段族补三步地址变换
+    if (mod.policy === 'seg' && !seq && mod.tail) {
+      mod.tail.forEach(([segNo, off]) => mm.translate(segNo, off));
+    }
+    return mm;
+  }
+
+  /* ============================================================
+   * 六、统一基准：让 9 个模块在同一负载下可比
+   * ============================================================ */
+  const BENCH = {
+    linear: [[1, 256], [2, 128], [3, 192], [4, 320], [1, 0], [5, 128], [6, 64]],
+    frame: [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1]
+  };
+
+  function compare() {
+    return MODULES.map((m) => {
+      const mm = run(m.id, m.family === 'linear' ? BENCH.linear : BENCH.frame);
+      return { id: m.id, name: m.name, family: m.family, tag: m.tag, stats: mm.stats(), steps: mm.trace.length };
+    });
+  }
+
+  function verify(mm) {
+    if (mm.blocks) {
+      let pos = 0;
+      for (const b of mm.blocks) {
+        if (b.start !== pos) return 'gap at ' + pos;
+        if (b.size <= 0) return 'bad size';
+        pos += b.size;
+      }
+      if (pos !== mm.total) return 'total mismatch ' + pos;
+      const seen = {};
+      for (const b of mm.blocks) {
+        if (b.pid === null) continue;
+        if (seen[b.pid]) return 'pid overlap ' + b.pid;
+        seen[b.pid] = 1;
+      }
+    }
+    if (mm.mem && mm.mem.length !== mm.frames) return 'frame count';
+    return 'ok';
+  }
+
+  return { LinearMM, FrameMM, MODULES, SKELETON, SKELETON_HL, BENCH, create, run, verify, compare, pow2 };
+});
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var MODS = MEMLAB.MODULES;
+  var $ = function (s) { return document.querySelector(s); };
+  var PALETTE = ['#58a6ff', '#3fb950', '#d29922', '#bc8cff', '#ff7b72', '#39c5cf', '#f0883e', '#7ee787'];
+  function colorOf(p) { return PALETTE[(p - 1 + PALETTE.length) % PALETTE.length]; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  var cur = MODS[0], mm = null, trace = [], idx = 0, timer = null, speed = 1000;
+  var blkEls = new Map(), frameEls = [], stripItems = [];
+
+  /* ---------------- 顶栏 ---------------- */
+  var tabsEl = $('#tabs');
+  MODS.forEach(function (m, i) {
+    var b = document.createElement('button');
+    b.className = 'tab';
+    b.dataset.id = m.id;
+    b.innerHTML = '<i>' + (i + 1) + '</i>' + esc(m.name);
+    b.addEventListener('click', function () { load(m.id); });
+    tabsEl.appendChild(b);
+  });
+
+  /* ---------------- 加载模块 ---------------- */
+  function load(id) {
+    var isAll = id === 'all';
+    $('#mainGrid').classList.toggle('hidden', isAll);
+    $('#overview').classList.toggle('hidden', !isAll);
+    Array.prototype.forEach.call(tabsEl.children, function (b) {
+      b.classList.toggle('on', b.dataset.id === id);
+    });
+    pause();
+    if (isAll) { renderOverview(); return; }
+    cur = MODS.filter(function (m) { return m.id === id; })[0];
+    mm = MEMLAB.create(id);
+    if (cur.family === 'frame') {
+      cur.pages.forEach(function (p) { mm.access(1, p); });
+    } else {
+      cur.seq.forEach(function (it) { it[1] === 0 ? mm.release(it[0]) : mm.request(it[0], it[1]); });
+      if (cur.tail) cur.tail.forEach(function (t) { mm.translate(t[0], t[1]); });
+    }
+    trace = mm.trace;
+    pause();
+    blkEls.forEach(function (e) { e.remove(); });
+    blkEls.clear();
+    frameEls = [];
+    $('#frames').innerHTML = '';
+    $('#ptable').innerHTML = '';
+    $('#bar').querySelectorAll('.blk').forEach(function (e) { e.remove(); });
+    buildInfo();
+    buildCode();
+    buildRuler();
+    buildTimeline();
+    buildStrip();
+    render(0);
+  }
+
+  /* ---------------- 左侧说明 ---------------- */
+  function buildInfo() {
+    var h = '';
+    h += '<div class="mname">' + esc(cur.name) + '</div>';
+    h += '<div class="mtag">' + esc(cur.tag) + '</div>';
+    h += '<div class="idea">' + esc(cur.idea) + '</div>';
+    h += '<div class="sub">优点</div><ul class="pc pro">' + cur.pros.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    h += '<div class="sub">代价</div><ul class="pc con">' + cur.cons.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    h += '<div class="sub">真实场景</div><div class="scene">' + esc(cur.scene) + '</div>';
+    if (cur.note) h += '<div class="sub">看这里</div><div class="scene" style="color:#8fb8dd">' + esc(cur.note) + '</div>';
+    h += '<div class="sub">演示序列</div><div class="chips">';
+    if (cur.family === 'frame') {
+      h += '<span class="chip">帧数 4</span><span class="chip">页 128B</span>';
+      h += cur.pages.map(function (p) { return '<span class="chip">第' + p + '页</span>'; }).join('');
+    } else {
+      h += '<span class="chip">总 1024B</span><span class="chip">单位 64B</span>';
+      h += cur.seq.map(function (it) {
+        return it[1] === 0
+          ? '<span class="chip free">P' + it[0] + ' 释放</span>'
+          : '<span class="chip">P' + it[0] + ' +' + it[1] + 'B</span>';
+      }).join('');
+    }
+    h += '</div>';
+    $('#info').innerHTML = h;
+  }
+
+  /* ---------------- 代码面板 ---------------- */
+  function codeBlock(node, lines) {
+    node.innerHTML = lines.map(function (l, i) {
+      return '<div class="ln" data-i="' + i + '"><span class="n">' + String(i + 1).padStart(2, '0') +
+        '</span><span class="t">' + esc(l) + '</span></div>';
+    }).join('');
+  }
+  function buildCode() {
+    codeBlock($('#code1'), cur.code);
+    codeBlock($('#code2'), MEMLAB.SKELETON[cur.family]);
+  }
+  function markCode(node, arr) {
+    arr = arr || [];
+    Array.prototype.forEach.call(node.querySelectorAll('.ln'), function (n) {
+      n.classList.toggle('on', arr.indexOf(+n.dataset.i) >= 0);
+    });
+  }
+
+  /* ---------------- 标尺 ---------------- */
+  function buildRuler() {
+    var r = $('#ruler');
+    if (cur.family === 'frame') { r.innerHTML = ''; return; }
+    var total = 1024, h = '';
+    [0, 256, 512, 768, 1024].forEach(function (v) {
+      h += '<span style="left:' + (v / total * 100) + '%">' + v + 'B</span>';
+    });
+    r.innerHTML = h;
+  }
+
+  /* ---------------- 时间轴 ---------------- */
+  function buildTimeline() {
+    var t = $('#timeline');
+    t.innerHTML = '';
+    trace.forEach(function (s, i) {
+      var d = document.createElement('div');
+      d.className = 'dot';
+      d.dataset.i = i;
+      d.title = s.msg;
+      d.addEventListener('click', function () { pause(); render(i); });
+      t.appendChild(d);
+    });
+  }
+  function updateTimeline() {
+    Array.prototype.forEach.call($('#timeline').children, function (d, i) {
+      d.classList.toggle('on', i === idx);
+      d.classList.toggle('past', i < idx);
+    });
+  }
+
+  /* ---------------- 轨迹条：每次请求 / 每次访问一眼看完 ---------------- */
+  function buildStrip() {
+    stripItems = [];
+    trace.forEach(function (s, i) {
+      if (s.tr) {
+        if (s.action === 'ok') stripItems.push({ i: i, t: '段' + s.seg, c: 'ok' });
+        else if (s.action === 'fail') {
+          stripItems.push({ i: i, t: s.reason === 'noseg' ? '段错✕' : '越界✕', c: 'bad' });
+        }
+      } else if (cur.family === 'frame') {
+        if (s.action === 'hit') stripItems.push({ i: i, t: '第' + s.page + '页', c: 'ok' });
+        else if (s.action === 'miss') stripItems.push({ i: i, t: '第' + s.page + '页', c: 'bad' });
+      } else {
+        if (s.action === 'ok' && s.pid != null) stripItems.push({ i: i, t: 'P' + s.pid, c: 'ok' });
+        else if (s.action === 'fail') {
+          stripItems.push({ i: i, t: s.pid != null ? 'P' + s.pid + '✕' : '越界✕', c: 'bad' });
+        }
+      }
+    });
+    var h = '<span class="lab">' + (cur.family === 'frame' ? '访问轨迹（绿=命中 红=缺页）' : '请求轨迹（绿=成功 红=失败）') + '</span>';
+    h += stripItems.map(function (x, k) {
+      return '<span class="s ' + x.c + '" data-k="' + k + '">' + esc(x.t) + '</span>';
+    }).join('');
+    var box = $('#strip');
+    box.innerHTML = h;
+    Array.prototype.forEach.call(box.querySelectorAll('.s'), function (n) {
+      n.addEventListener('click', function () { pause(); render(stripItems[+n.dataset.k].i); });
+    });
+  }
+  function markStrip() {
+    var on = -1;
+    stripItems.forEach(function (x, k) { if (x.i <= idx) on = k; });
+    Array.prototype.forEach.call($('#strip').querySelectorAll('.s'), function (n, k) {
+      n.classList.toggle('on', k === on);
+    });
+  }
+
+  /* ---------------- 渲染 ---------------- */
+  function render(i) {
+    idx = Math.max(0, Math.min(trace.length - 1, i));
+    var st = trace[idx], state = st.state;
+    var isLin = state.kind === 'linear';
+    $('#linearView').classList.toggle('hidden', !isLin);
+    $('#frameView').classList.toggle('hidden', isLin);
+    $('#stageTitle').textContent = isLin ? '连续内存布局（1024B）' : '物理帧布局（4 帧 × 128B）';
+    $('#stageSub').textContent = isLin ? '块宽 ∝ 大小' : '页表 + 帧 + Clock 指针';
+    if (isLin) drawLinear(state, st); else drawFrames(state, st);
+    narrate(st);
+    markCode($('#code1'), (cur.hl && cur.hl[st.action]) || []);
+    markCode($('#code2'), (MEMLAB.SKELETON_HL[cur.family] || {})[st.action] || []);
+    updateTimeline();
+    markStrip();
+    updateStats();
+    $('#stepno').textContent = (idx + 1) + ' / ' + trace.length;
+    $('#btnPrev').disabled = idx === 0;
+    $('#btnNext').disabled = idx === trace.length - 1;
+  }
+
+  function drawLinear(state, st) {
+    var total = state.total, bar = $('#bar'), live = {};
+    state.blocks.forEach(function (b) {
+      live[b.id] = 1;
+      var d = blkEls.get(b.id);
+      if (!d) {
+        d = document.createElement('div');
+        d.innerHTML = '<span class="tag"></span><span class="sz"></span>';
+        bar.appendChild(d);
+        blkEls.set(b.id, d);
+        d.animate([{ opacity: 0, transform: 'scaleY(.55)' }, { opacity: 1, transform: 'scaleY(1)' }],
+          { duration: 280, easing: 'cubic-bezier(.34,.9,.3,1)' });
+      }
+      var free = b.pid === null;
+      d.style.left = (b.start / total * 100) + '%';
+      d.style.width = (b.size / total * 100) + '%';
+      d.style.background = free ? '' : colorOf(b.pid);
+      d.className = 'blk' + (free ? ' free' : '') + (st.hl.indexOf(b.id) >= 0 ? ' hl' : '');
+      d.querySelector('.tag').textContent = free ? '空闲' : ('P' + b.pid + (b.seg ? ' 段' + b.seg : ''));
+      d.querySelector('.sz').textContent = b.size + 'B';
+    });
+    blkEls.forEach(function (d, k) {
+      if (!live[k]) { d.remove(); blkEls.delete(k); }
+    });
+    // 分段族：段表（段号 → 基址 + 限长）
+    var segBox = $('#segtable');
+    if (cur.policy === 'seg') {
+      segBox.classList.remove('hidden');
+      var segs = state.segs || [];
+      var rows = segs.map(function (s) {
+        return '<div class="ptrow"><b>段 ' + s.no + ' · ' + esc(s.name) + '（P' + s.owner + '）</b>' +
+          '<span>base=' + s.base + '  limit=' + s.limit + '</span></div>';
+      });
+      segBox.innerHTML = '<div class="pthead">段表 · 段号 → 基址 + 限长（越界即中断）</div>' +
+        (rows.join('') || '<div class="ptrow"><b>—</b><span>暂无有效段</span></div>');
+    } else {
+      segBox.classList.add('hidden');
+    }
+    var c = $('#cursor');
+    if (cur.policy === 'next' && state.blocks[state.cursor]) {
+      c.style.display = 'block';
+      c.style.left = (state.blocks[state.cursor].start / total * 100) + '%';
+    } else { c.style.display = 'none'; }
+  }
+
+  function drawFrames(state, st) {
+    var wrap = $('#frames');
+    if (frameEls.length !== state.frames) {
+      wrap.innerHTML = '';
+      frameEls = [];
+      for (var i = 0; i < state.frames; i++) {
+        var d = document.createElement('div');
+        d.className = 'frame empty';
+        d.innerHTML = '<div class="fno">帧 ' + i + '</div><div class="fpage">空闲</div><div class="fmeta"></div>';
+        wrap.appendChild(d);
+        frameEls.push(d);
+      }
+      var h = document.createElement('div');
+      h.className = 'hand';
+      h.id = 'hand';
+      h.textContent = '▼';
+      wrap.appendChild(h);
+    }
+    state.mem.forEach(function (f, i) {
+      var d = frameEls[i];
+      var hl = st.hl.indexOf(i) >= 0;
+      d.className = 'frame ' + (f ? 'used' : 'empty') + (hl ? ' hl' : '');
+      d.style.background = f ? colorOf(f.page + 1) : '';
+      d.querySelector('.fpage').textContent = f ? ('P' + f.pid + ' · 第' + f.page + '页') : '空闲';
+      d.querySelector('.fmeta').textContent = f ? ('ref=' + f.ref + '  load=' + f.load) : '';
+    });
+    var hand = document.getElementById('hand');
+    if (cur.policy === 'clock') {
+      hand.style.display = 'block';
+      hand.style.left = ((state.hand + 0.5) / state.frames * 100) + '%';
+    } else { hand.style.display = 'none'; }
+
+    var pages = [];
+    trace.slice(0, idx + 1).forEach(function (t) {
+      if (t.page != null && pages.indexOf(t.page) < 0) pages.push(t.page);
+    });
+    pages.sort(function (a, b) { return a - b; });
+    var rows = pages.map(function (p) {
+      var fi = -1;
+      state.mem.forEach(function (f, k) { if (f && f.pid === 1 && f.page === p) fi = k; });
+      return '<div class="ptrow"><b>第 ' + p + ' 页</b>' +
+        (fi >= 0 ? '<span>帧 ' + fi + '</span>' : '<span><i>缺页 / 未装入</i></span>') + '</div>';
+    });
+    $('#ptable').innerHTML = '<div class="pthead">页表 · 进程 P1（访问 ' + pages.length + ' 个不同页）</div>' +
+      (rows.join('') || '<div class="ptrow"><b>—</b><span></span></div>');
+  }
+
+  function narrate(st) {
+    var n = $('#narration');
+    n.className = 'narration ' + st.action;
+    n.innerHTML = '<span class="k">' + st.action + '</span>' + esc(st.msg);
+  }
+
+  function updateStats() {
+    var s = mm.stats(), h = '', box = $('#stats');
+    function st(l, v, cls) {
+      h += '<div class="st"><div class="l">' + l + '</div><div class="v ' + (cls || '') + '">' + v + '</div></div>';
+    }
+    if (cur.family === 'linear') {
+      st('已用', s.used + 'B', 'b');
+      st('空闲', s.free + 'B', '');
+      st('利用率', Math.round(s.util * 100) + '%', s.util > .7 ? 'g' : 'y');
+      st('空闲块数', s.holes, s.holes > 3 ? 'r' : '');
+      st('最大空闲块', s.maxFree + 'B', s.maxFree < 128 ? 'r' : 'g');
+      st('成功 / 失败', s.ok + ' / ' + s.fail, s.fail ? 'r' : 'g');
+    } else {
+      st('命中', s.hits, 'g');
+      st('缺页', s.faults, 'y');
+      st('淘汰', s.evicts, 'r');
+      st('OPT 最优', s.opt, s.faults === s.opt ? 'g' : 'y');
+      st('命中率', Math.round(s.hitRate * 100) + '%', s.hitRate >= .5 ? 'g' : 'r');
+      st('占用帧', s.used + ' / ' + (s.used + s.free), 'b');
+    }
+    box.innerHTML = h;
+  }
+
+  /* ---------------- 播放控制 ---------------- */
+  function play() {
+    if (timer) return;
+    if (idx >= trace.length - 1) render(0);
+    $('#btnPlay').textContent = '⏸ 暂停';
+    timer = setInterval(function () {
+      if (idx >= trace.length - 1) { pause(); return; }
+      render(idx + 1);
+    }, speed);
+  }
+  function pause() {
+    if (timer) { clearInterval(timer); timer = null; }
+    $('#btnPlay').textContent = '▶ 播放';
+  }
+  $('#btnPlay').addEventListener('click', function () { timer ? pause() : play(); });
+  $('#btnReset').addEventListener('click', function () { pause(); render(0); });
+  $('#btnPrev').addEventListener('click', function () { pause(); render(idx - 1); });
+  $('#btnNext').addEventListener('click', function () { pause(); render(idx + 1); });
+  $('#speed').addEventListener('change', function (e) {
+    speed = +e.target.value;
+    if (timer) { pause(); play(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.code === 'Space') { e.preventDefault(); timer ? pause() : play(); }
+    if (e.code === 'ArrowRight') { pause(); render(idx + 1); }
+    if (e.code === 'ArrowLeft') { pause(); render(idx - 1); }
+  });
+
+  /* ---------------- 总览：9 个模块统一基准 ---------------- */
+  function renderOverview() {
+    var rows = MEMLAB.compare();
+    var lin = rows.filter(function (r) { return r.family === 'linear'; });
+    var frm = rows.filter(function (r) { return r.family === 'frame'; });
+    function head(cols) {
+      return '<div class="ov-row hd">' + cols.map(function (c) { return '<div>' + c + '</div>'; }).join('') + '</div>';
+    }
+    function row(r, ratio, barColor, nums) {
+      var pct = Math.round(ratio * 100);
+      return '<div class="ov-row" data-id="' + r.id + '">' +
+        '<div class="ov-name"><b>' + esc(r.name) + '</b><span>' + esc(r.tag) + '</span></div>' +
+        '<div class="ov-bar"><i style="width:' + pct + '%;background:' + barColor + '"></i></div>' +
+        nums.map(function (n) { return '<div class="ov-num ' + (n[1] || '') + '">' + n[0] + '</div>'; }).join('') +
+        '</div>';
+    }
+    var h = '';
+    h += '<div class="ov-head"><b>9 个模块 · 统一基准横向对比</b>' +
+      '<span>同一份负载跑完 9 个模块，点任意一行进入它的逐帧演示。</span></div>';
+    h += '<div class="ov-legend">连续分配族基准：总 1024B、最小单位 64B，请求 256 → 128 → 192 → 320，释放 P1，再申请 128、64。' +
+      '分页族基准：4 帧 × 128B，访问串 7,0,1,2,0,3,0,4,2,3,0,3,2,1,2,0,1,7,0,1。</div>';
+
+    h += '<div class="ov-group"><div class="ov-ghead">连续分配族 · 6 个模块' +
+      '<em>看碎片：空洞数越少、最大空闲块越大，说明越不容易「明明有空间却放不下」</em></div>';
+    h += head(['模块', '内存利用率', '已用', '空洞数', '最大空闲', '成功 / 失败']);
+    lin.forEach(function (r) {
+      var s = r.stats;
+      h += row(r, s.util, s.util > .7 ? 'var(--ok)' : 'var(--warn)', [
+        [s.used + 'B'],
+        [s.holes, s.holes > 3 ? 'r' : ''],
+        [s.maxFree + 'B', s.maxFree < 128 ? 'r' : 'g'],
+        [s.ok + ' / ' + s.fail, s.fail ? 'r' : 'g']
+      ]);
+    });
+    h += '</div>';
+
+    h += '<div class="ov-group"><div class="ov-ghead">分页置换族 · 3 个模块' +
+      '<em>看命中率：OPT 是理论最优（不可能实现），谁离它越近谁越好</em></div>';
+    h += head(['模块', '命中率', '命中', '缺页', '淘汰', 'OPT 最优']);
+    frm.forEach(function (r) {
+      var s = r.stats;
+      h += row(r, s.hitRate, s.hitRate >= .5 ? 'var(--ok)' : 'var(--err)', [
+        [s.hits],
+        [s.faults, 'y'],
+        [s.evicts, 'r'],
+        [s.opt, s.faults === s.opt ? 'g' : 'y']
+      ]);
+    });
+    h += '</div>';
+
+    h += '<div class="ov-legend">注意伙伴系统那一行的「失败 1 次」：256+128+256+512 需要 1152B，' +
+      '而按 2 的幂取整后总需求超过了 1024B —— 这就是内部碎片，不是 bug。</div>';
+
+    var box = $('#overview');
+    box.innerHTML = h;
+    Array.prototype.forEach.call(box.querySelectorAll('.ov-row[data-id]'), function (n) {
+      n.addEventListener('click', function () { load(n.dataset.id); });
+    });
+  }
+
+  load('all');
+})();
+</script>
+</body>
+</html>

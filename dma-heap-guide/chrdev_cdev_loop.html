@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-2.5 min-w-0">
+    <!-- Step selector bar (single compact control row) -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex flex-wrap gap-1.5" id="steps">
+        <button data-step="0" class="px-2.5 py-1 rounded border border-[var(--border)] transition-colors cursor-pointer">1. alloc_chrdev_region</button>
+        <button data-step="1" class="px-2.5 py-1 rounded border border-[var(--border)] transition-colors cursor-pointer">2. cdev_add (×4 heap)</button>
+        <button data-step="2" class="px-2.5 py-1 rounded border border-[var(--border)] transition-colors cursor-pointer">3. device_create</button>
+        <button data-step="3" class="px-2.5 py-1 rounded border border-[var(--border)] transition-colors cursor-pointer">4. open() 闭环</button>
+      </div>
+      <span id="badge" class="font-mono text-xs px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]">Step 1/4</span>
+    </div>
+
+    <!-- 3-zone visual grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+      <!-- Box 1: chrdevs[255] -->
+      <div id="card-chrdevs" class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--card)] space-y-1.5 transition-all">
+        <div class="flex items-center justify-between gap-1">
+          <span class="font-semibold">① chrdevs[255]</span>
+          <span class="text-[var(--muted-foreground)] font-mono">号段账本</span>
+        </div>
+        <div id="slot-chrdevs" class="p-2 rounded border border-[var(--border)] font-mono space-y-0.5">
+          <div class="text-[var(--muted-foreground)]">chrdevs[250] → 1 个节点</div>
+          <div class="font-semibold">struct char_device_struct</div>
+          <div class="text-[var(--muted-foreground)]">major=250, minor=0..127</div>
+          <div class="text-[var(--muted-foreground)]">name="dma_heap", <span id="cdev-null">cdev=NULL</span></div>
+        </div>
+        <div id="note-chrdevs" class="text-[var(--muted-foreground)] leading-snug"></div>
+      </div>
+
+      <!-- Box 2: dma_heap_devt + cdev_map -->
+      <div id="card-cdevmap" class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--card)] space-y-1.5 transition-all">
+        <div class="flex items-center justify-between gap-1">
+          <span class="font-semibold">② cdev_map->probes[255]</span>
+          <span class="text-[var(--muted-foreground)] font-mono">路由表</span>
+        </div>
+        <div id="bridge-devt" class="px-2 py-1 rounded border border-[var(--border)] font-mono flex items-center justify-between">
+          <span>桥梁 dma_heap_devt:</span>
+          <span class="font-semibold">MKDEV(250, 0)</span>
+        </div>
+        <div id="slot-probes" class="p-2 rounded border border-[var(--border)] font-mono space-y-0.5">
+          <div class="text-[var(--muted-foreground)]">probes[250] 链表:</div>
+          <div id="probe-list" class="leading-snug"></div>
+        </div>
+        <div id="note-cdevmap" class="text-[var(--muted-foreground)] leading-snug"></div>
+      </div>
+
+      <!-- Box 3: /dev/dma_heap/* & open() -->
+      <div id="card-devfs" class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--card)] space-y-1.5 transition-all">
+        <div class="flex items-center justify-between gap-1">
+          <span class="font-semibold">③ /dev/dma_heap/*</span>
+          <span class="text-[var(--muted-foreground)] font-mono">文件节点</span>
+        </div>
+        <div id="slot-devfs" class="p-2 rounded border border-[var(--border)] font-mono space-y-0.5">
+          <div id="devfs-body"></div>
+        </div>
+        <div id="note-devfs" class="text-[var(--muted-foreground)] leading-snug"></div>
+      </div>
+    </div>
+
+    <!-- Bottom causality summary -->
+    <div id="summary" class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-xs leading-relaxed"></div>
+  </div>
+
+  <script>
+    const STEPS = [
+      {
+        badge: "Step 1/4 · subsys_initcall",
+        active: ["card-chrdevs"],
+        probes: "<span class='text-[var(--muted-foreground)]'>仅 base_probe (尚无 dma_heap cdev)</span>",
+        devfs: "<span class='text-[var(--muted-foreground)]'>暂无 /dev/dma_heap/* 节点</span>",
+        n1: "只向内核预订 250 号段（防撞号 + /proc/devices 登记），全驱动只插 1 个节点。",
+        n2: "alloc_chrdev_region 把 250 写回全局变量 dma_heap_devt；此时 cdev_map 完全不知情。",
+        n3: "此时若去 open 设备号 250:0，kobj_lookup 找不到 cdev，直接返回 -ENXIO。",
+        summary: "<b>关键解惑：</b><code>alloc_chrdev_region()</code> 就像去交管局<strong>领了一批号牌（250:0~127）</strong>并登记在 <code>chrdevs[250]</code> 账本上。它<strong>既不造 /dev 文件，也不往 cdev_map 里塞驱动</strong>，只是把领到的 <code>250</code> 存进 <code>dma_heap_devt</code>。"
+      },
+      {
+        badge: "Step 2/4 · 4 个 heap 注册 cdev",
+        active: ["card-cdevmap"],
+        probes: "probe(250:0→cdev0) → probe(250:1→cdev1)<br/>→ probe(250:2→cdev2) → probe(250:3→cdev3)",
+        devfs: "<span class='text-[var(--muted-foreground)]'>等待下一步 device_create()</span>",
+        n1: "chrdevs[250] 依然只有那 1 个 dma_heap 号段节点（不新增），cdev 字段恒为 NULL。",
+        n2: "dma_heap_add() 自己从 dma_heap_devt 抠出 250，拼上 minor(0..3) 传给 cdev_add()。",
+        n3: "驱动实体（&heap->heap_cdev，内含 dma_heap_fops）已挂进路由表，但用户还看不到文件名。",
+        summary: "<b>怎么对应的？</b>不是 <code>cdev_add</code> 去查 <code>chrdevs[]</code>，而是 <code>dma_heap_add()</code> 用 <code>MKDEV(MAJOR(dma_heap_devt), minor)</code> <strong>手动把 250 传给了 <code>cdev_add()</code></strong>，从而把 4 个 <code>probe</code> 节点挂到 <code>cdev_map->probes[250]</code>。"
+      },
+      {
+        badge: "Step 3/4 · 创建设备文件节点",
+        active: ["card-devfs"],
+        probes: "4 个 probe 节点就位 (250:0 ~ 250:3)",
+        devfs: "<div>/dev/dma_heap/system → i_rdev=250:0</div><div>/dev/dma_heap/cma → i_rdev=250:1</div><div>/dev/dma_heap/carveout... → 250:2,3</div><div class='text-[var(--muted-foreground)]'>inode->i_fop = &def_chr_fops</div>",
+        n1: "chrdevs[250] 保持不变（仅号段登记）。",
+        n2: "同一个 heap_devt (250:minor) 传给 device_create()。",
+        n3: "devtmpfs 生成文件节点，并在 inode 中刻入设备号 i_rdev=250:minor 和入口 def_chr_fops。",
+        summary: "<b>为什么需要第三步？</b><code>cdev_add()</code> 只管内核路由表，不创建文件；<code>device_create()</code> 才在 <code>/dev/dma_heap/</code> 下建出文件节点，把同一个 <code>250:minor</code> 写进文件 <code>inode->i_rdev</code>。"
+      },
+      {
+        badge: "Step 4/4 · open() 运行期闭环",
+        active: ["card-devfs", "card-cdevmap"],
+        probes: "kobj_lookup(250:0) 命中 probe0<br/>→ 取出 &heap->heap_cdev (ops=dma_heap_fops)",
+        devfs: "<div>① open(\"/dev/dma_heap/system\")</div><div>② def_chr_fops.open = chrdev_open()</div><div>③ 拿 i_rdev=250:0 查 cdev_map</div><div>④ 调 dma_heap_open() → xa_load(0)</div>",
+        n1: "全程不查 chrdevs[]！号段账本只在 /proc/devices 展示和防重号时用到。",
+        n2: "chrdev_open 用 inode->i_rdev 查 probes[250]，替换 filp->f_op = dma_heap_fops。",
+        n3: "dma_heap_open() 取 iminor(inode)=0 查 dma_heap_minors，拿到具体 heap，闭环完成！",
+        summary: "<b>闭环路径：</b><code>/dev/dma_heap/system (i_rdev=250:0)</code> → <code>chrdev_open</code> 查 <code>cdev_map->probes[250]</code> → 拿到 <code>heap_cdev</code> 与 <code>dma_heap_fops</code> → <code>dma_heap_open</code> 凭 <code>minor=0</code> 从 <code>dma_heap_minors</code> 取回 <code>struct dma_heap</code>。"
+      }
+    ];
+
+    let cur = 0;
+    const btns = document.querySelectorAll('#steps button');
+    function render() {
+      const s = STEPS[cur];
+      document.getElementById('badge').textContent = s.badge;
+      document.getElementById('probe-list').innerHTML = s.probes;
+      document.getElementById('devfs-body').innerHTML = s.devfs;
+      document.getElementById('note-chrdevs').textContent = s.n1;
+      document.getElementById('note-cdevmap').textContent = s.n2;
+      document.getElementById('note-devfs').textContent = s.n3;
+      document.getElementById('summary').innerHTML = s.summary;
+
+      ['card-chrdevs', 'card-cdevmap', 'card-devfs'].forEach(id => {
+        const el = document.getElementById(id);
+        const on = s.active.includes(id);
+        el.style.borderColor = on ? 'var(--primary)' : 'var(--card-border)';
+        el.style.boxShadow = on ? '0 0 0 1px var(--primary)' : 'none';
+      });
+
+      btns.forEach(b => {
+        const idx = Number(b.dataset.step);
+        const on = idx === cur;
+        b.style.background = on ? 'var(--primary)' : 'transparent';
+        b.style.color = on ? 'var(--primary-foreground)' : 'var(--foreground)';
+        b.style.borderColor = on ? 'var(--primary)' : 'var(--border)';
+      });
+    }
+    btns.forEach(b => b.addEventListener('click', () => { cur = Number(b.dataset.step); render(); }));
+    render();
+  </script>
+</body>
+</html>

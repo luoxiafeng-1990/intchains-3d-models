@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DMA-BUF Heap 物理内存池“表格一行多列”条带动态模型与代码逐行贴合系统</title>
+<style>
+  :root {
+    --bg-primary: #0f172a;
+    --bg-secondary: #1e293b;
+    --bg-card: #182234;
+    --border-color: #334155;
+    --text-primary: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent-blue: #3b82f6;
+    --accent-emerald: #10b981;
+    --accent-amber: #f59e0b;
+    --accent-purple: #8b5cf6;
+    --accent-rose: #f43f5e;
+    --code-bg: #090d16;
+    --code-highlight: rgba(245, 158, 11, 0.25);
+    --code-border-hl: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { background: var(--bg-primary); color: var(--text-primary); padding: 20px; line-height: 1.5; }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 20px; }
+  .title-area h1 { font-size: 20px; font-weight: 700; color: #60a5fa; display: flex; align-items: center; gap: 8px; }
+  .title-area .subtitle { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 4px; font-weight: 600; background: #1e293b; border: 1px solid #334155; }
+  .badge-blue { background: #1d4ed833; color: #60a5fa; border-color: #1d4ed8; }
+  .badge-green { background: #065f4633; color: #34d399; border-color: #059669; }
+  .badge-amber { background: #78350f33; color: #fbbf24; border-color: #d97706; }
+
+  /* Dashboard Metrics */
+  .metrics-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 20px; }
+  .metric-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; }
+  .metric-card .label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .metric-card .value { font-size: 18px; font-weight: 700; color: #f1f5f9; margin-top: 4px; font-family: monospace; }
+  .metric-card .desc { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+  /* Controls */
+  .control-bar { display: flex; justify-content: space-between; align-items: center; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; }
+  .btn-group { display: flex; gap: 8px; align-items: center; }
+  .btn { background: #334155; color: #f8fafc; border: 1px solid #475569; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { background: #475569; }
+  .btn-primary { background: #2563eb; border-color: #1d4ed8; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-danger { background: #991b1b; border-color: #b91c1c; }
+  .btn-danger:hover { background: #b91c1c; }
+  .slider-group { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-muted); }
+  .slider-group input { cursor: pointer; }
+
+  /* Stepper Progress Bar */
+  .stepper-bar { display: flex; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px; margin-bottom: 20px; gap: 4px; overflow-x: auto; }
+  .step-node { flex: 1; min-width: 95px; padding: 6px 8px; border-radius: 6px; background: #1e293b; border: 1px solid #334155; text-align: center; cursor: pointer; transition: all 0.2s; }
+  .step-node:hover { background: #2d3b50; }
+  .step-node.active { background: #1e3a8a; border-color: #3b82f6; box-shadow: 0 0 10px rgba(59, 130, 246, 0.4); }
+  .step-node.passed { border-color: #10b981; }
+  .step-node .node-idx { font-size: 10px; color: var(--text-muted); font-weight: 700; }
+  .step-node.active .node-idx { color: #93c5fd; }
+  .step-node .node-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+
+  /* SECTION 1: 表格一行多列物理内存池条带模型 */
+  .strip-section { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 18px; margin-bottom: 20px; }
+  .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .section-title { font-size: 15px; font-weight: 700; color: #e2e8f0; display: flex; align-items: center; gap: 8px; }
+  .strip-legend { display: flex; gap: 12px; font-size: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-color { width: 12px; height: 12px; border-radius: 3px; }
+
+  /* Strip Container: One row, multiple columns */
+  .memory-strip-container {
+    width: 100%;
+    height: 95px;
+    background: #090d16;
+    border: 2px solid #334155;
+    border-radius: 8px;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+    box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
+    transition: all 0.3s;
+  }
+  .chunk-col {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 8px 12px;
+    transition: flex 0.4s ease-in-out, background 0.3s, border 0.3s;
+    border-right: 1px solid rgba(255,255,255,0.1);
+    position: relative;
+    cursor: pointer;
+    overflow: hidden;
+    user-select: none;
+  }
+  .chunk-col:last-child { border-right: none; }
+  .chunk-col:hover { filter: brightness(1.15); }
+  .chunk-col .chunk-title { font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
+  .chunk-col .chunk-addr { font-size: 11px; font-family: monospace; opacity: 0.85; margin-top: 3px; }
+  .chunk-col .chunk-badge { font-size: 10px; padding: 1px 5px; border-radius: 3px; font-weight: 700; }
+
+  /* Chunk States */
+  .chunk-free {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.25) 100%);
+    border: 1px dashed rgba(16, 185, 129, 0.4);
+    color: #34d399;
+  }
+  .chunk-allocated-0 {
+    background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+    color: #ffffff;
+    box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+  }
+  .chunk-allocated-1 {
+    background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+    color: #ffffff;
+    box-shadow: 0 0 15px rgba(14, 165, 233, 0.4);
+  }
+  .chunk-hole {
+    background: repeating-linear-gradient(45deg, rgba(245, 158, 11, 0.2), rgba(245, 158, 11, 0.2) 10px, rgba(180, 83, 9, 0.3) 10px, rgba(180, 83, 9, 0.3) 20px);
+    border: 2px dashed #f59e0b;
+    color: #fbbf24;
+    animation: pulseHole 2s infinite ease-in-out;
+  }
+  @keyframes pulseHole {
+    0%, 100% { border-color: #f59e0b; }
+    50% { border-color: #fbbf24; }
+  }
+  .chunk-rollback {
+    background: repeating-linear-gradient(45deg, rgba(244, 63, 94, 0.3), rgba(244, 63, 94, 0.3) 10px, rgba(159, 18, 57, 0.4) 10px, rgba(159, 18, 57, 0.4) 20px);
+    border: 2px solid #f43f5e;
+    color: #fda4af;
+  }
+
+  /* Micro Slicer Info */
+  .slicer-view { margin-top: 12px; background: #0c121e; border: 1px solid #1e293b; border-radius: 6px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+  .slicer-view code { color: #38bdf8; font-family: monospace; }
+
+  /* SECTION 2: 源码逐行联动视窗 与 内核探针 */
+  .split-container { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 20px; }
+  .panel-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+  .panel-header { background: var(--bg-secondary); border-bottom: 1px solid var(--border-color); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .panel-title { font-size: 13px; font-weight: 700; color: #e2e8f0; display: flex; align-items: center; gap: 8px; }
+  .file-meta { font-size: 11px; font-family: monospace; color: #94a3b8; }
+
+  /* Code View */
+  .code-body { background: var(--code-bg); padding: 12px; overflow-y: auto; max-height: 440px; font-family: "JetBrains Mono", Consolas, "Fira Code", monospace; font-size: 12px; line-height: 1.6; }
+  .code-line { display: flex; align-items: center; padding: 2px 6px; border-radius: 4px; transition: background 0.2s; white-space: pre; }
+  .line-num { width: 38px; color: #475569; user-select: none; text-align: right; margin-right: 14px; font-size: 11px; }
+  .line-text { color: #cbd5e1; }
+  .code-line.highlight {
+    background: var(--code-highlight);
+    border-left: 3px solid var(--code-border-hl);
+    color: #fef08a;
+    font-weight: 600;
+  }
+  .code-line.highlight .line-num { color: #f59e0b; font-weight: 700; }
+  .code-line.highlight .line-text { color: #ffffff; }
+
+  /* Inspector Body */
+  .inspector-body { padding: 14px; overflow-y: auto; max-height: 440px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+  .stack-box { background: #0c121e; border: 1px solid #1e293b; border-radius: 6px; padding: 10px; }
+  .stack-title { font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px; }
+  .stack-list { display: flex; flex-direction: column; gap: 4px; }
+  .stack-item { display: flex; align-items: center; gap: 6px; font-family: monospace; font-size: 11px; color: #64748b; }
+  .stack-item.active { color: #38bdf8; font-weight: 700; }
+  .stack-arrow { color: #0284c7; }
+
+  .desc-box { background: #131c2e; border: 1px solid #1e3a8a; border-radius: 6px; padding: 12px; }
+  .desc-title { font-size: 13px; font-weight: 700; color: #60a5fa; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .desc-content { color: #cbd5e1; font-size: 12px; line-height: 1.6; }
+
+  .struct-table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: monospace; }
+  .struct-table th { background: #1e293b; color: #94a3b8; padding: 6px; text-align: left; border: 1px solid #334155; }
+  .struct-table td { padding: 6px; border: 1px solid #334155; color: #e2e8f0; }
+
+  .footer-note { margin-top: 20px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid var(--border-color); padding-top: 14px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="title-area">
+    <h1>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      DMA-BUF Heap 物理内存池“表格一行多列”条带动态模型与源码逐步贴合系统
+    </h1>
+    <div class="subtitle">严格遵循罗总训示：推翻静态节点图谱，实现应用层到内核驱动全函数逐行贴合与内存切片毫秒级动画演示</div>
+  </div>
+  <div class="badges">
+    <span class="badge badge-blue">Linux Kernel 6.6</span>
+    <span class="badge badge-green">dma-buf heaps / carveout_heap</span>
+    <span class="badge badge-amber">gen_pool 内存分配器</span>
+    <span class="badge">RISC-V 缓存一致性</span>
+  </div>
+</div>
+
+<!-- DASHBOARD METRICS -->
+<div class="metrics-grid">
+  <div class="metric-card">
+    <div class="label">物理内存基地址</div>
+    <div class="value">0x80000000</div>
+    <div class="desc">DTS reserved-memory</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">内存池总容量</div>
+    <div class="value">512 MB</div>
+    <div class="desc">0x20000000 字节</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">分配最小粒度</div>
+    <div class="value">4 KB</div>
+    <div class="desc">PAGE_SHIFT = 12</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">当前已分配</div>
+    <div class="value" id="valAllocated" style="color: #60a5fa;">0 MB</div>
+    <div class="desc" id="valAllocatedPercent">0.0% 占用</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">剩余可用空闲</div>
+    <div class="value" id="valFree" style="color: #34d399;">512 MB</div>
+    <div class="desc" id="valFreePercent">100.0% 可用</div>
+  </div>
+  <div class="metric-card">
+    <div class="label">活跃 DMA-BUF FD</div>
+    <div class="value" id="valActiveFds" style="color: #fbbf24;">0</div>
+    <div class="desc">用户态持有句柄</div>
+  </div>
+</div>
+
+<!-- CONTROLS -->
+<div class="control-bar">
+  <div class="btn-group">
+    <button class="btn btn-primary" id="btnPlayPause">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      自动播放
+    </button>
+    <button class="btn" id="btnPrev">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+      上一步
+    </button>
+    <button class="btn" id="btnNext">
+      下一步
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <button class="btn" id="btnReset">重置</button>
+    <button class="btn btn-danger" id="btnRollback">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+      模拟 OOM 异常回滚
+    </button>
+  </div>
+  <div class="slider-group">
+    <span>播放速度:</span>
+    <input type="range" id="speedSlider" min="500" max="3000" step="250" value="1500">
+    <span id="speedVal" style="font-family: monospace;">1.5s</span>
+  </div>
+</div>
+
+<!-- STEPPER BAR -->
+<div class="stepper-bar" id="stepperContainer"></div>
+
+<!-- SECTION 1: 物理内存池“表格一行多列”条带展示 -->
+<div class="strip-section">
+  <div class="section-header">
+    <div class="section-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+      连续物理内存池条带模型 (Horizontal Memory Strip Table: 512MB @ 0x80000000)
+    </div>
+    <div class="strip-legend">
+      <div class="legend-item"><div class="legend-color" style="background:#10b981;"></div>空闲内存池 (FREE_POOL)</div>
+      <div class="legend-item"><div class="legend-color" style="background:#3b82f6;"></div>切片已分配 (ALLOCATED)</div>
+      <div class="legend-item"><div class="legend-color" style="background:#f59e0b; background-image: repeating-linear-gradient(45deg, #f59e0b, #f59e0b 5px, #b45309 5px, #b45309 10px);"></div>释放空洞 (HOLE)</div>
+      <div class="legend-item"><div class="legend-color" style="background:#f43f5e;"></div>错误回滚 (ROLLBACK)</div>
+    </div>
+  </div>
+
+  <!-- THE STRIP: One Row, Multiple Columns -->
+  <div class="memory-strip-container" id="memoryStrip">
+    <!-- Injected by JavaScript -->
+  </div>
+
+  <div class="slicer-view">
+    <div>当前底层分配器动作：<code id="slicerAction">gen_pool_add(pool, 0x80000000, 512MB)</code></div>
+    <div>底层切片位图：<code id="bitmapStatus">Bitmap [0 / 131072 Pages Used]</code></div>
+  </div>
+</div>
+
+<!-- SECTION 2: 源码逐行联动视窗 与 内核探针 -->
+<div class="split-container">
+  <!-- LEFT: 源码视窗 -->
+  <div class="panel-card">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        逐步贴合源码视窗 (Step-by-Step Code View)
+      </div>
+      <div class="file-meta" id="fileMeta">BufferAllocator.cpp:67 (Git: ta-kernel-202410-1)</div>
+    </div>
+    <div class="code-body" id="codeContainer">
+      <!-- Injected by JavaScript -->
+    </div>
+  </div>
+
+  <!-- RIGHT: 内核与调用栈探针 -->
+  <div class="panel-card">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        执行时序调用栈与硬件状态监视器
+      </div>
+      <span class="badge badge-amber" id="stepBadge">STEP 1/10</span>
+    </div>
+    <div class="inspector-body">
+      <!-- Call Stack -->
+      <div class="stack-box">
+        <div class="stack-title">分层调用栈流转 (Call Stack Tracing)</div>
+        <div class="stack-list" id="stackList">
+          <!-- Injected by JavaScript -->
+        </div>
+      </div>
+
+      <!-- Step Description -->
+      <div class="desc-box">
+        <div class="desc-title" id="descTitle">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span id="stepTitleText">步骤解析</span>
+        </div>
+        <div class="desc-content" id="descContent">
+          正在加载步骤执行语义...
+        </div>
+      </div>
+
+      <!-- Struct Inspection Table -->
+      <div>
+        <div class="stack-title" style="margin-bottom: 6px;">内核对象状态观测 (Kernel Struct Watch)</div>
+        <table class="struct-table">
+          <thead>
+            <tr><th>结构体 / 字段</th><th>物理内存值</th><th>状态判定</th></tr>
+          </thead>
+          <tbody id="structTableBody">
+            <!-- Injected by JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">
+  Antigravity-leishen 队长全权研发交付 | 100% 宿主机本地轻量渲染 | 贴合 Linux 6.6 DMA-BUF Heap 与 genalloc 驱动物理语义
+</div>
+
+<script>
+// DATA MODEL: 10 Synchronized Steps
+const STEPS = [
+  {
+    idx: 1,
+    name: "打开设备节点",
+    file: "userspace/libdmabufheap/BufferAllocator.cpp",
+    line: 67,
+    symbol: "BufferAllocator::OpenDmabufHeap",
+    meta: "BufferAllocator.cpp:67 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 63, text: '    it = dmabuf_heap_fds_.find(heap_name);' },
+      { num: 64, text: '    if (it != dmabuf_heap_fds_.end()) return it->second;' },
+      { num: 65, text: '' },
+      { num: 66, text: '    std::string heap_path = kDmaHeapRoot + heap_name;' },
+      { num: 67, text: '    int fd = TEMP_FAILURE_RETRY(open(heap_path.c_str(), O_RDONLY | O_CLOEXEC));', hl: true },
+      { num: 68, text: '    if (fd < 0) return -errno;' },
+      { num: 69, text: '' },
+      { num: 70, text: '    LOG(INFO) << "Using DMA-BUF heap named: " << heap_name;' },
+      { num: 71, text: '    auto ret = dmabuf_heap_fds_.insert({heap_name, unique_fd(fd)});' },
+      { num: 72, text: '    CHECK(ret.second);' },
+      { num: 73, text: '    return fd;' }
+    ],
+    stripChunks: [
+      { id: "pool", name: "未初始化内存池", sizeMb: 512, paddr: "0x80000000", state: "uninit", flex: 512, badge: "UNINIT" }
+    ],
+    allocatedMb: 0,
+    freeMb: 512,
+    activeFds: 0,
+    slicerAction: "VFS 设备节点打开握手：/dev/dma_heap/carveout",
+    bitmapStatus: "Bitmap [0 / 131072 Pages - 设备未挂接]",
+    stack: [
+      { text: "main()", active: false },
+      { text: "BufferAllocator::OpenDmabufHeap(\"carveout\")", active: true },
+      { text: "sys_openat() -> vfs_open()", active: false },
+      { text: "dma_heap_open() [dma-heap.c:203]", active: false }
+    ],
+    desc: "用户态发起 open(\"/dev/dma_heap/carveout\")。VFS 命中字符设备主次设备号，调用 dma-heap 框架的 dma_heap_open()，将全局字符设备 minor 映射结构存入 file->private_data。",
+    structs: [
+      { name: "file->private_data", val: "struct dma_heap *heap (carveout)", status: "已绑定" },
+      { name: "heap_fd", val: "3", status: "打开成功" },
+      { name: "priv->pool", val: "NULL", status: "待初始化" }
+    ]
+  },
+  {
+    idx: 2,
+    name: "创建内存池",
+    file: "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    line: 585,
+    symbol: "carveout_heap_probe",
+    meta: "carveout_heap.c:585 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 582, text: '	priv = kzalloc(sizeof(*priv), GFP_KERNEL);' },
+      { num: 583, text: '	if (!priv) return -ENOMEM;' },
+      { num: 584, text: '' },
+      { num: 585, text: '	pool = gen_pool_create(PAGE_SHIFT, NUMA_NO_NODE);', hl: true },
+      { num: 586, text: '	if (!pool) {' },
+      { num: 587, text: '		ret = -ENOMEM;' },
+      { num: 588, text: '		goto err_cleanup_heap;' },
+      { num: 589, text: '	}' },
+      { num: 590, text: '	priv->pool = pool;' }
+    ],
+    stripChunks: [
+      { id: "pool", name: "Genalloc 管理头初始化", sizeMb: 512, paddr: "0x80000000", state: "uninit", flex: 512, badge: "POOL_INIT" }
+    ],
+    allocatedMb: 0,
+    freeMb: 512,
+    activeFds: 0,
+    slicerAction: "gen_pool_create(min_alloc_order=12, nid=-1)",
+    bitmapStatus: "Bitmap [管理结构已就绪，等待注入物理地址块]",
+    stack: [
+      { text: "platform_driver_probe()", active: false },
+      { text: "carveout_heap_probe() [carveout_heap.c:585]", active: true },
+      { text: "gen_pool_create() [genalloc.c:165]", active: false }
+    ],
+    desc: "内核驱动探针调用 gen_pool_create(PAGE_SHIFT, NUMA_NO_NODE)，以 4KB (2^12) 为最小分配粒度创建通用内存池位图骨架，防止产生小于一个物理页的内存碎片。",
+    structs: [
+      { name: "priv->pool", val: "0xffff888102345000", status: "已分配" },
+      { name: "pool->min_alloc_order", val: "12 (4KB)", status: "正常" },
+      { name: "pool->chunks", val: "LIST_HEAD_INIT", status: "空链表" }
+    ]
+  },
+  {
+    idx: 3,
+    name: "预留内存挂载",
+    file: "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    line: 592,
+    symbol: "carveout_heap_probe",
+    meta: "carveout_heap.c:592 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 590, text: '	priv->pool = pool;' },
+      { num: 591, text: '' },
+      { num: 592, text: '	ret = gen_pool_add(pool, rmem->base, rmem->size, NUMA_NO_NODE);', hl: true },
+      { num: 593, text: '	if (ret)' },
+      { num: 594, text: '		goto err_release_mem_region;' },
+      { num: 595, text: '' },
+      { num: 596, text: '	force_uncacheable = of_property_read_bool(node, "force-uncacheable");' }
+    ],
+    stripChunks: [
+      { id: "free_all", name: "全局空闲内存池 (Free Pool)", sizeMb: 512, paddr: "0x80000000 - 0xA0000000", state: "free", flex: 512, badge: "100% FREE" }
+    ],
+    allocatedMb: 0,
+    freeMb: 512,
+    activeFds: 0,
+    slicerAction: "gen_pool_add(pool, 0x80000000, 512MB, NUMA_NO_NODE)",
+    bitmapStatus: "Bitmap [0 / 131072 Pages - 全部标记为 0 (空闲)]",
+    stack: [
+      { text: "carveout_heap_probe()", active: true },
+      { text: "gen_pool_add() [genalloc.c:205]", active: false },
+      { text: "gen_pool_add_virt()", active: false }
+    ],
+    desc: "将设备树预留物理内存（0x80000000，共 512MB）一次性挂入 gen_pool。水平条带展现为完整的单行单列翡翠绿空间，131,072 个物理页在位图中全部清零待分。",
+    structs: [
+      { name: "rmem->base", val: "0x80000000", status: "物理基地址" },
+      { name: "rmem->size", val: "0x20000000 (512MB)", status: "物理容量" },
+      { name: "gen_pool_size", val: "536870912 Bytes", status: "满额可用" }
+    ]
+  },
+  {
+    idx: 4,
+    name: "发起分配 IOCTL",
+    file: "userspace/libdmabufheap/BufferAllocator.cpp",
+    line: 98,
+    symbol: "BufferAllocator::DmabufAlloc",
+    meta: "BufferAllocator.cpp:98 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 92, text: '    struct dma_heap_allocation_data heap_data{' },
+      { num: 93, text: '        .len = len,  // 4 * 1024 * 1024 (4MB)' },
+      { num: 94, text: '        .fd_flags = O_RDWR | O_CLOEXEC,' },
+      { num: 95, text: '    };' },
+      { num: 96, text: '' },
+      { num: 97, text: '    // 发起内核 IOCTL 分配调用' },
+      { num: 98, text: '    auto ret = TEMP_FAILURE_RETRY(ioctl(fd, DMA_HEAP_IOCTL_ALLOC, &heap_data));', hl: true },
+      { num: 99, text: '    if (ret < 0) return ret;' },
+      { num: 100, text: '    return heap_data.fd;' }
+    ],
+    stripChunks: [
+      { id: "free_all", name: "全局空闲内存池 (正在扫描 4MB 切片...)", sizeMb: 512, paddr: "0x80000000", state: "free", flex: 512, badge: "SCANNING" }
+    ],
+    allocatedMb: 0,
+    freeMb: 512,
+    activeFds: 0,
+    slicerAction: "ioctl(fd=3, DMA_HEAP_IOCTL_ALLOC, len=4MB)",
+    bitmapStatus: "Bitmap [查找连续 1024 个空闲 Bits (First-Fit)]",
+    stack: [
+      { text: "BufferAllocator::Alloc(\"carveout\", 4MB)", active: false },
+      { text: "BufferAllocator::DmabufAlloc()", active: true },
+      { text: "sys_ioctl() [VFS 入口]", active: false }
+    ],
+    desc: "应用层调用 DmabufAlloc 请求 4MB 连续物理缓冲区。系统陷入内核态，准备执行参数对齐与分配调度。",
+    structs: [
+      { name: "heap_data.len", val: "4194304 (4MB)", status: "请求大小" },
+      { name: "heap_data.fd_flags", val: "O_RDWR | O_CLOEXEC", status: "读写权限" },
+      { name: "heap_data.fd", val: "0 (输入必为0)", status: "合规" }
+    ]
+  },
+  {
+    idx: 5,
+    name: "VFS 分配调度",
+    file: "kernel/drivers/dma-buf/dma-heap.c",
+    line: 220,
+    symbol: "dma_heap_ioctl_allocate",
+    meta: "dma-heap.c:220 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 218, text: '	if (heap_allocation->heap_flags & ~DMA_HEAP_VALID_HEAP_FLAGS)' },
+      { num: 219, text: '		return -EINVAL;' },
+      { num: 220, text: '	fd = dma_heap_buffer_alloc_internal(heap, heap_allocation->len,', hl: true },
+      { num: 221, text: '					    heap_allocation->fd_flags,' },
+      { num: 222, text: '					    heap_allocation->heap_flags);' },
+      { num: 223, text: '	if (fd < 0) return fd;' },
+      { num: 224, text: '	heap_allocation->fd = fd;' },
+      { num: 225, text: '	return 0;' }
+    ],
+    stripChunks: [
+      { id: "free_all", name: "全局空闲内存池 (4MB 边界已锁定)", sizeMb: 512, paddr: "0x80000000", state: "free", flex: 512, badge: "PAGE_ALIGNED" }
+    ],
+    allocatedMb: 0,
+    freeMb: 512,
+    activeFds: 0,
+    slicerAction: "len = PAGE_ALIGN(4MB) -> 调用 heap->ops->allocate",
+    bitmapStatus: "Bitmap [锁定范围: 0x80000000 ~ 0x80400000]",
+    stack: [
+      { text: "dma_heap_ioctl() [dma-heap.c:248]", active: false },
+      { text: "dma_heap_ioctl_allocate()", active: true },
+      { text: "dma_heap_buffer_alloc_internal()", active: false },
+      { text: "carveout_heap_allocate() [ops 分发]", active: false }
+    ],
+    desc: "dma-heap 框架执行严格的安全校验，确保传入 flags 无非法位，并调用 PAGE_ALIGN 强制对齐，随后分发至底层 carveout_heap_allocate 回调。",
+    structs: [
+      { name: "heap->ops->allocate", val: "carveout_heap_allocate", status: "已命中回调" },
+      { name: "aligned_len", val: "4194304 Bytes", status: "整页对齐" }
+    ]
+  },
+  {
+    idx: 6,
+    name: "物理条带切片",
+    file: "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    line: 131,
+    symbol: "carveout_heap_backing_alloc",
+    meta: "carveout_heap.c:131 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 128, text: '	backing = kzalloc(sizeof(*backing), GFP_KERNEL);' },
+      { num: 129, text: '	if (!backing) return ERR_PTR(-ENOMEM);' },
+      { num: 130, text: '' },
+      { num: 131, text: '	paddr = gen_pool_alloc(heap_priv->pool, size);', hl: true },
+      { num: 132, text: '	if (!paddr) {' },
+      { num: 133, text: '		kfree(backing);' },
+      { num: 134, text: '		return ERR_PTR(-ENOMEM);' },
+      { num: 135, text: '	}' },
+      { num: 136, text: '	kref_init(&backing->refcount);' }
+    ],
+    stripChunks: [
+      { id: "c0", name: "Chunk 0 (4MB)", sizeMb: 4, paddr: "0x80000000", state: "allocated-0", flex: 60, badge: "ALLOCATED" },
+      { id: "free", name: "剩余空闲池 (Free Pool: 508MB)", sizeMb: 508, paddr: "0x80400000", state: "free", flex: 452, badge: "508MB FREE" }
+    ],
+    allocatedMb: 4,
+    freeMb: 508,
+    activeFds: 0,
+    slicerAction: "paddr = gen_pool_alloc(pool, 4MB) -> 0x80000000 成功切片",
+    bitmapStatus: "Bitmap [Bit 0 ~ 1023 置位为 1 (已占用)]",
+    stack: [
+      { text: "carveout_heap_allocate()", active: false },
+      { text: "carveout_heap_do_allocate()", active: false },
+      { text: "carveout_heap_backing_alloc() [carveout_heap.c:131]", active: true },
+      { text: "gen_pool_alloc() [底层物理位图翻转]", active: false }
+    ],
+    desc: "【关键视觉跃迁】gen_pool_alloc 成功切片！单行条带正式分裂为两列：第 1 列为高亮科技蓝 Chunk 0 (4MB)，基址 0x80000000；第 2 列为剩余 508MB 翡翠绿空闲池。",
+    structs: [
+      { name: "backing->paddr", val: "0x80000000", status: "物理分配成功" },
+      { name: "backing->size", val: "4194304 (4MB)", status: "已锁定" },
+      { name: "backing->refcount", val: "1", status: "kref 初始引用" }
+    ]
+  },
+  {
+    idx: 7,
+    name: "XArray 反查表绑定",
+    file: "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    line: 152,
+    symbol: "carveout_heap_backing_alloc",
+    meta: "carveout_heap.c:152 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 147, text: '	backing->heap = heap_priv;' },
+      { num: 148, text: '	backing->paddr = paddr;' },
+      { num: 149, text: '	backing->size = size;' },
+      { num: 150, text: '	dma_resv_init(&backing->resv);' },
+      { num: 151, text: '' },
+      { num: 152, text: '	ret = carveout_heap_phys_map_add(backing);', hl: true },
+      { num: 153, text: '	if (ret) {' },
+      { num: 154, text: '		gen_pool_free(heap_priv->pool, paddr, size);' },
+      { num: 155, text: '		return ERR_PTR(ret);' },
+      { num: 156, text: '	}' }
+    ],
+    stripChunks: [
+      { id: "c0", name: "Chunk 0 (4MB) [XArray Linked]", sizeMb: 4, paddr: "0x80000000", state: "allocated-0", flex: 60, badge: "XA_INDEXED" },
+      { id: "free", name: "剩余空闲池 (Free Pool: 508MB)", sizeMb: 508, paddr: "0x80400000", state: "free", flex: 452, badge: "508MB FREE" }
+    ],
+    allocatedMb: 4,
+    freeMb: 508,
+    activeFds: 0,
+    slicerAction: "xa_store(&carveout_phys_map, PFN(0x80000000), backing, GFP_KERNEL)",
+    bitmapStatus: "Bitmap [1024 Pages 已分配并进入物理反查索引]",
+    stack: [
+      { text: "carveout_heap_backing_alloc()", active: true },
+      { text: "carveout_heap_phys_map_add() [carveout_heap.c:152]", active: false },
+      { text: "xa_store() [基数树并发零拷贝映射]", active: false }
+    ],
+    desc: "将物理基地址 0x80000000 注册入全局基数树 carveout_phys_map。/dev/carveout-lookup 节点可凭借物理地址以 O(1) 复杂度反查 DMA-BUF，实现零拷贝驱动互通。",
+    structs: [
+      { name: "carveout_phys_map", val: "xa_store(pfn=0x80000, backing)", status: "已索引" },
+      { name: "dma_resv_init", val: "backing->resv", status: "并发锁已就绪" }
+    ]
+  },
+  {
+    idx: 8,
+    name: "导出 FD 交付",
+    file: "kernel/drivers/dma-buf/dma-heap.c",
+    line: 191,
+    symbol: "dma_heap_buffer_alloc_internal",
+    meta: "dma-heap.c:191 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 188, text: '	dmabuf = heap->ops->allocate(heap, len, fd_flags, heap_flags);' },
+      { num: 189, text: '	if (IS_ERR(dmabuf)) return PTR_ERR(dmabuf);' },
+      { num: 190, text: '' },
+      { num: 191, text: '	fd = dma_buf_fd(dmabuf, fd_flags);', hl: true },
+      { num: 192, text: '	if (fd < 0) {' },
+      { num: 193, text: '		dma_buf_put(dmabuf);' },
+      { num: 194, text: '	}' },
+      { num: 195, text: '	return fd;' }
+    ],
+    stripChunks: [
+      { id: "c0", name: "Chunk 0 (4MB) [fd=3]", sizeMb: 4, paddr: "0x80000000", state: "allocated-0", flex: 60, badge: "FD=3 交付" },
+      { id: "free", name: "剩余空闲池 (Free Pool: 508MB)", sizeMb: 508, paddr: "0x80400000", state: "free", flex: 452, badge: "508MB FREE" }
+    ],
+    allocatedMb: 4,
+    freeMb: 508,
+    activeFds: 1,
+    slicerAction: "dma_buf_fd(dmabuf, O_CLOEXEC) -> 分配 fd=3",
+    bitmapStatus: "Bitmap [Chunk 0 正式交付用户态进程持有]",
+    stack: [
+      { text: "dma_heap_buffer_alloc_internal()", active: true },
+      { text: "dma_buf_fd() [内核安装文件描述符]", active: false },
+      { text: "BufferAllocator::Alloc 返回 fd=3", active: false }
+    ],
+    desc: "内核调用 dma_buf_fd 将 dmabuf 关联至进程的打开文件表，返回合法句柄 fd=3。Chunk 0 挂载金光徽章 fd=3，仪表盘活跃 FD 增至 1。",
+    structs: [
+      { name: "return fd", val: "3", status: "交付成功" },
+      { name: "dmabuf->file->f_count", val: "1", status: "文件引用计数" }
+    ]
+  },
+  {
+    idx: 9,
+    name: "二次追加分配",
+    file: "userspace/libdmabufheap/BufferAllocator.cpp",
+    line: 98,
+    symbol: "BufferAllocator::DmabufAlloc (8MB)",
+    meta: "BufferAllocator.cpp:98 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 92, text: '    // 用户态二次请求分配 8MB (fd=4)' },
+      { num: 93, text: '    struct dma_heap_allocation_data heap_data{' },
+      { num: 94, text: '        .len = 8 * 1024 * 1024,  // 8MB' },
+      { num: 95, text: '        .fd_flags = O_RDWR | O_CLOEXEC,' },
+      { num: 96, text: '    };' },
+      { num: 97, text: '    // 驱动 gen_pool_alloc 切出 0x80400000 ~ 0x80C00000' },
+      { num: 98, text: '    auto ret = ioctl(fd, DMA_HEAP_IOCTL_ALLOC, &heap_data);', hl: true },
+      { num: 99, text: '    return heap_data.fd; // 返回 fd=4' }
+    ],
+    stripChunks: [
+      { id: "c0", name: "Chunk 0 (4MB) [fd=3]", sizeMb: 4, paddr: "0x80000000", state: "allocated-0", flex: 60, badge: "fd=3" },
+      { id: "c1", name: "Chunk 1 (8MB) [fd=4]", sizeMb: 8, paddr: "0x80400000", state: "allocated-1", flex: 90, badge: "fd=4" },
+      { id: "free", name: "剩余空闲池 (Free Pool: 500MB)", sizeMb: 500, paddr: "0x80C00000", state: "free", flex: 362, badge: "500MB FREE" }
+    ],
+    allocatedMb: 12,
+    freeMb: 500,
+    activeFds: 2,
+    slicerAction: "追加切片：paddr=0x80400000 (8MB) -> fd=4",
+    bitmapStatus: "Bitmap [Bit 1024 ~ 3071 置位 (累计 3072 Pages 已占用)]",
+    stack: [
+      { text: "BufferAllocator::Alloc(8MB)", active: false },
+      { text: "carveout_heap_allocate()", active: true },
+      { text: "gen_pool_alloc(pool, 8MB) -> 0x80400000", active: false }
+    ],
+    desc: "【多列演进】模拟真实多并发场景：应用层再次分配 8MB。条带无缝裂变为 3 列：Chunk 0 (4MB, fd=3) + Chunk 1 (8MB, fd=4) + 剩余 500MB 空闲池，地址连续单调递增。",
+    structs: [
+      { name: "Chunk 0", val: "0x80000000 [4MB]", status: "fd=3 保持" },
+      { name: "Chunk 1", val: "0x80400000 [8MB]", status: "fd=4 新增" },
+      { name: "总占用", val: "12 MB (2.34%)", status: "双缓冲就绪" }
+    ]
+  },
+  {
+    idx: 10,
+    name: "句柄关闭与空洞释放",
+    file: "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    line: 109,
+    symbol: "carveout_heap_backing_release",
+    meta: "carveout_heap.c:109 (Git: ta-kernel-202410-1)",
+    code: [
+      { num: 105, text: 'static void carveout_heap_backing_release(struct kref *ref) {' },
+      { num: 106, text: '	struct carveout_heap_backing *backing;' },
+      { num: 107, text: '	backing = container_of(ref, struct carveout_heap_backing, refcount);' },
+      { num: 108, text: '	carveout_heap_phys_map_del(backing);' },
+      { num: 109, text: '	gen_pool_free(backing->heap->pool, backing->paddr, backing->size);', hl: true },
+      { num: 110, text: '	dma_resv_fini(&backing->resv);' },
+      { num: 111, text: '	kfree(backing);' },
+      { num: 112, text: '}' }
+    ],
+    stripChunks: [
+      { id: "c0", name: "Chunk 0 (释放空洞 Hole)", sizeMb: 4, paddr: "0x80000000", state: "hole", flex: 60, badge: "HOLE (可复用)" },
+      { id: "c1", name: "Chunk 1 (8MB) [fd=4]", sizeMb: 8, paddr: "0x80400000", state: "allocated-1", flex: 90, badge: "fd=4" },
+      { id: "free", name: "剩余空闲池 (Free Pool: 500MB)", sizeMb: 500, paddr: "0x80C00000", state: "free", flex: 362, badge: "500MB FREE" }
+    ],
+    allocatedMb: 8,
+    freeMb: 504,
+    activeFds: 1,
+    slicerAction: "close(fd=3) -> kref_put -> gen_pool_free(0x80000000, 4MB)",
+    bitmapStatus: "Bitmap [Bit 0 ~ 1023 清零归还，形成内存空洞 Hole]",
+    stack: [
+      { text: "close(fd=3)", active: false },
+      { text: "dma_buf_release()", active: false },
+      { text: "carveout_heap_dma_buf_release()", active: false },
+      { text: "carveout_heap_backing_release() [carveout_heap.c:109]", active: true },
+      { text: "gen_pool_free() [物理空洞标记与回收]", active: false }
+    ],
+    desc: "【空洞与回收演示】用户调用 close(fd=3)，引用计数归零触发 gen_pool_free。Chunk 0 立即转化为琥珀黄斜条纹释放空洞 (Hole)，4MB 物理内存已归还位图，可供后续优先重用。",
+    structs: [
+      { name: "close(fd=3)", val: "SUCCESS", status: "句柄已销毁" },
+      { name: "gen_pool_free", val: "0x80000000, 4MB", status: "已归还池" },
+      { name: "活跃 FD", val: "1 (仅余 fd=4)", status: "安全释放" }
+    ]
+  }
+];
+
+// STATE MANAGEMENT
+let currentStepIdx = 1;
+let isPlaying = false;
+let playTimer = null;
+let playSpeed = 1500;
+
+// DOM ELEMENTS
+const memoryStrip = document.getElementById("memoryStrip");
+const stepperContainer = document.getElementById("stepperContainer");
+const codeContainer = document.getElementById("codeContainer");
+const stackList = document.getElementById("stackList");
+const structTableBody = document.getElementById("structTableBody");
+const slicerAction = document.getElementById("slicerAction");
+const bitmapStatus = document.getElementById("bitmapStatus");
+const fileMeta = document.getElementById("fileMeta");
+const stepBadge = document.getElementById("stepBadge");
+const stepTitleText = document.getElementById("stepTitleText");
+const descContent = document.getElementById("descContent");
+
+const valAllocated = document.getElementById("valAllocated");
+const valAllocatedPercent = document.getElementById("valAllocatedPercent");
+const valFree = document.getElementById("valFree");
+const valFreePercent = document.getElementById("valFreePercent");
+const valActiveFds = document.getElementById("valActiveFds");
+
+const btnPlayPause = document.getElementById("btnPlayPause");
+const btnPrev = document.getElementById("btnPrev");
+const btnNext = document.getElementById("btnNext");
+const btnReset = document.getElementById("btnReset");
+const btnRollback = document.getElementById("btnRollback");
+const speedSlider = document.getElementById("speedSlider");
+const speedVal = document.getElementById("speedVal");
+
+// INIT STEPPER NODES
+function initStepper() {
+  stepperContainer.innerHTML = "";
+  STEPS.forEach(s => {
+    const node = document.createElement("div");
+    node.className = `step-node ${s.idx === currentStepIdx ? 'active' : ''}`;
+    node.id = `step-node-${s.idx}`;
+    node.innerHTML = `
+      <div class="node-idx">STEP ${s.idx}</div>
+      <div class="node-name">${s.name}</div>
+    `;
+    node.onclick = () => goToStep(s.idx);
+    stepperContainer.appendChild(node);
+  });
+}
+
+// RENDER FUNCTION
+function renderStep(step) {
+  // Update Stepper
+  STEPS.forEach(s => {
+    const el = document.getElementById(`step-node-${s.idx}`);
+    if (el) {
+      el.className = `step-node ${s.idx === step.idx ? 'active' : (s.idx < step.idx ? 'passed' : '')}`;
+    }
+  });
+
+  // Update Top Metrics
+  valAllocated.textContent = `${step.allocatedMb} MB`;
+  valAllocatedPercent.textContent = `${((step.allocatedMb / 512) * 100).toFixed(1)}% 占用`;
+  valFree.textContent = `${step.freeMb} MB`;
+  valFreePercent.textContent = `${((step.freeMb / 512) * 100).toFixed(1)}% 可用`;
+  valActiveFds.textContent = step.activeFds;
+
+  // Update Strip (The Core "表格一行多列" Model)
+  memoryStrip.innerHTML = "";
+  step.stripChunks.forEach(chunk => {
+    const col = document.createElement("div");
+    let stateClass = "chunk-free";
+    if (chunk.state === "allocated-0") stateClass = "chunk-allocated-0";
+    else if (chunk.state === "allocated-1") stateClass = "chunk-allocated-1";
+    else if (chunk.state === "hole") stateClass = "chunk-hole";
+    else if (chunk.state === "rollback") stateClass = "chunk-rollback";
+    else if (chunk.state === "uninit") stateClass = "chunk-free";
+
+    col.className = `chunk-col ${stateClass}`;
+    col.style.flex = chunk.flex;
+    col.innerHTML = `
+      <div class="chunk-title">
+        <span>${chunk.name}</span>
+        <span class="chunk-badge" style="background: rgba(0,0,0,0.3);">${chunk.badge}</span>
+      </div>
+      <div class="chunk-addr">${chunk.paddr} (${chunk.sizeMb}MB)</div>
+    `;
+    col.onclick = () => {
+      alert(`【切片详情穿透】\n切片标识: ${chunk.name}\n起始物理地址: ${chunk.paddr}\n容量: ${chunk.sizeMb} MB\n状态: ${chunk.state.toUpperCase()}`);
+    };
+    memoryStrip.appendChild(col);
+  });
+
+  // Update Micro Slicer
+  slicerAction.textContent = step.slicerAction;
+  bitmapStatus.textContent = step.bitmapStatus;
+
+  // Update Code View
+  fileMeta.textContent = step.meta;
+  codeContainer.innerHTML = "";
+  step.code.forEach(c => {
+    const row = document.createElement("div");
+    row.className = `code-line ${c.hl ? 'highlight' : ''}`;
+    row.innerHTML = `
+      <div class="line-num">${c.num}</div>
+      <div class="line-text">${escapeHtml(c.text)}</div>
+    `;
+    codeContainer.appendChild(row);
+  });
+
+  // Scroll active code line into view smoothly
+  const activeLine = codeContainer.querySelector(".code-line.highlight");
+  if (activeLine) {
+    activeLine.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  // Update Call Stack
+  stackList.innerHTML = "";
+  step.stack.forEach((st, i) => {
+    const item = document.createElement("div");
+    item.className = `stack-item ${st.active ? 'active' : ''}`;
+    item.innerHTML = `
+      <span class="stack-arrow">${i === step.stack.length - 1 ? '↳' : '│'}</span>
+      <span>${escapeHtml(st.text)}</span>
+    `;
+    stackList.appendChild(item);
+  });
+
+  // Update Description & Structs
+  stepBadge.textContent = `STEP ${step.idx}/10`;
+  stepTitleText.textContent = `第 ${step.idx} 步：${step.name} (${step.symbol})`;
+  descContent.textContent = step.desc;
+
+  structTableBody.innerHTML = "";
+  step.structs.forEach(st => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td style="color:#38bdf8;">${escapeHtml(st.name)}</td>
+      <td>${escapeHtml(st.val)}</td>
+      <td><span class="badge badge-blue">${escapeHtml(st.status)}</span></td>
+    `;
+    structTableBody.appendChild(tr);
+  });
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function goToStep(idx) {
+  if (idx < 1) idx = 1;
+  if (idx > STEPS.length) idx = STEPS.length;
+  currentStepIdx = idx;
+  renderStep(STEPS[currentStepIdx - 1]);
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  if (isPlaying) {
+    btnPlayPause.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      暂停
+    `;
+    playTimer = setInterval(() => {
+      if (currentStepIdx < STEPS.length) {
+        goToStep(currentStepIdx + 1);
+      } else {
+        goToStep(1); // loop
+      }
+    }, playSpeed);
+  } else {
+    btnPlayPause.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      自动播放
+    `;
+    clearInterval(playTimer);
+  }
+}
+
+// SIMULATE OOM ROLLBACK
+function triggerRollbackSimulation() {
+  if (isPlaying) togglePlay();
+  
+  const rollbackStep = {
+    idx: currentStepIdx,
+    name: "【异常分支】gen_pool_alloc 耗尽回滚 (OOM Rollback)",
+    file: "kernel/drivers/dma-buf/heaps/carveout_heap.c",
+    line: 133,
+    symbol: "carveout_heap_backing_alloc",
+    meta: "carveout_heap.c:133 (OOM Error Branch)",
+    code: [
+      { num: 131, text: '	paddr = gen_pool_alloc(heap_priv->pool, size);' },
+      { num: 132, text: '	if (!paddr) { // 内存池已满，物理连续块分配失败！' },
+      { num: 133, text: '		kfree(backing); // 回滚释放 backing 结构体', hl: true },
+      { num: 134, text: '		return ERR_PTR(-ENOMEM); // 向上层抛出 -ENOMEM' },
+      { num: 135, text: '	}' }
+    ],
+    stripChunks: [
+      { id: "rb", name: "内存切片失败！[OOM 红色警告]", sizeMb: 512, paddr: "0x80000000", state: "rollback", flex: 512, badge: "ENOMEM 回滚" }
+    ],
+    allocatedMb: 0,
+    freeMb: 512,
+    activeFds: 0,
+    slicerAction: "gen_pool_alloc 返回 0 -> 触发 kfree 回滚与状态恢复",
+    bitmapStatus: "Bitmap [回滚清空未提交切片，保持原子性完整]",
+    stack: [
+      { text: "carveout_heap_allocate()", active: false },
+      { text: "carveout_heap_backing_alloc() [触发回滚]", active: true },
+      { text: "kfree(backing) [清理未提交结构体]", active: false }
+    ],
+    desc: "【异常模拟】当用户申请的连续物理内存超过剩余池容量时，gen_pool_alloc 返回 0。驱动进入第 133 行异常清理分支，立即释放已开辟的 backing 结构，防止内核内存泄漏，并向用户态返回 -ENOMEM。",
+    structs: [
+      { name: "paddr", val: "0x0 (NULL)", status: "分配失败" },
+      { name: "return code", val: "-ENOMEM (12)", status: "安全回滚" },
+      { name: "backing", val: "已 kfree 销毁", status: "无泄漏" }
+    ]
+  };
+
+  renderStep(rollbackStep);
+}
+
+// EVENT LISTENERS
+btnPlayPause.onclick = togglePlay;
+btnPrev.onclick = () => { if (isPlaying) togglePlay(); goToStep(currentStepIdx - 1); };
+btnNext.onclick = () => { if (isPlaying) togglePlay(); goToStep(currentStepIdx + 1); };
+btnReset.onclick = () => { if (isPlaying) togglePlay(); goToStep(1); };
+btnRollback.onclick = triggerRollbackSimulation;
+
+speedSlider.oninput = (e) => {
+  playSpeed = parseInt(e.target.value);
+  speedVal.textContent = (playSpeed / 1000).toFixed(1) + "s";
+  if (isPlaying) {
+    clearInterval(playTimer);
+    playTimer = setInterval(() => {
+      if (currentStepIdx < STEPS.length) goToStep(currentStepIdx + 1);
+      else goToStep(1);
+    }, playSpeed);
+  }
+};
+
+// URL PARAM SUPPORT (?step=3)
+const urlParams = new URLSearchParams(window.location.search);
+const paramStep = parseInt(urlParams.get("step"));
+if (!isNaN(paramStep) && paramStep >= 1 && paramStep <= 10) {
+  currentStepIdx = paramStep;
+}
+
+// BOOTSTRAP
+initStepper();
+renderStep(STEPS[currentStepIdx - 1]);
+</script>
+</body>
+</html>

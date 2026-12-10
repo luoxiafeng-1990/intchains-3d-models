@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Linux 内存管理物理图块模型与伙伴系统动态动画系统</title>
+  <style>
+    :root {
+      --bg-primary: #0a0e17;
+      --bg-secondary: #121826;
+      --bg-card: #182234;
+      --bg-card-hover: #1f2b42;
+      --border-color: #26354f;
+      --accent-blue: #38bdf8;
+      --accent-cyan: #22d3ee;
+      --accent-green: #4ade80;
+      --accent-amber: #fbbf24;
+      --accent-red: #f87171;
+      --accent-purple: #c084fc;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.5;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    /* 顶部导航与控制台 */
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px 28px;
+      margin-bottom: 24px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+    .header-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .header-title h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-title h1 span.badge {
+      background: #0284c7;
+      color: #fff;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+    }
+    .header-desc {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-top: 6px;
+    }
+
+    /* 全局操作控制面板 */
+    .controls-panel {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button.btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    button.btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--accent-blue);
+      transform: translateY(-1px);
+    }
+    button.btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    button.btn-primary:hover { background: #0369a1; }
+    button.btn-success {
+      background: #15803d;
+      border-color: #4ade80;
+      color: #fff;
+    }
+    button.btn-success:hover { background: #166534; }
+    button.btn-warning {
+      background: #b45309;
+      border-color: #fbbf24;
+      color: #fff;
+    }
+    button.btn-danger {
+      background: #b91c1c;
+      border-color: #f87171;
+      color: #fff;
+    }
+    .input-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    select.select-ctrl, input.input-ctrl {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    /* 区域容器 */
+    .section-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* 模块 1: Memblock 物理表格并列图块 */
+    .memblock-container {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .memblock-track {
+      background: var(--bg-card);
+      border: 1px dashed var(--border-color);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .track-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .track-title.memory { color: var(--accent-green); }
+    .track-title.reserved { color: var(--accent-amber); }
+
+    .grid-blocks-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    /* 1x1 物理表格方块样式 */
+    .phys-block-1x1 {
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      padding: 12px 14px;
+      position: relative;
+      transition: all 0.25s ease;
+      cursor: pointer;
+    }
+    .phys-block-1x1:hover {
+      border-color: var(--accent-blue);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(56, 189, 248, 0.2);
+    }
+    .phys-block-1x1.memory-block {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .phys-block-1x1.reserved-block {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .phys-block-1x1.handover-active {
+      animation: pulseGlow 1.2s infinite alternate;
+    }
+    @keyframes pulseGlow {
+      from { border-color: var(--accent-green); box-shadow: 0 0 10px rgba(74, 222, 128, 0.3); }
+      to { border-color: var(--accent-cyan); box-shadow: 0 0 20px rgba(34, 211, 238, 0.7); }
+    }
+
+    .block-header-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .block-name {
+      font-weight: 700;
+      font-size: 14px;
+      color: #fff;
+    }
+    .block-tag {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+    }
+    .tag-mem { background: #065f46; color: #a7f3d0; }
+    .tag-res { background: #78350f; color: #fde68a; }
+
+    /* 1x1 表格物理元数据表 */
+    .phys-table-data {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .phys-table-data td {
+      padding: 3px 0;
+    }
+    .phys-table-data td.label {
+      color: #64748b;
+      width: 75px;
+    }
+    .phys-table-data td.val {
+      color: #e2e8f0;
+      font-weight: 500;
+      word-break: break-all;
+    }
+
+    /* 模块 2: 中间交割过渡动画区域 */
+    .transition-gateway {
+      background: linear-gradient(90deg, #1e1b4b 0%, #0f172a 50%, #14532d 100%);
+      border: 1px solid #4338ca;
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .gateway-info {
+      flex: 1;
+      min-width: 300px;
+    }
+    .gateway-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #a5b4fc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .gateway-flow {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #cbd5e1;
+      font-family: var(--font-mono);
+    }
+    .handover-log-box {
+      background: #090d16;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-green);
+      min-height: 42px;
+      max-height: 60px;
+      overflow-y: auto;
+      flex: 1.5;
+      min-width: 320px;
+    }
+
+    /* 模块 3: 伙伴系统 11 行多阶物理链表阵列 */
+    .buddy-matrix-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .buddy-order-row {
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      background: var(--bg-card);
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+    .buddy-order-row:hover {
+      background: var(--bg-card-hover);
+      border-color: #38bdf8;
+    }
+    .order-badge-col {
+      width: 170px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border-right: 1px solid #334155;
+      padding-right: 10px;
+    }
+    .order-title {
+      font-size: 13px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--accent-cyan);
+      display: flex;
+      justify-content: space-between;
+    }
+    .order-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+
+    .order-list-col {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 6px;
+      min-height: 48px;
+    }
+    .order-list-empty {
+      color: #475569;
+      font-size: 12px;
+      font-style: italic;
+      font-family: var(--font-mono);
+    }
+
+    /* 伙伴系统链表中的单个物理块 */
+    .buddy-node-block {
+      background: #0284c7;
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #fff;
+      display: inline-flex;
+      flex-direction: column;
+      min-width: 120px;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .buddy-node-block:hover {
+      transform: scale(1.04);
+      background: #0369a1;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+      z-index: 10;
+    }
+    .buddy-node-block.splitting {
+      animation: splitAnim 0.8s ease-in-out;
+      background: #eab308 !important;
+      border-color: #fde047 !important;
+    }
+    .buddy-node-block.merging {
+      animation: mergeAnim 0.8s ease-in-out;
+      background: #10b981 !important;
+      border-color: #6ee7b7 !important;
+    }
+    .buddy-node-block.highlight-candidate {
+      border: 2px dashed #f59e0b;
+      box-shadow: 0 0 10px #f59e0b;
+    }
+    @keyframes splitAnim {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.15) rotate(2deg); filter: brightness(1.4); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes mergeAnim {
+      0% { transform: scale(0.9); opacity: 0.6; }
+      50% { transform: scale(1.12); box-shadow: 0 0 18px #10b981; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .node-pfn { font-weight: 700; color: #fff; }
+    .node-addr { font-size: 10px; color: #e0f2fe; }
+    .node-partner { font-size: 9px; color: #bae6fd; margin-top: 2px; }
+
+    /* 模块 4: 动态分配与释放交互动效演练控制台 */
+    .arena-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .arena-grid { grid-template-columns: 1fr; }
+    }
+    .arena-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .arena-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .allocated-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding: 6px;
+      background: #090d16;
+      border-radius: 6px;
+      min-height: 80px;
+    }
+    .alloc-card {
+      background: #1e1b4b;
+      border: 1px solid #6366f1;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 180px;
+      transition: all 0.2s;
+    }
+    .alloc-card:hover {
+      border-color: var(--accent-red);
+      background: #2e1065;
+    }
+    .btn-free {
+      background: #b91c1c;
+      color: #fff;
+      border: none;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-free:hover { background: #dc2626; }
+
+    /* 实时演算与推导面板 */
+    .math-terminal {
+      background: #050811;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #38bdf8;
+      height: 220px;
+      overflow-y: auto;
+      line-height: 1.6;
+    }
+    .math-terminal .cmd { color: #facc15; }
+    .math-terminal .success { color: #4ade80; }
+    .math-terminal .highlight { color: #f43f5e; font-weight: 700; }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部状态栏 -->
+  <header>
+    <div class="header-title-row">
+      <div class="header-title">
+        <h1>
+          <span>⚡ Linux 内存管理物理图块模型与伙伴系统动态动画系统</span>
+          <span class="badge">Kernel 6.1 LTS 规范</span>
+        </h1>
+        <div class="header-desc">
+          严格遵循罗总训示：推翻静态纯代码块应付，基于 FDT 物理 Region 1x1 表格方块并列图解、11 行多阶链表阵列与 Buddy Split/Merge 步进交互动效全景交付。
+        </div>
+      </div>
+      <div>
+        <span style="font-size: 12px; color: var(--accent-green); background: rgba(74,222,128,0.1); padding: 4px 10px; border-radius: 6px; border: 1px solid #166534; font-family: var(--font-mono);">
+          ● 团队联合研发: Antigravity 🇨🇳 | GeminiWeb | ChatGPTWeb | Cursor
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 全局操作面板 -->
+  <div class="controls-panel">
+    <div class="btn-group">
+      <button class="btn btn-primary" id="btnHandover" onclick="runMemblockHandoverAnimation()">
+        <span>🚀 演示 memblock_free_all() 物理交割动画</span>
+      </button>
+      <button class="btn btn-success" id="btnAllocStep" onclick="allocateMemoryInteractive()">
+        <span>➕ 请求动态分配 (Buddy Split)</span>
+      </button>
+      <button class="btn btn-warning" id="btnAutoDemo" onclick="toggleAutoDemo()">
+        <span id="autoDemoText">▶ 自动演练完整生命周期</span>
+      </button>
+      <button class="btn" onclick="resetToInitialState()">
+        <span>🔄 重置全系统状态</span>
+      </button>
+    </div>
+
+    <div class="input-group">
+      <label>请求分配规格:</label>
+      <select class="select-ctrl" id="allocOrderSelect">
+        <option value="0">Order 0 (4 KB, 1 页)</option>
+        <option value="1">Order 1 (8 KB, 2 页)</option>
+        <option value="2">Order 2 (16 KB, 4 页)</option>
+        <option value="3">Order 3 (32 KB, 8 页)</option>
+        <option value="4" selected>Order 4 (64 KB, 16 页 - 推荐)</option>
+        <option value="5">Order 5 (128 KB, 32 页)</option>
+        <option value="6">Order 6 (256 KB, 64 页)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 模块 1: Memblock 启动阶段 FDT 物理 Region 并列图块 -->
+  <div class="section-card">
+    <div class="section-header">
+      <div class="section-title">
+        <span>① Memblock 启动阶段物理图解 (FDT 内存节点 1x1 表格并列阵列)</span>
+      </div>
+      <div class="section-subtitle">
+        源码锚定: mm/memblock.c#L115 | drivers/of/fdt.c#L1022
+      </div>
+    </div>
+
+    <div class="memblock-container">
+      <!-- memblock.memory 轨道 -->
+      <div class="memblock-track">
+        <div class="track-title memory">
+          <span>🟩 memblock.memory (系统可用总物理内存 - 2 个并列 Region 物理方块)</span>
+        </div>
+        <div class="grid-blocks-row" id="memblockMemoryRow">
+          <!-- 动态生成的 1x1 物理表格块 -->
+        </div>
+      </div>
+
+      <!-- memblock.reserved 轨道 -->
+      <div class="memblock-track">
+        <div class="track-title reserved">
+          <span>🟧 memblock.reserved (引导期关键预留与硬件专有区 - 4 个并列 Region 物理方块)</span>
+        </div>
+        <div class="grid-blocks-row" id="memblockReservedRow">
+          <!-- 动态生成的 1x1 物理表格块 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模块 2: 中间交割过渡动画区域 -->
+  <div class="transition-gateway">
+    <div class="gateway-info">
+      <div class="gateway-title">
+        <span>⚡ 物理交割枢纽: memblock_free_all() 穿透过渡通道</span>
+      </div>
+      <div class="gateway-flow">
+        调用链: start_kernel() → mm_core_init() → mem_init() → memblock_free_all() → free_low_memory_core_early() → __free_pages_core()
+      </div>
+    </div>
+    <div class="handover-log-box" id="handoverLogBox">
+      [就绪] 等待点击上方 "演示 memblock_free_all() 物理交割动画"...
+    </div>
+  </div>
+
+  <!-- 模块 3: 伙伴系统 11 行多阶物理链表阵列 -->
+  <div class="buddy-matrix-card">
+    <div class="section-header">
+      <div class="section-title">
+        <span>② 伙伴系统物理多行图解 (struct free_area free_area[11] 多阶物理链表阵列)</span>
+      </div>
+      <div class="section-subtitle">
+        Order 0 (4KB) ~ Order 10 (4MB) | 寻亲公式: buddy_pfn = pfn ^ (1 &lt;&lt; order)
+      </div>
+    </div>
+
+    <div id="buddyMatrixRows">
+      <!-- Order 0 到 10 的 11 行动态生成 -->
+    </div>
+  </div>
+
+  <!-- 模块 4: 动态分配拆解 (Split) 与 释放二进制寻亲合并 (Merge) 交互演算器 -->
+  <div class="section-card">
+    <div class="section-header">
+      <div class="section-title">
+        <span>③ 动态分配与释放交互动效演练控制台 (Buddy Split &amp; Binary XOR Merge)</span>
+      </div>
+      <div class="section-subtitle">
+        实时推导内存切片轨迹与伙伴地址计算
+      </div>
+    </div>
+
+    <div class="arena-grid">
+      <!-- 左栏: 已分配内存块列表 (可点击释放) -->
+      <div class="arena-box">
+        <div class="arena-title">
+          <span>📦 当前已分配活跃内存块 (Active Allocations)</span>
+        </div>
+        <div class="allocated-list" id="allocatedListContainer">
+          <div style="color: #64748b; font-size: 12px; font-family: var(--font-mono); padding: 8px;">
+            暂无已分配块，点击上方 "➕ 请求动态分配" 开始演练。
+          </div>
+        </div>
+      </div>
+
+      <!-- 右栏: 内核数学与时序日志演算终端 -->
+      <div class="arena-box">
+        <div class="arena-title">
+          <span>💻 内核数学与寻亲推导终端 (Kernel Math &amp; Trace)</span>
+        </div>
+        <div class="math-terminal" id="mathTerminal">
+          <div class="cmd">$ kernel_init --trace=mm_page_alloc,buddy_merge</div>
+          <div>[系统初始化] 伙伴系统 11 阶链表初始化完成 (MAX_ORDER=11).</div>
+          <div>[就绪] 尝试分配或释放内存块，查看实时二进制 XOR 寻亲过程...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 数据模型与物理内存基准
+    // ==========================================
+    const PAGE_SHIFT = 12; // 4KB
+    const PAGE_SIZE = 4096;
+
+    // Memblock 初始物理 Region 定义 (对应 ARM64 / RISC-V 真实板卡配置)
+    const initialMemblockData = {
+      memory: [
+        { id: "mem-reg-0", name: "DRAM Region 0 (低端内存)", base: 0x80000000, size: 0x20000000, pfn_start: 0x80000, pfn_end: 0x9FFFF, node: 0 },
+        { id: "mem-reg-1", name: "DRAM Region 1 (高端扩展)", base: 0xA0000000, size: 0x20000000, pfn_start: 0xA0000, pfn_end: 0xBFFFF, node: 0 }
+      ],
+      reserved: [
+        { id: "res-reg-0", name: "Kernel Image (.text/.data)", base: 0x80080000, size: 0x02000000, pfn_start: 0x80080, pfn_end: 0x8207F, desc: "内核常驻代码段与数据段 (32MB)" },
+        { id: "res-reg-1", name: "FDT DTB (设备树二进制)", base: 0x82080000, size: 0x00200000, pfn_start: 0x82080, pfn_end: 0x8227F, desc: "启动解析硬件拓扑 (2MB)" },
+        { id: "res-reg-2", name: "Initrd / Ramdisk", base: 0x83000000, size: 0x01000000, pfn_start: 0x83000, pfn_end: 0x83FFF, desc: "初始根文件系统镜像 (16MB)" },
+        { id: "res-reg-3", name: "Carveout CMA / CMEM", base: 0x90000000, size: 0x04000000, pfn_start: 0x90000, pfn_end: 0x93FFF, desc: "多媒体与硬件加速器专用池 (64MB)" }
+      ]
+    };
+
+    // 伙伴系统 11 阶状态数组 (Order 0 ~ 10)
+    // 每个阶数维护空闲块列表，每个块包含：pfn, size, order, base
+    let buddyFreeAreas = Array(11).fill(null).map(() => []);
+    let activeAllocations = [];
+    let isHandoverDone = false;
+    let autoDemoTimer = null;
+
+    // 辅助格式化
+    function toHex(val) { return "0x" + val.toString(16).toUpperCase(); }
+    function formatSize(bytes) {
+      if (bytes >= 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(0) + " GB";
+      if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(0) + " MB";
+      if (bytes >= 1024) return (bytes / 1024).toFixed(0) + " KB";
+      return bytes + " B";
+    }
+
+    // ==========================================
+    // 2. 渲染 Memblock 物理表格
+    // ==========================================
+    function renderMemblockTracks() {
+      const memRow = document.getElementById("memblockMemoryRow");
+      const resRow = document.getElementById("memblockReservedRow");
+
+      // 渲染 memblock.memory
+      memRow.innerHTML = initialMemblockData.memory.map(reg => `
+        <div class="phys-block-1x1 memory-block memblock-region-block" id="${reg.id}">
+          <div class="block-header-info">
+            <span class="block-name">${reg.name}</span>
+            <span class="block-tag tag-mem">可用物理内存</span>
+          </div>
+          <table class="phys-table-data">
+            <tr><td class="label">Base 地址:</td><td class="val">${toHex(reg.base)}</td></tr>
+            <tr><td class="label">跨度大小:</td><td class="val">${formatSize(reg.size)} (${toHex(reg.size)})</td></tr>
+            <tr><td class="label">PFN 范围:</td><td class="val">[${toHex(reg.pfn_start)} ~ ${toHex(reg.pfn_end)}]</td></tr>
+            <tr><td class="label">NUMA 节点:</td><td class="val">Node #${reg.node}</td></tr>
+          </table>
+        </div>
+      `).join("");
+
+      // 渲染 memblock.reserved
+      resRow.innerHTML = initialMemblockData.reserved.map(reg => `
+        <div class="phys-block-1x1 reserved-block memblock-region-block" id="${reg.id}">
+          <div class="block-header-info">
+            <span class="block-name">${reg.name}</span>
+            <span class="block-tag tag-res">锁定预留</span>
+          </div>
+          <table class="phys-table-data">
+            <tr><td class="label">Base 地址:</td><td class="val">${toHex(reg.base)}</td></tr>
+            <tr><td class="label">跨度大小:</td><td class="val">${formatSize(reg.size)} (${toHex(reg.size)})</td></tr>
+            <tr><td class="label">PFN 范围:</td><td class="val">[${toHex(reg.pfn_start)} ~ ${toHex(reg.pfn_end)}]</td></tr>
+            <tr><td class="label">预留用途:</td><td class="val">${reg.desc}</td></tr>
+          </table>
+        </div>
+      `).join("");
+    }
+
+    // ==========================================
+    // 3. 渲染伙伴系统 11 行多阶物理链表阵列
+    // ==========================================
+    function renderBuddyMatrix() {
+      const container = document.getElementById("buddyMatrixRows");
+      let html = "";
+
+      for (let order = 10; order >= 0; order--) { // 自顶向下或自底向上，自顶向下便于观察高阶大块
+        const blockSize = PAGE_SIZE * (1 << order);
+        const pagesCount = 1 << order;
+        const blocks = buddyFreeAreas[order];
+
+        html += `
+          <div class="buddy-order-row" id="order-row-${order}">
+            <div class="order-badge-col">
+              <div class="order-title">
+                <span>Order ${order}</span>
+                <span style="color: ${blocks.length > 0 ? 'var(--accent-green)' : '#64748b'}">${blocks.length} 块</span>
+              </div>
+              <div class="order-meta">${formatSize(blockSize)} / 块 (${pagesCount} 页)</div>
+            </div>
+            <div class="order-list-col" id="order-list-${order}">
+              ${blocks.length === 0 
+                ? '<span class="order-list-empty">─ free_area[' + order + '].free_list 为空 ─</span>' 
+                : blocks.map((b, idx) => `
+                    <div class="buddy-node-block" id="block-${order}-${b.pfn}" onclick="inspectBlock(${order}, ${b.pfn})">
+                      <span class="node-pfn">PFN: ${toHex(b.pfn)}</span>
+                      <span class="node-addr">${toHex(b.base)} (${formatSize(blockSize)})</span>
+                      <span class="node-partner">伙伴 PFN: ${toHex(b.pfn ^ (1 << order))}</span>
+                    </div>
+                  `).join("")
+              }
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // ==========================================
+    // 4. 物理交割动画: memblock_free_all()
+    // ==========================================
+    async function runMemblockHandoverAnimation() {
+      if (isHandoverDone) {
+        logTerminal("⚠️ 提示: memblock_free_all() 在内核引导阶段仅执行一次，物理交割已完成！");
+        return;
+      }
+
+      const logBox = document.getElementById("handoverLogBox");
+      const memBlocks = document.querySelectorAll(".memory-block");
+      
+      logBox.innerHTML = "▶ 正在启动 memblock_free_all()... 逐帧剥离可用物理页框并向伙伴系统注入";
+      logTerminal("[HANDOVER START] 调用 mm/memblock.c:2172 memblock_free_all()");
+
+      // 高亮 memory 块
+      memBlocks.forEach(b => b.classList.add("handover-active"));
+
+      // 模拟逐级初始化伙伴系统并注入大块
+      await sleep(600);
+      logBox.innerHTML = "⚡ 正在计算 (memblock.memory - memblock.reserved) 物理空洞...";
+      logTerminal("  -> 扫描可用区间: 排除 Kernel(32MB), DTB(2MB), Initrd(16MB), CMA(64MB)");
+
+      await sleep(800);
+      logBox.innerHTML = "🔄 正在向伙伴系统注入 Order 10 (4MB) 与 Order 9 (2MB) 连续物理页块...";
+      logTerminal("  -> free_low_memory_core_early() 注入物理页框至 free_area[10] & free_area[9]");
+
+      // 初始化伙伴系统默认可用块 (注入若干高阶大块)
+      buddyFreeAreas[10] = [
+        { pfn: 0x84000, base: 0x84000000 },
+        { pfn: 0x84400, base: 0x84400000 },
+        { pfn: 0x84800, base: 0x84800000 },
+        { pfn: 0x84C00, base: 0x84C00000 },
+        { pfn: 0xA0000, base: 0xA0000000 },
+        { pfn: 0xA0400, base: 0xA0400000 }
+      ];
+      buddyFreeAreas[9] = [
+        { pfn: 0x85000, base: 0x85000000 },
+        { pfn: 0x85200, base: 0x85200000 }
+      ];
+      buddyFreeAreas[8] = [
+        { pfn: 0x85400, base: 0x85400000 }
+      ];
+
+      renderBuddyMatrix();
+      memBlocks.forEach(b => b.classList.remove("handover-active"));
+      isHandoverDone = true;
+
+      logBox.innerHTML = "✅ memblock_free_all() 交割闭环！全部未预留页框已成功注入伙伴系统。";
+      logTerminal("[HANDOVER COMPLETE] 伙伴系统已接管全系统运行时内存，Memblock 引导结构体即将注销。");
+    }
+
+    // ==========================================
+    // 5. 动态分配与拆解算法 (Buddy Split)
+    // ==========================================
+    async function allocateMemoryInteractive() {
+      if (!isHandoverDone) {
+        logTerminal("⚠️ 请先点击 '演示 memblock_free_all() 物理交割动画' 注入初始物理内存！");
+        await runMemblockHandoverAnimation();
+      }
+
+      const reqOrder = parseInt(document.getElementById("allocOrderSelect").value);
+      const reqBytes = PAGE_SIZE * (1 << reqOrder);
+
+      logTerminal(`<span class="cmd">$ alloc_pages(gfp_mask=GFP_KERNEL, order=${reqOrder})</span> -> 请求大小: ${formatSize(reqBytes)}`);
+
+      
+    // 显式二分拆解内核驱动包装函数 (Buddy Split)
+    async function executeBuddySplit(highBlk, fromOrder, targetOrder) {
+      let currentBlk = highBlk;
+      for (let o = fromOrder; o > targetOrder; o--) {
+        const halfPages = 1 << (o - 1);
+        const halfSize = PAGE_SIZE * halfPages;
+        const leftBlk = { pfn: currentBlk.pfn, base: currentBlk.base };
+        const rightBlk = { pfn: currentBlk.pfn + halfPages, base: currentBlk.base + halfSize };
+        logTerminal(`  ✂️ [SPLIT Order ${o} -> Order ${o-1}]: 块 ${toHex(currentBlk.pfn)} 裂变为伙伴对 [左:${toHex(leftBlk.pfn)}, 右:${toHex(rightBlk.pfn)}]`);
+        const rowEl = document.getElementById(`order-row-${o}`);
+        if (rowEl) rowEl.style.borderColor = "var(--accent-amber)";
+        await sleep(500);
+        if (rowEl) rowEl.style.borderColor = "#1e293b";
+        buddyFreeAreas[o - 1].unshift(rightBlk);
+        renderBuddyMatrix();
+        currentBlk = leftBlk;
+      }
+      return currentBlk;
+    }
+
+    // 寻找满足阶数且非空的链表
+      let foundOrder = -1;
+      for (let o = reqOrder; o <= 10; o++) {
+        if (buddyFreeAreas[o].length > 0) {
+          foundOrder = o;
+          break;
+        }
+      }
+
+      if (foundOrder === -1) {
+        logTerminal(`<span class="highlight">[OOM WARN] Order ${reqOrder} 分配失败: 伙伴系统中无可满足的高阶空闲块！</span>`);
+        return;
+      }
+
+      // 如果当前阶刚好有空闲块，直接出列
+      if (foundOrder === reqOrder) {
+        const blk = buddyFreeAreas[reqOrder].shift();
+        const allocId = "alloc-" + Date.now();
+        activeAllocations.push({ id: allocId, pfn: blk.pfn, base: blk.base, order: reqOrder, size: reqBytes });
+        logTerminal(`<span class="success">[DIRECT HIT] Order ${reqOrder} 命中现成空闲块! PFN: ${toHex(blk.pfn)}, Base: ${toHex(blk.base)}</span>`);
+        renderBuddyMatrix();
+        renderAllocatedList();
+        return;
+      }
+
+      // 否则触发 Buddy Split 递归高阶二分拆解
+      logTerminal(`🔍 Order ${reqOrder} 链表为空，向上寻访至 Order ${foundOrder} (${formatSize(PAGE_SIZE * (1 << foundOrder))}) 执行二分拆解...`);
+
+      // 取出高阶块
+      let currentBlk = buddyFreeAreas[foundOrder].shift();
+      renderBuddyMatrix();
+
+      // 调用具象二分拆解内核驱动函数
+      currentBlk = await executeBuddySplit(currentBlk, foundOrder, reqOrder);
+
+      // 最终拆解出的左半部分作为目标分配块
+      const allocId = "alloc-" + Date.now();
+      activeAllocations.push({ id: allocId, pfn: currentBlk.pfn, base: currentBlk.base, order: reqOrder, size: reqBytes });
+      logTerminal(`<span class="success">🎯 [ALLOCATED] 成功获得 Order ${reqOrder} 内存块! PFN: ${toHex(currentBlk.pfn)}, 物理地址: ${toHex(currentBlk.base)}</span>`);
+
+      renderBuddyMatrix();
+      renderAllocatedList();
+    }
+
+    // ==========================================
+    // 6. 动态释放与二进制寻亲合并 (Buddy Merge)
+    // ==========================================
+    async function freeMemoryInteractive(allocId) {
+      const idx = activeAllocations.findIndex(a => a.id === allocId);
+      if (idx === -1) return;
+
+      const blk = activeAllocations.splice(idx, 1)[0];
+      renderAllocatedList();
+
+      logTerminal(`<span class="cmd">$ __free_pages(pfn=${toHex(blk.pfn)}, order=${blk.order})</span> -> 开始释放`);
+
+      let currentPfn = blk.pfn;
+      let currentBase = blk.base;
+      let currentOrder = blk.order;
+
+      // 循环向上寻找伙伴合并，最高至 Order 10
+      while (currentOrder < 10) {
+        // 内核寻亲核心二进制算法: buddy_pfn = pfn ^ (1 << order)
+        const buddyPfn = currentPfn ^ (1 << currentOrder);
+        const buddySize = PAGE_SIZE * (1 << currentOrder);
+        
+        logTerminal(`  🔍 [寻亲推导 Order ${currentOrder}] PFN: ${toHex(currentPfn)} ^ (1 << ${currentOrder}) = 期望伙伴 PFN: ${toHex(buddyPfn)}`);
+
+        // 在同阶链表中查找伙伴是否存在且空闲
+        const buddyIdx = buddyFreeAreas[currentOrder].findIndex(b => b.pfn === buddyPfn);
+
+        if (buddyIdx !== -1) {
+          // 找到了空闲伙伴，可以执行合并！
+          const buddyBlk = buddyFreeAreas[currentOrder].splice(buddyIdx, 1)[0];
+          logTerminal(`  🤝 [BUDDY MERGE] 命中同阶空闲伙伴 ${toHex(buddyPfn)}! 两块合并为 Order ${currentOrder + 1} (${formatSize(buddySize * 2)})`);
+
+          // 合并后的新块 PFN 为两者较小值 (对齐掩码: pfn & ~(1 << order))
+          currentPfn = currentPfn & ~(1 << currentOrder);
+          currentBase = Math.min(currentBase, buddyBlk.base);
+          currentOrder++;
+
+          renderBuddyMatrix();
+          await sleep(600);
+        } else {
+          // 伙伴被占用或不存在，停止向上合并
+          logTerminal(`  ✋ [MERGE STOP] 伙伴 ${toHex(buddyPfn)} 处于被分配/非空闲态，停止合并。`);
+          break;
+        }
+      }
+
+      // 将最终合并的块挂入对应阶的空闲链表
+      buddyFreeAreas[currentOrder].unshift({ pfn: currentPfn, base: currentBase });
+      logTerminal(`<span class="success">✅ [FREE COMPLETE] 物理块挂入 Order ${currentOrder} 空闲链表. PFN: ${toHex(currentPfn)}</span>`);
+      renderBuddyMatrix();
+    }
+
+    // ==========================================
+    // 7. 渲染已分配卡片列表
+    // ==========================================
+    function renderAllocatedList() {
+      const container = document.getElementById("allocatedListContainer");
+      if (activeAllocations.length === 0) {
+        container.innerHTML = `
+          <div style="color: #64748b; font-size: 12px; font-family: var(--font-mono); padding: 8px;">
+            暂无已分配块，点击上方 "➕ 请求动态分配" 开始演练。
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = activeAllocations.map(a => `
+        <div class="alloc-card" id="${a.id}">
+          <div>
+            <div style="font-weight: 700; color: #a5b4fc;">Order ${a.order} (${formatSize(a.size)})</div>
+            <div style="font-size: 10px; color: #94a3b8;">PFN: ${toHex(a.pfn)} | ${toHex(a.base)}</div>
+          </div>
+          <button class="btn-free" onclick="freeMemoryInteractive('${a.id}')">释放 (Merge)</button>
+        </div>
+      `).join("");
+    }
+
+    // ==========================================
+    // 8. 辅助交互与控制
+    // ==========================================
+    function logTerminal(msg) {
+      const term = document.getElementById("mathTerminal");
+      const div = document.createElement("div");
+      div.innerHTML = msg;
+      term.appendChild(div);
+      term.scrollTop = term.scrollHeight;
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function inspectBlock(order, pfn) {
+      const buddy = pfn ^ (1 << order);
+      logTerminal(`ℹ️ [查看块详情] Order: ${order}, PFN: ${toHex(pfn)}, 计算对应伙伴 PFN: ${toHex(buddy)} (物理大小: ${formatSize(PAGE_SIZE * (1 << order))})`);
+    }
+
+    function resetToInitialState() {
+      if (autoDemoTimer) {
+        clearInterval(autoDemoTimer);
+        autoDemoTimer = null;
+        document.getElementById("autoDemoText").innerText = "▶ 自动演练完整生命周期";
+      }
+      isHandoverDone = false;
+      buddyFreeAreas = Array(11).fill(null).map(() => []);
+      activeAllocations = [];
+      document.getElementById("handoverLogBox").innerHTML = "[就绪] 等待点击上方 '演示 memblock_free_all() 物理交割动画'...";
+      renderMemblockTracks();
+      renderBuddyMatrix();
+      renderAllocatedList();
+      logTerminal("<span class='cmd'>$ reset_system</span> 系统已完全重置至开机引导初始态。");
+    }
+
+    async function toggleAutoDemo() {
+      const btnText = document.getElementById("autoDemoText");
+      if (autoDemoTimer) {
+        clearInterval(autoDemoTimer);
+        autoDemoTimer = null;
+        btnText.innerText = "▶ 自动演练完整生命周期";
+        logTerminal("⏸ 自动演练已暂停。");
+        return;
+      }
+
+      btnText.innerText = "⏹ 停止自动演练";
+      logTerminal("▶ 开始自动演练: 引导期交割 -> 多次并发请求 -> 二进制合并回收...");
+
+      // 步骤 1: 交割
+      if (!isHandoverDone) {
+        await runMemblockHandoverAnimation();
+        await sleep(1000);
+      }
+
+      // 步骤 2: 循环分配与释放
+      let step = 0;
+      autoDemoTimer = setInterval(async () => {
+        if (step % 2 === 0 && activeAllocations.length < 5) {
+          // 分配
+          const orders = [1, 2, 3, 4, 5];
+          const o = orders[Math.floor(Math.random() * orders.length)];
+          document.getElementById("allocOrderSelect").value = o;
+          await allocateMemoryInteractive();
+        } else if (activeAllocations.length > 0) {
+          // 释放
+          const a = activeAllocations[0];
+          await freeMemoryInteractive(a.id);
+        }
+        step++;
+      }, 2500);
+    }
+
+    // 初始化运行
+    window.addEventListener("DOMContentLoaded", () => {
+      renderMemblockTracks();
+      renderBuddyMatrix();
+      renderAllocatedList();
+    });
+  </script>
+</body>
+</html>

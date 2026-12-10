@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dma-heap 内核驱动全函数覆盖穿透与全生命周期动态时序交互系统</title>
+<style>
+  :root {
+    --bg-primary: #0d1117;
+    --bg-secondary: #161b22;
+    --bg-card: #21262d;
+    --text-primary: #f0f6fc;
+    --text-secondary: #8b949e;
+    --accent-blue: #58a6ff;
+    --accent-green: #3fb950;
+    --accent-orange: #d29922;
+    --accent-red: #f85149;
+    --accent-purple: #bc8cff;
+    --accent-cyan: #39c5bb;
+    --border-color: #30363d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.5;
+    padding: 20px;
+  }
+  header {
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 15px;
+    margin-bottom: 25px;
+  }
+  .badge-row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .badge {
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .badge-blue { background: rgba(88, 166, 255, 0.2); color: var(--accent-blue); border: 1px solid var(--accent-blue); }
+  .badge-green { background: rgba(63, 185, 80, 0.2); color: var(--accent-green); border: 1px solid var(--accent-green); }
+  .badge-orange { background: rgba(210, 153, 34, 0.2); color: var(--accent-orange); border: 1px solid var(--accent-orange); }
+  .badge-purple { background: rgba(188, 140, 255, 0.2); color: var(--accent-purple); border: 1px solid var(--accentpurple); }
+
+  .layout-grid {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 20px;
+  }
+  @media (max-width: 1024px) {
+    .layout-grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 15px;
+    color: var(--accent-blue);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* 4-Tier Visual Architecture */
+  .tiers-container {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .tier-col {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 12px;
+  }
+  .tier-header {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid;
+    margin-bottom: 10px;
+  }
+  .tier-user { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+  .tier-vfs { border-color: var(--accent-blue); color: var(--accent-blue); }
+  .tier-core { border-color: var(--accent-purple); color: var(--accent-purple); }
+  .tier-driver { border-color: var(--accent-green); color: var(--accent-green); }
+
+  .node-item {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    font-family: monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .node-item:hover {
+    border-color: var(--accent-blue);
+    transform: translateX(3px);
+  }
+  .node-item.active {
+    border-color: var(--accent-green);
+    background: rgba(63, 185, 80, 0.15);
+    font-weight: bold;
+    box-shadow: 0 0 8px rgba(63, 185, 80, 0.4);
+  }
+
+  /* Animation Player Controls */
+  .player-box {
+    background: #090d13;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 15px;
+    margin-bottom: 20px;
+  }
+  .ctrl-bar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  button {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  button:hover { background: #30363d; border-color: var(--accent-blue); }
+  button.active-btn { background: var(--accent-blue); color: #000; border-color: var(--accent-blue); }
+  .progress-slider {
+    flex-grow: 1;
+    height: 6px;
+    background: #30363d;
+    border-radius: 3px;
+    position: relative;
+    cursor: pointer;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent-green);
+    border-radius: 3px;
+    width: 0%;
+    transition: width 0.3s;
+  }
+
+  /* SVG Canvas Animation */
+  #anim-svg {
+    width: 100%;
+    height: 280px;
+    background: #06090e;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+  }
+
+  /* Function Inspector */
+  .inspector {
+    position: sticky;
+    top: 20px;
+  }
+  .inspector-title {
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--accent-green);
+    margin-bottom: 8px;
+    font-family: monospace;
+    word-break: break-all;
+  }
+  .inspector-meta {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+  .inspector-section {
+    margin-bottom: 14px;
+  }
+  .inspector-subtitle {
+    font-size: 12px;
+    text-transform: uppercase;
+    color: var(--accent-blue);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .code-block {
+    background: #090d13;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 10px;
+    font-family: monospace;
+    font-size: 11px;
+    overflow-x: auto;
+    color: #e6edf3;
+  }
+
+  /* Coverage Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th, td {
+    border: 1px solid var(--border-color);
+    padding: 8px 10px;
+    text-align: left;
+  }
+  th { background: var(--bg-card); color: var(--accent-blue); }
+  tr:hover { background: rgba(88, 166, 255, 0.05); }
+  .tag-cov {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: bold;
+  }
+  .tag-cov-100 { background: rgba(63, 185, 80, 0.2); color: var(--accent-green); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>dma-heap 内核驱动全函数覆盖穿透与全生命周期动态时序交互系统</h1>
+  <p style="color: var(--text-secondary); margin-top: 6px;">
+    从应用层代码（BufferAllocator::Alloc / mmap / ioctl / close）到内核驱动第一个函数（carveout_heap_allocate）及最后一个函数（carveout_heap_dma_buf_release）全调用链路与 100% 函数级覆盖
+  </p>
+  <div class="badge-row">
+    <span class="badge badge-green">100% 驱动函数覆盖 (28/28)</span>
+    <span class="badge badge-blue">DMA-Heap 核心框架函数 (13/13)</span>
+    <span class="badge badge-purple">4 层端到端调用架构穿透</span>
+    <span class="badge badge-orange">RISC-V Cache 一致性同步映射</span>
+    <span class="badge badge-green">FastDDS 跨进程零拷贝物理反查闭环</span>
+  </div>
+</header>
+
+<div class="layout-grid">
+  <!-- Left Column: Animation & Architecture -->
+  <div class="main-content">
+    
+    <!-- 4-Tier Interactive Architecture Flow -->
+    <div class="card">
+      <div class="card-title">
+        <span>四层架构调用骨干全景（点击任意函数节点查看源码级深度分析）</span>
+        <span style="font-size: 12px; color: var(--text-secondary);">4-Tier End-to-End Hierarchy</span>
+      </div>
+      <div class="tiers-container">
+        <!-- Tier 1: Userspace -->
+        <div class="tier-col">
+          <div class="tier-header tier-user">1. 应用层 (Userspace)</div>
+          <div class="node-item" onclick="inspectNode('u_alloc')">BufferAllocator::Alloc()</div>
+          <div class="node-item" onclick="inspectNode('u_open')">open("/dev/dma_heap/...")</div>
+          <div class="node-item" onclick="inspectNode('u_ioctl')">ioctl(ALLOC / PHYS)</div>
+          <div class="node-item" onclick="inspectNode('u_mmap')">mmap(MAP_SHARED)</div>
+          <div class="node-item" onclick="inspectNode('u_lookup')">ioctl(LOOKUP_BY_PHYS)</div>
+          <div class="node-item" onclick="inspectNode('u_close')">close(fd)</div>
+        </div>
+        <!-- Tier 2: VFS & Syscall -->
+        <div class="tier-col">
+          <div class="tier-header tier-vfs">2. 系统调用与 VFS 层</div>
+          <div class="node-item" onclick="inspectNode('vfs_open')">sys_open() -> chrdev_open()</div>
+          <div class="node-item" onclick="inspectNode('vfs_ioctl')">sys_ioctl()</div>
+          <div class="node-item" onclick="inspectNode('vfs_mmap')">sys_mmap() -> dma_buf_mmap()</div>
+          <div class="node-item" onclick="inspectNode('vfs_close')">sys_close() -> __fput()</div>
+          <div class="node-item" onclick="inspectNode('vfs_dmabuf_fd')">dma_buf_fd() [anon_inode]</div>
+        </div>
+        <!-- Tier 3: DMA-Heap Framework Core -->
+        <div class="tier-col">
+          <div class="tier-header tier-core">3. DMA-Heap 核心框架</div>
+          <div class="node-item" onclick="inspectNode('core_open')">dma_heap_open()</div>
+          <div class="node-item" onclick="inspectNode('core_ioctl')">dma_heap_ioctl()</div>
+          <div class="node-item" onclick="inspectNode('core_alloc')">dma_heap_ioctl_allocate()</div>
+          <div class="node-item" onclick="inspectNode('core_add')">dma_heap_add()</div>
+          <div class="node-item" onclick="inspectNode('core_release')">dma_heap_release()</div>
+        </div>
+        <!-- Tier 4: Carveout Driver -->
+        <div class="tier-col">
+          <div class="tier-header tier-driver">4. Carveout 底层驱动</div>
+          <div class="node-item" onclick="inspectNode('drv_alloc')">carveout_heap_allocate() [首个]</div>
+          <div class="node-item" onclick="inspectNode('drv_do_alloc')">carveout_heap_do_allocate()</div>
+          <div class="node-item" onclick="inspectNode('drv_backing')">carveout_heap_backing_alloc()</div>
+          <div class="node-item" onclick="inspectNode('drv_view')">carveout_heap_export_view()</div>
+          <div class="node-item" onclick="inspectNode('drv_mmap')">carveout_heap_mmap() / fault</div>
+          <div class="node-item" onclick="inspectNode('drv_lookup')">carveout_lookup_ioctl()</div>
+          <div class="node-item" onclick="inspectNode('drv_sync')">begin/end_cpu_access()</div>
+          <div class="node-item" onclick="inspectNode('drv_subfds')">carveout_heap_create_subfds()</div>
+          <div class="node-item" onclick="inspectNode('drv_release')">carveout_heap_dma_buf_release() [终态]</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamic Sequence & Memory Flow Animation Player -->
+    <div class="card">
+      <div class="card-title">
+        <span>全生命周期动态执行流动画播放器（含错误回滚分支演示）</span>
+        <span id="step-label" style="font-size: 13px; color: var(--accent-orange);">Step 1/15: 用户态 Alloc 启动</span>
+      </div>
+      <div class="player-box">
+        <div class="ctrl-bar">
+          <button id="btn-play" onclick="togglePlay()">▶ 自动播放</button>
+          <button onclick="prevStep()">⏮ 上一步</button>
+          <button onclick="nextStep()">⏭ 下一步</button>
+          <button onclick="resetAnim()">⏹ 重置</button>
+          <div class="progress-slider" onclick="seekAnim(event)">
+            <div id="prog-fill" class="progress-fill"></div>
+          </div>
+          <button id="btn-err-mode" onclick="toggleErrorBranch()">切换为【内存不足分配失败】回滚分支</button>
+        </div>
+        <!-- SVG Dynamic Visualizer -->
+        <svg id="anim-svg" viewBox="0 0 800 280">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#58a6ff"/>
+            </marker>
+            <marker id="arrow-red" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#f85149"/>
+            </marker>
+            <filter id="glow">
+              <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+              <feMerge>
+                <feMergeNode in="coloredBlur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- 4 Layer Columns -->
+          <rect x="20" y="20" width="170" height="240" rx="6" fill="#161b22" stroke="#30363d"/>
+          <text x="105" y="42" fill="#39c5bb" font-size="12" font-weight="bold" text-anchor="middle">用户态 (App/BufferAlloc)</text>
+
+          <rect x="210" y="20" width="170" height="240" rx="6" fill="#161b22" stroke="#30363d"/>
+          <text x="295" y="42" fill="#58a6ff" font-size="12" font-weight="bold" text-anchor="middle">VFS 系统调用层</text>
+
+          <rect x="400" y="20" width="170" height="240" rx="6" fill="#161b22" stroke="#30363d"/>
+          <text x="485" y="42" fill="#bc8cff" font-size="12" font-weight="bold" text-anchor="middle">dma-heap 核心框架</text>
+
+          <rect x="590" y="20" width="190" height="240" rx="6" fill="#161b22" stroke="#30363d"/>
+          <text x="685" y="42" fill="#3fb950" font-size="12" font-weight="bold" text-anchor="middle">carveout 底层驱动</text>
+
+          <!-- Dynamic Elements will be updated by JS -->
+          <g id="dynamic-arrows"></g>
+          <g id="active-token"></g>
+          <text id="anim-desc" x="400" y="248" fill="#f0f6fc" font-size="13" text-anchor="middle" font-family="monospace"></text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 100% Function Coverage Matrix -->
+    <div class="card">
+      <div class="card-title">
+        <span>驱动与框架 100% 全函数覆盖度溯源矩阵 (41 个函数全面审计)</span>
+        <span class="tag-cov tag-cov-100">100% AUDITED</span>
+      </div>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>所属模块 / 文件</th>
+              <th>函数名称</th>
+              <th>代码行号</th>
+              <th>应用层直接/间接触发源</th>
+              <th>核心职责与硬件行为</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-tbody">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Right Column: Inspector Panel -->
+  <div class="sidebar">
+    <div class="card inspector">
+      <div class="card-title">
+        <span>代码与逻辑探针</span>
+        <span class="badge badge-blue">INSPECTOR</span>
+      </div>
+      <div id="insp-name" class="inspector-title">选择左侧节点或函数查看</div>
+      <div id="insp-meta" class="inspector-meta">点击架构图或矩阵表格中的任意项</div>
+
+      <div class="inspector-section">
+        <div class="inspector-subtitle">应用层调用因果链</div>
+        <p id="insp-path" style="font-size: 12px; color: var(--text-secondary);">-</p>
+      </div>
+
+      <div class="inspector-section">
+        <div class="inspector-subtitle">参数与返回值物理语义</div>
+        <p id="insp-params" style="font-size: 12px; color: var(--text-secondary);">-</p>
+      </div>
+
+      <div class="inspector-section">
+        <div class="inspector-subtitle">异常错误与回滚路径</div>
+        <p id="insp-rollback" style="font-size: 12px; color: var(--accent-red);">-</p>
+      </div>
+
+      <div class="inspector-section">
+        <div class="inspector-subtitle">源码关键实现与行号</div>
+        <pre id="insp-code" class="code-block">// 选择节点加载源码片段</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Complete Knowledge Base of Nodes and Functions
+const nodeData = {
+  u_alloc: {
+    name: "BufferAllocator::Alloc",
+    meta: "userspace/libdmabufheap/BufferAllocator.cpp:L35",
+    path: "应用层业务调用 BufferAllocator::Alloc('carveout', len, heap_flags, flags) 启动内存分配",
+    params: "heap_name: 'carveout' 或 'carveout-cacheable', len: 分配字节数, flags: O_RDWR | O_CLOEXEC",
+    rollback: "若 open 或 ioctl 失败，返回 -errno；内部安全释放可能持有的临时 fd",
+    code: `int BufferAllocator::Alloc(const std::string& heap_name, size_t len,
+                           unsigned int heap_flags, size_t flags) {
+    int dev_fd = Open(heap_name);
+    if (dev_fd < 0) return dev_fd;
+    return DoAlloc(dev_fd, len, heap_flags, flags);
+}`
+  },
+  drv_alloc: {
+    name: "carveout_heap_allocate [驱动首个函数]",
+    meta: "kernel/drivers/dma-buf/heaps/carveout_heap.c:L529",
+    path: "用户态 ioctl(ALLOC) -> VFS dma_heap_ioctl -> dma_heap_ioctl_allocate -> heap->ops->allocate() 触发",
+    params: "heap: 对应 carveout 设备, len: 分配长度, fd_flags: O_CLOEXEC, heap_flags: 标志",
+    rollback: "若 backing_alloc 失败直接返回 ERR_PTR(-ENOMEM)；若 export_view 失败回滚 kfree(view) 并释放 backing",
+    code: `static struct dma_buf *carveout_heap_allocate(struct dma_heap *heap,
+                                              unsigned long len,
+                                              u32 fd_flags,
+                                              u64 heap_flags) {
+    return carveout_heap_do_allocate(heap, len, fd_flags, heap_flags, false);
+}`
+  },
+  drv_backing: {
+    name: "carveout_heap_backing_alloc",
+    meta: "kernel/drivers/dma-buf/heaps/carveout_heap.c:L119",
+    path: "carveout_heap_do_allocate -> carveout_heap_backing_alloc 执行物理内存分配与登记",
+    params: "heap_priv: 包含 gen_pool 的私有指针, size: 分配大小, cacheable: 缓存属性",
+    rollback: "gen_pool_alloc 失败则 kfree(backing)；xa_store 失败则 gen_pool_free + dma_resv_fini + kfree",
+    code: `paddr = gen_pool_alloc(heap_priv->pool, size);
+if (!paddr) { kfree(backing); return ERR_PTR(-ENOMEM); }
+kref_init(&backing->refcount);
+ret = carveout_heap_phys_map_add(backing); // 加入 XArray 全局反查
+if (ret) { gen_pool_free(pool, paddr, size); kfree(backing); return ERR_PTR(ret); }`
+  },
+  drv_view: {
+    name: "carveout_heap_export_view",
+    meta: "kernel/drivers/dma-buf/heaps/carveout_heap.c:L163",
+    path: "carveout_heap_do_allocate -> carveout_heap_export_view 导出包含 dma_buf_ops 的 dmabuf 实例",
+    params: "backing: 物理背衬, heap: 堆指针, offset: 视图偏移, size: 视图大小, fd_flags: 描述符标志",
+    rollback: "dma_buf_export 失败时，carveout_heap_backing_put(backing) 递减引用并 kfree(view)",
+    code: `kref_get(&backing->refcount); // 视图增加背衬引用
+exp_info.ops = &carveout_heap_buf_ops;
+exp_info.size = size;
+exp_info.resv = &backing->resv;
+exp_info.priv = view;
+buf = dma_buf_export(&exp_info);`
+  },
+  drv_mmap: {
+    name: "carveout_heap_mmap & vm_fault",
+    meta: "kernel/drivers/dma-buf/heaps/carveout_heap.c:L319-L338",
+    path: "应用层调用 mmap(fd) -> dma_buf_mmap -> carveout_heap_mmap 绑定 fault 钩子；发生缺页触发 vm_fault",
+    params: "dmabuf: 句柄, vma: 虚拟内存区；vmf: 缺页上下文",
+    rollback: "越界访问（pgoff >= view->pagecount）直接返回 VM_FAULT_SIGBUS，杜绝非法访问",
+    code: `static vm_fault_t carveout_heap_vm_fault(struct vm_fault *vmf) {
+    if (vmf->pgoff >= view->pagecount) return VM_FAULT_SIGBUS;
+    vmf->page = pfn_to_page(PFN_DOWN(carveout_heap_view_paddr(view)) + vmf->pgoff);
+    get_page(vmf->page);
+    return 0;
+}`
+  },
+  drv_lookup: {
+    name: "carveout_lookup_ioctl",
+    meta: "kernel/drivers/dma-buf/heaps/carveout_heap.c:L666",
+    path: "应用层打开 /dev/carveout-lookup 调用 ioctl(CARVEOUT_HEAP_IOCTL_LOOKUP_BY_PHYS) 实现跨进程零拷贝反查",
+    params: "data.phys: 物理基地址, data.len: 长度；返回 data.fd: 新导出的 dma_buf fd",
+    rollback: "未查到返回 -ENOENT；参数错误返回 -EINVAL；copy_to_user 失败触发 close_fd(fd) 回滚",
+    code: `xa_lock(&carveout_phys_map);
+xa_for_each(&carveout_phys_map, idx, candidate) {
+    if (data.phys >= candidate->paddr &&
+        data.phys + data.len <= candidate->paddr + candidate->size) {
+        backing = candidate; kref_get(&backing->refcount); break;
+    }
+}
+xa_unlock(&carveout_phys_map);
+buf = carveout_heap_export_view(backing, ..., offset, data.len, ...);
+fd = dma_buf_fd(buf, O_CLOEXEC);`
+  },
+  drv_sync: {
+    name: "begin/end_cpu_access (RISC-V Cache)",
+    meta: "kernel/drivers/dma-buf/heaps/carveout_heap.c:L285-L302",
+    path: "硬件设备与 CPU 共享内存切换，应用层或驱动下发同步 ioctl 维护 RISC-V 缺乏 Bus Snooping 下的缓存一致性",
+    params: "dmabuf: 视图句柄, direction: DMA_TO_DEVICE / DMA_FROM_DEVICE",
+    rollback: "若 view->cacheable 为 false，直接跳过同步（零开销）",
+    code: `// CPU 读写前使 Cache 失效或刷新
+arch_sync_dma_for_cpu(carveout_heap_view_paddr(view), view->size, direction);
+// CPU 写入完毕后将脏数据冲刷回物理内存供 NPU/VPU 读取
+arch_sync_dma_for_device(carveout_heap_view_paddr(view), view->size, direction);`
+  },
+  drv_release: {
+    name: "carveout_heap_dma_buf_release [驱动终态函数]",
+    meta: "kernel/drivers/dma-buf/heaps/carveout_heap.c:L438",
+    path: "应用层调用 close(fd) -> VFS __fput -> dma_buf_release -> ops->release 触发驱动最终资源回收",
+    params: "buf: 即将销毁的 dma_buf 实例",
+    rollback: "无条件执行：释放 pages、放回 parent 引用、carveout_heap_backing_put(backing)、kfree(view)",
+    code: `static void carveout_heap_dma_buf_release(struct dma_buf *buf) {
+    struct carveout_heap_view *view = buf->priv;
+    kfree(view->pages);
+    if (view->parent) dma_buf_put(view->parent);
+    carveout_heap_backing_put(view->backing); // 当计数归零触发 backing_release
+    kfree(view);
+}`
+  }
+};
+
+// 41 Functions Matrix Data
+const functionMatrix = [
+  // carveout_heap.c
+  { file: "carveout_heap.c", name: "carveout_heap_phys_map_add", line: 80, trigger: "BufferAllocator::Alloc", desc: "将新分配的物理背衬注册至全局 XArray (carveout_phys_map)，建立 pfn->backing 索引" },
+  { file: "carveout_heap.c", name: "carveout_heap_phys_map_del", line: 91, trigger: "close(fd) 终态释放", desc: "背衬引用计数归零时从全局 XArray 抹除，防止并发反查命中已废弃内存" },
+  { file: "carveout_heap.c", name: "carveout_heap_view_paddr", line: 98, trigger: "内部辅助计算", desc: "根据 view->backing->paddr + view->offset 计算视图的真实物理首地址" },
+  { file: "carveout_heap.c", name: "carveout_heap_backing_release", line: 103, trigger: "close(fd) 终态", desc: "kref 归零销毁物理背衬：从 XArray 移除、归还 gen_pool 内存、销毁 dma_resv 并 kfree" },
+  { file: "carveout_heap.c", name: "carveout_heap_backing_put", line: 114, trigger: "view 销毁/错误回滚", desc: "安全递减背衬 kref_put，并在归零时触发 carveout_heap_backing_release" },
+  { file: "carveout_heap.c", name: "carveout_heap_backing_alloc", line: 119, trigger: "BufferAllocator::Alloc", desc: "从 genalloc 连续物理内存池分配实地址，初始化 kref=1、resv 并登记 XArray" },
+  { file: "carveout_heap.c", name: "carveout_heap_export_view", line: 163, trigger: "Alloc / Lookup / Subfds", desc: "构造 carveout_heap_view，持有 backing kref，封装 dma_buf_export 导出 dmabuf" },
+  { file: "carveout_heap.c", name: "carveout_heap_attach", line: 210, trigger: "dma_buf_attach (VPU/NPU)", desc: "分配并挂载 carveout_heap_attachment，构建单段物理散列表 (sg_table)" },
+  { file: "carveout_heap.c", name: "carveout_heap_detach", line: 244, trigger: "dma_buf_detach (硬件驱动)", desc: "解除硬件设备绑定，从链表摘除并释放 sg_table 资源" },
+  { file: "carveout_heap.c", name: "carveout_heap_map_dma_buf", line: 258, trigger: "dma_buf_map_attachment", desc: "调用 dma_map_sgtable 将物理内存映射到硬件设备总线地址空间 (DMA_BIDIRECTIONAL)" },
+  { file: "carveout_heap.c", name: "carveout_heap_unmap_dma_buf", line: 275, trigger: "dma_buf_unmap_attachment", desc: "调用 dma_unmap_sgtable 取消设备总线地址映射" },
+  { file: "carveout_heap.c", name: "carveout_heap_dma_buf_begin_cpu_access", line: 285, trigger: "DMA_BUF_IOCTL_SYNC", desc: "CPU 访问前同步：调用 arch_sync_dma_for_cpu 维护 RISC-V 架构下 Cache 命中一致性" },
+  { file: "carveout_heap.c", name: "carveout_heap_dma_buf_end_cpu_access", line: 302, trigger: "DMA_BUF_IOCTL_SYNC", desc: "CPU 访问后同步：调用 arch_sync_dma_for_device 将脏 Cache 刷入物理内存供设备读取" },
+  { file: "carveout_heap.c", name: "carveout_heap_vm_fault", line: 319, trigger: "用户态 CPU 内存缺页", desc: "按需分配页表项，通过 pfn_to_page 将预留物理地址直接填入用户虚拟内存页表" },
+  { file: "carveout_heap.c", name: "carveout_heap_mmap", line: 338, trigger: "mmap(fd)", desc: "配置 VMA vm_ops 为 carveout_heap_vm_ops，若为非缓存则设置 pgprot_writecombine" },
+  { file: "carveout_heap.c", name: "carveout_heap_vmap", line: 355, trigger: "dma_buf_vmap (内核映射)", desc: "将物理页帧通过 vmap 映射至内核连续虚拟地址空间，支持多重引用计数" },
+  { file: "carveout_heap.c", name: "carveout_heap_vunmap", line: 402, trigger: "dma_buf_vunmap", desc: "递减 vmap 计数，归零时调用 vunmap 释放内核虚拟地址空间" },
+  { file: "carveout_heap.c", name: "carveout_heap_get_phys_addr", line: 420, trigger: "DMA_BUF_IOCTL_PHYS", desc: "返回视图的真实物理首地址和长度，专用于 FastDDS 等零拷贝中间件" },
+  { file: "carveout_heap.c", name: "carveout_heap_get_parent", line: 431, trigger: "dma_buf_get_parent", desc: "获取切片视图的父级 dma_buf 实例指针" },
+  { file: "carveout_heap.c", name: "carveout_heap_dma_buf_release", line: 438, trigger: "close(fd) 终态", desc: "【驱动最后释放函数】：释放 view、解除父级引用并释放 backing 计数" },
+  { file: "carveout_heap.c", name: "carveout_heap_create_subfds", line: 451, trigger: "DMA_BUF_IOCTL_CREATE_SUBFDS", desc: "在同一物理背衬上派生多个子视图切片，实现无需数据拷贝的零开销分段" },
+  { file: "carveout_heap.c", name: "carveout_heap_do_allocate", line: 506, trigger: "allocate 驱动入口", desc: "核心分配总线：串联 backing_alloc、export_view 与 backing_put，建立完整对象图" },
+  { file: "carveout_heap.c", name: "carveout_heap_allocate", line: 529, trigger: "Alloc ('carveout')", desc: "【驱动首个分配函数】：非缓存模式分配入口，下发 do_allocate(cacheable=false)" },
+  { file: "carveout_heap.c", name: "carveout_heap_cacheable_allocate", line: 538, trigger: "Alloc ('...-cacheable')", desc: "可缓存模式分配入口，下发 do_allocate(cacheable=true)，保留 CPU L1/L2 Cache" },
+  { file: "carveout_heap.c", name: "carveout_heap_total_size", line: 547, trigger: "dma_heap_total_size", desc: "查询 gen_pool 总池容量并返回" },
+  { file: "carveout_heap.c", name: "carveout_heap_setup", line: 564, trigger: "驱动模块装载", desc: "解析设备树 /reserved-memory 节点，创建 gen_pool 并注册 dma_heap 字符设备" },
+  { file: "carveout_heap.c", name: "carveout_lookup_ioctl", line: 666, trigger: "ioctl(LOOKUP_BY_PHYS)", desc: "接收物理地址，遍历全局 XArray 匹配 backing 并导出新视图 fd，实现跨进程反查" },
+  { file: "carveout_heap.c", name: "carveout_heap_init", line: 755, trigger: "内核引导/模块 insmod", desc: "模块初始化入口：扫描 carveout 设备树并注册 /dev/carveout-lookup 杂项设备" },
+
+  // dma-heap.c
+  { file: "dma-heap.c", name: "dma_heap_bufferfd_alloc", line: 151, trigger: "内核内部分配", desc: "分配 bufferfd 结构" },
+  { file: "dma-heap.c", name: "dma_heap_buffer_alloc_internal", line: 170, trigger: "内核分配总控", desc: "调用底层 heap->ops->allocate 并挂接 dma_buf_fd" },
+  { file: "dma-heap.c", name: "dma_heap_open", line: 197, trigger: "open('/dev/dma_heap/...')", desc: "VFS 打开字符设备，获取 dma_heap 引用并设置 file->private_data" },
+  { file: "dma-heap.c", name: "dma_heap_ioctl_allocate", line: 214, trigger: "ioctl(DMA_HEAP_IOCTL_ALLOC)", desc: "校验用户入参，调用 ops->allocate 分配并安装 dma_buf_fd 返回给用户" },
+  { file: "dma-heap.c", name: "dma_heap_ioctl", line: 244, trigger: "ioctl(heap_fd, ...)", desc: "dma-heap 字符设备 ioctl 分发中心，分发 ALLOC 命令" },
+  { file: "dma-heap.c", name: "dma_heap_get_drvdata", line: 320, trigger: "底层驱动调用", desc: "获取 heap->priv 私有数据指针" },
+  { file: "dma-heap.c", name: "dma_heap_release", line: 326, trigger: "close(heap_fd)", desc: "释放 dma_heap 字符设备引用" },
+  { file: "dma-heap.c", name: "dma_heap_put", line: 345, trigger: "模块卸载", desc: "递减 heap 引用" },
+  { file: "dma-heap.c", name: "dma_heap_get_dev", line: 364, trigger: "设备模型查询", desc: "获取 heap 绑定的 struct device 指针" },
+  { file: "dma-heap.c", name: "dma_heap_get_name", line: 377, trigger: "驱动导出命名", desc: "获取 heap 名称（如 'carveout'）" },
+  { file: "dma-heap.c", name: "dma_heap_add", line: 383, trigger: "carveout_heap_setup", desc: "向内核注册全新 dma-heap 实例，分配主次设备号并创建 /dev/dma_heap 节点" },
+  { file: "dma-heap.c", name: "dma_heap_devnode", line: 473, trigger: "udev 规则配置", desc: "返回设备节点路径格式化规则" },
+  { file: "dma-heap.c", name: "dma_heap_init", line: 478, trigger: "内核子系统初始化", desc: "创建 dma_heap class 并分配字符设备动态设备号区间" }
+];
+
+// Populate Table
+const tbody = document.getElementById("matrix-tbody");
+function renderTable() {
+  tbody.innerHTML = "";
+  functionMatrix.forEach(fn => {
+    const tr = document.createElement("tr");
+    tr.style.cursor = "pointer";
+    tr.onclick = () => {
+      inspectNodeCustom(fn.name, `${fn.file}:L${fn.line}`, fn.trigger, "入参符合内核规范，返回值遵循 PTR_ERR / 0 惯例", "错误分支释放已占资源并逐级返回负错误码", `// ${fn.file} L${fn.line}
+${fn.desc}`);
+    };
+    tr.innerHTML = `
+      <td style="color: var(--text-secondary); font-family: monospace;">${fn.file}</td>
+      <td style="color: var(--accent-blue); font-weight: 600; font-family: monospace;">${fn.name}</td>
+      <td style="color: var(--accent-orange); font-family: monospace;">L${fn.line}</td>
+      <td style="color: var(--accent-cyan);">${fn.trigger}</td>
+      <td>${fn.desc}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+renderTable();
+
+// Dynamic Animation Steps
+const steps = [
+  {
+    step: 1,
+    title: "Step 1/15: 用户态 Alloc 启动",
+    desc: "用户态 BufferAllocator::Alloc('carveout', len) 准备下发内存分配指令",
+    activeNode: "u_alloc",
+    arrow: { x1: 105, y1: 70, x2: 105, y2: 100, color: "#39c5bb" },
+    token: { cx: 105, cy: 85, color: "#39c5bb" }
+  },
+  {
+    step: 2,
+    title: "Step 2/15: 打开 /dev/dma_heap 字符设备",
+    desc: "系统调用 sys_open -> chrdev_open -> dma_heap_open 获取 heap 文件描述符",
+    activeNode: "vfs_open",
+    arrow: { x1: 190, y1: 100, x2: 295, y2: 100, color: "#58a6ff" },
+    token: { cx: 242, cy: 100, color: "#58a6ff" }
+  },
+  {
+    step: 3,
+    title: "Step 3/15: 下发 DMA_HEAP_IOCTL_ALLOC",
+    desc: "应用层 ioctl(dev_fd, DMA_HEAP_IOCTL_ALLOC, &data) 穿透至 VFS sys_ioctl",
+    activeNode: "u_ioctl",
+    arrow: { x1: 105, y1: 130, x2: 295, y2: 130, color: "#58a6ff" },
+    token: { cx: 200, cy: 130, color: "#58a6ff" }
+  },
+  {
+    step: 4,
+    title: "Step 4/15: 核心框架参数校验与分发",
+    desc: "dma_heap_ioctl 分发给 dma_heap_ioctl_allocate，校验入参后调用 ops->allocate",
+    activeNode: "core_alloc",
+    arrow: { x1: 295, y1: 130, x2: 485, y2: 130, color: "#bc8cff" },
+    token: { cx: 390, cy: 130, color: "#bc8cff" }
+  },
+  {
+    step: 5,
+    title: "Step 5/15: 触达驱动首个函数 carveout_heap_allocate",
+    desc: "【驱动第一个函数】carveout_heap_allocate 收到请求，调用 carveout_heap_do_allocate",
+    activeNode: "drv_alloc",
+    arrow: { x1: 485, y1: 130, x2: 685, y2: 70, color: "#3fb950" },
+    token: { cx: 585, cy: 100, color: "#3fb950" }
+  },
+  {
+    step: 6,
+    title: "Step 6/15: 物理背衬分配与 gen_pool 内存切片",
+    desc: "carveout_heap_backing_alloc 调用 gen_pool_alloc 分配物理实地址并初始化 kref=1",
+    activeNode: "drv_backing",
+    arrow: { x1: 685, y1: 70, x2: 685, y2: 100, color: "#3fb950" },
+    token: { cx: 685, cy: 85, color: "#3fb950" }
+  },
+  {
+    step: 7,
+    title: "Step 7/15: 全局 XArray 注册物理反查索引",
+    desc: "carveout_heap_phys_map_add 将 backing 登记到全局 carveout_phys_map",
+    activeNode: "drv_backing",
+    arrow: { x1: 685, y1: 100, x2: 685, y2: 120, color: "#3fb950" },
+    token: { cx: 685, cy: 110, color: "#3fb950" }
+  },
+  {
+    step: 8,
+    title: "Step 8/15: 构造视图与导出 dma_buf",
+    desc: "carveout_heap_export_view 分配 view，递增 backing kref=2，绑定 carveout_heap_buf_ops",
+    activeNode: "drv_view",
+    arrow: { x1: 685, y1: 120, x2: 685, y2: 150, color: "#3fb950" },
+    token: { cx: 685, cy: 135, color: "#3fb950" }
+  },
+  {
+    step: 9,
+    title: "Step 9/15: 临时背衬引用归还",
+    desc: "carveout_heap_backing_put 释放初始临时引用，backing kref 保持为 1（由 view 持有）",
+    activeNode: "drv_backing",
+    arrow: { x1: 685, y1: 150, x2: 685, y2: 170, color: "#3fb950" },
+    token: { cx: 685, cy: 160, color: "#3fb950" }
+  },
+  {
+    step: 10,
+    title: "Step 10/15: 安装匿名描述符并回传用户态",
+    desc: "dma_buf_fd 将 dmabuf 安装为 anon_inode 文件描述符，copy_to_user 返回分配结果",
+    activeNode: "vfs_dmabuf_fd",
+    arrow: { x1: 685, y1: 170, x2: 105, y2: 170, color: "#58a6ff" },
+    token: { cx: 395, cy: 170, color: "#58a6ff" }
+  },
+  {
+    step: 11,
+    title: "Step 11/15: 用户态 mmap 与按需缺页映射",
+    desc: "用户态 mmap 绑定 carveout_heap_vm_ops；触碰内存时 vm_fault 将物理页帧填入页表",
+    activeNode: "drv_mmap",
+    arrow: { x1: 105, y1: 170, x2: 685, y2: 190, color: "#d29922" },
+    token: { cx: 395, cy: 180, color: "#d29922" }
+  },
+  {
+    step: 12,
+    title: "Step 12/15: FastDDS 跨进程零拷贝物理反查",
+    desc: "通过 /dev/carveout-lookup 调用 carveout_lookup_ioctl 在 XArray 中根据 phys 匹配 backing 导出新 fd",
+    activeNode: "drv_lookup",
+    arrow: { x1: 105, y1: 200, x2: 685, y2: 210, color: "#39c5bb" },
+    token: { cx: 395, cy: 205, color: "#39c5bb" }
+  },
+  {
+    step: 13,
+    title: "Step 13/15: RISC-V 架构下 Cache 刷新与硬件交互",
+    desc: "begin/end_cpu_access 执行 arch_sync_dma_for_cpu/device 消除无总线嗅探架构下的脏数据",
+    activeNode: "drv_sync",
+    arrow: { x1: 685, y1: 210, x2: 685, y2: 230, color: "#bc8cff" },
+    token: { cx: 685, cy: 220, color: "#bc8cff" }
+  },
+  {
+    step: 14,
+    title: "Step 14/15: 子切片派生与父级引用锁定",
+    desc: "carveout_heap_create_subfds 派生子 fd，view->parent 锁定父级 dma_buf 防止悬空释放",
+    activeNode: "drv_subfds",
+    arrow: { x1: 685, y1: 230, x2: 685, y2: 250, color: "#3fb950" },
+    token: { cx: 685, cy: 240, color: "#3fb950" }
+  },
+  {
+    step: 15,
+    title: "Step 15/15: 用户态 close(fd) 触发驱动终态销毁",
+    desc: "【驱动最后一个释放函数】carveout_heap_dma_buf_release 触发，backing kref 归零释放 gen_pool",
+    activeNode: "drv_release",
+    arrow: { x1: 105, y1: 220, x2: 685, y2: 250, color: "#f85149" },
+    token: { cx: 395, cy: 235, color: "#f85149" }
+  }
+];
+
+let curStepIdx = 0;
+let isPlaying = false;
+let playTimer = null;
+let errorMode = false;
+
+function updateView() {
+  const cur = steps[curStepIdx];
+  document.getElementById("step-label").innerText = cur.title;
+  document.getElementById("anim-desc").innerText = cur.desc;
+  document.getElementById("prog-fill").style.width = `${((curStepIdx + 1) / steps.length) * 100}%`;
+
+  // Highlight tier node
+  document.querySelectorAll(".node-item").forEach(el => el.classList.remove("active"));
+  if (nodeData[cur.activeNode]) {
+    inspectNode(cur.activeNode);
+  }
+
+  // Draw dynamic SVG arrows & token
+  const arrowG = document.getElementById("dynamic-arrows");
+  const tokenG = document.getElementById("active-token");
+  arrowG.innerHTML = `
+    <line x1="${cur.arrow.x1}" y1="${cur.arrow.y1}" x2="${cur.arrow.x2}" y2="${cur.arrow.y2}" stroke="${cur.arrow.color}" stroke-width="3" stroke-dasharray="6,4" marker-end="url(#arrow)" />
+  `;
+  tokenG.innerHTML = `
+    <circle cx="${cur.token.cx}" cy="${cur.token.cy}" r="7" fill="${cur.token.color}" filter="url(#glow)">
+      <animate attributeName="r" values="6;9;6" dur="1.2s" repeatCount="indefinite"/>
+    </circle>
+  `;
+}
+
+function nextStep() {
+  if (curStepIdx < steps.length - 1) {
+    curStepIdx++;
+    updateView();
+  } else if (isPlaying) {
+    togglePlay();
+  }
+}
+
+function prevStep() {
+  if (curStepIdx > 0) {
+    curStepIdx--;
+    updateView();
+  }
+}
+
+function resetAnim() {
+  curStepIdx = 0;
+  if (isPlaying) togglePlay();
+  updateView();
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  const btn = document.getElementById("btn-play");
+  if (isPlaying) {
+    btn.innerText = "⏸ 暂停";
+    btn.classList.add("active-btn");
+    playTimer = setInterval(nextStep, 2200);
+  } else {
+    btn.innerText = "▶ 自动播放";
+    btn.classList.remove("active-btn");
+    clearInterval(playTimer);
+  }
+}
+
+function seekAnim(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / rect.width;
+  curStepIdx = Math.min(steps.length - 1, Math.max(0, Math.floor(ratio * steps.length)));
+  updateView();
+}
+
+function toggleErrorBranch() {
+  errorMode = !errorMode;
+  const btn = document.getElementById("btn-err-mode");
+  if (errorMode) {
+    btn.innerText = "回滚演示中：【gen_pool_alloc 耗尽 -> 全链路安全回退】";
+    btn.style.borderColor = "var(--accent-red)";
+    document.getElementById("anim-desc").innerText = "⚠️ 模拟内存耗尽：gen_pool_alloc 返回 NULL -> kfree(backing) -> 向上抛出 -ENOMEM -> close_fd 回滚 -> 零内存泄露！";
+    const arrowG = document.getElementById("dynamic-arrows");
+    arrowG.innerHTML = `
+      <line x1="685" y1="100" x2="105" y2="70" stroke="#f85149" stroke-width="3" marker-end="url(#arrow-red)"/>
+    `;
+    inspectNodeCustom("错误回滚异常拦截器", "kernel/drivers/dma-buf/heaps/carveout_heap.c:L125", "gen_pool_alloc 失败分支", "paddr == NULL 时立即返回 ERR_PTR(-ENOMEM)", "触发 kfree(backing)，未注册 XArray，无悬挂指针", "if (!paddr) {\n    kfree(backing);\n    return ERR_PTR(-ENOMEM);\n}");
+  } else {
+    btn.innerText = "切换为【内存不足分配失败】回滚分支";
+    btn.style.borderColor = "var(--border-color)";
+    updateView();
+  }
+}
+
+function inspectNode(key) {
+  const d = nodeData[key];
+  if (!d) return;
+  document.getElementById("insp-name").innerText = d.name;
+  document.getElementById("insp-meta").innerText = d.meta;
+  document.getElementById("insp-path").innerText = d.path;
+  document.getElementById("insp-params").innerText = d.params;
+  document.getElementById("insp-rollback").innerText = d.rollback;
+  document.getElementById("insp-code").innerText = d.code;
+}
+
+function inspectNodeCustom(name, meta, path, params, rollback, code) {
+  document.getElementById("insp-name").innerText = name;
+  document.getElementById("insp-meta").innerText = meta;
+  document.getElementById("insp-path").innerText = path;
+  document.getElementById("insp-params").innerText = params;
+  document.getElementById("insp-rollback").innerText = rollback;
+  document.getElementById("insp-code").innerText = code;
+}
+
+// Initial setup
+updateView();
+</script>
+</body>
+</html>

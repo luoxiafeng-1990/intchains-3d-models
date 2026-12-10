@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Model Zoo - 项目深度可视化</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#0a0e1a;color:#e0e6f0;overflow-x:hidden}
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(10,14,26,.92);backdrop-filter:blur(12px);border-bottom:1px solid rgba(100,140,255,.15);display:flex;gap:8px;padding:12px 24px;overflow-x:auto}
+.nav-btn{padding:8px 18px;border:1px solid rgba(100,140,255,.25);border-radius:20px;background:transparent;color:#8ba4d0;cursor:pointer;font-size:13px;white-space:nowrap;transition:.3s}
+.nav-btn:hover,.nav-btn.active{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border-color:transparent;box-shadow:0 0 20px rgba(37,99,235,.3)}
+.section{display:none;min-height:100vh;padding:80px 32px 40px;max-width:1400px;margin:0 auto}
+.section.active{display:block}
+h1{font-size:2.4em;background:linear-gradient(135deg,#60a5fa,#a78bfa,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:16px;font-weight:800}
+h2{font-size:1.6em;color:#93b4f5;margin:32px 0 16px;padding-bottom:8px;border-bottom:1px solid rgba(100,140,255,.15)}
+h3{font-size:1.2em;color:#a78bfa;margin:20px 0 10px}
+p,.desc{color:#9ab0d0;line-height:1.8;margin:8px 0}
+.card{background:rgba(20,28,50,.7);border:1px solid rgba(100,140,255,.12);border-radius:16px;padding:24px;margin:16px 0;transition:.3s}
+.card:hover{border-color:rgba(100,140,255,.35);box-shadow:0 8px 32px rgba(37,99,235,.1)}
+.grid{display:grid;gap:16px}
+.grid-2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.grid-3{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.tag{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;margin:2px}
+.tag-blue{background:rgba(37,99,235,.2);color:#60a5fa;border:1px solid rgba(37,99,235,.3)}
+.tag-purple{background:rgba(124,58,237,.2);color:#a78bfa;border:1px solid rgba(124,58,237,.3)}
+.tag-green{background:rgba(16,185,129,.2);color:#34d399;border:1px solid rgba(16,185,129,.3)}
+.tag-orange{background:rgba(245,158,11,.2);color:#fbbf24;border:1px solid rgba(245,158,11,.3)}
+.tag-red{background:rgba(239,68,68,.2);color:#f87171;border:1px solid rgba(239,68,68,.3)}
+table{width:100%;border-collapse:collapse;margin:12px 0}
+th{background:rgba(37,99,235,.15);color:#93b4f5;padding:10px 14px;text-align:left;font-weight:600;font-size:13px}
+td{padding:10px 14px;border-bottom:1px solid rgba(100,140,255,.08);font-size:13px}
+tr:hover td{background:rgba(37,99,235,.05)}
+code{font-family:'Fira Code',monospace;background:rgba(100,140,255,.1);padding:2px 6px;border-radius:4px;font-size:12px;color:#93b4f5}
+pre{background:rgba(10,14,26,.8);border:1px solid rgba(100,140,255,.15);border-radius:12px;padding:16px;overflow-x:auto;font-size:12px;line-height:1.6}
+pre code{background:none;padding:0}
+.flow-container{position:relative;padding:20px 0}
+.flow-step{position:relative;padding:16px 20px 16px 56px;margin:8px 0;background:rgba(20,28,50,.6);border-left:3px solid #2563eb;border-radius:0 12px 12px 0;transition:.3s}
+.flow-step:hover{background:rgba(37,99,235,.1);border-left-color:#a78bfa}
+.flow-num{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:28px;height:28px;background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff}
+.flow-arrow{text-align:center;color:#2563eb;font-size:20px;margin:2px 0;opacity:.5}
+.bar-chart{display:flex;align-items:end;gap:12px;height:200px;padding:16px 0}
+.bar-item{display:flex;flex-direction:column;align-items:center;flex:1;gap:4px}
+.bar{width:100%;min-height:4px;border-radius:6px 6px 0 0;transition:height .8s cubic-bezier(.34,1.56,.64,1);position:relative}
+.bar-label{font-size:11px;color:#8ba4d0;text-align:center;max-width:80px;word-break:break-all}
+.bar-value{font-size:11px;color:#60a5fa;font-weight:600}
+
+svg text{font-family:'Segoe UI',system-ui,sans-serif}
+.arch-svg{width:100%;max-width:1100px;margin:20px auto;display:block}
+
+.anim-fade{animation:fadeIn .6s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.pulse{animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+
+.tooltip{position:relative;cursor:help}
+.tooltip:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#1e293b;color:#e0e6f0;padding:8px 12px;border-radius:8px;font-size:12px;white-space:nowrap;z-index:10;border:1px solid rgba(100,140,255,.2)}
+
+.model-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;margin-bottom:8px}
+.icon-det{background:linear-gradient(135deg,#ef4444,#f97316)}
+.icon-cls{background:linear-gradient(135deg,#2563eb,#06b6d4)}
+.icon-ocr{background:linear-gradient(135deg,#8b5cf6,#ec4899)}
+.icon-face{background:linear-gradient(135deg,#10b981,#14b8a6)}
+.icon-clip{background:linear-gradient(135deg,#f59e0b,#eab308)}
+.icon-pose{background:linear-gradient(135deg,#6366f1,#8b5cf6)}
+.icon-seg{background:linear-gradient(135deg,#06b6d4,#22d3ee)}
+.icon-llm{background:linear-gradient(135deg,#ec4899,#f43f5e)}
+.icon-lpr{background:linear-gradient(135deg,#84cc16,#22c55e)}
+.icon-asr{background:linear-gradient(135deg,#f97316,#fb923c)}
+
+.connector{stroke:rgba(100,140,255,.3);stroke-width:2;fill:none}
+.connector-active{stroke:#2563eb;stroke-width:2.5;stroke-dasharray:8 4;animation:dash 1.5s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-24}}
+.node-box{rx:12;ry:12}
+
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:#8ba4d0}
+.legend-dot{width:10px;height:10px;border-radius:50%}
+
+.expand-btn{background:rgba(37,99,235,.15);border:1px solid rgba(37,99,235,.25);color:#60a5fa;padding:4px 12px;border-radius:8px;cursor:pointer;font-size:12px;transition:.2s}
+.expand-btn:hover{background:rgba(37,99,235,.3)}
+.expandable{max-height:0;overflow:hidden;transition:max-height .4s ease}
+.expandable.open{max-height:2000px}
+</style>
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <button class="nav-btn active" onclick="showSection('overview')">项目概览</button>
+  <button class="nav-btn" onclick="showSection('architecture')">项目架构</button>
+  <button class="nav-btn" onclick="showSection('pipeline')">运行流程</button>
+  <button class="nav-btn" onclick="showSection('models')">模型详解</button>
+  <button class="nav-btn" onclick="showSection('code')">代码深度分析</button>
+  <button class="nav-btn" onclick="showSection('benchmark')">性能基准</button>
+  <button class="nav-btn" onclick="showSection('sdk')">SDK 依赖链</button>
+</nav>
+
+<!-- ===== 1. 项目概览 ===== -->
+<div class="section active" id="sec-overview">
+  <h1 class="anim-fade">Model Zoo 项目深度可视化</h1>
+  <p class="desc" style="font-size:1.1em;max-width:800px">Model Zoo 是<strong>特普斯微（TPS）</strong>官方基于 <strong>TACO SDK</strong> 开发的 AI 模型部署示例集合，面向 <strong>EA65 系列 AI SoC 芯片</strong>（RISC-V 架构），提供从模型编译、量化到板端推理的完整流程。</p>
+
+  <div class="grid grid-3" style="margin-top:24px">
+    <div class="card anim-fade">
+      <div style="font-size:2.4em;font-weight:800;background:linear-gradient(135deg,#60a5fa,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent">16</div>
+      <p>支持的 AI 模型</p>
+    </div>
+    <div class="card anim-fade" style="animation-delay:.1s">
+      <div style="font-size:2.4em;font-weight:800;background:linear-gradient(135deg,#34d399,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent">8</div>
+      <p>算法类别覆盖</p>
+    </div>
+    <div class="card anim-fade" style="animation-delay:.2s">
+      <div style="font-size:2.4em;font-weight:800;background:linear-gradient(135deg,#f472b6,#f97316);-webkit-background-clip:text;-webkit-text-fill-color:transparent">EA6530</div>
+      <p>目标 AI SoC 芯片</p>
+    </div>
+  </div>
+
+  <h2>支持的模型矩阵</h2>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>模型</th><th>算法类别</th><th>语言</th><th>数据精度</th><th>输入尺寸</th><th>芯片</th></tr></thead>
+      <tbody>
+        <tr><td><strong>YOLO11</strong></td><td><span class="tag tag-red">目标检测</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT8</span></td><td>640×640</td><td>EA6530</td></tr>
+        <tr><td><strong>YOLOv8</strong></td><td><span class="tag tag-red">目标检测</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT8</span></td><td>640×640</td><td>EA6530</td></tr>
+        <tr><td><strong>YOLOv5</strong></td><td><span class="tag tag-red">目标检测</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT8</span></td><td>640×640</td><td>EA6530</td></tr>
+        <tr><td><strong>YOLOv12</strong></td><td><span class="tag tag-red">目标检测</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span></td><td>640×640</td><td>EA6530</td></tr>
+        <tr><td><strong>ResNet50</strong></td><td><span class="tag tag-blue">图像分类</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT8</span></td><td>224×224</td><td>EA6530</td></tr>
+        <tr><td><strong>MobileNetv2</strong></td><td><span class="tag tag-blue">图像分类</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT8</span></td><td>224×224</td><td>EA6530</td></tr>
+        <tr><td><strong>LPRNet</strong></td><td><span class="tag tag-purple">车牌识别</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span></td><td>24×94</td><td>EA6530</td></tr>
+        <tr><td><strong>CLIP</strong></td><td><span class="tag tag-orange">图文匹配</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span></td><td>224×224</td><td>EA6530</td></tr>
+        <tr><td><strong>PP-OCR</strong></td><td><span class="tag tag-purple">OCR</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT16</span></td><td>多尺寸</td><td>EA6530</td></tr>
+        <tr><td><strong>Segformer</strong></td><td><span class="tag tag-blue">语义分割</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span></td><td>512×512</td><td>EA6530</td></tr>
+        <tr><td><strong>OpenPose</strong></td><td><span class="tag tag-red">姿态估计</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span></td><td>368×368</td><td>EA6530</td></tr>
+        <tr><td><strong>Insightface</strong></td><td><span class="tag tag-purple">人脸识别</span></td><td>C++ / Python</td><td><span class="tag tag-green">FP16</span></td><td>多尺寸</td><td>EA6530</td></tr>
+        <tr><td><strong>InternVL3.5</strong></td><td><span class="tag tag-red">多模态大模型</span></td><td>-</td><td><span class="tag tag-orange">Ai16Wpcqi8</span></td><td>-</td><td>EA6530</td></tr>
+        <tr><td><strong>Qwen2.5-VL</strong></td><td><span class="tag tag-red">多模态大模型</span></td><td>-</td><td><span class="tag tag-orange">Ai16Wpcqi8</span></td><td>-</td><td>EA6530</td></tr>
+        <tr><td><strong>Whisper</strong></td><td><span class="tag tag-blue">语音识别</span></td><td>-</td><td>-</td><td>音频</td><td>EA6530</td></tr>
+        <tr><td><strong>FastVLM</strong></td><td><span class="tag tag-red">视觉语言模型</span></td><td>-</td><td>-</td><td>-</td><td>EA6530</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===== 2. 项目架构 ===== -->
+<div class="section" id="sec-architecture">
+  <h1 class="anim-fade">项目架构与组织结构</h1>
+
+  <h2>目录树全景</h2>
+  <div class="card">
+    <pre><code>model-zoo/
+├── <span style="color:#60a5fa;font-weight:700">samples/</span>               ← 16个模型的完整示例
+│   ├── YOLO11_det/          ← 每个模型独立目录
+│   │   ├── <span style="color:#34d399">cpp/</span>             ← C++ 推理代码 + CMakeLists.txt
+│   │   ├── <span style="color:#a78bfa">python/</span>          ← Python 量化 & 精度校验
+│   │   ├── <span style="color:#fbbf24">scripts/</span>         ← 下载脚本 download.sh
+│   │   ├── <span style="color:#f87171">docs/</span>            ← 模型导出指南
+│   │   └── README.md
+│   ├── YOLOv8_det/ YOLOv5_det/ YOLOv12_det/
+│   ├── Resnet50/ MobileNetv2/
+│   ├── LPRNet/ CLIP/ PP-OCR/
+│   ├── Segformer/ OpenPose/ Insightface/
+│   ├── InternVL3.5/ Qwen2_5-VL/ Whisper/ FastVLM/
+│   └── ...
+├── <span style="color:#60a5fa;font-weight:700">utils/</span>                ← 跨模型共享工具库
+│   ├── common/              ← Timer, Structs
+│   ├── preprocess/          ← Letterbox, Resize, Normalize
+│   ├── postprocess/         ← NMS, BBox工具
+│   └── quantization/        ← 反量化, 数据类型转换
+├── <span style="color:#60a5fa;font-weight:700">applications/</span>         ← 典型场景应用（规划中）
+├── <span style="color:#60a5fa;font-weight:700">benchmarks/</span>           ← 性能基准数据
+├── <span style="color:#60a5fa;font-weight:700">datasets/</span>             ← 数据集（规划中）
+├── <span style="color:#60a5fa;font-weight:700">docs/</span>                 ← 环境安装指南
+├── Makefile                 ← 一键编译所有 samples
+└── README.md</code></pre>
+  </div>
+
+  <h2>架构层次图 (SVG)</h2>
+  <svg class="arch-svg" viewBox="0 0 1100 620" xmlns="http://www.w3.org/2000/svg">
+    <!-- Background -->
+    <defs>
+      <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2563eb" stop-opacity=".15"/><stop offset="100%" stop-color="#7c3aed" stop-opacity=".08"/></linearGradient>
+      <linearGradient id="g2" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#2563eb"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient>
+      <linearGradient id="g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient>
+      <linearGradient id="g4" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ef4444"/></linearGradient>
+      <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+
+    <!-- Layer 1: User Layer -->
+    <rect x="30" y="20" width="1040" height="80" fill="url(#g1)" stroke="rgba(100,140,255,.2)" rx="16"/>
+    <text x="550" y="48" text-anchor="middle" fill="#93b4f5" font-size="13" font-weight="600">用户层 — User Application</text>
+    <rect x="80" y="56" width="140" height="34" fill="rgba(37,99,235,.15)" stroke="#2563eb" stroke-opacity=".4" rx="8"/>
+    <text x="150" y="78" text-anchor="middle" fill="#60a5fa" font-size="12">命令行参数</text>
+    <rect x="260" y="56" width="140" height="34" fill="rgba(37,99,235,.15)" stroke="#2563eb" stroke-opacity=".4" rx="8"/>
+    <text x="330" y="78" text-anchor="middle" fill="#60a5fa" font-size="12">图片/视频输入</text>
+    <rect x="440" y="56" width="140" height="34" fill="rgba(37,99,235,.15)" stroke="#2563eb" stroke-opacity=".4" rx="8"/>
+    <text x="510" y="78" text-anchor="middle" fill="#60a5fa" font-size="12">NB 模型文件</text>
+    <rect x="620" y="56" width="180" height="34" fill="rgba(37,99,235,.15)" stroke="#2563eb" stroke-opacity=".4" rx="8"/>
+    <text x="710" y="78" text-anchor="middle" fill="#60a5fa" font-size="12">置信度/NMS 阈值</text>
+    <rect x="840" y="56" width="180" height="34" fill="rgba(37,99,235,.15)" stroke="#2563eb" stroke-opacity=".4" rx="8"/>
+    <text x="930" y="78" text-anchor="middle" fill="#60a5fa" font-size="12">JSON/图片结果输出</text>
+
+    <!-- Arrows -->
+    <path d="M550 100 L550 130" stroke="url(#g2)" stroke-width="2" marker-end="url(#arrowhead)"/>
+    <defs><marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2563eb"/></marker></defs>
+
+    <!-- Layer 2: Sample Layer -->
+    <rect x="30" y="135" width="1040" height="140" fill="url(#g1)" stroke="rgba(100,140,255,.2)" rx="16"/>
+    <text x="550" y="158" text-anchor="middle" fill="#a78bfa" font-size="13" font-weight="600">samples/ — 模型推理层（C++ / Python）</text>
+
+    <rect x="60" y="170" width="120" height="46" fill="rgba(239,68,68,.1)" stroke="#ef4444" stroke-opacity=".4" rx="10"/>
+    <text x="120" y="188" text-anchor="middle" fill="#f87171" font-size="11" font-weight="600">YOLO11</text>
+    <text x="120" y="204" text-anchor="middle" fill="#9ab0d0" font-size="10">目标检测</text>
+
+    <rect x="200" y="170" width="120" height="46" fill="rgba(239,68,68,.1)" stroke="#ef4444" stroke-opacity=".4" rx="10"/>
+    <text x="260" y="188" text-anchor="middle" fill="#f87171" font-size="11" font-weight="600">YOLOv8</text>
+    <text x="260" y="204" text-anchor="middle" fill="#9ab0d0" font-size="10">目标检测</text>
+
+    <rect x="340" y="170" width="120" height="46" fill="rgba(239,68,68,.1)" stroke="#ef4444" stroke-opacity=".4" rx="10"/>
+    <text x="400" y="188" text-anchor="middle" fill="#f87171" font-size="11" font-weight="600">YOLOv5</text>
+    <text x="400" y="204" text-anchor="middle" fill="#9ab0d0" font-size="10">目标检测</text>
+
+    <rect x="480" y="170" width="120" height="46" fill="rgba(37,99,235,.1)" stroke="#2563eb" stroke-opacity=".4" rx="10"/>
+    <text x="540" y="188" text-anchor="middle" fill="#60a5fa" font-size="11" font-weight="600">ResNet50</text>
+    <text x="540" y="204" text-anchor="middle" fill="#9ab0d0" font-size="10">图像分类</text>
+
+    <rect x="620" y="170" width="120" height="46" fill="rgba(139,92,246,.1)" stroke="#8b5cf6" stroke-opacity=".4" rx="10"/>
+    <text x="680" y="188" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="600">PP-OCR</text>
+    <text x="680" y="204" text-anchor="middle" fill="#9ab0d0" font-size="10">OCR</text>
+
+    <rect x="760" y="170" width="120" height="46" fill="rgba(245,158,11,.1)" stroke="#f59e0b" stroke-opacity=".4" rx="10"/>
+    <text x="820" y="188" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="600">CLIP</text>
+    <text x="820" y="204" text-anchor="middle" fill="#9ab0d0" font-size="10">图文匹配</text>
+
+    <rect x="900" y="170" width="120" height="46" fill="rgba(236,72,153,.1)" stroke="#ec4899" stroke-opacity=".4" rx="10"/>
+    <text x="960" y="188" text-anchor="middle" fill="#f472b6" font-size="11" font-weight="600">InternVL3.5</text>
+    <text x="960" y="204" text-anchor="middle" fill="#9ab0d0" font-size="10">多模态LLM</text>
+
+    <text x="550" y="248" text-anchor="middle" fill="#8ba4d0" font-size="11">+ MobileNetv2, LPRNet, Segformer, OpenPose, Insightface, YOLOv12, Qwen2.5-VL, Whisper, FastVLM ...</text>
+
+    <!-- Arrow -->
+    <path d="M550 275 L550 305" stroke="url(#g2)" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+    <!-- Layer 3: Utils -->
+    <rect x="30" y="310" width="1040" height="100" fill="rgba(16,185,129,.05)" stroke="rgba(16,185,129,.2)" rx="16"/>
+    <text x="550" y="335" text-anchor="middle" fill="#34d399" font-size="13" font-weight="600">utils/ — 公共工具库</text>
+
+    <rect x="80" y="348" width="200" height="46" fill="rgba(16,185,129,.1)" stroke="#10b981" stroke-opacity=".3" rx="10"/>
+    <text x="180" y="366" text-anchor="middle" fill="#34d399" font-size="11" font-weight="600">preprocess/</text>
+    <text x="180" y="382" text-anchor="middle" fill="#9ab0d0" font-size="10">Letterbox, Resize, Normalize</text>
+
+    <rect x="310" y="348" width="200" height="46" fill="rgba(16,185,129,.1)" stroke="#10b981" stroke-opacity=".3" rx="10"/>
+    <text x="410" y="366" text-anchor="middle" fill="#34d399" font-size="11" font-weight="600">postprocess/</text>
+    <text x="410" y="382" text-anchor="middle" fill="#9ab0d0" font-size="10">NMS, BBox, 坐标映射</text>
+
+    <rect x="540" y="348" width="200" height="46" fill="rgba(16,185,129,.1)" stroke="#10b981" stroke-opacity=".3" rx="10"/>
+    <text x="640" y="366" text-anchor="middle" fill="#34d399" font-size="11" font-weight="600">quantization/</text>
+    <text x="640" y="382" text-anchor="middle" fill="#9ab0d0" font-size="10">反量化, FP16/BF16转换</text>
+
+    <rect x="770" y="348" width="200" height="46" fill="rgba(16,185,129,.1)" stroke="#10b981" stroke-opacity=".3" rx="10"/>
+    <text x="870" y="366" text-anchor="middle" fill="#34d399" font-size="11" font-weight="600">common/</text>
+    <text x="870" y="382" text-anchor="middle" fill="#9ab0d0" font-size="10">Timer, Structs</text>
+
+    <!-- Arrow -->
+    <path d="M550 410 L550 440" stroke="url(#g3)" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+    <!-- Layer 4: TACO SDK -->
+    <rect x="30" y="445" width="1040" height="80" fill="rgba(245,158,11,.05)" stroke="rgba(245,158,11,.2)" rx="16"/>
+    <text x="550" y="470" text-anchor="middle" fill="#fbbf24" font-size="13" font-weight="600">TACO SDK — 特普斯微 AI 开发套件</text>
+
+    <rect x="80" y="482" width="180" height="34" fill="rgba(245,158,11,.1)" stroke="#f59e0b" stroke-opacity=".3" rx="8"/>
+    <text x="170" y="504" text-anchor="middle" fill="#fbbf24" font-size="11">taRuntime（推理引擎）</text>
+
+    <rect x="290" y="482" width="180" height="34" fill="rgba(245,158,11,.1)" stroke="#f59e0b" stroke-opacity=".3" rx="8"/>
+    <text x="380" y="504" text-anchor="middle" fill="#fbbf24" font-size="11">taOpenCV（图像处理）</text>
+
+    <rect x="500" y="482" width="180" height="34" fill="rgba(245,158,11,.1)" stroke="#f59e0b" stroke-opacity=".3" rx="8"/>
+    <text x="590" y="504" text-anchor="middle" fill="#fbbf24" font-size="11">taNNTC（模型编译器）</text>
+
+    <rect x="710" y="482" width="180" height="34" fill="rgba(245,158,11,.1)" stroke="#f59e0b" stroke-opacity=".3" rx="8"/>
+    <text x="800" y="504" text-anchor="middle" fill="#fbbf24" font-size="11">VIPLite（NPU驱动）</text>
+
+    <!-- Arrow -->
+    <path d="M550 525 L550 555" stroke="url(#g4)" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+    <!-- Layer 5: Hardware -->
+    <rect x="30" y="560" width="1040" height="50" fill="rgba(239,68,68,.05)" stroke="rgba(239,68,68,.2)" rx="16"/>
+    <text x="550" y="590" text-anchor="middle" fill="#f87171" font-size="14" font-weight="700">EA6530 AI SoC (RISC-V + VIP9200 NPU)</text>
+  </svg>
+
+  <h2>每个 Sample 内部统一结构</h2>
+  <div class="card">
+    <pre><code>samples/&lt;ModelName&gt;/
+├── cpp/
+│   ├── CMakeLists.txt       ← riscv64交叉编译配置
+│   ├── main.cpp             ← 入口：参数解析 → 模型加载 → 检测循环 → 结果输出
+│   ├── &lt;model&gt;.hpp          ← 类声明：Init/Detect/deInit + 预处理/后处理私有方法
+│   └── &lt;model&gt;.cpp          ← 类实现：量化感知推理管线
+├── python/
+│   ├── &lt;Model&gt;.py           ← Python版模型类 (VSInn推理)
+│   ├── infer.py             ← 推理入口
+│   ├── quantize.py          ← 量化脚本 (taNNTC Docker环境)
+│   ├── export.py            ← 导出NB模型
+│   └── postprocess_numpy.py ← NumPy后处理
+├── scripts/
+│   └── download.sh          ← 下载预编译模型和数据集
+├── docs/
+│   └── *_Export_Guide.md    ← ONNX导出指南
+└── README.md                ← 使用说明</code></pre>
+  </div>
+</div>
+
+<!-- ===== 3. 运行流程 ===== -->
+<div class="section" id="sec-pipeline">
+  <h1 class="anim-fade">项目运行流程</h1>
+
+  <h2>完整工作流程（从模型训练到板端推理）</h2>
+  <div class="flow-container">
+    <div class="flow-step"><div class="flow-num">1</div><strong>模型训练（PC/云端）</strong><br><span class="desc">使用 PyTorch/TensorFlow 训练模型，导出为 ONNX 格式</span></div>
+    <div class="flow-arrow">▼</div>
+    <div class="flow-step"><div class="flow-num">2</div><strong>模型编译（x86 Docker 中的 taNNTC）</strong><br><span class="desc">在 Docker 容器中使用 <code>convert_model build</code> 将 ONNX → NB（Neural Binary）<br>支持 FP16 直接转换或 INT8 量化转换（需校准数据集）</span></div>
+    <div class="flow-arrow">▼</div>
+    <div class="flow-step"><div class="flow-num">3</div><strong>C++ 交叉编译（x86 Docker）</strong><br><span class="desc">使用 <code>riscv64-unknown-linux-gnu-g++</code> 交叉编译，生成 RISC-V 可执行文件<br><code>mkdir build && cd build && cmake .. && make</code></span></div>
+    <div class="flow-arrow">▼</div>
+    <div class="flow-step"><div class="flow-num">4</div><strong>部署到板端（SCP 到 EA6530）</strong><br><span class="desc">将可执行文件 + NB模型 + 测试图片 拷贝到 EA6530 开发板</span></div>
+    <div class="flow-arrow">▼</div>
+    <div class="flow-step"><div class="flow-num">5</div><strong>板端推理执行</strong><br><span class="desc"><code>./yolo11s_det_soc --model=yolo11s_fp16.nb --input=test.jpg</code></span></div>
+  </div>
+
+  <h2>单次推理内部流程（以 YOLOv8 检测为例）</h2>
+  <svg viewBox="0 0 1100 320" style="width:100%;max-width:1100px;margin:20px auto;display:block" xmlns="http://www.w3.org/2000/svg">
+    <!-- Step boxes -->
+    <rect x="10" y="40" width="160" height="80" fill="rgba(37,99,235,.1)" stroke="#2563eb" stroke-opacity=".5" rx="12"/>
+    <text x="90" y="70" text-anchor="middle" fill="#60a5fa" font-size="13" font-weight="700">① 图像读取</text>
+    <text x="90" y="90" text-anchor="middle" fill="#9ab0d0" font-size="10">cv::imread</text>
+    <text x="90" y="106" text-anchor="middle" fill="#9ab0d0" font-size="10">BGR 格式加载</text>
+
+    <path d="M170 80 L210 80" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+    <rect x="210" y="40" width="180" height="80" fill="rgba(16,185,129,.1)" stroke="#10b981" stroke-opacity=".5" rx="12"/>
+    <text x="300" y="65" text-anchor="middle" fill="#34d399" font-size="13" font-weight="700">② 预处理</text>
+    <text x="300" y="82" text-anchor="middle" fill="#9ab0d0" font-size="10">Letterbox (保持宽高比)</text>
+    <text x="300" y="96" text-anchor="middle" fill="#9ab0d0" font-size="10">BGR→RGB + Normalize</text>
+    <text x="300" y="110" text-anchor="middle" fill="#9ab0d0" font-size="10">HWC→CHW + 量化</text>
+
+    <path d="M390 80 L430 80" stroke="#10b981" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+    <rect x="430" y="30" width="200" height="100" fill="rgba(245,158,11,.1)" stroke="#f59e0b" stroke-opacity=".5" rx="12"/>
+    <text x="530" y="58" text-anchor="middle" fill="#fbbf24" font-size="13" font-weight="700">③ NPU 推理</text>
+    <text x="530" y="76" text-anchor="middle" fill="#9ab0d0" font-size="10">ta_runtime_init()</text>
+    <text x="530" y="90" text-anchor="middle" fill="#9ab0d0" font-size="10">ta_runtime_load_model()</text>
+    <text x="530" y="104" text-anchor="middle" fill="#9ab0d0" font-size="10">ta_runtime_run_network()</text>
+    <text x="530" y="118" text-anchor="middle" fill="#9ab0d0" font-size="10">→ VIP9200 NPU 硬件加速</text>
+
+    <path d="M630 80 L670 80" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+    <rect x="670" y="30" width="200" height="100" fill="rgba(139,92,246,.1)" stroke="#8b5cf6" stroke-opacity=".5" rx="12"/>
+    <text x="770" y="58" text-anchor="middle" fill="#a78bfa" font-size="13" font-weight="700">④ 后处理</text>
+    <text x="770" y="76" text-anchor="middle" fill="#9ab0d0" font-size="10">反量化 (FP16/INT8→FP32)</text>
+    <text x="770" y="90" text-anchor="middle" fill="#9ab0d0" font-size="10">DFL 解码 + Sigmoid</text>
+    <text x="770" y="104" text-anchor="middle" fill="#9ab0d0" font-size="10">Class-aware NMS</text>
+    <text x="770" y="118" text-anchor="middle" fill="#9ab0d0" font-size="10">坐标逆映射→原图</text>
+
+    <path d="M870 80 L910 80" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arrowhead)"/>
+
+    <rect x="910" y="40" width="170" height="80" fill="rgba(239,68,68,.1)" stroke="#ef4444" stroke-opacity=".5" rx="12"/>
+    <text x="995" y="70" text-anchor="middle" fill="#f87171" font-size="13" font-weight="700">⑤ 结果输出</text>
+    <text x="995" y="90" text-anchor="middle" fill="#9ab0d0" font-size="10">绘制检测框 + 标签</text>
+    <text x="995" y="106" text-anchor="middle" fill="#9ab0d0" font-size="10">JSON / 图片保存</text>
+
+    <!-- Time labels -->
+    <rect x="10" y="160" width="160" height="28" fill="rgba(37,99,235,.08)" rx="6"/>
+    <text x="90" y="178" text-anchor="middle" fill="#60a5fa" font-size="11">~17 ms</text>
+
+    <rect x="210" y="160" width="180" height="28" fill="rgba(16,185,129,.08)" rx="6"/>
+    <text x="300" y="178" text-anchor="middle" fill="#34d399" font-size="11">~12 ms</text>
+
+    <rect x="430" y="160" width="200" height="28" fill="rgba(245,158,11,.08)" rx="6"/>
+    <text x="530" y="178" text-anchor="middle" fill="#fbbf24" font-size="11">~13-25 ms (NPU)</text>
+
+    <rect x="670" y="160" width="200" height="28" fill="rgba(139,92,246,.08)" rx="6"/>
+    <text x="770" y="178" text-anchor="middle" fill="#a78bfa" font-size="11">~10-17 ms</text>
+
+    <!-- Multiscale detection -->
+    <text x="530" y="220" text-anchor="middle" fill="#8ba4d0" font-size="12" font-weight="600">YOLOv8 多尺度检测头输出</text>
+    <rect x="350" y="235" width="120" height="36" fill="rgba(239,68,68,.08)" stroke="#ef4444" stroke-opacity=".3" rx="8"/>
+    <text x="410" y="252" text-anchor="middle" fill="#f87171" font-size="11">stride=8</text>
+    <text x="410" y="265" text-anchor="middle" fill="#9ab0d0" font-size="9">80×80 (小物体)</text>
+
+    <rect x="490" y="235" width="120" height="36" fill="rgba(245,158,11,.08)" stroke="#f59e0b" stroke-opacity=".3" rx="8"/>
+    <text x="550" y="252" text-anchor="middle" fill="#fbbf24" font-size="11">stride=16</text>
+    <text x="550" y="265" text-anchor="middle" fill="#9ab0d0" font-size="9">40×40 (中物体)</text>
+
+    <rect x="630" y="235" width="120" height="36" fill="rgba(139,92,246,.08)" stroke="#8b5cf6" stroke-opacity=".3" rx="8"/>
+    <text x="690" y="252" text-anchor="middle" fill="#a78bfa" font-size="11">stride=32</text>
+    <text x="690" y="265" text-anchor="middle" fill="#9ab0d0" font-size="9">20×20 (大物体)</text>
+
+    <text x="550" y="300" text-anchor="middle" fill="#6b7f9e" font-size="10">每层输出: [1, (4×16+80)×H×W] → DFL解码16bins → LTRB偏移 → 80类Sigmoid分类</text>
+  </svg>
+
+  <h2>编译流程</h2>
+  <div class="card">
+    <pre><code># 1. 启动 Docker 交叉编译环境
+./start_workshop_docker.sh
+
+# 2. 进入某个 sample 的 cpp 目录
+cd samples/YOLOv8_det/cpp
+
+# 3. CMake 配置（自动使用 riscv64 工具链）
+mkdir build && cd build
+cmake .. -DTPS_SDK_ROOT=/tps-future
+
+# 4. 编译
+make -j4
+
+# 5. 生成: yolov8_det_soc (RISC-V ELF 可执行文件)
+
+# 或者一键编译所有模型：
+cd model-zoo && make all</code></pre>
+  </div>
+</div>
+
+<!-- ===== 4. 模型详解 ===== -->
+<div class="section" id="sec-models">
+  <h1 class="anim-fade">模型详解</h1>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="model-icon icon-det">Y8</div>
+      <h3>YOLOv8s 目标检测</h3>
+      <p class="desc">Ultralytics 最新一代检测模型，基于 Anchor-Free 设计</p>
+      <div style="margin-top:12px">
+        <span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT8</span> <span class="tag tag-blue">C++</span> <span class="tag tag-purple">Python</span>
+      </div>
+      <table style="margin-top:12px">
+        <tr><td>输入</td><td>640×640×3 RGB</td></tr>
+        <tr><td>输出</td><td>3个多尺度特征图 (stride=8/16/32)</td></tr>
+        <tr><td>后处理</td><td>DFL(16bins) + Sigmoid + Class-aware NMS</td></tr>
+        <tr><td>FP16 mAP@50</td><td><strong>0.614</strong></td></tr>
+        <tr><td>INT8 mAP@50</td><td><strong>0.610</strong></td></tr>
+        <tr><td>推理时间</td><td>FP16: 23ms / INT8: 13.5ms</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="model-icon icon-det">Y11</div>
+      <h3>YOLO11s 目标检测</h3>
+      <p class="desc">YOLO系列最新版本，更高精度与效率</p>
+      <div style="margin-top:12px">
+        <span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT8</span> <span class="tag tag-blue">C++</span> <span class="tag tag-purple">Python</span>
+      </div>
+      <table style="margin-top:12px">
+        <tr><td>输入</td><td>640×640×3 RGB</td></tr>
+        <tr><td>FP16 mAP@50</td><td><strong>0.643</strong></td></tr>
+        <tr><td>INT8 mAP@50</td><td><strong>0.631</strong></td></tr>
+        <tr><td>推理时间</td><td>FP16: 25ms / INT8: 15.6ms</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="model-icon icon-cls">R50</div>
+      <h3>ResNet50 图像分类</h3>
+      <p class="desc">经典图像分类模型，ImageNet Top-1</p>
+      <div style="margin-top:12px">
+        <span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT8</span>
+      </div>
+      <table style="margin-top:12px">
+        <tr><td>输入</td><td>224×224×3 RGB</td></tr>
+        <tr><td>FP16 准确率</td><td><strong>80.10%</strong></td></tr>
+        <tr><td>INT8 准确率</td><td><strong>79.50%</strong></td></tr>
+        <tr><td>推理时间</td><td>FP16: 11.5ms / INT8: 4.5ms</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="model-icon icon-cls">Mv2</div>
+      <h3>MobileNetv2 图像分类</h3>
+      <p class="desc">轻量级分类模型，适合边缘设备</p>
+      <div style="margin-top:12px">
+        <span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT8</span>
+      </div>
+      <table style="margin-top:12px">
+        <tr><td>输入</td><td>224×224×3 RGB</td></tr>
+        <tr><td>FP16 准确率</td><td><strong>68.30%</strong></td></tr>
+        <tr><td>INT8 准确率</td><td><strong>66.70%</strong></td></tr>
+        <tr><td>推理时间</td><td>FP16: 3.1ms / INT8: 1.4ms</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="model-icon icon-lpr">LP</div>
+      <h3>LPRNet 车牌识别</h3>
+      <p class="desc">端到端车牌字符识别网络</p>
+      <div style="margin-top:12px"><span class="tag tag-green">FP16</span></div>
+      <table style="margin-top:12px">
+        <tr><td>输入</td><td>24×94×3</td></tr>
+        <tr><td>准确率</td><td><strong>89.50%</strong></td></tr>
+        <tr><td>推理时间</td><td>2.86ms（含前处理节点）</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="model-icon icon-clip">CL</div>
+      <h3>CLIP 图文匹配</h3>
+      <p class="desc">OpenAI 跨模态图文理解模型</p>
+      <div style="margin-top:12px"><span class="tag tag-green">FP16</span></div>
+      <table style="margin-top:12px">
+        <tr><td>输入</td><td>224×224 图像 + 文本 Token</td></tr>
+        <tr><td>功能</td><td>图文相似度匹配 / 零样本分类</td></tr>
+        <tr><td>特色</td><td>含 BPE Tokenizer (C++实现)</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="model-icon icon-ocr">OC</div>
+      <h3>PP-OCR 文字识别</h3>
+      <p class="desc">PaddleOCR 三阶段 OCR 管线</p>
+      <div style="margin-top:12px"><span class="tag tag-green">FP16</span> <span class="tag tag-orange">INT16</span></div>
+      <table style="margin-top:12px">
+        <tr><td>阶段</td><td>检测 → 方向分类 → 识别</td></tr>
+        <tr><td>特色</td><td>多模型串联推理管线</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="model-icon icon-llm">VL</div>
+      <h3>InternVL3.5 / Qwen2.5-VL</h3>
+      <p class="desc">多模态大语言模型，支持视觉问答</p>
+      <div style="margin-top:12px"><span class="tag tag-orange">Ai16Wpcqi8</span></div>
+      <table style="margin-top:12px">
+        <tr><td>类型</td><td>视觉-语言 多模态大模型</td></tr>
+        <tr><td>量化</td><td>混合精度 (Activation Int16 + Weight PCQ Int8)</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 5. 代码深度分析 ===== -->
+<div class="section" id="sec-code">
+  <h1 class="anim-fade">代码深度分析</h1>
+
+  <h2>核心类设计 — YOLOV8 类 (C++)</h2>
+  <div class="card">
+    <pre><code>class YOLOV8 {
+  // ===== 私有成员 =====
+  float conf_thresh, nms_thresh;           // 置信度 & NMS 阈值
+  shared_ptr&lt;ta_runtime_context&gt; nnrt_context;  // taRuntime 上下文
+  taconn_input_t* input_tensors;           // 输入张量 (NPU 格式)
+  taconn_buffer_t* output_buffer;          // 输出缓冲区
+  vector&lt;taconn_inout_attr_t&gt; ins_attr;    // 输入属性 (维度/量化信息)
+  vector&lt;taconn_inout_attr_t&gt; outs_attr;   // 输出属性
+  int model_input_h=640, model_input_w=640;
+
+  // ===== 私有方法 =====
+  int preprocess_image(Mat&, Mat&, PreprocessParams&);  // Letterbox
+  void normalize_and_quantize(uint8*, void*, size_t, attr); // 归一化+量化
+  void mat_to_tensor(Mat&, uint8*);   // HWC→CHW 布局转换
+  void generate_proposals_yolov8_generic(...); // DFL解码+候选框生成
+  void post_process(Mat&, PreprocessParams&, BoxVec&);  // NMS后处理
+
+public:
+  // ===== 公开接口 =====
+  int Init();             // 初始化: 加载模型 → 查询IO属性 → 分配缓冲区
+  int Detect(vector&lt;Mat&gt;&, vector&lt;BoxVec&gt;&); // 推理主循环
+  int deInit();           // 释放所有资源
+  void enableProfile(TimeStamp*);
+  void draw_objects(...); // 绘制检测结果
+};</code></pre>
+  </div>
+
+  <h2>关键技术点深度剖析</h2>
+
+  <div class="card">
+    <h3>1. 量化感知数据管线</h3>
+    <p class="desc">系统根据模型输入属性的<code>quant_format</code>和<code>data_format</code>自动选择数据路径：</p>
+    <pre><code>// normalize_and_quantize() 核心逻辑:
+if (TACONN_QNT_TYPE_NONE) {
+    // 无量化 → 直接归一化为 FP32 或 FP16
+    dst[i] = src[i] / 255.0f;           // FP32
+    dst[i] = float32_to_float16(val);   // FP16 (手动位操作转换)
+}
+else if (TACONN_QNT_TYPE_ASYMMETRIC) {
+    // 非对称量化 → 归一化后量化
+    quantized = lrintf(normalized / scale) + zero_point;  // INT8
+    // 或直接 memcpy (UINT8)
+}
+else if (TACONN_QNT_TYPE_DFP) {
+    // 动态定点 → scaled = normalized * (1 &lt;&lt; fixed_point_pos)
+}</code></pre>
+  </div>
+
+  <div class="card">
+    <h3>2. DFL (Distribution Focal Loss) 解码</h3>
+    <p class="desc">YOLOv8 使用 DFL 替代传统的直接回归方式，通过 16 个 bin 的概率分布来预测边界框偏移：</p>
+    <pre><code>// 对每个空间位置的 4 个方向 (left, top, right, bottom):
+for (c = 0; c &lt; 4; c++) {
+    // 1. 取出 16 个 bin 的原始值
+    // 2. Softmax 归一化 → 概率分布
+    // 3. 加权求和: sum(i * prob[i]) → 回归值
+    pred_ltrb[c] = softmax_with_stride_generic(...) * stride;
+}
+// LTRB 转 XYXY:
+x0 = (w + 0.5) * stride - pred_ltrb[0];
+y0 = (h + 0.5) * stride - pred_ltrb[1];
+x1 = (w + 0.5) * stride + pred_ltrb[2];
+y1 = (h + 0.5) * stride + pred_ltrb[3];</code></pre>
+  </div>
+
+  <div class="card">
+    <h3>3. 通用反量化系统</h3>
+    <p class="desc">通过函数指针表实现零开销的类型分派，支持 FP32/FP16/UINT8/INT8 四种格式：</p>
+    <pre><code>// 函数指针表（编译期确定，零运行时开销）
+DequantizeFunc dequantize_funcs[] = {
+    dequantize_float32,   // kFloat32: 直接 cast
+    dequantize_float16,   // kFloat16: 位操作 → IEEE 754 转换
+    dequantize_uint8,     // kUInt8:   (val - zp) * scale
+    dequantize_int8,      // kInt8:    (val - zp) * scale
+};
+
+// FP16 反量化的精妙实现（纯位操作，无分支预测惩罚）:
+float dequantize_float16(void* data, size_t idx, ...) {
+    uint16_t h = static_cast&lt;uint16_t*&gt;(data)[idx];
+    // 手动拆解: sign(1bit) | exponent(5bit) | mantissa(10bit)
+    // 偏置调整: exponent += (127 - 15)
+    // 重组为 IEEE 754 float32
+}</code></pre>
+  </div>
+
+  <div class="card">
+    <h3>4. taRuntime API 调用序列</h3>
+    <pre><code>// Init 阶段:
+ta_runtime_init()                          // 初始化运行时
+ta_runtime_load_model_from_file(ctx, nb)   // 加载 NB 模型
+ta_runtime_query(ctx, QUERY_IN_OUT_NUM)    // 查询输入输出数量
+ta_runtime_query(ctx, QUERY_INPUT_ATTR)    // 查询输入属性（维度/量化参数）
+ta_runtime_query(ctx, QUERY_OUTPUT_ATTR)   // 查询输出属性
+posix_memalign(&data, 256, size)           // 256字节对齐内存分配
+ta_runtime_set_input_cva(ctx, n, tensors)  // 绑定输入
+ta_runtime_create_buffer(ctx, size, &buf)  // 创建输出缓冲区
+ta_runtime_set_output(ctx, n, bufs)        // 绑定输出
+
+// Detect 阶段 (每帧):
+// ... CPU 预处理 ...
+ta_runtime_run_network(ctx)                // NPU 推理（硬件加速）
+ta_runtime_invalidate_buffer(ctx, bufs)    // 同步输出（DMA cache 刷新）
+ta_runtime_query(ctx, QUERY_PROFILING)     // 查询硬件执行时间
+// ... CPU 后处理 ...
+
+// deInit 阶段:
+ta_runtime_destroy_buffer(ctx, &buf)       // 释放缓冲区
+ta_runtime_destroy_context(ctx)            // 释放上下文
+ta_runtime_deinit()                        // 反初始化运行时</code></pre>
+  </div>
+
+  <div class="card">
+    <h3>5. Python 量化管线 (taNNTC / VSInn)</h3>
+    <pre><code># 量化流程 (在 Docker 中执行):
+nn = VSInn()
+net = nn.load_onnx("yolov8s.onnx", inputs="images", outputs="output0")
+
+# 校准量化 (使用真实数据集):
+q_net = nn.quantize(net,
+    qtype="int8",                              # 支持: int8/uint8/float16/int16
+    quantizer="perchannel_symmetric_affine",   # 量化器类型
+    batch_size=1,
+    iterations=calibration_count,              # 校准批次数
+    input_generator_func=data_generator)       # 预处理后的校准数据
+
+# 导出为 NB 文件:
+nn.export_ovxlib(net,
+    pack_nbg_unify=True,
+    optimize='VIP9200O_PID0X10000049')   # 指定 NPU 型号优化</code></pre>
+  </div>
+</div>
+
+<!-- ===== 6. 性能基准 ===== -->
+<div class="section" id="sec-benchmark">
+  <h1 class="anim-fade">性能基准 (EA6530)</h1>
+
+  <h2>推理时间对比 (ms)</h2>
+  <div class="card">
+    <div id="timeChart" style="height:300px"></div>
+  </div>
+
+  <h2>详细时间分解</h2>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>模型</th><th>输入尺寸</th><th>读图(ms)</th><th>预处理(ms)</th><th>推理(ms)</th><th>后处理(ms)</th><th>总计(ms)</th><th>FPS</th></tr></thead>
+      <tbody>
+        <tr><td>yolo11s_fp16</td><td>640</td><td>15.62</td><td>39.66</td><td style="color:#fbbf24;font-weight:700">25.02</td><td>18.61</td><td>98.91</td><td>~10.1</td></tr>
+        <tr><td>yolo11s_int8</td><td>640</td><td>15.53</td><td>59.16</td><td style="color:#fbbf24;font-weight:700">15.63</td><td>11.98</td><td>102.30</td><td>~9.8</td></tr>
+        <tr><td>yolov8s_fp16</td><td>640</td><td>17.22</td><td>11.69</td><td style="color:#fbbf24;font-weight:700">23.01</td><td>16.98</td><td>68.90</td><td>~14.5</td></tr>
+        <tr><td>yolov8s_int8</td><td>640</td><td>17.20</td><td>11.72</td><td style="color:#fbbf24;font-weight:700">13.56</td><td>9.28</td><td>51.76</td><td>~19.3</td></tr>
+        <tr><td>Resnet50_fp16</td><td>224</td><td>11.65</td><td>8.40</td><td style="color:#fbbf24;font-weight:700">11.53</td><td>0.19</td><td>31.77</td><td>~31.5</td></tr>
+        <tr><td>Resnet50_int8</td><td>224</td><td>11.58</td><td>8.47</td><td style="color:#fbbf24;font-weight:700">4.54</td><td>0.17</td><td>24.76</td><td>~40.4</td></tr>
+        <tr><td>Mobilenetv2_fp16</td><td>224</td><td>11.69</td><td>7.58</td><td style="color:#fbbf24;font-weight:700">3.11</td><td>0.20</td><td>22.58</td><td>~44.3</td></tr>
+        <tr><td>Mobilenetv2_int8</td><td>224</td><td>11.83</td><td>7.68</td><td style="color:#fbbf24;font-weight:700">1.39</td><td>0.18</td><td>21.08</td><td>~47.4</td></tr>
+        <tr><td>LPRNet_fp16</td><td>24×94</td><td>0.28</td><td>0.00</td><td style="color:#fbbf24;font-weight:700">2.86</td><td>0.02</td><td>3.16</td><td>~316</td></tr>
+        <tr><td>yolov5s_fp16</td><td>640</td><td>19.26</td><td>11.91</td><td style="color:#fbbf24;font-weight:700">18.79</td><td>15.04</td><td>65.00</td><td>~15.4</td></tr>
+        <tr><td>yolov5s_int8</td><td>640</td><td>17.80</td><td>12.46</td><td style="color:#fbbf24;font-weight:700">9.91</td><td>14.63</td><td>54.80</td><td>~18.2</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>INT8 vs FP16 推理加速比</h2>
+  <div class="card">
+    <div class="bar-chart" id="speedupChart"></div>
+  </div>
+
+  <h2>精度对比 (mAP@50 / Accuracy)</h2>
+  <div class="card">
+    <div class="bar-chart" id="accuracyChart"></div>
+  </div>
+</div>
+
+<!-- ===== 7. SDK 依赖链 ===== -->
+<div class="section" id="sec-sdk">
+  <h1 class="anim-fade">SDK 依赖链</h1>
+
+  <h2>编译依赖关系</h2>
+  <div class="card">
+    <pre><code>CMakeLists.txt 链接库分析:
+
+┌─ 目标可执行文件 (如 yolov8_det_soc)
+│
+├── <span style="color:#fbbf24">ta_runtime</span>        ← NPU 推理引擎核心
+│   ├── ta_runtime_init / deinit
+│   ├── ta_runtime_load_model_from_file
+│   ├── ta_runtime_run_network
+│   └── ta_runtime_query (PROFILING)
+│
+├── <span style="color:#34d399">OpenCV (taOpenCV 4.5.4)</span> ← 定制化 OpenCV
+│   ├── opencv_imgproc     (resize, copyMakeBorder, cvtColor)
+│   ├── opencv_core        (Mat, split, clone)
+│   ├── opencv_imgcodecs   (imread, imwrite)
+│   ├── opencv_dnn         (CommandLineParser)
+│   └── opencv_videoio     (可选, 视频输入)
+│
+├── <span style="color:#a78bfa">VIPLite</span>            ← NPU 底层驱动
+│   ├── VIPhal             (硬件抽象层)
+│   └── NBGlinker          (NB 图加载器)
+│
+├── <span style="color:#f87171">FFmpeg</span> (可选)      ← 视频编解码
+│   ├── avcodec / avformat / avutil
+│   └── swscale / swresample
+│
+├── <span style="color:#60a5fa">tacocv</span>             ← TPS 自研 CV 加速库
+├── taco_jpegdec           ← 硬件 JPEG 解码
+├── taco_ppvdec            ← 视频预处理解码
+├── tacosys                ← 系统抽象层
+│
+└── 系统库: dl, pthread, gcov</code></pre>
+  </div>
+
+  <h2>交叉编译工具链</h2>
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>编译器</h3>
+      <table>
+        <tr><td>C 编译器</td><td><code>riscv64-unknown-linux-gnu-gcc</code></td></tr>
+        <tr><td>C++ 编译器</td><td><code>riscv64-unknown-linux-gnu-g++</code></td></tr>
+        <tr><td>C++ 标准</td><td>C++17</td></tr>
+        <tr><td>优化级别</td><td>-O3 -fPIC</td></tr>
+        <tr><td>目标架构</td><td>RISC-V 64-bit</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>SDK 路径布局</h3>
+      <pre><code>/tps-future/
+├── ta-base/
+│   ├── ta-runtime/    (推理引擎)
+│   ├── ta-cv/         (CV加速)
+│   └── ta-libumap/    (内存映射)
+└── ta-vsp/
+    ├── ta-opencv/     (OpenCV)
+    ├── ta-unify-9200O/ (NPU驱动)
+    ├── ta-ffmpeg/     (视频编解码)
+    ├── ta-libdec/     (解码器)
+    └── ta-sys/        (系统抽象)</code></pre>
+    </div>
+  </div>
+
+  <h2>版本依赖关系</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>组件</th><th>版本</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>Model Zoo</td><td>1.0.0</td><td>当前版本</td></tr>
+        <tr><td>taNNTC</td><td>1.0.0</td><td>模型编译工具链 (Docker 环境)</td></tr>
+        <tr><td>taRuntime</td><td>1.0.0</td><td>NPU 推理引擎 (板端预装)</td></tr>
+        <tr><td>taOpenCV</td><td>4.5.4</td><td>定制 OpenCV (RISC-V 优化)</td></tr>
+        <tr><td>目标芯片</td><td>EA6530</td><td>VIP9200 NPU + RISC-V CPU</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+function showSection(name){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function createBarChart(containerId, data, colorFn){
+  const c=document.getElementById(containerId);
+  if(!c)return;
+  c.innerHTML='';
+  const max=Math.max(...data.map(d=>d.value));
+  data.forEach((d,i)=>{
+    const item=document.createElement('div');
+    item.className='bar-item';
+    const bar=document.createElement('div');
+    bar.className='bar';
+    const h=Math.max(4,(d.value/max)*160);
+    bar.style.height='0px';
+    bar.style.background=colorFn?colorFn(d,i):'linear-gradient(180deg,#2563eb,#7c3aed)';
+    setTimeout(()=>{bar.style.height=h+'px'},100+i*80);
+    const val=document.createElement('div');
+    val.className='bar-value';
+    val.textContent=d.value.toFixed(1)+(d.unit||'');
+    const label=document.createElement('div');
+    label.className='bar-label';
+    label.textContent=d.label;
+    item.appendChild(val);
+    item.appendChild(bar);
+    item.appendChild(label);
+    c.appendChild(item);
+  });
+}
+
+const timeData=[
+  {label:'YOLO11\nFP16',value:25.02},{label:'YOLO11\nINT8',value:15.63},
+  {label:'YOLOv8\nFP16',value:23.01},{label:'YOLOv8\nINT8',value:13.56},
+  {label:'YOLOv5\nFP16',value:18.79},{label:'YOLOv5\nINT8',value:9.91},
+  {label:'ResNet\nFP16',value:11.53},{label:'ResNet\nINT8',value:4.54},
+  {label:'MbNet\nFP16',value:3.11},{label:'MbNet\nINT8',value:1.39},
+  {label:'LPRNet\nFP16',value:2.86}
+];
+
+const speedupData=[
+  {label:'YOLO11',value:25.02/15.63,unit:'x'},{label:'YOLOv8',value:23.01/13.56,unit:'x'},
+  {label:'YOLOv5',value:18.79/9.91,unit:'x'},{label:'ResNet50',value:11.53/4.54,unit:'x'},
+  {label:'MobileNet',value:3.11/1.39,unit:'x'}
+];
+
+const accData=[
+  {label:'YOLO11\nFP16',value:64.3},{label:'YOLO11\nINT8',value:63.1},
+  {label:'YOLOv8\nFP16',value:61.4},{label:'YOLOv8\nINT8',value:61.0},
+  {label:'YOLOv5\nFP16',value:56.6},{label:'YOLOv5\nINT8',value:55.0},
+  {label:'ResNet\nFP16',value:80.1},{label:'ResNet\nINT8',value:79.5},
+  {label:'MbNet\nFP16',value:68.3},{label:'MbNet\nINT8',value:66.7},
+  {label:'LPRNet\nFP16',value:89.5}
+];
+
+const observer=new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      const id=e.target.id;
+      if(id==='timeChart') createBarChart('timeChart',timeData,(d,i)=>i%2===0?'linear-gradient(180deg,#2563eb,#1d4ed8)':'linear-gradient(180deg,#f59e0b,#d97706)');
+      if(id==='speedupChart') createBarChart('speedupChart',speedupData,(d,i)=>'linear-gradient(180deg,#10b981,#059669)');
+      if(id==='accuracyChart') createBarChart('accuracyChart',accData,(d,i)=>i%2===0?'linear-gradient(180deg,#8b5cf6,#6d28d9)':'linear-gradient(180deg,#f472b6,#db2777)');
+      observer.unobserve(e.target);
+    }
+  });
+},{threshold:0.3});
+
+document.addEventListener('DOMContentLoaded',()=>{
+  ['timeChart','speedupChart','accuracyChart'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)observer.observe(el);
+  });
+});
+</script>
+
+</body>
+</html>

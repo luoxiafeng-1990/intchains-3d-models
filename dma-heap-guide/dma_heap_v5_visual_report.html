@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-2 min-w-0">
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--card-border)] text-xs">
+      <span class="font-semibold text-[var(--foreground)]">DMA-Heap 全貌图（v5 3D 场景实装链路：open → VFS → 两套 struct file/fops → 7 个 ioctl）</span>
+      <span class="font-mono text-[var(--muted-foreground)]">4 个框架节点 + 1 个附带 misc</span>
+    </div>
+
+    <div class="w-full overflow-x-auto">
+      <svg viewBox="0 0 840 318" class="w-full min-w-[600px] h-auto" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+          </marker>
+          <marker id="arrowWarn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--chart-4, #fbbf24)" />
+          </marker>
+        </defs>
+
+        <!-- Col 1: devtmpfs nodes -->
+        <rect x="6" y="10" width="194" height="196" rx="8" fill="var(--card)" stroke="var(--chart-2, #34d399)" stroke-width="1.5" />
+        <text x="103" y="30" text-anchor="middle" fill="var(--foreground)" font-size="13" font-weight="700">1. devtmpfs 节点 (4个)</text>
+        <text x="16" y="52" fill="var(--chart-2, #34d399)" font-size="12" font-weight="600">Major 250(例) · dma_heap</text>
+        <text x="16" y="74" fill="var(--foreground)" font-size="12">• carveout-heap (m=0)</text>
+        <text x="16" y="94" fill="var(--foreground)" font-size="12">• ...-cacheable (m=1)</text>
+        <text x="16" y="114" fill="var(--foreground)" font-size="12">• system (m=2)</text>
+        <text x="16" y="134" fill="var(--foreground)" font-size="12">• linux,cma (m=3)</text>
+        <text x="16" y="158" fill="var(--muted-foreground)" font-size="12">统一走 dma_heap_open()</text>
+        <text x="16" y="178" fill="var(--muted-foreground)" font-size="12">inode->i_fop=&amp;def_chr_fops</text>
+        <text x="16" y="196" fill="var(--accent)" font-size="12">xa_alloc + cdev_add(1)</text>
+
+        <!-- Misc Companion Node -->
+        <rect x="6" y="220" width="194" height="86" rx="8" fill="var(--card)" stroke="var(--chart-4, #fbbf24)" stroke-width="1.5" stroke-dasharray="4 3" />
+        <text x="103" y="241" text-anchor="middle" fill="var(--chart-4, #fbbf24)" font-size="12.5" font-weight="700">附带 Misc 节点 (1个)</text>
+        <text x="16" y="262" fill="var(--foreground)" font-size="12">/dev/carveout-lookup</text>
+        <text x="16" y="280" fill="var(--muted-foreground)" font-size="12">Major 10 (MISC) · 非dma_heap</text>
+        <text x="16" y="298" fill="var(--muted-foreground)" font-size="12">仅 LOOKUP_IOC_BY_PHYS</text>
+
+        <!-- Arrow 1->2 -->
+        <line x1="202" y1="88" x2="226" y2="88" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arrow)" />
+        <text x="214" y="78" text-anchor="middle" fill="var(--accent)" font-size="12">open</text>
+
+        <!-- Col 2: VFS & file #1 -->
+        <rect x="228" y="10" width="194" height="196" rx="8" fill="var(--card)" stroke="var(--accent)" stroke-width="1.5" />
+        <text x="325" y="30" text-anchor="middle" fill="var(--foreground)" font-size="13" font-weight="700">2. VFS → struct file #1</text>
+        <text x="238" y="52" fill="var(--accent)" font-size="12" font-weight="600">chrdev_open() (char_dev:373)</text>
+        <text x="238" y="72" fill="var(--foreground)" font-size="12">1) 查 cdev_map[250:m]</text>
+        <text x="238" y="92" fill="var(--foreground)" font-size="12">2) replace_fops(dma_heap)</text>
+        <text x="238" y="112" fill="var(--foreground)" font-size="12">3) file#1-&gt;private_data=heap</text>
+        <line x1="238" y1="124" x2="412" y2="124" stroke="var(--card-border)" />
+        <text x="238" y="143" fill="var(--chart-2, #34d399)" font-size="12" font-weight="600">dma_heap_fops (:304)</text>
+        <text x="238" y="163" fill="var(--foreground)" font-size="12">• .open = dma_heap_open</text>
+        <text x="238" y="182" fill="var(--foreground)" font-size="12">• .unlocked_ioctl (仅ALLOC)</text>
+        <text x="238" y="198" fill="var(--muted-foreground)" font-size="12">✗ 无 mmap / read / write</text>
+
+        <!-- cdev_map + XArray box bottom center -->
+        <rect x="228" y="220" width="194" height="86" rx="8" fill="var(--card)" stroke="var(--card-border)" stroke-width="1.2" />
+        <text x="325" y="241" text-anchor="middle" fill="var(--foreground)" font-size="12.5" font-weight="700">底层索引支撑结构</text>
+        <text x="238" y="262" fill="var(--muted-foreground)" font-size="12">• cdev_map-&gt;probes[255]</text>
+        <text x="238" y="280" fill="var(--muted-foreground)" font-size="12">• dma_heap_minors XArray</text>
+        <text x="238" y="298" fill="var(--accent)" font-size="12">点击 cdev 弹 3D 注册台</text>
+
+        <!-- Arrow 2->3 -->
+        <line x1="424" y1="88" x2="460" y2="88" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arrow)" />
+        <text x="442" y="76" text-anchor="middle" fill="var(--chart-2, #34d399)" font-size="12" font-weight="700">ALLOC</text>
+
+        <!-- Col 3: anon_inodefs & struct file #2 -->
+        <rect x="462" y="10" width="184" height="196" rx="8" fill="var(--card)" stroke="var(--chart-5, #a78bfa)" stroke-width="1.5" />
+        <text x="554" y="30" text-anchor="middle" fill="var(--foreground)" font-size="13" font-weight="700">3. 匿名树 struct file #2</text>
+        <text x="472" y="52" fill="var(--chart-5, #a78bfa)" font-size="12" font-weight="600">anon_inodefs (dma-buf:687)</text>
+        <text x="472" y="72" fill="var(--foreground)" font-size="12">• 无 /dev/dma-buf 路径</text>
+        <text x="472" y="92" fill="var(--foreground)" font-size="12">• file#2-&gt;f_op=&amp;dma_buf_fops</text>
+        <text x="472" y="112" fill="var(--foreground)" font-size="12">• private_data = dma_buf*</text>
+        <line x1="472" y1="124" x2="636" y2="124" stroke="var(--card-border)" />
+        <text x="472" y="143" fill="var(--chart-5, #a78bfa)" font-size="12" font-weight="600">dma_buf_fops (7成员 :669)</text>
+        <text x="472" y="163" fill="var(--foreground)" font-size="12">.release · .mmap · .llseek</text>
+        <text x="472" y="182" fill="var(--foreground)" font-size="12">.poll · .unlocked_ioctl</text>
+        <text x="472" y="198" fill="var(--muted-foreground)" font-size="12">.compat_ioctl · .show_fdinfo</text>
+
+        <!-- Arrow 3->4 -->
+        <line x1="648" y1="108" x2="670" y2="108" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arrow)" />
+
+        <!-- Col 4: 6 ioctls -->
+        <rect x="672" y="10" width="162" height="296" rx="8" fill="var(--card)" stroke="var(--accent)" stroke-width="1.5" />
+        <text x="753" y="30" text-anchor="middle" fill="var(--foreground)" font-size="13" font-weight="700">4. ioctl 全集 (6类)</text>
+        <text x="682" y="54" fill="var(--accent)" font-size="12" font-weight="600">file #1 (1个命令):</text>
+        <text x="682" y="74" fill="var(--chart-2, #34d399)" font-size="12">• HEAP_IOCTL_ALLOC</text>
+        <line x1="682" y1="88" x2="824" y2="88" stroke="var(--card-border)" />
+        <text x="682" y="108" fill="var(--accent)" font-size="12" font-weight="600">file #2 原生 (4类):</text>
+        <text x="682" y="130" fill="var(--foreground)" font-size="12">• IOCTL_SYNC</text>
+        <text x="682" y="150" fill="var(--foreground)" font-size="12">• SET_NAME_A / B</text>
+        <text x="682" y="170" fill="var(--foreground)" font-size="12">• EXPORT_SYNC_FILE</text>
+        <text x="682" y="190" fill="var(--foreground)" font-size="12">• IMPORT_SYNC_FILE</text>
+        <line x1="682" y1="204" x2="824" y2="204" stroke="var(--card-border)" />
+        <text x="682" y="224" fill="var(--chart-4, #fbbf24)" font-size="12" font-weight="600">BSP 定制扩展 (2个):</text>
+        <text x="682" y="246" fill="var(--chart-4, #fbbf24)" font-size="12">• IOCTL_PHYS</text>
+        <text x="682" y="266" fill="var(--chart-4, #fbbf24)" font-size="12">• SUBFD_CREATE</text>
+        <text x="682" y="290" fill="var(--muted-foreground)" font-size="12">(切出新 view file #2)</text>
+
+        <!-- Subfd feedback arc -->
+        <path d="M 672 266 Q 554 278 554 210" fill="none" stroke="var(--chart-4, #fbbf24)" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrowWarn)" />
+        <text x="560" y="286" text-anchor="middle" fill="var(--chart-4, #fbbf24)" font-size="12">view 子 fd 仍绑 dma_buf_fops</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

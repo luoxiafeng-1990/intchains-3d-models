@@ -18,6 +18,7 @@ description: 把源码、驱动、算法、内存分配、状态机讲清楚：�
 - 调用任何云端付费或闭源生成服务（Runway、Sora、ElevenLabs 等）。出片全部在本机离线完成。
 - 假代码、伪造行号、编造不存在的函数；画面里出现没有地址的孤立内存块。
 - 交付时只给本机路径（`/home/...`、`file://`）。人类必须能直接点开。
+- 只改 tooltip / 说明文字 / 高亮来"表达"状态变化，而 3D 结构本身不变（详见「状态变化 → 3D 模型映射」）。
 
 ## 运行环境
 
@@ -69,6 +70,72 @@ description: 把源码、驱动、算法、内存分配、状态机讲清楚：�
 
 页面布局、控件、URL 参数的完整要求见 `references/strip_page_spec.md`，写 HTML 前读一遍。
 
+## 状态变化 → 3D 模型映射（强制）
+
+这一节是硬规则，优先级高于排版和讲解文字。**每一步执行，都必须用 3D 结构本身把该步造成的内核状态变化"演"出来；不允许只在 tooltip、说明文字或高亮里写一句"此时已注册"。**
+
+### 0. 三条底层原则
+
+1. **代码执行 = 内核状态变化 = 3D 模型变化**。函数的语义就是它改写了哪张表、哪个字段、哪个指针、哪个目录。3D 图必须 1:1 复现这个改写：该出现的格子出现、该变色的格子变色、该长出的节点长出来、该断开的箭头断开。
+2. **先查现有模型，复用优先**。每写一个函数/文件之前，先翻 `prefab_builders_kit.js`（`window.CodeExplainer3DPrefabs`）的 models 清单和本技能下方映射表，能找到对应预制件就必须复用，禁止手搓几何或另起一套画法。同一个内核对象，在任何函数、任何 tab、任何 agent 的图里，必须是**同一个预制件、同一套配色、同一种摆放**，这样人类才能跨图迁移认知。
+3. **没有现成模型才新建，并登记**。确实不存在对应预制件时，才在 `prefab_builders_kit.js` 里新增 `buildMatureXxx3D`，并同时更新 `version` 徽标、models 清单和本节映射表。**禁止用"一条抽象连线 + 一个文字标签"代替实体**。
+
+### 1. 表格型 3D 模型（数组 / 表 / 槽位的统一画法）
+
+人类对"数组、表、槽位、桶、fd 表"的统一认知是**一张表**，所以所有线性结构一律画成 **一列多行表格**，而不是一堆散落的方块：
+
+- **一列多行**：竖向排列，每行一个格子；行数超过 6 行时用 `ellipsis` 行省略中间部分，但首尾关键行必须在。
+- **每格 = 一个数组元素**：一个格子只代表 `arr[i]` 这一个槽位，不要一个格子塞多个元素。
+- **每格三要素**：`下标`（如 `250` / `minor 0`）、`值`（如 `&cdev`、`cdev=NULL`、`/dev/...`）、`状态`。
+- **状态配色固定**：`add` = 绿色（本步新增）`0x15803d/0x86efac`；`mod` = 琥珀（本步改写）`0xb45309/0xfde047`；`del` = 红色（本步删除）`0x4c0519/0xf43f5e`；`empty` / `ellipsis` = 暗灰 `0x0f172a/0x475569`；`used` = 常规占用。
+- **标准实现**：`buildMatureArrayTable3D`。字段以源码为准：`state = { id, accent, hdrLabel, colHeader, structId, desc, loc, rows }`，`state.rows = [{ idxLbl:'[250]', label:'[250] dma_heap\n0..127 (cdev=NULL)', val:'…', state:'add', key }]`（`key` 用于 `rowMeshes` 回查，`val` 与 `label` 二者取一即可）。`state.accent` 只能取 `emerald / violet / amber`。`chrdevs[255]`、`cdev_map->probes[]` 桶、`fdtable->fd[]`、`sg_table->sgl[]` 都用它。
+
+### 2. 状态变化 → 预制件映射表（举例，非穷举）
+
+| 本步产生的内核状态变化 | 3D 预制件（必须复用） | 本步必须看到的画面变化 |
+|---|---|---|
+| `alloc_chrdev_region()` 占主设备号 | `buildMatureArrayTable3D`（`chrdevs[255]`，`emerald`） | 新增行 `state:'add'` 绿色高亮，值显示 `cdev=NULL`（占号 ≠ 建 cdev） |
+| `cdev_add()` / `kobj_map()` | `buildMatureCdevMapRack3D`（`probes[255]` 桶头 + 柱） | 新柱出现并高亮；未占用的桶头也必须可见（空桶也要画） |
+| `xa_alloc()` / `xa_store()` / `xa_load()` | `buildMatureXArrayRack3D`（4 槽位，`slots` + `litIdx`） | 对应槽位点亮；`xa_load` 只做查找，不新增格子 |
+| VFS：`dentry` / `inode` / `file` 创建或绑定 | `buildMatureVfsTripleMatrix3D`（三列，`stage` 控 file 列） | 新对象那一列/格高亮，`stage:'fops_swapped'` 才出现 file 列 |
+| `device_create()` / devtmpfs 建节点 | `buildMatureDevtmpfsWoodTree3D`（`stage: req/dev_ready/mkdir_ready`） | **新增文件节点必须高亮**（新叶片 + 果实），不能只让树"存在" |
+| `device_destroy()` / `cdev_del()` / `xa_erase()` | 同上对应预制件 | 删除项红色或半透明幽灵态，箭头断开 |
+| 链表 `list_add` / `list_del` | `buildMatureLinkedList1D3D`（`nodes` + `litIdx`） | 新节点串进链条并高亮；`list_del` 后变幽灵 |
+| `gen_pool_create` / `gen_pool_alloc` / `gen_pool_free` | `buildMatureGenPoolMemory3D` | 物理条带对应格 `ALLOCATED` / `RELEASED_HOLE` |
+| `proc_mkdir` / `proc_create` / `class_create` / sysfs 属性 | `buildMatureProcSysFsTree3D`（`nodes` + `links`） | 新目录/文件/符号链接节点高亮 |
+| `dma_buf_getfile()` 匿名 inode | `buildMatureAnonInodes3D` | 独立 `anon_inodefs` 小树长出新果实，**不挂进 `/dev` 树** |
+| 任意 `kzalloc/kmalloc` 结构体实例 | `buildMatureStructTower3D` / `buildMatureKernelObjectLedger3D` | 新对象塔出现，成员与本步写入值一致 |
+| 调用栈推进 | `buildCanonicalChronoCallTree3D` | 当前帧点亮，与代码高亮行同步 |
+
+> 用户只列了"占号、VFS、devtmpfs 节点"三种例子，**凡是本步改写了内核状态，都必须落到某一行映射上**；表里没有的，按第 0 节第 3 条新建并补进本表。
+
+### 3. 每步必须附带的两个字段
+
+`STEPWISE_SCRIPT.md` 和 `*_METADATA_CONTRACT.json` 的每个步骤，除了原有 5 维元数据，必须增加：
+
+```json
+"state_changes": [
+  { "kind": "array_slot_add", "target": "chrdevs[250]", "before": null,
+    "after": "{.major=250,.baseminor=0,.count=128,.cdev=NULL}", "src": "fs/char_dev.c:352-402" }
+],
+"model_bindings": [
+  { "prefab": "ArrayTableStack3D", "node_id": "t7_arr_chrdevs", "row_key": "250", "state": "add" }
+]
+```
+
+- `state_changes`：本步改了什么（新增/改写/删除哪个对象的哪个字段），带源码行号。
+- `model_bindings`：用哪个预制件的哪个节点/行来表达，状态是什么。两者必须一一对应，缺一项算未达标。
+
+### 4. 验收（逐条打勾才能交付）
+
+- [ ] 每一步都能在本技能映射表里找到对应的 3D 表达；找不到说明有状态变化被漏画或漏登记。
+- [ ] 每一步的截图里，**肉眼能直接看到本步新增/修改的实体**（绿色/琥珀高亮），而不是靠读文字才发现。
+- [ ] 新增文件节点（`/dev/...`、`/proc/...`、`/sys/...`）在 shell/devtmpfs 模型里高亮，且只出现在真实生成的那一步。
+- [ ] 同一对象在所有函数、所有 tab 中使用同一预制件与配色。
+- [ ] 结构体成员的名称、顺序、类型与 `PROJECT_STRUCT_DB` 逐字一致，与 3D 模型上的标签一致。
+- [ ] 图上的"包含"只表示结构体包含，"箭头"只表示指针/引用，不得混用。
+
+
 ## 5 维源码绑定元数据
 
 每个动画步骤、讲解卡片、视频关键帧都带这 5 项，落盘到元数据契约文件：
@@ -97,7 +164,8 @@ description: 把源码、驱动、算法、内存分配、状态机讲清楚：�
    - 导出 DMA-BUF、绑定 `fd`；
    - 异常边界与回滚；
    - 清理内存池、回收资源。
-3. 每步写清：`step_id`、`name`（如「验证入参与对齐约束」）、`code_line_active`（高亮行号）、`call_stack`（如 `ioctl -> dma_heap_ioctl -> system_heap_allocate`）、`description`（用人话讲物理机理），以及 5 维元数据。
+3. 每步先列出本步的 `state_changes`（改写了哪张表/哪个字段/哪个目录），再按「状态变化 → 3D 模型映射」选定预制件，写进 `model_bindings`。
+4. 每步写清：`step_id`、`name`（如「验证入参与对齐约束」）、`code_line_active`（高亮行号）、`call_stack`（如 `ioctl -> dma_heap_ioctl -> system_heap_allocate`）、`description`（用人话讲物理机理），以及 5 维元数据。
 
 ### 2. 建条带数据
 

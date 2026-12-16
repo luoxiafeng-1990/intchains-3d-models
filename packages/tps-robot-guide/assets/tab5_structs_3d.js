@@ -9,6 +9,17 @@
   const CATS = window.PROJECT_STRUCT_CATEGORIES || [];
   const bridge = window.DMA_HEAP_3D_BRIDGE || {};
   const escHtml = bridge.escHtml || (s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  function fieldDeclHtml(f) {
+    // 优先使用与源码逐字一致的 decl；type/name 仅在缺 decl 时拼接
+    if (f && f.decl) return escHtml(String(f.decl));
+    const t = String(f && f.type || '');
+    const n = String(f && f.name || '');
+    if (/\(\*[A-Za-z_]/.test(t) && t.indexOf(n) >= 0) return escHtml(t);
+    if (/\[[^\]]*\]$/.test(n)) return escHtml(t + ' ' + n);
+    const star = /[*\s]$/.test(t) ? '' : ' ';
+    return escHtml(t + star + n);
+  }
+  const declOf = f => String(f && f.decl || ((f && f.type || '') + ' ' + (f && f.name || ''))).trim();
   const inspectMeta = bridge.inspectMeta || (() => {});
 
   const t5Host = document.getElementById('t5-canvas-host');
@@ -18,6 +29,7 @@
   let t5Booted = false;
   let t5Scene = null, t5Camera = null, t5Renderer = null, t5Controls = null;
   let t5Group = null;
+  let t5PipeGroup = null;
   let t5Towers = [];
   let t5BrickMeshes = [];
   let t5Chain = [];
@@ -40,9 +52,36 @@
     if (t5Group) {
       while (t5Group.children.length > 0) t5Group.remove(t5Group.children[0]);
     }
+    t5PipeGroup = null;
     t5Towers = [];
     t5BrickMeshes = [];
     t5Layer.innerHTML = '';
+  }
+
+  function rebuildT5Pipes() {
+    if (!t5Group) return;
+    if (t5PipeGroup) {
+      while (t5PipeGroup.children.length > 0) t5PipeGroup.remove(t5PipeGroup.children[0]);
+    } else {
+      t5PipeGroup = new THREE.Group();
+      t5Group.add(t5PipeGroup);
+    }
+    for (let colIdx = 1; colIdx < t5Towers.length; colIdx++) {
+      const prev = t5Towers[colIdx - 1];
+      const cur = t5Towers[colIdx];
+      const node = t5Chain[colIdx];
+      if (!prev || !cur || !node) continue;
+      const py = (prev.worldY || 0) + (prev.towerH * 0.42) - (node.parentFieldFrac || 0.3) * (prev.towerH * 0.84);
+      const fromV = new THREE.Vector3(prev.worldX + prev.towerW * 0.5 + 0.45, py, 0.25);
+      const toY = (cur.worldY || 0) + cur.towerH * 0.38;
+      const midV = new THREE.Vector3((prev.worldX + cur.worldX) * 0.5, (py + toY) * 0.5, 1.45);
+      const toV = new THREE.Vector3(cur.worldX - cur.towerW * 0.5, toY, 0.25);
+      const pipe = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3([fromV, midV, toV]), 22, 0.06, 8, false),
+        new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.88 })
+      );
+      t5PipeGroup.add(pipe);
+    }
   }
 
   function frameT5Camera(focusColIdx = -1) {
@@ -90,12 +129,12 @@
       structId: f.sub && DB[f.sub] ? f.sub : node.structId,
       desc: `${f.val || ''}\n\n所属结构体说明：${def.role}`,
       kv: {
-        '成员声明': `${f.type} ${f.name};`,
+        '成员声明': declOf(f) + ';',
         '总成员数': `${def.fields.length} 个`,
         '源码定义': def.loc
       },
       loc: def.loc,
-      code: `${f.type} ${f.name}; /* ${f.val || ''} */`,
+      code: `${declOf(f)}; /* ${f.val || ''} */`,
       triggers: f.sub && DB[f.sub] ? `单击已向右展开 struct ${f.sub} 全部成员！` : '该成员非嵌套结构体'
     }, null);
 
@@ -174,7 +213,7 @@
         const yOff = (towerH * 0.42) - (mappedSlot + 0.5) * sliceStep;
         const hasSub = Boolean(f.sub && DB[f.sub]);
         const isExp = Boolean(activeNext && activeNext.parentCol === colIdx && activeNext.parentFieldIdx === fi);
-        const isOps = String(f.type).includes('(*)') || String(f.name).includes('ops');
+        const isOps = String(f.type).includes('(*') || String(f.name).includes('ops');
         const col = isExp ? 0xfde047 : (hasSub ? 0xfbbf24 : (isOps ? 0xa78bfa : (f.key ? 0x34d399 : 0x38bdf8)));
         const bw = hasSub ? 0.62 : 0.38;
         const brick = new THREE.Mesh(
@@ -192,7 +231,7 @@
           _t5FieldIdx: fi,
           _t5Meta: {
             title: `${node.structId}.${f.name}`,
-            pills: [['blue', f.type], [hasSub ? 'amber' : 'green', hasSub ? `可 3D 展开 struct ${f.sub}` : '成员字段']],
+            pills: [['blue', declOf(f)], [hasSub ? 'amber' : 'green', hasSub ? `可 3D 展开 struct ${f.sub}` : '成员字段']],
             desc: `${f.val || ''}`,
             loc: def.loc
           }
@@ -202,21 +241,7 @@
         fieldBrickMap[fi] = brick;
       });
 
-      // Glowing Tube connecting parent clicked member brick -> child tower
-      if (colIdx > 0 && t5Towers[colIdx - 1]) {
-        const prevTx = t5Towers[colIdx - 1].worldX;
-        const py = (towerH * 0.42) - (node.parentFieldFrac || 0.3) * (towerH * 0.84);
-        const fromV = new THREE.Vector3(prevTx + towerW * 0.5 + 0.45, py, 0.25);
-        const midV = new THREE.Vector3((prevTx + tx) * 0.5, (py + 4.4) * 0.5, 1.45);
-        const toV = new THREE.Vector3(tx - towerW * 0.5, 4.4, 0.25);
-        const pipe = new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.CatmullRomCurve3([fromV, midV, toV]), 22, 0.06, 8, false),
-          new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.88 })
-        );
-        t5Group.add(pipe);
-      }
-
-      // Projected Full-Member Card on tower front
+      // Glowing Tube container rebuilt dynamically when towers move
       const card = document.createElement('div');
       card.className = 't4-struct-card t5-struct-card' + (isRoot ? '' : ' is-child');
       card.dataset.colIdx = String(colIdx);
@@ -225,28 +250,27 @@
       const fieldsHtml = def.fields.map((f, fi) => {
         const hasSub = Boolean(f.sub && DB[f.sub]);
         const isExp = Boolean(activeNext && activeNext.parentCol === colIdx && activeNext.parentFieldIdx === fi);
-        return `<div class="t4-sf-row${hasSub ? ' has-sub' : ''}${f.key ? ' is-key' : ''}${isExp ? ' is-expanded' : ''}" data-col="${colIdx}" data-fi="${fi}" data-sub="${f.sub || ''}">
+        return `<div class="t4-sf-row${hasSub ? ' has-sub' : ''}${f.key ? ' is-key' : ''}${isExp ? ' is-expanded' : ''}" data-col="${colIdx}" data-fi="${fi}" data-sub="${f.sub || ''}" title="${escHtml(f.val || '')}">
           <div class="t4-sf-col1">
-            <span class="t4-sf-decl"><span style="color:#64748b;">${fi + 1}.</span> <span class="t4-sf-type">${escHtml(f.type)}</span> <span class="t4-sf-fname">${escHtml(f.name)}</span></span>
-            ${hasSub ? `<span class="t4-sf-badge">${escHtml(f.subLbl || ('▸ 展开 ' + f.sub))}</span>` : ''}
+            <span class="t4-sf-decl"><span style="color:#64748b;">${fi + 1}.</span> ${fieldDeclHtml(f)}${hasSub ? `<span class="t4-sf-subarrow" title="点击展开 struct ${escHtml(f.sub)}">▸</span>` : ''}</span>
           </div>
           <div class="t4-sf-val">${escHtml(f.val || '')}</div>
         </div>`;
       }).join('');
 
+      const shortStructName = String(def.name || '').replace(/\s*[（(].*[)）]$/, '').trim() || def.name;
       card.innerHTML = `
-        <div class="t4-sc-head" title="拖拽标题移动 · 拖拽右下角⤡自由伸缩大小">
+        <div class="t4-sc-head" title="${escHtml(def.name + '\n' + (def.role || ''))} (拖拽标题与3D模型整体同步移动 · 右下角⤡缩放)">
           <div class="t4-sc-title-row">
-            <span class="t4-sc-name">${escHtml(def.name)}</span>
+            <span class="t4-sc-name">${escHtml(shortStructName)}</span>
             <div class="t4-sc-actions">
+              <span class="t4-sc-loc-inline">${escHtml(def.loc)}</span>
               <button class="t4-sc-expand-btn" title="放大 / 还原窗口尺寸">⤢</button>
-              ${colIdx > 0 ? `<button class="t4-sc-close" data-close-col="${colIdx}" title="收起此分支">✕</button>` : `<span style="font-size:8.8px;color:#38bdf8;white-space:nowrap;">${def.fields.length}成员</span>`}
+              ${colIdx > 0 ? `<button class="t4-sc-close" data-close-col="${colIdx}" title="收起此分支">✕</button>` : `<span style="font-size:8.6px;color:#38bdf8;white-space:nowrap;">${def.fields.length}成员</span>`}
             </div>
           </div>
-          <div class="t4-sc-loc">📁 ${escHtml(def.loc)}</div>
-          <div class="t4-sc-role">${escHtml(def.role)}</div>
         </div>
-        <div class="t4-sc-colhdr"><span>列1 · 结构体成员</span><span>列2 · 成员说明与运行态值</span></div>
+        <div class="t4-sc-colhdr"><span>列1 · 成员声明</span><span>列2 · 含义与运行值</span></div>
         <div class="t4-sc-fields">${fieldsHtml}</div>
         <div class="t4-sc-resize-r" title="水平拉伸宽度"></div>
         <div class="t4-sc-resize-b" title="垂直拉伸高度"></div>
@@ -275,12 +299,32 @@
       }
 
       t5Layer.appendChild(card);
-      const twRec = { colIdx, worldX: tx, towerW, towerH, towerD, box, cardEl: card, structId: node.structId, fieldBrickMap, userW: null, userH: null, userDx: 0, userDy: 0 };
+      const twRec = {
+        colIdx, worldX: tx, worldY: 0, towerW, towerH, towerD, box, tG, cardEl: card,
+        structId: node.structId, fieldBrickMap, userW: null, userH: null, userDx: 0, userDy: 0,
+        onDragWorld: (dxPx, dyPx, startWorld) => {
+          if (!t5Camera || !t5Host) return;
+          const dist = Math.max(4, t5Camera.position.z - (tG.position.z || 0));
+          const vFov = (t5Camera.fov * Math.PI) / 180;
+          const visH = 2 * Math.tan(vFov * 0.5) * dist;
+          const worldPerPx = visH / Math.max(1, t5Host.clientHeight);
+          twRec.worldX = startWorld.x + dxPx * worldPerPx;
+          twRec.worldY = startWorld.y - dyPx * worldPerPx;
+          tG.position.set(twRec.worldX, twRec.worldY, 0);
+          twRec.userDx = 0;
+          twRec.userDy = 0;
+          rebuildT5Pipes();
+        }
+      };
       if (bridge.attachStructCardResize) bridge.attachStructCardResize(card, twRec, () => ({ w: t5Host.clientWidth, h: t5Host.clientHeight }));
       t5Towers.push(twRec);
     });
 
+    rebuildT5Pipes();
     if (reframe) frameT5Camera(focusCol);
+    if (t5Scene) t5Scene.updateMatrixWorld(true);
+    projectT5Cards();
+    if (t5Renderer && t5Scene && t5Camera) t5Renderer.render(t5Scene, t5Camera);
     updateT5Breadcrumb();
     renderT5SidebarList();
   }
@@ -331,23 +375,26 @@
     if (w5 <= 0 || h5 <= 0) return;
     const pLT = new THREE.Vector3(), pRB = new THREE.Vector3(), pC = new THREE.Vector3();
     t5Towers.forEach(tw => {
+      const wy = tw.worldY || 0;
       const zf = tw.towerD * 0.5 + 0.05;
-      pLT.set(tw.worldX - tw.towerW * 0.5, tw.towerH * 0.5, zf).project(t5Camera);
-      pRB.set(tw.worldX + tw.towerW * 0.5, -tw.towerH * 0.5, zf).project(t5Camera);
-      pC.set(tw.worldX, 0, zf).project(t5Camera);
+      pLT.set(tw.worldX - tw.towerW * 0.5, wy + tw.towerH * 0.5, zf).project(t5Camera);
+      pRB.set(tw.worldX + tw.towerW * 0.5, wy - tw.towerH * 0.5, zf).project(t5Camera);
+      pC.set(tw.worldX, wy, zf).project(t5Camera);
       const cx = (pC.x * 0.5 + 0.5) * w5;
       const cy = (-pC.y * 0.5 + 0.5) * h5;
       const projW = Math.abs((pRB.x - pLT.x) * 0.5 * w5);
       const projH = Math.abs((pLT.y - pRB.y) * 0.5 * h5);
-      const cw = tw.userW ? Math.round(tw.userW) : Math.max(t5Towers.length >= 4 ? 175 : 225, Math.min(350, Math.round(projW)));
-      const ch = tw.userH ? Math.round(tw.userH) : Math.max(320, Math.min(540, Math.round(projH)));
+      const cw = tw.userW ? Math.round(tw.userW) : Math.max(t5Towers.length >= 4 ? 175 : 225, Math.min(350, Math.round(projW * 0.98)));
+      const minFitH = Math.min(440, 76 + ((tw.fieldBrickMap && tw.fieldBrickMap.length) || 6) * 32);
+      const ch = tw.userH ? Math.round(tw.userH) : Math.max(minFitH, Math.min(560, Math.round(projH * 1.06) + 26));
       const fx = cx + (tw.userDx || 0);
       const fy = cy + (tw.userDy || 0);
-      const off = pC.z > 1 || (!tw.userW && (fx - cw * 0.5 < -18 || fx + cw * 0.5 > w5 + 18));
+      const off = pC.z > 1 || (fx + cw * 0.5 < -120 || fx - cw * 0.5 > w5 + 120 || fy + ch * 0.5 < -140 || fy - ch * 0.5 > h5 + 140);
       tw.cardEl.style.display = off ? 'none' : 'flex';
       if (!off) {
-        tw.cardEl.style.left = Math.round(Math.max(cw * 0.5 + 4, Math.min(w5 - cw * 0.5 - 4, fx))) + 'px';
-        tw.cardEl.style.top = Math.round(Math.max(122 + ch * 0.5, Math.min(h5 - 8 - ch * 0.5, fy))) + 'px';
+        // Strictly lock card to its 3D StructTower face without edge-clamping separation!
+        tw.cardEl.style.left = Math.round(fx) + 'px';
+        tw.cardEl.style.top = Math.round(fy) + 'px';
         tw.cardEl.style.width = cw + 'px';
         tw.cardEl.style.height = ch + 'px';
       }
@@ -491,7 +538,7 @@
       visibleCards: cards,
       cardOverlaps,
       bricks: t5BrickMeshes.length,
-      tubes: t5Group ? t5Group.children.filter(c => c.geometry && c.geometry.type === 'TubeGeometry').length : 0
+      tubes: t5PipeGroup ? t5PipeGroup.children.length : 0
     };
   };
 })();

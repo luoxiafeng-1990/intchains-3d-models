@@ -47,10 +47,10 @@
   let t4WalkStep = 2; // 0: VA Split, 1: MTLB, 2: STLB->PFN
 
   const TAB_CAMERAS = {
-    1: { pos: [2.2, -1.2, 48.5], target: [2.2, -1.2, 0] },
+    1: { pos: [7.5, -1.6, 114.0], target: [7.5, -1.6, 0] },
     2: { pos: [0.0, -1.0, 37.5], target: [0.0, -1.0, 0] },
-    3: { pos: [1.6, -0.2, 39.0], target: [1.6, -0.2, 0] },
-    4: { pos: [1.6, -0.2, 42.0], target: [1.6, -0.2, 0] }
+    3: { pos: [-5.6, 1.0, 58.0], target: [-5.6, 1.0, 0] },
+    4: { pos: [-1.5, -0.8, 68.0], target: [-1.5, -0.8, 0] }
   };
 
   function escHtml(s) {
@@ -73,15 +73,55 @@
     const pa = new THREE.Vector3(), pb = new THREE.Vector3();
     meshA.getWorldPosition(pa);
     meshB.getWorldPosition(pb);
-    const mid = pa.clone().lerp(pb, 0.5);
-    mid.z += (arcH || 2.0);
-    const curve = new THREE.CatmullRomCurve3([pa, mid, pb]);
-    const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 24, radius || 0.055, 8, false),
-      new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.65, transparent: true, opacity: 0.85 })
-    );
+    if (pa.distanceToSquared(pb) < 0.04) return null;
+    // Back-plane routing: dock behind each chassis and run along z=-1.35 so wires never cross faces/labels.
+    const zBack = (arcH !== undefined && arcH < 0) ? arcH : -1.35;
+    const d1 = new THREE.Vector3(pa.x, pa.y, Math.min(pa.z, -0.32));
+    const b1 = new THREE.Vector3(pa.x, pa.y, zBack);
+    const b2 = new THREE.Vector3(pb.x, pb.y, zBack);
+    const d2 = new THREE.Vector3(pb.x, pb.y, Math.min(pb.z, -0.32));
+    const curve = new THREE.CurvePath();
+    if (d1.distanceToSquared(b1) > 1e-4) curve.add(new THREE.LineCurve3(d1, b1));
+    if (b1.distanceToSquared(b2) > 1e-4) curve.add(new THREE.LineCurve3(b1, b2));
+    if (b2.distanceToSquared(d2) > 1e-4) curve.add(new THREE.LineCurve3(b2, d2));
+    if (!curve.curves.length) return null;
+    const r = radius || 0.055;
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.65, transparent: true, opacity: 0.88 });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, r, 8, false), mat);
+    const mainDir = new THREE.Vector3().subVectors(b2, b1);
+    if (mainDir.length() > 1.8) {
+      mainDir.normalize();
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * 3.0, Math.max(0.28, r * 7.4), 10), mat);
+      cone.position.copy(b1).lerp(b2, 0.86);
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), mainDir);
+      tube.add(cone);
+    }
     mainGroup.add(tube);
     return tube;
+  }
+
+
+  // Zoom-to-cursor wheel (labels forward their wheel here): dolly toward the world point under the mouse
+  function installZoomToCursor(cam, ctl, dom, onDirty) {
+    ctl.enableZoom = false;
+    const rc = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3();
+    dom.addEventListener('wheel', ev => {
+      ev.preventDefault();
+      const r = dom.getBoundingClientRect();
+      ndc.set(((ev.clientX - r.left) / Math.max(1, r.width)) * 2 - 1, -((ev.clientY - r.top) / Math.max(1, r.height)) * 2 + 1);
+      rc.setFromCamera(ndc, cam);
+      if (!rc.ray.intersectPlane(plane, hit)) hit.copy(ctl.target);
+      const dist = cam.position.distanceTo(ctl.target);
+      const step = Math.min(3, Math.abs(ev.deltaY) / 100 || 1);
+      const k = ev.deltaY > 0 ? Math.pow(1.12, step) : Math.pow(1 / 1.12, step);
+      const newDist = Math.max(ctl.minDistance || 6, Math.min(ctl.maxDistance || 900, dist * k));
+      const s = newDist / Math.max(1e-6, dist);
+      const off = cam.position.clone().sub(ctl.target);
+      ctl.target.copy(hit).add(ctl.target.clone().sub(hit).multiplyScalar(s));
+      cam.position.copy(ctl.target).add(off.multiplyScalar(s));
+      ctl.update();
+      if (onDirty) onDirty();
+    }, { passive: false });
   }
 
   function clearLabelsAndConnectors() {
@@ -213,7 +253,7 @@
               usedRuns: []
             },
             sw: {
-              hdrLabel: 'vipdrv_interface_call()\nswitch(command) 28路 (未open)',
+              hdrLabel: 'vipdrv_interface_call(\nvipdrv_intrface_e command, void *data) switch(command) 28路 (未open)',
               title: 'vipdrv_interface_call() switch(command) 28路分发',
               desc: 'vip_drv_interface.c:1280 根据 ioctl command 号分派 28 个内核命令；S0.b0 尚未挂载 fops。',
               loc: 'vip_drv/src/vip_drv_interface.c:1280',
@@ -241,7 +281,7 @@
               usedRuns: []
             },
             sw: {
-              hdrLabel: 'vipdrv_interface_call()\nswitch(command) 28路已挂 fops',
+              hdrLabel: 'vipdrv_interface_call(\nvipdrv_intrface_e command, void *data) switch(command) 28路已挂 fops',
               title: 'file_operations.unlocked_ioctl → drv_ioctl → switch(command)',
               desc: 'probes[199] 已挂载 &file_operations（.unlocked_ioctl = drv_ioctl），等待用户态 open/ioctl。',
               loc: 'vip_drv_vipcore_device.c:449 · vip_drv_interface.c:1280',
@@ -281,7 +321,7 @@
               usedRuns: []
             },
             sw: {
-              hdrLabel: 'vipdrv_interface_call()\nswitch(command) 28路待命',
+              hdrLabel: 'vipdrv_interface_call(\nvipdrv_intrface_e command, void *data) switch(command) 28路待命',
               title: 'vipdrv_interface_call() switch(command) (sysfs类已建)',
               desc: '/sys/class/vipcore_class 已创建，等待 device_create 建节点后进入 open/ioctl。',
               loc: 'vip_drv_vipcore_device.c:474 · vip_drv_interface.c:1280',
@@ -334,7 +374,7 @@
               usedRuns: []
             },
             sw: {
-              hdrLabel: 'vipdrv_interface_call()\nswitch(command) 28路 · dev0/',
+              hdrLabel: 'vipdrv_interface_call(\nvipdrv_intrface_e command, void *data) switch(command) 28路 · dev0/',
               title: 'device_create + dev0/ 15项debugfs + switch(command)',
               desc: '/dev/vipcore 与 debugfs/dev0/ 均已就绪，等待 libVIPhal.so open() + ioctl()。',
               loc: 'vip_drv_os_debug.c:2564 · vip_drv_interface.c:1280',
@@ -381,7 +421,7 @@
               usedRuns: [{ start: 0, len: 4, lit: true }]
             },
             sw: {
-              hdrLabel: 'vipdrv_interface_call()\nswitch(command) 已通 (fops换表)',
+              hdrLabel: 'vipdrv_interface_call(\nvipdrv_intrface_e command, void *data) switch(command) 已通 (fops换表)',
               title: 'open() 完成 chrdev_open 二次换表，ioctl 通道打通',
               desc: 'file->f_op = &file_operations，后续 VIPDRV_IOCTL(30000) 直接进 switch(command)。',
               loc: 'vip_drv_vipcore_device.c:201 · vip_drv_interface.c:1280',
@@ -421,7 +461,7 @@
               botRightActive: true, botRightLabel: 'page_generation++ ★\n76ed7fe TLB 安全'
             },
             sw: {
-              hdrLabel: 'vipdrv_interface_call()\nswitch(command) → MMU 映射',
+              hdrLabel: 'vipdrv_interface_call(\nvipdrv_intrface_e command, void *data) switch(command) → MMU 映射',
               title: 'case 18 WRAP_USER_FD + case 33 LOCK_VA 分发',
               desc: 'vip_drv_interface.c:1280 switch(command) 命中 do_wrap_user_fd(18) / LOCK_VA(33)。',
               loc: 'vip_drv_interface.c:951, 1280',
@@ -461,7 +501,7 @@
               botRightActive: true, botRightLabel: 'PM = RUN (0x4)'
             },
             sw: {
-              hdrLabel: 'vipdrv_interface_call()\nswitch(command) → Core0/1',
+              hdrLabel: 'vipdrv_interface_call(\nvipdrv_intrface_e command, void *data) switch(command) → Core0/1',
               title: 'case 5 SUBMIT_TASK + case 7 WAIT_TASK 分发',
               desc: 'switch(command) 命中 do_submit_task(5) 入 max_heap，daemon/core kthread 执行后由 WAIT_TASK(7) 唤醒。',
               loc: 'vip_drv_interface.c:708, 1280',
@@ -499,7 +539,7 @@
               usedRuns: [{ start: 0, len: 6, kind: 'freed', lit: true }]
             },
             sw: {
-              hdrLabel: 'vipdrv_interface_call()\nswitch(command) · 已销毁',
+              hdrLabel: 'vipdrv_interface_call(\nvipdrv_intrface_e command, void *data) switch(command) · 已销毁',
               title: 'drv_release & drv_destroy_device 完成',
               desc: 'dev0/ debugfs -> device_destroy -> class_destroy -> unregister_chrdev(199) 逆序清空。',
               loc: 'vip_drv_vipcore_device.c:225, 1492',
@@ -619,54 +659,63 @@
     if (t1BeatIdx >= step.beats.length) t1BeatIdx = 0;
     const beat = step.beats[t1BeatIdx];
 
-    // 1. Zone 1 (Left x=-14.6): ChronoCallTree3D — clearly separates Pure Kernel Init/Probe vs Syscall vs Kthread/Cleanup
+    // 1. Zone 1 (Left x=-30.5): Canonical Depth-Indented ChronoCallTree3D — separates Kernel Probe vs Syscall vs Kthread
     const callTreeNodes = [
-      { id: 'S0_entry', tier: 'kernel', label: '① [内核probe] drv_construct_device()', cls: 't4-cell', desc: 'module_drv_init(L850) → vipdrv_platform_probe(L673) → drv_init(L428) 纯内核探测，无上层 App', loc: 'vip_drv_vipcore_driver.c:428 · device.c:1341' },
-      { id: 'S0_reg',   tier: 'kernel', label: '② [内核init] register_chrdev(199)',     cls: 't4-cell', desc: 'chrdevs[199] 占号 + probes[199] 挂载 &file_operations', loc: 'vip_drv_vipcore_device.c:444,1364', structId: 'file_operations' },
-      { id: 'S0_class', tier: 'kernel', label: '③ [内核init] class_create("vipcore_class")', cls: 't4-cell', desc: '建 sysfs 类并绑定 vip_devnode 0666', loc: 'vip_drv_vipcore_device.c:474,1369' },
-      { id: 'S1_dev',   tier: 'kernel', label: '④ [内核init] create_chrdev(199:0) ★节点', cls: 't4-cell', desc: 'device_create 唤醒 devtmpfsd 长出 /dev/vipcore 静态果实', loc: 'vip_drv_vipcore_device.c:367,1410', structId: 'inode' },
-      { id: 'S2_open',  tier: 'syscall', label: '⑤ [syscall] libVIPhal open→drv_open()', cls: 't4-cell', desc: 'viphal_os_init(L91) open("/dev/vipcore") → probes[199] 换表进 drv_open(L201)', loc: 'vip_hal_os.c:91 · device.c:201', structId: 'file' },
-      { id: 'S3_wrap',  tier: 'syscall', label: '⑥ [syscall] WRAP_USER_FD / vipdrv_mmu_map', cls: 't4-cell', desc: 'drv_ioctl → interface_call(L1280) → do_wrap_user_fd(L951) → mmu_map(L1574)', loc: 'vip_drv_interface.c:951 · mmu.c:1574', structId: 'vipdrv_mmu_info_t' },
-      { id: 'S4_submit',tier: 'kthread', label: '⑦ [kthread] daemon/core 调度', cls: 't4-cell', desc: 'do_submit_task(L708) → desc_submit → kthread daemon(L97)/core(L163) 等 IRQ', loc: 'vip_drv_interface.c:708 · sync.c:97,163', structId: 'vipdrv_task_control_block_t' },
-      { id: 'S5_exit',  tier: 'kernel', label: '⑧ [退出] drv_release / destroy_device()', cls: 't4-cell', desc: 'close→drv_release(L225) | rmmod→platform_remove→drv_destroy_device(L1492)', loc: 'vip_drv_vipcore_device.c:225,1492' }
+      { id: 'S0_entry', depth: 0, tier: 'kernel',  label: '① [probe] drv_construct_device()', cls: 't4-cell', desc: 'module_drv_init(L850) → vipdrv_platform_probe(L673) → drv_init(L428) 纯内核探测，无上层 App', loc: 'vip_drv_vipcore_driver.c:428 · device.c:1341' },
+      { id: 'S0_reg',   depth: 1, tier: 'kernel',  label: '② register_chrdev(199)',           cls: 't4-cell', desc: 'chrdevs[199] 占号 + probes[199] 挂载 &file_operations', loc: 'vip_drv_vipcore_device.c:444,1364', structId: 'file_operations' },
+      { id: 'S0_class', depth: 1, tier: 'kernel',  label: '③ class_create("vipcore_class")',  cls: 't4-cell', desc: '建 sysfs 类并绑定 vip_devnode 0666', loc: 'vip_drv_vipcore_device.c:474,1369' },
+      { id: 'S1_dev',   depth: 1, tier: 'kernel',  label: '④ create_chrdev(199:0) ★节点',       cls: 't4-cell', desc: 'device_create 唤醒 devtmpfsd 长出 /dev/vipcore 静态果实', loc: 'vip_drv_vipcore_device.c:367,1410', structId: 'inode' },
+      { id: 'S2_open',  depth: 0, tier: 'syscall', label: '⑤ [syscall] open("/dev/vipcore")', cls: 't4-cell', desc: 'viphal_os_init(L91) open("/dev/vipcore") → probes[199] 换表进 drv_open(L201)', loc: 'vip_hal_os.c:91 · device.c:201', structId: 'file' },
+      { id: 'S3_wrap',  depth: 1, tier: 'syscall', label: '⑥ ioctl WRAP_USER_FD / mmu_map',   cls: 't4-cell', desc: 'drv_ioctl → interface_call(L1280) → do_wrap_user_fd(L951) → mmu_map(L1574)', loc: 'vip_drv_interface.c:951 · mmu.c:1574', structId: 'vipdrv_mmu_info_t' },
+      { id: 'S4_submit',depth: 1, tier: 'kthread', label: '⑦ [kthread] daemon/core 调度',     cls: 't4-cell', desc: 'do_submit_task(L708) → desc_submit → kthread daemon(L97)/core(L163) 等 IRQ', loc: 'vip_drv_interface.c:708 · sync.c:97,163', structId: 'vipdrv_task_control_block_t' },
+      { id: 'S5_exit',  depth: 0, tier: 'kernel',  label: '⑧ [退出] drv_release / destroy()', cls: 't4-cell', desc: 'close→drv_release(L225) | rmmod→platform_remove→drv_destroy_device(L1492)', loc: 'vip_drv_vipcore_device.c:225,1492' }
     ];
 
-    const z1Back = makeEdgesBox(6.8, 11.4, 0.25, 0x0b1526, 0x38bdf8, 0.88, 0.22);
-    z1Back.position.set(-14.6, 2.0, -0.35);
-    mainGroup.add(z1Back);
-    addLabel(z1Back, `Zone 1 · 生命周期时序树\n(${t1Variant === 'misc10' ? 'drvType=1 M10对比' : '内核probe + syscall + kthread'})`, 't4-layer-tag chrono-tag', {
-      title: 'ChronoCallTree3D · vipcore 真实起源分区', desc: '①-④ 与 ⑧ 为纯内核 probe/exit 路径（0上层App）；⑤-⑦ 标明仅在 open/ioctl 系统调用边界进入！', loc: 'vip_drv_vipcore_device.c'
-    }, { anchorCfg: { ax: 0, ay: 5.7, az: 0, attach: 'bottom' }, dy: -4 });
-
-    let prevCallBox = null;
-    callTreeNodes.forEach((cn, idx) => {
-      const cy = 6.2 - idx * 1.26;
+    const firstLitIdx = callTreeNodes.findIndex(x => (beat.callFocus || []).includes(x.id));
+    const treeSteps = callTreeNodes.map((cn, idx) => {
       const isLit = (beat.callFocus || []).includes(cn.id);
-      const isDone = idx < callTreeNodes.findIndex(x => (beat.callFocus || []).includes(x.id));
-      const baseFill = cn.tier === 'syscall' ? 0x2e1065 : (cn.tier === 'kthread' ? 0x064e3b : 0x0f172a);
-      const baseEdge = cn.tier === 'syscall' ? 0xc084fc : (cn.tier === 'kthread' ? 0x34d399 : 0x38bdf8);
-      const fill = isLit ? 0x0ea5e9 : (isDone ? 0x064e3b : baseFill);
-      const edge = isLit ? 0xfbbf24 : (isDone ? 0x10b981 : baseEdge);
-      const box = makeEdgesBox(5.6, 0.72, 0.42, fill, edge, 0.94, isLit ? 0.58 : 0.28);
-      box.position.set(-14.6, cy, 0);
-      mainGroup.add(box);
-      if (isLit) pulseTargets.push(box);
-      if (prevCallBox) makeArchedPipe(prevCallBox, box, cn.tier === 'syscall' ? 0xa855f7 : (isDone ? 0x10b981 : 0x38bdf8), 0.036, 0.2);
-      prevCallBox = box;
-      const lblCls = 't4-cell ' + (isLit ? 'active-field' : (isDone ? 'done-field' : 'dim-field'));
-      addLabel(box, cn.label, lblCls, {
-        title: cn.label, structId: cn.structId, desc: cn.desc, loc: cn.loc,
-        pills: [['cyan', 'ChronoCallTree3D'], isLit ? ['amber', '当前拍'] : ['blue', cn.tier]],
-        _onClick: () => { if (idx <= 5) setTab1Step(Math.min(idx, steps.length - 1)); }
-      }, { nodeId: 't1_' + cn.id, dy: 0 });
+      const isDone = firstLitIdx >= 0 && idx < firstLitIdx;
+      return {
+        nodeId: 't1_' + cn.id,
+        lbl: cn.label,
+        depth: cn.depth,
+        isActive: isLit,
+        isDone: isDone,
+        isCaller: cn.tier === 'syscall' && !isLit && !isDone,
+        col: isLit ? 0xf59e0b : (isDone ? 0x10b981 : (cn.tier === 'syscall' ? 0xa855f7 : (cn.tier === 'kthread' ? 0x34d399 : 0x38bdf8))),
+        meta: {
+          title: cn.label,
+          structId: cn.structId,
+          desc: cn.desc,
+          loc: cn.loc,
+          pills: [['cyan', 'ChronoCallTree3D'], isLit ? ['amber', '当前拍'] : ['blue', cn.tier]],
+          _onClick: () => { if (idx <= 5) setTab1Step(Math.min(idx, steps.length - 1)); }
+        },
+        onClick: () => { if (idx <= 5) setTab1Step(Math.min(idx, steps.length - 1)); }
+      };
     });
+    PREFABS.buildCanonicalChronoCallTree3D(mainGroup, {
+      trunkX: -35.2,
+      headerLabel: `Zone 1 · 时序调用树\n(${t1Variant === 'misc10' ? 'drvType=1 M10对比' : 'Probe + Syscall + Exit'})`,
+      hdrY: 11.4,
+      yTop: 8.6,
+      yBot: -9.8,
+      steps: treeSteps,
+      arcs: [
+        { from: 0, to: 1, kind: 'direct', isLit: (beat.callFocus || []).includes('S0_reg') },
+        { from: 0, to: 2, kind: 'direct', isLit: (beat.callFocus || []).includes('S0_class') },
+        { from: 0, to: 3, kind: 'direct', isLit: (beat.callFocus || []).includes('S1_dev') },
+        { from: 4, to: 5, kind: 'dispatch', isLit: (beat.callFocus || []).includes('S3_wrap') },
+        { from: 4, to: 6, kind: 'dispatch', isLit: (beat.callFocus || []).includes('S4_submit') }
+      ]
+    }, addLabel);
 
-    // 2. Zone 2 Upper (-5.1, +5.4): VfsTripleMatrix3D
-    const vfsRefs = PREFABS.buildMatureVfsTripleMatrix3D(mainGroup, { cx: -5.1, cy: 5.4, scale: 1.0, state: beat.vfs }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
-    // 3. Zone 2 Lower (-4.8, -8.9): GenPoolMemory3D (40VA MMU + dma_buf_get import, ZERO fake anon_inode export!)
-    const memRefs = PREFABS.buildMatureGenPoolMemory3D(mainGroup, { cx: -4.8, cy: -8.9, scale: 0.86, state: beat.mem }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
-    // 4. Zone 3 Upper (+5.7, +5.4): CdevMapProbesRack3D (shared M199 bar or M10 misc)
-    const cdevRefs = PREFABS.buildMatureCdevMapRack3D(mainGroup, { cx: 5.7, cy: 5.4, scale: 1.0, state: beat.cdev }, (m, t, c, mt, o) => addLabel(m, t, c, mt, Object.assign({}, o, {
+    // 2. Zone 2 Upper (-2.5, +6.0): VfsTripleMatrix3D
+    const vfsRefs = PREFABS.buildMatureVfsTripleMatrix3D(mainGroup, { cx: -2.5, cy: 6.0, scale: 0.62, state: beat.vfs }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
+    // 3. Zone 2 Lower (-2.5, -9.8): GenPoolMemory3D (40VA MMU + dma_buf_get import, ZERO fake anon_inode export!)
+    const memRefs = PREFABS.buildMatureGenPoolMemory3D(mainGroup, { cx: -2.5, cy: -9.8, scale: 0.52, state: beat.mem }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
+    // 4. Zone 3 Upper (+17.8, +6.6): CdevMapProbesRack3D (shared M199 bar or M10 misc)
+    const cdevRefs = PREFABS.buildMatureCdevMapRack3D(mainGroup, { cx: 17.8, cy: 6.6, scale: 0.56, state: beat.cdev }, (m, t, c, mt, o) => addLabel(m, t, c, mt, Object.assign({}, o, {
       _hookClick: true
     })));
     // Allow clicking M199 rack anchor to open Cdev4StationModal3D!
@@ -680,8 +729,8 @@
       };
     }
 
-    // 5. Zone 3 Lower (+6.5, -8.9): buildMatureXArrayRack3D visual rack strictly labeled vipdrv_interface_call() switch(command)
-    const swRefs = PREFABS.buildMatureXArrayRack3D(mainGroup, { cx: 6.5, cy: -8.9, scale: 0.84, state: beat.sw }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
+    // 5. Zone 3 Lower (+17.8, -8.8): buildMatureXArrayRack3D visual rack strictly labeled vipdrv_interface_call() switch(command)
+    const swRefs = PREFABS.buildMatureXArrayRack3D(mainGroup, { cx: 17.8, cy: -8.8, scale: 0.64, state: beat.sw }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
     const swAnchor = swRefs.focusMesh || swRefs.activeSlotMesh;
 
     // Arched 3D pipes between zones at exact causal moment (ZERO spoiler!)
@@ -960,28 +1009,67 @@
     const ban = document.getElementById('t14-seq-banner');
     if (ban) ban.textContent = `Tab 3 · tskTCB_queue max_heap 优先级堆队列 (${t3Queue.length}/32节点) ↔ 双核调度 ↔ PM 六态 [${t3PmState}]`;
 
-    // 1. Canonical 1.0x Strip parameterized strictly as vipdrv_priority_queue_t (NO kref, NO list_head!)
-    PREFABS.buildMatureLinkedList1D3D(mainGroup, {
-      cx: -6.2, cy: 4.8, scale: 1.0,
+    // 1. Source-true queue model (vip_drv_util.c:270-380):
+    //    queue->max_heap = vipdrv_max_heap_t[task_heap_count + 1] (last = sentinel list head),
+    //    each max_heap[i].head = vipdrv_queue_node_t[QUEUE_CAPABILITY=32] used as an array binary heap,
+    //    non-empty heaps are chained via max_heap->left/right from the sentinel (sorted by head[0]).
+    const heapRows = t3Queue.slice(0, 4).map((q, i) => ({
+      idxLbl: `[${i}]`,
+      label: `head[${i}] ${String(q).replace(' ★', '')}${i === 0 ? '\n(堆顶 max)' : (i <= 2 ? `\n(parent=[0])` : `\n(parent=[1])`)}`,
+      state: (i === 0 && t3PmState === 'RUN') ? 'mod' : (i === t3LitIdx ? 'add' : 'used')
+    }));
+    if (t3Queue.length < 32) heapRows.push({ idxLbl: `[${t3Queue.length}..31]`, label: `[${t3Queue.length}..31] 空槽\n(capacity=32)`, state: 'empty' });
+    const headRefs = PREFABS.buildMatureArrayTable3D(mainGroup, {
+      cx: -22.0, cy: 1.2, scale: 0.62, nodeIdPrefix: 't3_heap',
       state: {
-        listName: 'tskTCB_queue',
-        hdrLabel: 'vipdrv_priority_queue_t (max_heap · 无list_head)',
-        structId: 'vipdrv_priority_queue_t',
-        headLabel: 'H:max_heap[0]',
-        lockLabel: 'vipdrv_mutex(&queue->mutex)',
+        id: 'max_heap0_head', accent: 'emerald',
+        hdrLabel: 'vipdrv_queue_node_t *head;\n// max_heap[0] 二叉堆数组',
+        colHeader: 'cmp_node(priority) 下标 i → 左 2i+1 / 右 2i+2',
+        structId: 'vipdrv_queue_node_t',
+        desc: 'queue_initialize() 为每个 max_heap[i] 分配 vipdrv_queue_node_t[QUEUE_CAPABILITY=32]（util.c:287），heap_up/heap_down 用数组下标维护最大堆（util.c:320-350）。',
+        loc: 'vip_drv/src/vip_drv_util.c:287,320-350 · vip_drv_util.h:105',
+        rows: heapRows
+      }
+    }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
+    const heapArrRefs = PREFABS.buildMatureArrayTable3D(mainGroup, {
+      cx: -11.6, cy: 1.2, scale: 0.62, nodeIdPrefix: 't3_mh',
+      state: {
+        id: 'max_heap', accent: 'violet',
+        hdrLabel: 'vipdrv_max_heap_t *max_heap;\n// 容量: task_heap_count + 1',
+        colHeader: 'heap_index → 各自 head[] + property',
+        structId: 'vipdrv_max_heap_t',
+        desc: 'queue_initialize() 分配 task_heap_count+1 个 vipdrv_max_heap_t（util.c:279）；最后一个 max_heap[max_heap_count] 只作排序链表哨兵。',
+        loc: 'vip_drv/src/vip_drv_util.c:279-293',
+        rows: [
+          { idxLbl: '[0]', label: `[0] head→32 节点\ntask_count=${t3Queue.length}`, state: t3Queue.length ? 'mod' : 'used' },
+          { idxLbl: '[1]', label: '[1] head→32 节点\ntask_count=0', state: 'used' },
+          { idxLbl: '[N]', label: '[max_heap_count]\n哨兵 (left/right 链头)', state: 'used' }
+        ]
+      }
+    }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
+    const chainRefs = PREFABS.buildMatureLinkedList1D3D(mainGroup, {
+      cx: -6.4, cy: 13.6, scale: 0.62,
+      state: {
+        listName: 'max_heap->left/right',
+        hdrLabel: 'vipdrv_max_heap_t *left, *right;\n// 非空堆按 head[0] 排序双向链',
+        structId: 'vipdrv_max_heap_t',
+        headLabel: 'H:max_heap[N]',
+        lockLabel: 'vipdrv_mutex queue->mutex',
         locked: t3PmState === 'RUN',
         showKref: false,
         scanning: t3Queue.length > 0 && t3PmState === 'RUN',
-        nodes: t3Queue,
-        litIdx: t3LitIdx,
-        nodeDesc: 'vip_drv_util.h:150 vipdrv_priority_queue_t: 按 priority 构造成二叉最大堆 max_heap (无 kref)。',
-        loc: 'vip_drv/src/vip_drv_util.h:136-173 · task_parallel_sync.c:97'
+        nodes: t3Queue.length ? [{ label: `max_heap[0] (${t3Queue.length} 任务)`, lit: true }] : [],
+        litIdx: 0,
+        nodeDesc: 'queue_write() 后若该堆变为非空，就按 head[0] 优先级插入哨兵链（util.c:355-380）；queue_read() 从 max_heap[N].right 起遍历（util.c:390）。',
+        loc: 'vip_drv/src/vip_drv_util.c:355-390'
       }
     }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
+    if (heapArrRefs && headRefs) makeArchedPipe(heapArrRefs.slots[0], headRefs.focusMesh, 0x34d399, 0.045);
+    if (heapArrRefs && chainRefs && chainRefs.headMesh) makeArchedPipe(heapArrRefs.slots[2], chainRefs.headMesh, 0xa78bfa, 0.045);
 
     // 2. Dual NPU Compute Cores (Core 0 + Core 1) on Lower-Left
     const core0 = makeEdgesBox(4.8, 3.0, 0.8, t3PmState === 'RUN' ? 0x065f46 : 0x0f172a, t3PmState === 'RUN' ? 0x34d399 : 0x38bdf8, 0.95, t3PmState === 'RUN' ? 0.55 : 0.25);
-    core0.position.set(-9.2, -5.8, 0.2);
+    core0.position.set(-20.4, -9.8, 0.2);
     mainGroup.add(core0);
     if (t3PmState === 'RUN') pulseTargets.push(core0);
     addLabel(core0, `NPU Core 0\n${t3PmState === 'RUN' ? '★ INFER_START (94%)' : '空闲 Wait-Link'}\nvipdrv_task_core_thread`, 't4-cell ' + (t3PmState === 'RUN' ? 'active-field' : 'done-field'), {
@@ -990,7 +1078,7 @@
     });
 
     const core1 = makeEdgesBox(4.8, 3.0, 0.8, t3PmState === 'RUN' ? 0x064e3b : 0x0f172a, 0x38bdf8, 0.95, t3PmState === 'RUN' ? 0.45 : 0.25);
-    core1.position.set(-2.5, -5.8, 0.2);
+    core1.position.set(-12.2, -9.8, 0.2);
     mainGroup.add(core1);
     addLabel(core1, `NPU Core 1\n${t3PmState === 'RUN' ? '并行计算中 (92%)' : '待命中 (avg_utilization)'}\nvipdrv_task_core_thread`, 't4-cell ' + (t3PmState === 'RUN' ? 'done-field' : 'dim-field'), {
       title: 'vipdrv_hardware_t[1] (Core 1)', structId: 'vipdrv_hardware_t',
@@ -999,7 +1087,7 @@
 
     // 3. 6-State PM FSM Ring cleanly centered right (x=+4.6), well left of right Shell panel
     const pmRingBack = makeEdgesBox(8.6, 12.2, 0.3, 0x0b1526, 0xa78bfa, 0.88, 0.22);
-    pmRingBack.position.set(4.6, 0.2, -0.35);
+    pmRingBack.position.set(1.6, 0.2, -0.35);
     mainGroup.add(pmRingBack);
     addLabel(pmRingBack, 'PM 六态状态机 (vip_drv_pm.h:78)\nAUTO_CORRECT_CONFLICTS=1 护盾', 't4-layer-tag map-tag', {
       title: 'vipdrv_pm_t 6态转换图', structId: 'vipdrv_pm_t',
@@ -1018,7 +1106,7 @@
     pmStates.forEach(ps => {
       const lit = t3PmState === ps.id;
       const box = makeEdgesBox(7.2, 1.12, 0.6, lit ? ps.col : 0x0f172a, lit ? 0xfbbf24 : ps.col, 0.94, lit ? 0.62 : 0.25);
-      box.position.set(4.6, ps.y, 0.15);
+      box.position.set(1.6, ps.y, 0.15);
       mainGroup.add(box);
       if (lit) pulseTargets.push(box);
       if (prevPm) makeArchedPipe(prevPm, box, 0x38bdf8, 0.04, 0.4);
@@ -1049,9 +1137,9 @@
     const ban = document.getElementById('t14-seq-banner');
     if (ban) ban.textContent = `Tab 4 · TPS "tps,npu" DTS + 40VA MTLB→STLB (Step ${t4WalkStep}) + 13 分配器 + 排障 Bug 树 [${t4Mode}]`;
 
-    // 1. Left-Top (-9.2, +4.4): Canonical ProcSysFsTree3D modeling actual TPS DTS "tps,npu" of_node
+    // 1. Left-Top (-19.5, +6.2): Canonical ProcSysFsTree3D modeling actual TPS DTS "tps,npu" of_node
     PREFABS.buildMatureProcSysFsTree3D(mainGroup, {
-      cx: -9.2, cy: 4.4, scale: 0.90,
+      cx: -19.5, cy: 6.2, scale: 0.56,
       state: {
         hdrLabel: 'TPS DTS of_node ("tps,npu") 硬件解析树',
         loc: 'vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:293-403',
@@ -1094,7 +1182,7 @@
     ];
     const curW = walkStates[Math.max(0, Math.min(2, t4WalkStep))] || walkStates[2];
     PREFABS.buildMatureGenPoolMemory3D(mainGroup, {
-      cx: -9.6, cy: -6.5, scale: 0.85,
+      cx: -19.5, cy: -8.6, scale: 0.62,
       state: Object.assign({
         mode: isOomMode ? 'cma' : 'va_window',
         inlineBar3D: true,
@@ -1108,65 +1196,84 @@
       }, curW)
     }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
 
-    // 3. Center-Right (+4.2, +5.4): 13-Allocator Shelf Summary (allocator_array.h:92-128)
-    const allocBox = makeEdgesBox(8.8, 4.4, 0.55, 0x0f172a, 0x38bdf8, 0.94, 0.30);
-    allocBox.position.set(4.2, 5.4, 0);
-    mainGroup.add(allocBox);
-    addLabel(allocBox, '13 路显存分配器描述符 (video_mem_allocator_array[13])\n• dyn-gfp · dyn-{64K,1M,16M,}-continue · dyn-cma · dyn-ion\n• heap-{reserved,exclusive,exclusive-dma} · wrap-{phy,mem,dma-buf}', 't4-cell done-field', {
-      title: '13 路 vipdrv_allocator_desc_t (12 .o 实现)', structId: 'vipdrv_allocator_t',
-      desc: 'vip_drv_mem_allocator_array.h:92-128 注册共 13 个分配器描述符 (含 wrap-dma-buf 调用 dma_buf_get 导入外部分段)。', loc: 'vip_drv/src/os/linux/allocator/vip_drv_mem_allocator_array.h:92-128'
-    });
+    // 3. Middle (-1.8, -0.5): vipdrv_allocator_desc_t video_mem_allocator_array[] (allocator_array.h:92) as ArrayCuboidRack3D
+    PREFABS.buildMatureArrayTable3D(mainGroup, {
+      cx: -1.8, cy: -0.5, scale: 0.42, nodeIdPrefix: 't4_alloc',
+      state: {
+        id: 'video_mem_allocator_array', accent: 'amber',
+        hdrLabel: 'vipdrv_allocator_desc_t\nvideo_mem_allocator_array[]',
+        colHeader: 'VIPDRV_DEFINE_ALLOCATOR_DESC(\nname, init, type)',
+        structId: 'vipdrv_allocator_t',
+        desc: 'vip_drv_mem_allocator_array.h:92 静态注册表（Linux 版最多 13 项）：dyn-gfp/64K/1M/16M-continue/continue/cma/ion · heap-reserved/exclusive/exclusive-dma · wrap-user-phy/user-mem/dma-buf。',
+        loc: 'vip_drv/src/os/linux/allocator/vip_drv_mem_allocator_array.h:92-128',
+        rows: [
+          { idxLbl: '[0]', label: '[0] "dyn-gfp"\nDYN_ALLOC', state: 'used' },
+          { idxLbl: '[5]', label: '[5] "dyn-cma"\nDYN_ALLOC', state: 'used' },
+          { idxLbl: '[8]', label: '[8] "heap-exclusive" ★\nVIDO_HEAP (DTS rmem)', state: t4Mode === 'oom_40va' ? 'mod' : 'add' },
+          { idxLbl: '[9]', label: '[9] "heap-exclusive-dma"\nVIDO_HEAP', state: 'used' },
+          { idxLbl: '[12]', label: '[12] "wrap-dma-buf"\nWRAP_DMA_BUF', state: 'used' },
+          { idxLbl: '…', label: '… 其余 8 项\n(64K/1M/16M/ion/reserved/user)', state: 'ellipsis' }
+        ]
+      }
+    }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
 
     // 4. Right-Center (+3.6, -3.4): ChronoCallTree3D Real Fault / Hang / TLB Bug Attribution Tree!
     const bugTrees = {
       tlb_bug: {
         title: 'Bug 归因 ①: 单页映射 TLB 漏刷导致推理偶发错数 (76ed7fe 已修)',
         nodes: [
-          { t: '1. 故障表征: 小尺寸单页激活/KV映射偶发读出前次残余数据', c: 'del-field', s: 'vipdrv_mmu_info_t' },
-          { t: '2. 根因溯源: 仅在首次创建页表设 flush_mmu=1，复用 slot 漏置位', c: 'active-field', s: 'vipdrv_hardware_t' },
-          { t: '3. 修复链路: mmu_info->page_generation++ vs core->flushed_mmu_generation', c: 'done-field', s: 'vipdrv_mmu_info_t' },
-          { t: '4. 防线兜底: 核线程执行前比对两代际号，不等即插 MMU_flush 包!', c: 'done-field', s: 'vipdrv_hardware_t' }
+          { t: '1. 故障表征: 小尺寸单页激活/KV映射偶发读出前次残余数据', short: '1. 故障: 小单页读到残余数据', c: 'del-field', s: 'vipdrv_mmu_info_t' },
+          { t: '2. 根因溯源: 仅在首次创建页表设 flush_mmu=1，复用 slot 漏置位', short: '2. 根因: 复用slot漏flush_mmu', c: 'active-field', s: 'vipdrv_hardware_t' },
+          { t: '3. 修复链路: mmu_info->page_generation++ vs core->flushed_mmu_generation', short: '3. 修复: page_gen!=flushed', c: 'done-field', s: 'vipdrv_mmu_info_t' },
+          { t: '4. 防线兜底: 核线程执行前比对两代际号，不等即插 MMU_flush 包!', short: '4. 防线: 执行前插MMU_flush', c: 'done-field', s: 'vipdrv_hardware_t' }
         ]
       },
       hang_dump: {
         title: 'Bug 归因 ②: NPU Hang 超时排障流水线 (hang_dump + rt_hang_capture)',
         nodes: [
-          { t: '1. 故障表征: WAIT_TASK 超过 time_out (ms)，wait_signal 超时未唤醒', c: 'del-field', s: 'vipdrv_task_control_block_t' },
-          { t: '2. 现场采集: /sys/kernel/debug/viplite/vip_pc_value 读回卡死 PC', c: 'active-field', s: 'vipdrv_phy_core_t' },
-          { t: '3. 指令抓取: vipdrv_hang_dump (L873) 导出 nnCmds + ICD + MMU 快照', c: 'done-field', s: 'nbg_fmt_descriptor_t' },
-          { t: '4. 恢复机制: vipdrv_task_recover() + vipdrv_pm_device_recover → vipdrv_hw_reset()', c: 'done-field', s: 'vipdrv_device_t' }
+          { t: '1. 故障表征: WAIT_TASK 超过 time_out (ms)，wait_signal 超时未唤醒', short: '1. 故障: WAIT_TASK超时无响应', c: 'del-field', s: 'vipdrv_task_control_block_t' },
+          { t: '2. 现场采集: /sys/kernel/debug/viplite/vip_pc_value 读回卡死 PC', short: '2. 采集: vip_pc_value卡死PC', c: 'active-field', s: 'vipdrv_phy_core_t' },
+          { t: '3. 指令抓取: vipdrv_hang_dump (L873) 导出 nnCmds + ICD + MMU 快照', short: '3. 抓包: hang_dump导出快照', c: 'done-field', s: 'nbg_fmt_descriptor_t' },
+          { t: '4. 恢复机制: vipdrv_task_recover() + vipdrv_pm_device_recover → vipdrv_hw_reset()', short: '4. 恢复: recover+hw_reset()', c: 'done-field', s: 'vipdrv_device_t' }
         ]
       },
       oom_40va: {
         title: 'Bug 归因 ③: 32位硬件截断 / 保留显存 OOM 排查路径',
         nodes: [
-          { t: '1. 故障表征: 大模型加载报 LLM_ERROR_OUT_OF_MEMORY (-6)', c: 'del-field', s: 'vipdrv_video_mem_phy_handle_t' },
-          { t: `2. 查证节点: mem_profile 与 mem_mapping 核对 ${baseHeap} 剩余池`, c: 'active-field', s: 'vipdrv_vipcore_device_t' },
-          { t: `3. 策略回退: VideoHeap 满后自动 Fallback 至 DynAlloc 40VA (${base40Va})!`, c: 'done-field', s: 'vipdrv_allocator_t' },
-          { t: '4. 严查标志: 若误传 VIPDRV_VIDEO_MEM_ALLOC_4GB_ADDR 会锁死低4G!', c: 'active-field', s: 'vipdrv_video_mem_handle_t' }
+          { t: '1. 故障表征: 大模型加载报 LLM_ERROR_OUT_OF_MEMORY (-6)', short: '1. 故障: 加载OOM(-6)', c: 'del-field', s: 'vipdrv_video_mem_phy_handle_t' },
+          { t: `2. 查证节点: mem_profile 与 mem_mapping 核对 ${baseHeap} 剩余池`, short: '2. 查证: mem_profile余量', c: 'active-field', s: 'vipdrv_vipcore_device_t' },
+          { t: `3. 策略回退: VideoHeap 满后自动 Fallback 至 DynAlloc 40VA (${base40Va})!`, short: '3. 回退: VideoHeap→40VA', c: 'done-field', s: 'vipdrv_allocator_t' },
+          { t: '4. 严查标志: 若误传 VIPDRV_VIDEO_MEM_ALLOC_4GB_ADDR 会锁死低4G!', short: '4. 严查: 禁误传4GB_ADDR标志', c: 'active-field', s: 'vipdrv_video_mem_handle_t' }
         ]
       }
     };
     const bt = bugTrees[t4Mode] || bugTrees.tlb_bug;
-    const btBack = makeEdgesBox(10.0, 9.2, 0.3, 0x1a0b1e, 0xf43f5e, 0.90, 0.25);
-    btBack.position.set(4.2, -3.4, -0.35);
-    mainGroup.add(btBack);
-    addLabel(btBack, bt.title, 't4-layer-tag del-field', { title: bt.title, desc: '遵循 skill Bug 归因树规范：表征 → 源码根因 → 修复/debugfs 验证闭环。' }, { anchorCfg: { ax: 0, ay: 4.6, az: 0, attach: 'bottom' }, dy: -4 });
-
-    let prevBt = null;
-    bt.nodes.forEach((bn, i) => {
-      const box = makeEdgesBox(8.8, 1.32, 0.55, i === 0 ? 0x4c0519 : (i >= 2 ? 0x064e3b : 0x451a03), i === 0 ? 0xf43f5e : (i >= 2 ? 0x34d399 : 0xfbbf24), 0.94, 0.42);
-      box.position.set(4.2, -0.6 - i * 1.90, 0.15);
-      mainGroup.add(box);
-      if (prevBt) makeArchedPipe(prevBt, box, i >= 2 ? 0x10b981 : 0xfbbf24, 0.045, 0.35);
-      prevBt = box;
-      addLabel(box, bn.t, 't4-cell ' + bn.c, { title: bn.t, structId: bn.s, desc: bt.title });
-    });
+    const btDepths = [0, 1, 1, 0];
+    const btSteps = bt.nodes.map((bn, i) => ({
+      nodeId: `t4_bt_${i}`,
+      lbl: bn.short || bn.t,
+      depth: btDepths[i] || 0,
+      isActive: i === 1,
+      isDone: i >= 2,
+      col: i === 0 ? 0xf43f5e : (i === 1 ? 0xfbbf24 : 0x10b981),
+      meta: { title: bn.t, structId: bn.s, desc: bn.t + ' — ' + bt.title }
+    }));
+    PREFABS.buildCanonicalChronoCallTree3D(mainGroup, {
+      trunkX: 6.4,
+      headerLabel: bt.title.replace(/:\s*/, '\n'),
+      hdrDx: 3.4,
+      hdrY: 5.4,
+      yTop: 2.2,
+      yBot: -7.2,
+      nodeIdPrefix: 't4_bt_',
+      steps: btSteps,
+      arcs: [{ from: 0, to: 1, kind: 'direct', isLit: true }, { from: 0, to: 2, kind: 'direct' }]
+    }, addLabel);
 
     renderLiveShell('#tab4-shell-card', {
       devTree: [{ t: '/dev/vipcore (c 199:0 heap-exclusive)', tag: '' }],
       sysTree: [
-        { t: '+ /sys/devices/platform/tps,npu/of_node -> /sys/firmware/devicetree/base/npu', tag: 'add' },
+        { t: '+ /sys/devices/platform/tps,npu/of_node\n  -> /sys/firmware/devicetree/base/npu', tag: 'add' },
         { t: '~ /sys/kernel/debug/viplite/dev0/dump_mmu_table', tag: 'mod' },
         { t: '~ /sys/kernel/debug/viplite/dev0/hang_dump', tag: 'mod' },
         { t: '~ /sys/kernel/debug/viplite/dev0/vip_pc_value', tag: 'mod' },
@@ -1194,7 +1301,7 @@
       });
       host.innerHTML = PREFABS.renderKernelStateShellHtml({
         shellKey: selector.replace(/^#/, ''),
-        title: 'LiveKernelStateShell3D (可折叠内核树)',
+        title: 'LiveKernelState (内核树)',
         badge: focusToken || '纯状态',
         badgeCls: '',
         dev: toLines(shellObj.devTree),
@@ -1381,7 +1488,17 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.addEventListener('start', () => { t1UserCameraDirty = true; });
-    renderer.domElement.addEventListener('wheel', () => { t1UserCameraDirty = true; }, { passive: true });
+    installZoomToCursor(camera, controls, renderer.domElement, () => { t1UserCameraDirty = true; });
+    if (labelLayer) {
+      labelLayer.addEventListener('wheel', ev => {
+        ev.preventDefault();
+        renderer.domElement.dispatchEvent(new WheelEvent('wheel', {
+          deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+          clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey,
+          altKey: ev.altKey, metaKey: ev.metaKey, bubbles: false, cancelable: true
+        }));
+      }, { passive: false });
+    }
 
     mainGroup = new THREE.Group();
     scene.add(mainGroup);
@@ -1424,6 +1541,14 @@
 
   function tickFrame() {
     if (!isInit || currentSubTab > 4) return;
+    if (labelLayer && camera && controls) {
+      const def = TAB_CAMERAS[currentSubTab] || TAB_CAMERAS[1];
+      const refD = Math.hypot(def.pos[0] - def.target[0], def.pos[1] - def.target[1], def.pos[2] - def.target[2]);
+      const dist = camera.position.distanceTo(controls.target);
+      const ratio = refD / Math.max(6.0, dist);
+      const z = ratio <= 1.03 ? Math.max(0.82, ratio) : Math.min(2.4, Math.pow(ratio, 0.76));
+      labelLayer.style.setProperty('--lbl-zoom', z.toFixed(3));
+    }
     const t = performance.now() * 0.0025;
     pulseTargets.forEach((m, i) => {
       if (m.material) m.material.emissiveIntensity = 0.45 + 0.25 * Math.sin(t * 2 + i);
@@ -1530,6 +1655,24 @@
         }
       });
     }
+    const labelOverlaps = [];
+    for (let i = 0; i < lblRects.length; i++) {
+      for (let j = i + 1; j < lblRects.length; j++) {
+        const a = lblRects[i].r, b = lblRects[j].r;
+        if (a.left < b.right - 2 && a.right > b.left + 2 && a.top < b.bottom - 2 && a.bottom > b.top + 2) labelOverlaps.push([lblRects[i].txt, lblRects[j].txt]);
+      }
+    }
+    const shR = (sh && getComputedStyle(sh).display !== 'none') ? sh.getBoundingClientRect() : null;
+    const banEl = document.getElementById('t14-seq-banner');
+    const banR = banEl ? banEl.getBoundingClientRect() : null;
+    const cvR = canvasEl ? canvasEl.getBoundingClientRect() : null;
+    const shellOverlaps = [], clipped = [];
+    lblRects.forEach(it => {
+      const r = it.r;
+      if (shR && r.left < shR.right - 2 && r.right > shR.left + 2 && r.top < shR.bottom - 2 && r.bottom > shR.top + 2) shellOverlaps.push(it.txt);
+      if (banR && r.left < banR.right - 2 && r.right > banR.left + 2 && r.top < banR.bottom - 2 && r.bottom > banR.top + 2) clipped.push('banner:' + it.txt);
+      if (cvR && (r.left < cvR.left - 1 || r.right > cvR.right + 1 || r.top < cvR.top - 1 || r.bottom > cvR.bottom + 1)) clipped.push('edge:' + it.txt);
+    });
     const devFiles = Array.from(sh ? sh.querySelectorAll('[data-tree-path="/dev"] + .t4-tree-children .t4-tree-file:not(.t4-sh-del)') : []);
     const clsDir = sh ? sh.querySelector('[data-tree-path="/sys/class/vipcore_class"]') : null;
     const clsNotDeleted = clsDir && (!clsDir.nextElementSibling || !clsDir.nextElementSibling.classList.contains('t4-tree-children') || clsDir.nextElementSibling.querySelectorAll('.t4-tree-file:not(.t4-sh-del)').length > 0);
@@ -1542,6 +1685,9 @@
       labelCount: lblRects.length,
       shellHasDollar,
       codeOverlaps,
+      labelOverlaps,
+      shellOverlaps,
+      clipped,
       devHasVipcore: sh && sh.querySelector('.t4-tree-body') ? devFiles.some(el => el.textContent.includes('vipcore')) : (shText.includes('vipcore') && !shText.includes('尚无 /dev/vipcore') && !shText.includes('仍无 /dev/vipcore') && !shText.includes('摘节点')),
       sysHasClass: sh && sh.querySelector('.t4-tree-body') ? Boolean(clsNotDeleted) : (shText.includes('vipcore_class') && !shText.includes('尚未创建') && !shText.includes('仍无') && !shText.includes('拆除'))
     };

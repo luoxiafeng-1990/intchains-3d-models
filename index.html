@@ -21,31 +21,31 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 28px 24px 56px;
+      padding: 16px 22px 24px;
       background: var(--bg);
       color: var(--text);
       font-family: "Noto Sans CJK SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
-      line-height: 1.55;
+      line-height: 1.45;
     }
-    .wrap { max-width: 1180px; margin: 0 auto; }
+    .wrap { max-width: 1380px; margin: 0 auto; }
     header {
       border-bottom: 1px solid var(--border);
-      padding-bottom: 18px;
-      margin-bottom: 22px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
     }
-    h1 { margin: 0 0 6px; font-size: 24px; color: #f8fafc; }
-    .sub { color: var(--muted); font-size: 14px; margin: 0; }
+    h1 { margin: 0 0 4px; font-size: 21px; color: #f8fafc; }
+    .sub { color: var(--muted); font-size: 13px; margin: 0; }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
-      margin-bottom: 20px;
+      margin-bottom: 12px;
     }
     .search {
       flex: 1 1 260px;
@@ -124,7 +124,8 @@
       font-family: ui-monospace, monospace;
       font-size: 11px;
       color: #64748b;
-      word-break: break-all;
+      word-break: normal;
+      overflow-wrap: break-word; word-break: normal;
     }
     .links { display: flex; flex-wrap: wrap; gap: 7px; }
     a.btn {
@@ -144,6 +145,19 @@
     }
     a.btn.secondary:hover { border-color: var(--accent); color: var(--accent); }
     .hidden { display: none !important; }
+    .roadmap-strip {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.12), rgba(16, 185, 129, 0.08));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .roadmap-step { background: rgba(11, 18, 32, 0.72); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .roadmap-step b { display: block; font-size: 12px; color: var(--accent); margin-bottom: 3px; }
+    .roadmap-step p { margin: 0; font-size: 11.5px; color: var(--muted); }
     footer {
       margin-top: 34px;
       padding-top: 14px;
@@ -158,10 +172,29 @@
     <header>
       <div>
         <h1>Intchains 3D 模型与源码交互图解 · 统一总入口</h1>
-        <p class="sub">聚合工作区内全部 9 个核心专题（DMA-Heap / 字符设备 chrdev·cdev_map / libdec24 / libenc24 / NPU Viplite / Unify9200 / TPS-Robot / Components 3D / Linux-MM）与衍生动画页，支持 HTTP（端口 8800）与本地 file:// 双模式访问。</p>
+        <p class="sub">聚合工作区内全部 11 个 3D 交互专题（DMA-Heap / chrdev·cdev_map / xa_load() / Carveout / libdec24 / libenc24 / NPU Viplite / Unify9200 / TPS-Robot / TopsBot 测试底座 / Components 3D / Linux-MM）与衍生动画页；7 标签页 Workbench 已接入「六环无跳步闭环」与「🏗 3D设计↔代码」双向源码生成。</p>
       </div>
-      <div class="badge">9 个核心专题 · 28+ 页面</div>
+      <div class="badge">11 个 3D 专题 · 35+ 页面 · 3D↔代码闭环</div>
     </header>
+
+    <div class="roadmap-strip">
+      <div class="roadmap-step">
+        <b>① 先看全局定位 (Tab 1~4)</b>
+        <p>从全局数据流与 <code>/dev</code>·<code>/sys</code>·<code>/proc</code> Shell 状态入手，建立代码与系统硬件对象的第一视角映射。</p>
+      </div>
+      <div class="roadmap-step">
+        <b>② 查清数据结构与构建脉络 (Tab 5~6)</b>
+        <p>Tab 5「结构体塔」按字段下钻展开指针类型；Tab 6「Makefile/CMake 树」定位模块归属与依赖。</p>
+      </div>
+      <div class="roadmap-step">
+        <b>③ 逐函数逐拍精读 (Tab 7 Workbench)</b>
+        <p>逐拍联动调用链、内存栈/数组长方体、VFS/Shell 外部产物与互斥锁生命周期，零跳步读懂核心代码。</p>
+      </div>
+      <div class="roadmap-step">
+        <b>④ 3D 架构设计 ↔ 代码输出 (Studio)</b>
+        <p>点击各 3D 页顶栏 <code>🏗 3D设计↔代码</code>，可编辑结构体与模块并一键导出 <code>.arch3d.json</code> 蓝图及 C/C++/Python/CMake 源码。</p>
+      </div>
+    </div>
 
     <div class="toolbar">
       <input id="q" class="search" type="search" placeholder="搜索模块名、文件名或关键字（如 chrdev、cdev_map、dma、components、npu、libenc、mm）..." />
@@ -187,8 +220,10 @@
         </div>
         <div class="links">
           <a class="btn" href="./dma-heap-guide/dma_heap_3d.html">打开 3D 主模型</a>
+          <a class="btn secondary" href="./dma-heap-guide/dma_heap_graph_3d.html">Tier-0 纯架构 3D 拓扑</a>
           <a class="btn secondary" href="./dma-heap-guide/index.html">专题导航中心</a>
           <a class="btn secondary" href="./dma-heap-guide/dma_heap_xarray_3d.html">XArray 3D</a>
+          <a class="btn secondary" href="./dma-heap-guide/xa_load_deliver/xa_load_3d_view.html">xa_load() 3D</a>
           <a class="btn secondary" href="./dma-heap-guide/carveout_lifecycle_3d.html">Carveout 3D</a>
           <a class="btn secondary" href="./dma-heap-guide/carveout_heap_explorer.html">Carveout 交互浏览器</a>
           <a class="btn secondary" href="./dma-heap-guide/dma_heap_v5_visual_report.html">v5 VFS/ioctl 报告</a>
@@ -258,6 +293,20 @@
         </div>
       </div>
 
+      <div class="card" data-cat="npu" data-kw="topsbot test 3d 测试底座 架构图 dec-8 会审">
+        <div class="space">
+          <div class="title-row">
+            <h3>6+. TopsBot 新测试底座实现架构 (Dec-8 会审定稿)</h3>
+            <span class="badge">7 标签页 3D 蓝图</span>
+          </div>
+          <p class="desc">对齐 components 现行架构 (PluginFactory #14 UTILITY + qa_cases/webui_server 双挂 + Ros2Suite + JudgeRegistry + SystemSnapshot NPU) + qa_ros2 多协议探针。</p>
+          <div class="path">packages/topsbot-test-arch-3d/</div>
+        </div>
+        <div class="links">
+          <a class="btn" href="./packages/topsbot-test-arch-3d/topsbot_test_arch_3d.html">打开 3D 架构图</a>
+        </div>
+      </div>
+
       <div class="card" data-cat="npu" data-kw="tps-robot ros2 测试 3d">
         <div class="space">
           <div class="title-row">
@@ -293,14 +342,13 @@
             <h3>8. Linux 字符设备 (chrdev / cdev_map / probe)</h3>
             <span class="badge">2 个 3D + 闭环图</span>
           </div>
-          <p class="desc">专门查看 chrdevs[255]、dma_heap_devt、cdev_map->probes[255] 与 /dev/dma_heap/* 的 3D 交互模型及 4 步 open() 闭环（chrdev_cdev_loop 已软链入工作区）。</p>
-          <div class="path">dma-heap-guide/chrdev_cdev_loop.html → ~/.gemini/antigravity/brain/2c74273c-.../</div>
+          <p class="desc">专门查看 chrdevs[255]、dma_heap_devt、cdev_map->probes[255] 与 /dev/dma_heap/* 的 3D 交互模型及 4 步 open() 闭环。</p>
+          <div class="path">dma-heap-guide/chrdev_cdev_loop.html · dma_heap_xarray_3d.html</div>
         </div>
         <div class="links">
           <a class="btn" href="./dma-heap-guide/dma_heap_3d.html">cdev_map 3D 主模型</a>
           <a class="btn" href="./dma-heap-guide/chrdev_cdev_loop.html">chrdev↔cdev_map 4步闭环</a>
           <a class="btn secondary" href="./dma-heap-guide/dma_heap_xarray_3d.html">字符设备 XArray 3D</a>
-          
         </div>
       </div>
 
@@ -316,6 +364,20 @@
         <div class="links">
           <a class="btn" href="./packages/components/doc/components_graph_3d.html">打开 3D 模型</a>
           <a class="btn secondary" href="./packages/components/MultiWorkerProductionLine_Architecture.html">MultiWorker 架构</a>
+        </div>
+      </div>
+
+      <div class="card" data-cat="kernel" data-kw="xa_load xarray open chrdev probe dmabuf 交付 3d">
+        <div class="space">
+          <div class="title-row">
+            <h3>10. xa_load() &amp; open() 三表联动 3D</h3>
+            <span class="badge">独立 10 步 3D 交付</span>
+          </div>
+          <p class="desc">独立可视化 chrdevs[255]、cdev_map->probes[255]、dma_heap_minors XArray 与 VFS devtmpfs 10 步闭环。</p>
+          <div class="path">dma-heap-guide/xa_load_deliver/xa_load_3d_view.html</div>
+        </div>
+        <div class="links">
+          <a class="btn" href="./dma-heap-guide/xa_load_deliver/xa_load_3d_view.html">打开 3D 模型</a>
         </div>
       </div>
     </div>
@@ -335,6 +397,8 @@
           <a class="btn secondary" href="./dma-heap-guide/dma_heap_full_chain_animation.html">Full Chain</a>
           <a class="btn secondary" href="./dma-heap-guide/dma_heap_memory_strip_animation.html">Memory Strip</a>
           <a class="btn secondary" href="./dma-heap-guide/dma_heap_export_info_strip_animation.html">Export Info</a>
+          <a class="btn secondary" href="./dma-heap-guide/xa_load_deliver/dma_heap_open_xaload_strip_animation.html">open()×xa_load() 条带动画</a>
+          <a class="btn secondary" href="./packages/libdmabufheap/logic-maps/index.html">libdmabufheap 逻辑图谱</a>
         </div>
       </div>
 
@@ -344,27 +408,30 @@
             <h3>组件 / Model-Zoo 可视化</h3>
             <span class="badge pink">packages 内</span>
           </div>
-          <p class="desc">MultiWorker 产线架构图与 Model-Zoo 项目可视化页。</p>
+          <p class="desc">MultiWorker 产线架构图、Components 编解码/性能流水线动画与 Model-Zoo 项目可视化页。</p>
           <div class="path">packages/components/ · packages/model-zoo/</div>
         </div>
         <div class="links">
           <a class="btn secondary" href="./packages/components/MultiWorkerProductionLine_Architecture.html">MultiWorker 架构</a>
+          <a class="btn secondary" href="./packages/components/doc/worker_architecture_animation.html">Worker 动画</a>
+          <a class="btn secondary" href="./packages/components/doc/encode-then-decode-architecture.html">Encode→Decode</a>
+          <a class="btn secondary" href="./packages/components/doc/perf-pipeline-architecture.html">Perf Pipeline</a>
           <a class="btn secondary" href="./packages/model-zoo/project-visualization.html">Model-Zoo 可视化</a>
         </div>
       </div>
 
-      <div class="card" data-cat="extra" data-kw="yolo11 npu pipeline 外部 downloads">
+      <div class="card" data-cat="extra" data-kw="yolo11 npu pipeline 外部 downloads dma_heap">
         <div class="space">
           <div class="title-row">
-            <h3>工作区外零散动画页 (本地路径)</h3>
-            <span class="badge pink">已收编</span>
+            <h3>工作区内置架构对照页</h3>
+            <span class="badge pink">工作区内置</span>
           </div>
-          <p class="desc">已全部收编进本站：YOLO11 NPU 动画位于 npu/，dma_heap_architecture 位于 dma-heap-guide/。</p>
-          <div class="path">/home/ubuntu/softwares/2D-MOVIES/npu/yolo11_npu_pipeline_animation.html</div>
+          <p class="desc">工作区内完整保留 DMA-Heap 架构图（<code>dma-heap-guide/dma_heap_architecture.html</code>）；外部独立动画位于 <code>~/softwares/2D-MOVIES/npu/yolo11_npu_pipeline_animation.html</code>。</p>
+          <div class="path">dma-heap-guide/dma_heap_architecture.html</div>
         </div>
         <div class="links">
-          <a class="btn secondary" href="./npu/yolo11_npu_pipeline_animation.html">YOLO11 NPU 动画</a>
-          <a class="btn secondary" href="./dma-heap-guide/dma_heap_architecture.html">Downloads 副本</a>
+          <a class="btn secondary" href="./dma-heap-guide/dma_heap_architecture.html">DMA-Heap 架构图</a>
+          <a class="btn secondary" href="./packages/viplite-guide/viplite_3d.html">NPU Viplite 3D</a>
         </div>
       </div>
     </div>

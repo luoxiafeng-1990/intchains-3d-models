@@ -102,7 +102,7 @@
       <div class="metric"><strong>550 文件 / 620,088 行</strong><span>115 C · 90 C++ · 198 H/HPP · 40 构建脚本</span></div>
       <div class="metric"><strong>6 大产出层</strong><span>vipcore.ko → VIPhal → NBGlinker → vipllm → acuityllm_rt</span></div>
       <div class="metric"><strong>10+ 模型/模态</strong><span>CV NBG + Qwen2.5/3.5 + VL + Whisper/ASR + TTS + SDXL</span></div>
-      <div class="metric"><strong>28 路 ioctl · 11 分配器</strong><span>40-bit VA MTLB/STLB + parallel_sync + PM 状态机</span></div>
+      <div class="metric"><strong>28 路 ioctl · 13 分配器</strong><span>40-bit VA MTLB/STLB + parallel_sync + PM 状态机</span></div>
     </div>
 
     <h2>以人类提问方式交互探索（直达 3D 场景）</h2>
@@ -118,18 +118,18 @@
         <div class="q-desc">包含「方案前后宏微对比」、<code>'VPMN'</code> 16 张动态表与 Y 型分流，以及 AcuityLLM 5 模态（Chat/Qwen-VL/Whisper+Qwen3-ASR/TTS/SDXL）调度环。</div>
       </a>
       <a class="q-card" href="./viplite_3d.html?tab=3">
-        <span class="q-tag">Tab 3 · 核心队列 tskTCB_queue (1D条带) &amp; PM状态机</span>
-        <div class="q-title">任务队列头插、双核 Wait-Link 并发与 6 态电源自动降功怎么走？</div>
-        <div class="q-desc">标准 1D 条带队列（支持 <code>list_add</code> 头插与空队列重放）、Core0/1 执行核及 <code>OFF/IDLE(200ms)/READY/RUN/SUSPEND</code> 六态图。</div>
+        <span class="q-tag">Tab 3 · 核心队列 max_heap &amp; PM状态机</span>
+        <div class="q-title">max_heap 二叉堆/双向链、双核 Wait-Link 并发与 6 态电源降功怎么走？</div>
+        <div class="q-desc">真实 <code>vipdrv_priority_queue_t</code>（<code>ArrayCuboidRack3D</code> 二叉最大堆 <code>head[]</code> + <code>left/right</code> 非空链）、Core0/1 执行核及 <code>OFF/IDLE/READY/RUN</code> 六态图。</div>
       </a>
       <a class="q-card" href="./viplite_3d.html?tab=4">
         <span class="q-tag">Tab 4 · TPS 实板 · 40VA MMU · 排障 Bug 树</span>
         <div class="q-title">TPS "tps,npu" 实板如何映射 40VA MTLB→STLB？单页 TLB 漏刷/Hang 怎么排查？</div>
-        <div class="q-desc">TPS DTS <code>0x180000000</code> 堆与 Dual-Bus <code>0x47/0x24</code> + 40VA 页表步进 + 3 棵真实故障 <code>ChronoCallTree3D</code> 归因树。</div>
+        <div class="q-desc">TPS DTS <code>0x180000000</code> 堆与 Dual-Bus <code>0x47/0x24</code> + 40VA 页表步进 + 13 路显存分配器 <code>ArrayCuboidRack3D</code> + 真实故障归因树。</div>
       </a>
       <a class="q-card" href="./viplite_3d.html?tab=5">
         <span class="q-tag">Tab 5 · 结构体 3D 递归图谱 (Struct2ColCard3D)</span>
-        <div class="q-title">34 个核心内核/driver/MMU/NBG/LLM C/C++ 结构体怎么嵌套互指？</div>
+        <div class="q-title">53 个核心内核/driver/MMU/NBG/LLM C/C++ 结构体怎么嵌套互指？</div>
         <div class="q-desc">左列成员与指针名 + 右列指针类型 <code>struct*</code>，支持拖拽移动与四角 <code>⤡/⤢</code> 自由拉伸缩放及全链路一键切换。</div>
       </a>
       <a class="q-card" href="./viplite_3d.html?tab=6">

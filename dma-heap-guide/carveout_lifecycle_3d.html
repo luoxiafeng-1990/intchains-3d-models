@@ -138,23 +138,23 @@
     /* Shared 3D labels matching dma_heap_3d.html grammar */
     .label-3d {
       position: absolute; transform: translate(-50%, -100%);
-      font-size: 9.5px; font-family: ui-monospace, monospace; color: #f8fafc;
+      font-size: calc(10.5px * var(--lbl-zoom, 1)); font-family: ui-monospace, monospace; color: #f8fafc;
       background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.55);
-      border-radius: 4px; padding: 1.5px 5px; white-space: nowrap;
+      border-radius: 4px; padding: calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)); white-space: nowrap;
       pointer-events: auto; cursor: grab; user-select: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
     }
     .label-3d:hover { border-color: #fbbf24; z-index: 20; }
     .label-3d.tree-row {
-      transform: translate(8px, -50%); text-align: left; font-size: 8.2px; padding: 1.5px 5px;
-      border-left: 3px solid #38bdf8; max-width: 146px; overflow: hidden; text-overflow: ellipsis;
+      transform: translate(8px, -50%); text-align: left; font-size: calc(10.2px * var(--lbl-zoom, 1)); padding: calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1));
+      border-left: 3px solid #38bdf8; max-width: calc(210px * var(--lbl-zoom, 1)); white-space: pre-line;
     }
     .label-3d.tree-row.tree-user {
       border-left: 3px solid #a855f7 !important; border-color: #8b5cf6 !important;
-      background: rgba(46, 16, 101, 0.94) !important; color: #e9d5ff !important; max-width: 120px;
+      background: rgba(46, 16, 101, 0.94) !important; color: #e9d5ff !important; max-width: calc(180px * var(--lbl-zoom, 1));
     }
     .label-3d.tree-row.tree-trigger {
       border-left: 3px solid #10b981 !important; border-color: #059669 !important;
-      background: rgba(6, 78, 59, 0.94) !important; color: #d1fae5 !important; max-width: 120px;
+      background: rgba(6, 78, 59, 0.94) !important; color: #d1fae5 !important; max-width: calc(180px * var(--lbl-zoom, 1));
     }
     .label-3d.tree-row.tree-active-now {
       border-color: #fde047 !important; border-left: 4px solid #fde047 !important;
@@ -164,31 +164,33 @@
     .label-3d.tree-row.tree-done { border-left-color: #10b981 !important; color: #a7f3d0; }
     .label-3d.tree-row.tree-pending { opacity: 0.78; color: #94a3b8; border-left-color: #475569; }
     .label-3d.t4-layer-tag {
-      font-size: 7.4px; padding: 1.5px 5px; border-radius: 5px; font-weight: 700;
+      font-size: calc(10.2px * var(--lbl-zoom, 1)); padding: calc(2px * var(--lbl-zoom, 1)) calc(6px * var(--lbl-zoom, 1)); border-radius: 5px; font-weight: 700;
       background: rgba(15, 23, 42, 0.94); border: 1px dashed #38bdf8; color: #bae6fd;
-      max-width: 125px; white-space: pre-line; text-align: center; line-height: 1.15;
+      max-width: calc(170px * var(--lbl-zoom, 1)); white-space: pre-line; text-align: center; line-height: 1.15;
     }
     .label-3d.t4-layer-tag.t7-utree-tag { border-color: #a855f7; color: #f3e8ff; }
     .label-3d.t4-layer-tag.t7-trig-tag { border-color: #10b981; color: #d1fae5; background: rgba(6, 78, 59, 0.9); }
     .label-3d.t4-layer-tag.t7-solist-hdr { border-color: #a855f7; color: #e9d5ff; }
-    .label-3d.t4-layer-tag.anon-tag { border-color: #c084fc; color: #e9d5ff; max-width: 170px; }
+    .label-3d.t4-layer-tag.anon-tag { border-color: #c084fc; color: #e9d5ff; max-width: calc(210px * var(--lbl-zoom, 1)); }
     .label-3d.t4-layer-tag.xa-tag { border-color: #a78bfa; color: #ddd6fe; }
     .label-3d.t4-layer-tag.map-tag { border-color: #10b981; color: #a7f3d0; }
     .label-3d.t4-layer-tag.shell-tag { border-color: #22c55e; color: #bbf7d0; }
-    .label-3d.t4-layer-tag.t7-gp-hdr { max-width: 240px; white-space: nowrap; }
+    .label-3d.t4-layer-tag.t7-gp-hdr { max-width: calc(280px * var(--lbl-zoom, 1)); white-space: nowrap; }
     .label-3d.t4-box {
-      font-size: 7.2px; padding: 1.5px 4px; border-radius: 5px; font-weight: 700;
+      font-size: calc(10px * var(--lbl-zoom, 1)); padding: calc(2px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)); border-radius: 5px; font-weight: 700;
       background: rgba(11, 19, 36, 0.96); border: 1px solid #38bdf8; color: #e2e8f0;
-      max-width: 68px; white-space: pre-line; text-align: center; line-height: 1.12;
+      max-width: calc(120px * var(--lbl-zoom, 1)); white-space: pre-line; text-align: center; line-height: 1.15;
     }
     .label-3d.t4-cell {
-      font-size: 6.8px; padding: 1px 3px; border-radius: 4px; line-height: 1.1;
-      max-width: 68px; white-space: pre-line; overflow-wrap: anywhere; text-align: center;
+      font-size: calc(10px * var(--lbl-zoom, 1)); padding: calc(1.5px * var(--lbl-zoom, 1)) calc(4px * var(--lbl-zoom, 1)); border-radius: 4px; line-height: 1.12;
+      max-width: calc(120px * var(--lbl-zoom, 1)); white-space: pre-line; overflow-wrap: break-word; text-align: center;
       background: rgba(11, 19, 36, 0.95); border: 1px solid #334155; color: #cbd5e1;
       transform: translate(-50%, 0%);
     }
     .label-3d.t4-cell.t7-so-cell {
-      max-width: 96px; font-size: 7.2px; border-color: #a855f7; background: rgba(30, 16, 68, 0.94); color: #f3e8ff;
+      max-width: calc(180px * var(--lbl-zoom, 1)); font-size: calc(10px * var(--lbl-zoom, 1));
+      padding: calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1));
+      border-color: #a855f7; background: rgba(30, 16, 68, 0.94); color: #f3e8ff;
     }
     .label-3d.t4-cell.active-field, .label-3d.t4-box.active-field {
       border-color: #fde047; color: #fef08a; background: rgba(120, 53, 15, 0.96); font-weight: 700;
@@ -198,12 +200,12 @@
     .label-3d.t4-cell.del-field { border-color: #f43f5e; color: #fecdd3; background: rgba(136, 19, 55, 0.92); text-decoration: line-through; }
     .label-3d.t4-cell.dim-field { opacity: 0.78; color: #94a3b8; border-color: #475569; }
     .label-3d.t1-xa-slot {
-      font-size: 7.4px; padding: 1px 4px; border-radius: 4px; max-width: 112px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+      font-size: calc(10px * var(--lbl-zoom, 1)); padding: 1.5px 5px; border-radius: 4px; max-width: 196px;
+      white-space: pre-line; text-align: center;
       background: rgba(30, 16, 68, 0.95); border: 1px solid #a78bfa; color: #e9d5ff; transform: translate(-50%, -50%);
     }
     .label-3d.chain-lit { border-color: #fbbf24 !important; background: rgba(30, 27, 15, 0.96); color: #fef08a; font-weight: 700; }
-    .label-3d.t4-cell.t7-gp-wide { transform: translate(-50%, 0%) !important; max-width: 240px; font-size: 6.8px; text-align: center; }
+    .label-3d.t4-cell.t7-gp-wide { transform: translate(-50%, 0%) !important; max-width: 300px; font-size: 10px; text-align: center; }
 
     /* Struct2ColCard3D */
     .t4-struct-card {
@@ -214,7 +216,7 @@
     .t4-struct-card.is-child { border-color: #fbbf24; }
     .t4-sc-head { padding: 4px 7px; background: rgba(15, 23, 42, 0.98); border-bottom: 1px solid #1e3a5f; }
     .t4-sc-title-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-    .t4-sc-name { font-family: ui-monospace, monospace; font-size: 10.6px; font-weight: 800; color: #7dd3fc; }
+    .t4-sc-name { font-family: ui-monospace, monospace; font-size: 10.6px; font-weight: 800; color: #7dd3fc; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .t4-struct-card.is-child .t4-sc-name { color: #fde047; }
     .t4-sc-loc-inline { font-family: ui-monospace, monospace; font-size: 8.2px; color: #34d399; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
     .t4-sc-colhdr {
@@ -234,7 +236,7 @@
     .t4-sf-row.is-expanded { border-color: #fde047; background: rgba(120, 53, 15, 0.72); box-shadow: 0 0 8px rgba(251, 191, 36, 0.35); }
     .t4-sf-type { color: #94a3b8; font-size: 7.8px; }
     .t4-sf-fname { color: #38bdf8; font-weight: 700; }
-    .t4-sf-val { color: #a7f3d0; font-size: 8.1px; line-height: 1.24; word-break: break-word; }
+    .t4-sf-val { color: #a7f3d0; font-size: 8.1px; line-height: 1.24; word-break: normal; overflow-wrap: break-word; }
 
     /* GenPoolBitmap3D card */
     .t7-gp-card {
@@ -303,8 +305,8 @@
       padding: 4px 7px; background: rgba(10, 25, 42, 0.98); border-bottom: 1px solid #14532d;
       display: flex; align-items: center; justify-content: space-between; gap: 4px;
     }
-    .t4-sh-title { font-size: 8.6px; font-weight: 800; color: #86efac; }
-    .t4-sh-badge { font-size: 7.6px; padding: 0 4px; border-radius: 999px; font-weight: 700; background: rgba(34, 197, 94, 0.16); border: 1px solid #22c55e; color: #bbf7d0; }
+    .t4-sh-title { font-size: 8.4px; font-weight: 800; color: #86efac; white-space: nowrap; flex-shrink: 0; }
+    .t4-sh-badge { font-size: 7.6px; padding: 0 4px; border-radius: 999px; font-weight: 700; background: rgba(34, 197, 94, 0.16); border: 1px solid #22c55e; color: #bbf7d0; white-space: nowrap; flex-shrink: 0; }
     .t4-sh-badge.diff-mod { background: rgba(251, 191, 36, 0.18); border-color: #fbbf24; color: #fef08a; }
     .t4-sh-badge.diff-del { background: rgba(244, 63, 94, 0.22); border-color: #f43f5e; color: #fecdd3; }
     .t4-sh-body { flex: 1; overflow-y: auto; padding: 4px 5px; font-size: 7.8px; line-height: 1.28; color: #cbd5e1; }
@@ -351,6 +353,11 @@
     .tt-title { color: #7dd3fc; font-weight: 700; font-size: 12px; margin-bottom: 3px; }
     .tt-desc { color: #cbd5e1; font-size: 10.5px; }
     .tt-loc { color: #34d399; font-family: ui-monospace, monospace; font-size: 10px; margin-top: 5px; }
+    .label-3d, .label-3d.t4-layer-tag, .label-3d.t4-layer-tag.t7-utree-tag, .label-3d.t4-layer-tag.file-tag, .label-3d.t4-layer-tag.xa-tag, .label-3d.t4-layer-tag.shell-tag,
+    .label-3d.tree-row, .label-3d.t4-box, .label-3d.t4-cell, .label-3d.t4-cell.t7-so-cell, .label-3d.t4-cell.t7-vfs-cell, .label-3d.t1-xa-slot {
+      font-size: clamp(10.0px, calc(10.6px * var(--lbl-zoom, 1)), 20px) !important;
+      overflow: visible !important; text-overflow: clip !important;
+    }
   </style>
 </head>
 <body>
@@ -1135,7 +1142,8 @@
     scene.fog = new THREE.FogExp2(0x050a14, 0.00045);
 
     const camera = new THREE.PerspectiveCamera(42, Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight), 0.1, 1500);
-    camera.position.set(-2.0, 2.0, 122.0);
+    const BASE_CAM_Z = 158.0;
+    camera.position.set(1.0, 2.0, BASE_CAM_Z);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1143,7 +1151,7 @@
     hostEl.appendChild(renderer.domElement);
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.target.set(-2.0, 2.0, 0);
+    controls.target.set(1.0, 2.0, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 12;
@@ -1212,11 +1220,19 @@
       sp.mA.getWorldPosition(p1);
       sp.mB.getWorldPosition(p2);
       if (p1.distanceToSquared(p2) < 0.05) return;
-      const mid = new THREE.Vector3().lerpVectors(p1, p2, 0.5);
-      mid.z += (sp.zBow || 2.2);
-      const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
+      const zBack = -1.35;
+      const p1Dock = new THREE.Vector3(p1.x, p1.y, Math.min(p1.z, -0.32));
+      const b1 = new THREE.Vector3(p1.x, p1.y, zBack);
+      const b2 = new THREE.Vector3(p2.x, p2.y, zBack);
+      const p2Dock = new THREE.Vector3(p2.x, p2.y, Math.min(p2.z, -0.32));
+      const curve = new THREE.CurvePath();
+      curve.add(new THREE.LineCurve3(p1, p1Dock));
+      curve.add(new THREE.LineCurve3(p1Dock, b1));
+      curve.add(new THREE.LineCurve3(b1, b2));
+      curve.add(new THREE.LineCurve3(b2, p2Dock));
+      curve.add(new THREE.LineCurve3(p2Dock, p2));
       const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 22, sp.radius || 0.055, 8, false),
+        new THREE.TubeGeometry(curve, 26, sp.radius || 0.055, 8, false),
         new THREE.MeshStandardMaterial({ color: sp.colHex, emissive: sp.colHex, emissiveIntensity: 0.62, transparent: true, opacity: 0.9 })
       );
       pipeGroup.add(tube);
@@ -1470,7 +1486,7 @@ function fieldDeclHtml(f) {
         <div class="t4-sc-head" title="按住拖拽：卡片与背后的 3D StructTower 同步移动">
           <div class="t4-sc-title-row">
             <span class="t4-sc-name">${escHtml(def.name)}</span>
-            <span style="font-size:8px;color:#38bdf8;">${(def.fields || []).length}成员</span>
+            <span style="font-size:8px;color:#38bdf8;white-space:nowrap;flex-shrink:0;">${(def.fields || []).length}成员</span>
           </div>
           <span class="t4-sc-loc-inline">${escHtml(def.loc || '')}</span>
         </div>
@@ -1578,11 +1594,11 @@ function fieldDeclHtml(f) {
       }).join('');
       document.getElementById('tl-code-note').textContent = '💡 ' + beat.note;
 
-      // Zone 0: Origin-gated
+      // Zone 0: Origin-gated (wide collision-free horizontal spacing)
       let originBridgeMesh = null;
       if (phase.origin.kind === 'userspace_to_kernel') {
         const uTree = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
-          trunkX: -50.0, theme: 'userspace',
+          trunkX: -78.0, theme: 'userspace',
           headerLabel: '用户App调用树\n(Userspace)', hdrNodeId: 'u_hdr',
           steps: phase.origin.userSteps.map((s, idx) => ({
             lbl: s.lbl, depth: s.depth, isDone: true,
@@ -1593,7 +1609,7 @@ function fieldDeclHtml(f) {
         registerDraggableGroup(uTree.group, 'u_tree');
 
         const soList = PREFABS.buildCrossLibLinkedList3D(stageGroup, {
-          cx: -37.5, cy: 0.4,
+          cx: -45.5, cy: 0.4,
           headerLabel: '动态库桥接\n(.so LinkedList)', headLabel: 'App 调用入口',
           libs: phase.origin.soLibs.map(lb => ({
             shortName: lb.shortName, kind: lb.kind,
@@ -1603,11 +1619,11 @@ function fieldDeclHtml(f) {
         registerDraggableGroup(soList.group, 'so_list');
         originBridgeMesh = soList.tailMesh;
         if (uTree.leafMeshes[uTree.leafMeshes.length - 1] && soList.headMesh) {
-          addArchedPipe(uTree.leafMeshes[uTree.leafMeshes.length - 1], soList.headMesh, 0xa855f7, 0.055, 2.0);
+          addArchedPipe(uTree.leafMeshes[uTree.leafMeshes.length - 1], soList.headMesh, 0xa855f7, 0.055, -1.35);
         }
       } else {
         const kTrig = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
-          trunkX: -41.0, theme: 'kernel_trigger',
+          trunkX: -51.0, theme: 'kernel_trigger',
           headerLabel: phase.origin.headerLabel, hdrNodeId: 'kt_hdr',
           steps: phase.origin.steps.map(s => ({
             lbl: s.lbl, depth: s.depth, isDone: s.state === 'done', isActive: s.state === 'active',
@@ -1626,7 +1642,7 @@ function fieldDeclHtml(f) {
         kArcs.push({ from: i, to: i + 1, kind: 'call', isLit: kSteps[i + 1].state === 'active' });
       }
       const kTree = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
-        trunkX: -27.5,
+        trunkX: -30.5,
         headerLabel: '内核函数调用链\n(ChronoCallTree3D)', hdrNodeId: 'k_hdr',
         steps: kSteps.map(s => ({
           lbl: s.lbl, depth: s.depth,
@@ -1638,12 +1654,12 @@ function fieldDeclHtml(f) {
       registerDraggableGroup(kTree.group, 'k_tree');
 
       if (originBridgeMesh && kTree.leafMeshes[0]) {
-        addArchedPipe(originBridgeMesh, kTree.leafMeshes[0], 0xfbbf24, 0.06, 2.4);
+        addArchedPipe(originBridgeMesh, kTree.leafMeshes[0], 0xfbbf24, 0.06, -1.35);
       }
 
       const activeLeaf = kTree.leafMeshes.find((_, idx) => kSteps[idx] && kSteps[idx].state === 'active') || kTree.leafMeshes[0];
 
-      // Zone 2 & 3: Dynamic Mounted Prefabs
+      // Zone 2 & 3: Dynamic Mounted Prefabs (collision-free horizontal bays)
       const m = beat.mounts || [];
       const hasGp = m.includes('genpool');
       const hasVfs = m.includes('vfs');
@@ -1655,33 +1671,33 @@ function fieldDeclHtml(f) {
       let focusTarget = null;
 
       if (hasVfs && PREFABS.buildMatureVfsTripleMatrix3D) {
-        const vfs = PREFABS.buildMatureVfsTripleMatrix3D(stageGroup, { cx: -3.5, cy: 3.5, state: beat.vfs || { stage: 'devtmpfs_created' } }, addLabel);
+        const vfs = PREFABS.buildMatureVfsTripleMatrix3D(stageGroup, { cx: 4.2, cy: 2.5, scale: 0.96, state: beat.vfs || { stage: 'devtmpfs_created' } }, addLabel);
         registerDraggableGroup(vfs.group, 'vfs');
         focusTarget = vfs.fileAnchorMesh || vfs.dentryAnchorMesh;
       }
       if (hasGp && PREFABS.buildMatureGenPoolMemory3D) {
-        const gp = PREFABS.buildMatureGenPoolMemory3D(stageGroup, { cx: 1.0, cy: -1.0, state: beat.genpool }, addLabel);
+        const gp = PREFABS.buildMatureGenPoolMemory3D(stageGroup, { cx: 4.5, cy: 1.5, state: beat.genpool }, addLabel);
         registerDraggableGroup(gp.group, 'genpool');
         genPoolAnchor = gp;
         renderGenPoolHtml(beat.genpool);
         focusTarget = gp.chunkMesh || gp.focusMesh;
       }
       if (hasAnon && PREFABS.buildMatureAnonInodes3D) {
-        const anonCx = hasGp ? 24.5 : -2.5;
-        const anonCy = hasGp ? -14.0 : 2.0;
+        const anonCx = hasGp ? 34.0 : (hasXa ? 24.0 : 6.5);
+        const anonCy = hasGp ? -15.5 : 2.0;
         const anon = PREFABS.buildMatureAnonInodes3D(stageGroup, { cx: anonCx, cy: anonCy, scale: hasGp ? 0.82 : 1.0, state: beat.anon }, addLabel);
         registerDraggableGroup(anon.group, 'anon');
         if (!focusTarget) focusTarget = anon.file2Mesh;
       }
       if (hasCdev && PREFABS.buildMatureCdevMapRack3D) {
-        const cdevCx = hasVfs ? 10.5 : -1.0;
-        const cdev = PREFABS.buildMatureCdevMapRack3D(stageGroup, { cx: cdevCx, cy: 4.5, state: beat.cdev }, addLabel);
+        const cdevCx = hasVfs ? 21.5 : 2.0;
+        const cdev = PREFABS.buildMatureCdevMapRack3D(stageGroup, { cx: cdevCx, cy: 3.5, state: beat.cdev }, addLabel);
         registerDraggableGroup(cdev.group, 'cdev_map');
         if (!focusTarget) focusTarget = cdev.probeAnchorMesh;
       }
       if (hasXa && PREFABS.buildMatureXArrayRack3D) {
-        const xaCx = hasGp ? 24.5 : 10.5;
-        const xaCy = hasGp ? 14.0 : -5.5;
+        const xaCx = hasGp ? 34.0 : (hasCdev ? 34.0 : (hasVfs ? 36.5 : 2.5));
+        const xaCy = hasGp ? 14.5 : (hasCdev ? -7.0 : 2.0);
         const xa = PREFABS.buildMatureXArrayRack3D(stageGroup, { cx: xaCx, cy: xaCy, state: beat.xa }, addLabel);
         registerDraggableGroup(xa.group, 'xarray');
         if (!focusTarget) focusTarget = xa.activeSlotMesh;
@@ -1690,19 +1706,19 @@ function fieldDeclHtml(f) {
       if (hasStruct) {
         const list = beat.structs || [];
         list.forEach((sp, si) => {
-          const sx = hasGp ? 24.5 : (hasCdev ? 21.0 : 16.5);
-          let sy = list.length >= 2 ? (si === 0 ? 11.0 : -11.0) : 3.5;
-          if (hasGp && hasXa) sy = -4.5;
-          else if (hasGp && hasAnon) sy = 10.5;
+          const sx = hasGp ? 38.0 : ((hasCdev && hasVfs) ? 60.5 : (hasXa ? 60.5 : (hasVfs || hasCdev ? 35.5 : 22.0)));
+          let sy = list.length >= 2 ? (si === 0 ? 12.5 : -12.5) : 3.5;
+          if (hasGp && hasXa) sy = -10.5;
+          else if (hasGp && hasAnon) sy = 12.5;
           const tw = buildStructBay(sp, sx, sy, si);
           if (si === 0 && tw && !focusTarget) focusTarget = tw.focusMesh;
         });
       }
 
-      // Zone 4: LiveKernelStateShell3D (dedicated draggable shell group)
+      // Zone 4: LiveKernelStateShell3D (dedicated draggable shell group clear of structs)
       const shGrp = new THREE.Group();
       stageGroup.add(shGrp);
-      const shX = hasGp ? 42.5 : 32.0;
+      const shX = hasGp ? 63.0 : (hasStruct ? 74.5 : 41.0);
       const shBar = PREFABS.makeEdgesBox(shellW, 0.24, 0.28, 0x16a34a, 0x4ade80, 0.96, 0.5);
       shBar.position.set(shX, 14.5, 0);
       shGrp.add(shBar);
@@ -1718,15 +1734,21 @@ function fieldDeclHtml(f) {
       shellMesh = shBox;
       renderShellHtml(beat.shell);
 
-      if (activeLeaf && focusTarget) addArchedPipe(activeLeaf, focusTarget, 0xfde047, 0.06, 2.6);
+      if (activeLeaf && focusTarget) addArchedPipe(activeLeaf, focusTarget, 0xfde047, 0.06, -1.35);
       if (activeLeaf && structTowers[0] && structTowers[0].tw.focusMesh !== focusTarget) {
-        addArchedPipe(activeLeaf, structTowers[0].tw.focusMesh, 0x38bdf8, 0.045, 2.0);
+        addArchedPipe(activeLeaf, structTowers[0].tw.focusMesh, 0x38bdf8, 0.045, -1.35);
       }
+      projectOverlays();
     }
 
     function projectOverlays() {
       const w = hostEl.clientWidth, h = hostEl.clientHeight;
       const tmpV = new THREE.Vector3(), tmpAnchor = new THREE.Vector3();
+      const camDist = camera.position.distanceTo(controls.target);
+      const baseFit = Math.max(0.72, Math.min(1.0, 120.0 / BASE_CAM_Z));
+      const zr = BASE_CAM_Z / Math.max(18.0, camDist);
+      const zScale = zr <= 1.03 ? baseFit : Math.min(2.05, baseFit * Math.pow(zr, 0.74));
+      labelLayer.style.setProperty('--lbl-zoom', zScale.toFixed(3));
 
       for (const rec of labels) {
         if (!rec.mesh) continue;
@@ -1812,12 +1834,12 @@ function fieldDeclHtml(f) {
         const pC = wp.clone().project(camera);
         if (pC.z <= 1) {
           const dist = Math.max(12, camera.position.distanceTo(wp));
-          const zoomK = Math.max(0.55, Math.min(1.6, 122.0 / dist));
+          const zoomK = Math.max(0.42, Math.min(1.4, 96.0 / dist));
           shEl.style.display = 'flex';
           shEl.style.left = Math.round((pC.x * 0.5 + 0.5) * w) + 'px';
           shEl.style.top = Math.round((-pC.y * 0.5 + 0.5) * h) + 'px';
-          shEl.style.width = '164px';
-          shEl.style.height = '240px';
+          shEl.style.width = '196px';
+          shEl.style.height = '248px';
           shEl.style.transform = `translate(-50%, -50%) scale(${zoomK.toFixed(3)})`;
         } else {
           shEl.style.display = 'none';
@@ -1832,12 +1854,12 @@ function fieldDeclHtml(f) {
         const pC = wp.clone().project(camera);
         if (pC.z <= 1) {
           const dist = Math.max(12, camera.position.distanceTo(wp));
-          const zoomK = Math.max(0.55, Math.min(1.6, 122.0 / dist));
+          const zoomK = Math.max(0.42, Math.min(1.4, 96.0 / dist));
           st.card.style.display = 'flex';
           st.card.style.left = Math.round((pC.x * 0.5 + 0.5) * w) + 'px';
           st.card.style.top = Math.round((-pC.y * 0.5 + 0.5) * h) + 'px';
-          st.card.style.width = '184px';
-          st.card.style.height = Math.min(205, 68 + st.count * 22) + 'px';
+          st.card.style.width = '248px';
+          st.card.style.height = Math.min(220, 72 + st.count * 22) + 'px';
           st.card.style.transform = `translate(-50%, -50%) scale(${zoomK.toFixed(3)})`;
         } else {
           st.card.style.display = 'none';
@@ -1909,8 +1931,8 @@ function fieldDeclHtml(f) {
     };
 
     document.getElementById('btn-reset-cam').onclick = () => {
-      camera.position.set(-2.0, 2.0, 122.0);
-      controls.target.set(-2.0, 2.0, 0);
+      camera.position.set(1.0, 2.0, BASE_CAM_Z);
+      controls.target.set(1.0, 2.0, 0);
       controls.update();
     };
     document.getElementById('btn-code-toggle').onclick = () => {
@@ -2063,8 +2085,8 @@ function fieldDeclHtml(f) {
       });
     }
 
-    // Forward mouse wheel zoom from floating cards onto OrbitControls
-    [gpCardEl, shCardEl, structLayer].forEach(el => {
+    // Forward mouse wheel zoom from floating cards & 3D labels onto OrbitControls
+    [gpCardEl, shCardEl, structLayer, labelLayer].forEach(el => {
       if (!el) return;
       el.addEventListener('wheel', ev => {
         const scBody = ev.target.closest('.t4-sc-fields, .t4-sh-body');
@@ -2107,6 +2129,16 @@ function fieldDeclHtml(f) {
       projectOverlays();
     }
 
+    (() => {
+      const qStep = parseInt(new URLSearchParams(location.search).get('step'), 10);
+      if (Number.isFinite(qStep) && qStep >= 0) {
+        if (qStep < PHASES.length) {
+          curPhaseIdx = qStep; curBeatIdx = 0;
+        } else {
+          curPhaseIdx = 0; curBeatIdx = Math.min(PHASES[0].beats.length - 1, qStep);
+        }
+      }
+    })();
     renderBeat();
     animate();
   })();

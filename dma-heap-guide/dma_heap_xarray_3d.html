@@ -86,9 +86,9 @@
     .type-note b { color: #fca5a5; }
     .type-note code { color: #bae6fd; font-size: 9.4px; }
     .type-code {
-      font-family: ui-monospace, monospace; font-size: 9.3px; line-height: 1.5;
+      font-family: ui-monospace, monospace; font-size: 8.6px; line-height: 1.46;
       color: #cbd5e1; background: rgba(2, 8, 20, 0.85); border-left: 2px solid #38bdf8;
-      padding: 5px 7px; border-radius: 4px; margin: 3px 0; white-space: pre; overflow-x: auto;
+      padding: 5px 6px; border-radius: 4px; margin: 3px 0; white-space: pre-wrap; word-break: normal; overflow-x: auto;
     }
     .devt-bar { display: flex; border-radius: 5px; overflow: hidden; margin-bottom: 5px; }
     .devt-major { flex: 68%; background: rgba(56, 189, 248, 0.22); border: 1px solid #0ea5e9; color: #bae6fd; font-size: 9.4px; padding: 4px 6px; text-align: center; }
@@ -142,8 +142,8 @@
     /* 管道语义标签层：每条 3D 连线在屏幕上挂一个「动词」小胶囊，让连线的含义可直接读 */
     #edge-layer { position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none; }
     .edge-tag {
-      position: absolute; transform: translate(-50%, -50%);
-      font-size: 7.6px; font-family: ui-monospace, monospace; font-weight: 700;
+      position: absolute; transform: translate(-50%, -135%);
+      font-size: 7.4px; font-family: ui-monospace, monospace; font-weight: 700;
       padding: 1.5px 5px; border-radius: 999px; white-space: nowrap; line-height: 1.15;
       background: rgba(8, 14, 26, 0.95); border: 1px solid #fde047; color: #fef08a;
       box-shadow: 0 0 10px rgba(253, 224, 71, 0.35); pointer-events: auto; cursor: help;
@@ -205,23 +205,23 @@
     /* Shared 3D labels matching dma_heap_3d.html grammar */
     .label-3d {
       position: absolute; transform: translate(-50%, -100%);
-      font-size: 9.5px; font-family: ui-monospace, monospace; color: #f8fafc;
+      font-size: calc(10.4px * var(--lbl-zoom, 1)); font-family: ui-monospace, monospace; color: #f8fafc;
       background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.55);
-      border-radius: 4px; padding: 1.5px 5px; white-space: nowrap;
+      border-radius: 4px; padding: calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)); white-space: nowrap;
       pointer-events: auto; cursor: grab; user-select: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
     }
     .label-3d:hover { border-color: #fbbf24; z-index: 20; }
     .label-3d.tree-row {
-      transform: translate(8px, -50%); text-align: left; font-size: 8.2px; padding: 1.5px 5px;
-      border-left: 3px solid #38bdf8; max-width: 146px; overflow: hidden; text-overflow: ellipsis;
+      transform: translate(8px, -50%); text-align: left; font-size: calc(10.2px * var(--lbl-zoom, 1)); padding: calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1));
+      border-left: 3px solid #38bdf8; max-width: calc(210px * var(--lbl-zoom, 1)); white-space: pre-line;
     }
     .label-3d.tree-row.tree-user {
       border-left: 3px solid #a855f7 !important; border-color: #8b5cf6 !important;
-      background: rgba(46, 16, 101, 0.94) !important; color: #e9d5ff !important; max-width: 120px;
+      background: rgba(46, 16, 101, 0.94) !important; color: #e9d5ff !important; max-width: calc(180px * var(--lbl-zoom, 1));
     }
     .label-3d.tree-row.tree-trigger {
       border-left: 3px solid #10b981 !important; border-color: #059669 !important;
-      background: rgba(6, 78, 59, 0.94) !important; color: #d1fae5 !important; max-width: 120px;
+      background: rgba(6, 78, 59, 0.94) !important; color: #d1fae5 !important; max-width: calc(180px * var(--lbl-zoom, 1));
     }
     .label-3d.tree-row.tree-active-now {
       border-color: #fde047 !important; border-left: 4px solid #fde047 !important;
@@ -229,33 +229,33 @@
       box-shadow: 0 0 14px rgba(251, 191, 36, 0.65); z-index: 16;
     }
     .label-3d.tree-row.tree-done { border-left-color: #10b981 !important; color: #a7f3d0; }
-    .label-3d.tree-row.tree-pending { opacity: 0.78; color: #94a3b8; border-left-color: #475569; }
+    .label-3d.tree-row.tree-pending { opacity: 0.92; color: #cbd5e1; border-left-color: #64748b; }
     .label-3d.t4-layer-tag {
-      font-size: 7.4px; padding: 1.5px 5px; border-radius: 5px; font-weight: 700;
+      font-size: calc(10.2px * var(--lbl-zoom, 1)); padding: calc(2px * var(--lbl-zoom, 1)) calc(6px * var(--lbl-zoom, 1)); border-radius: 5px; font-weight: 700;
       background: rgba(15, 23, 42, 0.94); border: 1px dashed #38bdf8; color: #bae6fd;
-      max-width: 125px; white-space: pre-line; text-align: center; line-height: 1.15;
+      max-width: calc(170px * var(--lbl-zoom, 1)); white-space: pre-line; text-align: center; line-height: 1.15;
     }
     .label-3d.t4-layer-tag.t7-utree-tag { border-color: #a855f7; color: #f3e8ff; }
     .label-3d.t4-layer-tag.t7-trig-tag { border-color: #10b981; color: #d1fae5; background: rgba(6, 78, 59, 0.9); }
     .label-3d.t4-layer-tag.t7-solist-hdr { border-color: #a855f7; color: #e9d5ff; }
-    .label-3d.t4-layer-tag.anon-tag { border-color: #c084fc; color: #e9d5ff; max-width: 170px; }
+    .label-3d.t4-layer-tag.anon-tag { border-color: #c084fc; color: #e9d5ff; max-width: calc(210px * var(--lbl-zoom, 1)); }
     .label-3d.t4-layer-tag.xa-tag { border-color: #a78bfa; color: #ddd6fe; }
     .label-3d.t4-layer-tag.map-tag { border-color: #10b981; color: #a7f3d0; }
     .label-3d.t4-layer-tag.shell-tag { border-color: #22c55e; color: #bbf7d0; }
-    .label-3d.t4-layer-tag.t7-gp-hdr { max-width: 240px; white-space: nowrap; }
+    .label-3d.t4-layer-tag.t7-gp-hdr { max-width: calc(280px * var(--lbl-zoom, 1)); white-space: nowrap; }
     .label-3d.t4-box {
-      font-size: 7.2px; padding: 1.5px 4px; border-radius: 5px; font-weight: 700;
+      font-size: calc(10px * var(--lbl-zoom, 1)); padding: calc(2px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)); border-radius: 5px; font-weight: 700;
       background: rgba(11, 19, 36, 0.96); border: 1px solid #38bdf8; color: #e2e8f0;
-      max-width: 68px; white-space: pre-line; text-align: center; line-height: 1.12;
+      max-width: calc(120px * var(--lbl-zoom, 1)); white-space: pre-line; text-align: center; line-height: 1.14;
     }
     .label-3d.t4-cell {
-      font-size: 6.8px; padding: 1px 3px; border-radius: 4px; line-height: 1.1;
-      max-width: 68px; white-space: pre-line; overflow-wrap: anywhere; text-align: center;
+      font-size: calc(10px * var(--lbl-zoom, 1)); padding: calc(1.5px * var(--lbl-zoom, 1)) calc(4px * var(--lbl-zoom, 1)); border-radius: 4px; line-height: 1.12;
+      max-width: calc(120px * var(--lbl-zoom, 1)); white-space: pre-line; overflow-wrap: break-word; text-align: center;
       background: rgba(11, 19, 36, 0.95); border: 1px solid #334155; color: #cbd5e1;
       transform: translate(-50%, 0%);
     }
     .label-3d.t4-cell.t7-so-cell {
-      max-width: 96px; font-size: 7.2px; border-color: #a855f7; background: rgba(30, 16, 68, 0.94); color: #f3e8ff;
+      max-width: calc(160px * var(--lbl-zoom, 1)); font-size: calc(10px * var(--lbl-zoom, 1)); border-color: #a855f7; background: rgba(30, 16, 68, 0.94); color: #f3e8ff;
     }
     .label-3d.t4-cell.active-field, .label-3d.t4-box.active-field {
       border-color: #fde047; color: #fef08a; background: rgba(120, 53, 15, 0.96); font-weight: 700;
@@ -263,7 +263,7 @@
     }
     .label-3d.t4-cell.done-field { border-color: #10b981; color: #a7f3d0; background: rgba(6, 78, 59, 0.92); }
     .label-3d.t4-cell.del-field { border-color: #f43f5e; color: #fecdd3; background: rgba(136, 19, 55, 0.92); text-decoration: line-through; }
-    .label-3d.t4-cell.dim-field { opacity: 0.78; color: #94a3b8; border-color: #475569; }
+    .label-3d.t4-cell.dim-field { opacity: 0.92; color: #cbd5e1; border-color: #64748b; }
     /* 指针节点标签：必须比普通字段标签更醒目，因为它是「变量」而非「字段」 */
     .label-3d.t4-cell.ptr-node {
       font-size: 7.8px; font-weight: 800; max-width: 104px;
@@ -421,7 +421,7 @@
       padding: 4px 7px; background: rgba(10, 25, 42, 0.98); border-bottom: 1px solid #14532d;
       display: flex; align-items: center; justify-content: space-between; gap: 4px;
     }
-    .t4-sh-title { font-size: 8.6px; font-weight: 800; color: #86efac; }
+    .t4-sh-title { font-size: 8.4px; font-weight: 800; color: #86efac; white-space: nowrap; flex-shrink: 0; }
     .t4-sh-badge { font-size: 7.6px; padding: 0 4px; border-radius: 999px; font-weight: 700; background: rgba(34, 197, 94, 0.16); border: 1px solid #22c55e; color: #bbf7d0; }
     .t4-sh-badge.diff-mod { background: rgba(251, 191, 36, 0.18); border-color: #fbbf24; color: #fef08a; }
     .t4-sh-badge.diff-del { background: rgba(244, 63, 94, 0.22); border-color: #f43f5e; color: #fecdd3; }
@@ -469,6 +469,10 @@
     .tt-title { color: #7dd3fc; font-weight: 700; font-size: 12px; margin-bottom: 3px; }
     .tt-desc { color: #cbd5e1; font-size: 10.5px; }
     .tt-loc { color: #34d399; font-family: ui-monospace, monospace; font-size: 10px; margin-top: 5px; }
+    .label-3d, .label-3d.t4-layer-tag, .label-3d.t4-layer-tag.t7-trig-tag, .label-3d.t4-layer-tag.shell-tag, .label-3d.tree-row, .label-3d.t4-box, .label-3d.t4-cell, .label-3d.t4-cell.t7-cdev-cell, .label-3d.t1-xa-slot {
+      font-size: clamp(10.0px, calc(10.6px * var(--lbl-zoom, 1)), 20px) !important;
+      overflow: visible !important; text-overflow: clip !important;
+    }
   </style>
 </head>
 <body data-page-node-id="jSWKpfepDb6FhlcmZkuhP9">
@@ -998,7 +1002,7 @@ for (p = domain-&gt;probes[MAJOR(dev) % 255]; p; p = p-&gt;next) {
             ],
             mounts: ['cdev_map', 'shell'],
             cdev: { mode: 'empty250', lit: null, emptyLabel: 'probes[250]=base 哨兵\n(range=~0, get=base_probe)', mapHint: '机架顶部标签即 cdev_map → struct kobj_map；本拍 255 槽全为 base 哨兵' },
-            shell: { badge: '仅哨兵，无真实设备', dev: [], sys: [], proc: ['/proc/devices: (尚无 250 dma_heap)'] }
+            shell: { badge: '0 设备·哨兵', dev: [], sys: [], proc: ['/proc/devices: (尚无 250 dma_heap)'] }
           },
           {
             label: '2/7 struct probe 是嵌套定义',
@@ -1577,7 +1581,8 @@ for (p = domain-&gt;probes[MAJOR(dev) % 255]; p; p = p-&gt;next) {
     scene.fog = new THREE.FogExp2(0x050a14, 0.00045);
 
     const camera = new THREE.PerspectiveCamera(42, Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight), 0.1, 1500);
-    camera.position.set(-2.0, 2.0, 122.0);
+    const BASE_CAM_Z = 152.0;
+    camera.position.set(-2.0, 2.0, BASE_CAM_Z);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1682,11 +1687,19 @@ for (p = domain-&gt;probes[MAJOR(dev) % 255]; p; p = p-&gt;next) {
       if (typeof sp.mB.userData.getWorld === 'function') sp.mB.userData.getWorld(p2);
       else sp.mB.getWorldPosition(p2);
       if (p1.distanceToSquared(p2) < 0.05) return;
-      const mid = new THREE.Vector3().lerpVectors(p1, p2, 0.5);
-      mid.z += (sp.zBow || 2.2);
-      const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
+      const zBack = -1.35;
+      const p1Dock = new THREE.Vector3(p1.x, p1.y, Math.min(p1.z, -0.32));
+      const b1 = new THREE.Vector3(p1.x, p1.y, zBack);
+      const b2 = new THREE.Vector3(p2.x, p2.y, zBack);
+      const p2Dock = new THREE.Vector3(p2.x, p2.y, Math.min(p2.z, -0.32));
+      const curve = new THREE.CurvePath();
+      curve.add(new THREE.LineCurve3(p1, p1Dock));
+      curve.add(new THREE.LineCurve3(p1Dock, b1));
+      curve.add(new THREE.LineCurve3(b1, b2));
+      curve.add(new THREE.LineCurve3(b2, p2Dock));
+      curve.add(new THREE.LineCurve3(p2Dock, p2));
       const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 22, sp.radius || 0.055, 8, false),
+        new THREE.TubeGeometry(curve, 26, sp.radius || 0.055, 8, false),
         new THREE.MeshStandardMaterial({ color: sp.colHex, emissive: sp.colHex, emissiveIntensity: 0.62, transparent: true, opacity: 0.9 })
       );
       pipeGroup.add(tube);
@@ -1743,9 +1756,17 @@ for (p = domain-&gt;probes[MAJOR(dev) % 255]; p; p = p-&gt;next) {
         if (typeof sp.mB.userData.getWorld === 'function') sp.mB.userData.getWorld(p2);
         else sp.mB.getWorldPosition(p2);
         if (p1.distanceToSquared(p2) < 0.05) { sp.el.style.display = 'none'; continue; }
-        const mid = new THREE.Vector3().lerpVectors(p1, p2, 0.5);
-        mid.z += (sp.zBow || 2.2);
-        const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
+        const zBack = -1.35;
+        const p1Dock = new THREE.Vector3(p1.x, p1.y, Math.min(p1.z, -0.32));
+        const b1 = new THREE.Vector3(p1.x, p1.y, zBack);
+        const b2 = new THREE.Vector3(p2.x, p2.y, zBack);
+        const p2Dock = new THREE.Vector3(p2.x, p2.y, Math.min(p2.z, -0.32));
+        const curve = new THREE.CurvePath();
+        curve.add(new THREE.LineCurve3(p1, p1Dock));
+        curve.add(new THREE.LineCurve3(p1Dock, b1));
+        curve.add(new THREE.LineCurve3(b1, b2));
+        curve.add(new THREE.LineCurve3(b2, p2Dock));
+        curve.add(new THREE.LineCurve3(p2Dock, p2));
         curve.getPoint(sp.anchorT !== undefined ? sp.anchorT : 0.5, tmp);
         tmp.project(camera);
         if (tmp.z > 1) { sp.el.style.display = 'none'; continue; }
@@ -2159,12 +2180,12 @@ function fieldDeclHtml(f) {
       }).join('');
       document.getElementById('tl-code-note').textContent = '💡 ' + beat.note;
 
-      // Zone 0: Origin-gated
+      // Zone 0: Origin-gated (wide collision-free spacing)
       let originBridgeMesh = null;
       let originBridgeKTrig = null;
       if (phase.origin.kind === 'userspace_to_kernel') {
         const uTree = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
-          trunkX: -50.0, theme: 'userspace',
+          trunkX: -66.0, theme: 'userspace',
           headerLabel: '用户App调用树\n(Userspace)', hdrNodeId: 'u_hdr',
           steps: phase.origin.userSteps.map((s, idx) => ({
             lbl: s.lbl, depth: s.depth, isDone: true,
@@ -2175,7 +2196,7 @@ function fieldDeclHtml(f) {
         registerDraggableGroup(uTree.group, 'u_tree');
 
         const soList = PREFABS.buildCrossLibLinkedList3D(stageGroup, {
-          cx: -37.5, cy: 0.4,
+          cx: -43.5, cy: 0.4,
           headerLabel: '动态库桥接\n(.so LinkedList)', headLabel: 'App 调用入口',
           libs: phase.origin.soLibs.map(lb => ({
             shortName: lb.shortName, kind: lb.kind,
@@ -2185,12 +2206,12 @@ function fieldDeclHtml(f) {
         registerDraggableGroup(soList.group, 'so_list');
         originBridgeMesh = soList.tailMesh;
         if (uTree.leafMeshes[uTree.leafMeshes.length - 1] && soList.headMesh) {
-          addArchedPipe(uTree.leafMeshes[uTree.leafMeshes.length - 1], soList.headMesh, 0xa855f7, 0.055, 2.0,
+          addArchedPipe(uTree.leafMeshes[uTree.leafMeshes.length - 1], soList.headMesh, 0xa855f7, 0.055, -1.35,
             '调用', 'call', '用户 App 经动态库封装发起系统调用（ioctl / open / mmap），跨过 libc 边界。', 'bionic / libdmabufheap');
         }
       } else {
         const kTrig = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
-          trunkX: -41.0, theme: 'kernel_trigger',
+          trunkX: -51.0, theme: 'kernel_trigger',
           headerLabel: phase.origin.headerLabel, hdrNodeId: 'kt_hdr',
           steps: phase.origin.steps.map(s => ({
             lbl: s.lbl, depth: s.depth, isDone: s.state === 'done', isActive: s.state === 'active',
@@ -2210,7 +2231,7 @@ function fieldDeclHtml(f) {
         kArcs.push({ from: i, to: i + 1, kind: 'call', isLit: kSteps[i + 1].state === 'active' });
       }
       const kTree = PREFABS.buildCanonicalChronoCallTree3D(stageGroup, {
-        trunkX: -27.5,
+        trunkX: -24.5,
         headerLabel: '内核函数调用链\n(ChronoCallTree3D)', hdrNodeId: 'k_hdr',
         steps: kSteps.map(s => ({
           lbl: s.lbl, depth: s.depth,
@@ -2222,7 +2243,7 @@ function fieldDeclHtml(f) {
       registerDraggableGroup(kTree.group, 'k_tree');
 
       if (originBridgeMesh && kTree.leafMeshes[0]) {
-        addArchedPipe(originBridgeMesh, kTree.leafMeshes[0], 0xfbbf24, 0.06, 2.4,
+        addArchedPipe(originBridgeMesh, kTree.leafMeshes[0], 0xfbbf24, 0.06, -1.35,
           '调用', 'call', '起源树的最末一步调用进入被讲解的内核函数链首步。左树是「谁发起」，中树是「内核里怎么走」。', phase.origin.kind);
       }
 
@@ -2253,19 +2274,19 @@ function fieldDeclHtml(f) {
       }
 
       if (hasVfs && PREFABS.buildMatureVfsTripleMatrix3D) {
-        const vfs = PREFABS.buildMatureVfsTripleMatrix3D(stageGroup, { cx: -3.5, cy: 3.5, state: beat.vfs || { stage: 'devtmpfs_created' } }, addLabel);
+        const vfs = PREFABS.buildMatureVfsTripleMatrix3D(stageGroup, { cx: -3.0, cy: 2.5, state: beat.vfs || { stage: 'devtmpfs_created' } }, addLabel);
         registerDraggableGroup(vfs.group, 'vfs');
         focusTarget = vfs.fileAnchorMesh || vfs.dentryAnchorMesh;
       }
       if (hasGp && PREFABS.buildMatureGenPoolMemory3D) {
-        const gp = PREFABS.buildMatureGenPoolMemory3D(stageGroup, { cx: 1.0, cy: -1.0, state: beat.genpool }, addLabel);
+        const gp = PREFABS.buildMatureGenPoolMemory3D(stageGroup, { cx: 3.5, cy: 1.5, state: beat.genpool }, addLabel);
         registerDraggableGroup(gp.group, 'genpool');
         genPoolAnchor = gp;
         renderGenPoolHtml(beat.genpool);
         focusTarget = gp.chunkMesh || gp.focusMesh;
       }
       if (hasAnon && PREFABS.buildMatureAnonInodes3D) {
-        const anonCx = hasGp ? 24.5 : -2.5;
+        const anonCx = hasGp ? 30.0 : -2.5;
         const anonCy = hasGp ? -14.0 : 2.0;
         const anon = PREFABS.buildMatureAnonInodes3D(stageGroup, { cx: anonCx, cy: anonCy, scale: hasGp ? 0.82 : 1.0, state: beat.anon }, addLabel);
         registerDraggableGroup(anon.group, 'anon');
@@ -2274,8 +2295,8 @@ function fieldDeclHtml(f) {
       if (hasCdev && PREFABS.buildMatureCdevMapRack3D) {
         // 链表拍：机架退到左侧，只负责「cdev_map 指针 → struct kobj_map → probes[250] 桶头」，
         // 真正的节点展开交给下方 ProbesBucketLinkedList3D，不再用「并排柱」冒充链表。
-        const cdevCx = hasProbeList ? -16.0 : (hasVfs ? 8.5 : -1.0);
-        cdevRack = PREFABS.buildMatureCdevMapRack3D(stageGroup, { cx: cdevCx, cy: hasProbeList ? 8.0 : 4.5, quiet: hasProbeList, state: beat.cdev }, addLabel);
+        const cdevCx = hasProbeList ? -13.0 : (hasVfs ? 15.5 : 10.5);
+        cdevRack = PREFABS.buildMatureCdevMapRack3D(stageGroup, { cx: cdevCx, cy: hasProbeList ? 8.0 : 3.5, quiet: hasProbeList, state: beat.cdev }, addLabel);
         registerDraggableGroup(cdevRack.group, 'cdev_map');
         if (!focusTarget) focusTarget = cdevRack.probeAnchorMesh;
       }
@@ -2287,7 +2308,7 @@ function fieldDeclHtml(f) {
         if (!focusTarget) focusTarget = probeList.headMesh;
       }
       if (hasXa && PREFABS.buildMatureXArrayRack3D) {
-        const xaCx = hasGp ? 24.5 : 15.5;
+        const xaCx = hasGp ? 30.0 : (hasCdev ? 31.5 : (hasVfs ? 15.5 : 2.5));
         const xaCy = hasGp ? 14.0 : -7.0;
         const xa = PREFABS.buildMatureXArrayRack3D(stageGroup, { cx: xaCx, cy: xaCy, state: beat.xa }, addLabel);
         registerDraggableGroup(xa.group, 'xarray');
@@ -2297,11 +2318,10 @@ function fieldDeclHtml(f) {
       if (hasStruct) {
         const list = beat.structs || [];
         list.forEach((sp, si) => {
-          let sx = hasGp ? 24.5 : (hasCdev ? 24.0 : 16.5);
+          let sx = hasGp ? 30.0 : (hasCdev ? 34.5 : (hasVfs ? 26.0 : 18.0));
           let sy = list.length >= 2 ? (si === 0 ? 11.0 : -11.0) : 3.5;
           if (beat.linkFopsChain && list.length >= 2) {
-            // ★ 专拍：两塔左右并排；若下方已挂真实链表，则两塔整体右移让出中间主体
-            sx = hasProbeList ? (si === 0 ? 30.0 : 40.0) : (si === 0 ? 10.0 : 35.0);
+            sx = hasProbeList ? (si === 0 ? 31.0 : 42.0) : (si === 0 ? 14.0 : 39.0);
             sy = 2.5;
           }
           if (hasGp && hasXa) sy = -4.5;
@@ -2309,7 +2329,6 @@ function fieldDeclHtml(f) {
           const tw = buildStructBay(sp, sx, sy, si);
           if (tw && !focusTarget) focusTarget = tw.focusMesh;
         });
-        // 结构塔占右侧，机架让位；关系拍两塔更宽，再多让 3 个单位
         if (cdevRack && !hasGp && !hasProbeList && !hasVfs) cdevRack.group.position.x -= (beat.linkFopsChain ? 6.0 : 3.0);
       }
 
@@ -2317,7 +2336,7 @@ function fieldDeclHtml(f) {
       if (hasShell) {
         const shGrp = new THREE.Group();
         stageGroup.add(shGrp);
-        const shX = hasGp ? 42.5 : 38.0;
+        const shX = hasGp ? 51.0 : (hasStruct ? 49.0 : 41.0);
         const shBar = PREFABS.makeEdgesBox(shellW, 0.24, 0.28, 0x16a34a, 0x4ade80, 0.96, 0.5);
         shBar.position.set(shX, 14.5, 0);
         shGrp.add(shBar);
@@ -2363,7 +2382,7 @@ function fieldDeclHtml(f) {
       // ③ 成员：机架 → 具体桶（probes[MAJOR%255]）
       if (cdevRack && cdevRack.probeAnchorMesh) {
         const bucketNode = cdevRack.probeAnchorMesh;
-        addArchedPipe(entityNode, bucketNode, 0x38bdf8, 0.042, 1.0,
+        addArchedPipe(entityNode, bucketNode, 0x38bdf8, 0.042, -1.1,
           '取成员 probes[250]', 'member', '机架里真正装着 probe 链表的是 probes[MAJOR(dev)%255] 这一格。250%255=250 只是巧合；换一个主号就会落到别的桶。', 'drivers/base/map.c:58');
       }
 
@@ -2462,17 +2481,24 @@ function fieldDeclHtml(f) {
         }
         // ⑤ ops → 顶帽
         if (opsBrick && capMesh) {
-          addArchedPipe(opsBrick, capMesh, 0xa78bfa, 0.07, 2.4,
+          addArchedPipe(opsBrick, capMesh, 0xa78bfa, 0.07, -1.35,
             '⑤ ops → &dma_heap_fops', 'member',
             'cdev->ops 保存 const struct file_operations*；四个 cdev 共用同一份 &dma_heap_fops（dma-heap.c:304）。',
             'dma-heap.c:304 · include/linux/cdev.h:18');
         }
       }
+      projectOverlays();
+      projectPipeTags();
     }
 
     function projectOverlays() {
       const w = hostEl.clientWidth, h = hostEl.clientHeight;
       const tmpV = new THREE.Vector3(), tmpAnchor = new THREE.Vector3();
+      const camDist = camera.position.distanceTo(controls.target);
+      const baseFit = Math.max(0.72, Math.min(1.0, 120.0 / BASE_CAM_Z));
+      const zr = BASE_CAM_Z / Math.max(18.0, camDist);
+      const zScale = zr <= 1.03 ? baseFit : Math.min(2.05, baseFit * Math.pow(zr, 0.74));
+      labelLayer.style.setProperty('--lbl-zoom', zScale.toFixed(3));
 
       for (const rec of labels) {
         if (!rec.mesh) continue;
@@ -2670,7 +2696,7 @@ function fieldDeclHtml(f) {
     };
 
     document.getElementById('btn-reset-cam').onclick = () => {
-      camera.position.set(-2.0, 2.0, 122.0);
+      camera.position.set(-2.0, 2.0, BASE_CAM_Z);
       controls.target.set(-2.0, 2.0, 0);
       controls.update();
     };
@@ -2824,8 +2850,8 @@ function fieldDeclHtml(f) {
       });
     }
 
-    // Forward mouse wheel zoom from floating cards onto OrbitControls
-    [gpCardEl, shCardEl, structLayer].forEach(el => {
+    // Forward mouse wheel zoom from floating cards & 3D labels onto OrbitControls
+    [gpCardEl, shCardEl, structLayer, labelLayer].forEach(el => {
       if (!el) return;
       el.addEventListener('wheel', ev => {
         const scBody = ev.target.closest('.t4-sc-fields, .t4-sh-body');
@@ -2878,6 +2904,16 @@ function fieldDeclHtml(f) {
       projectPipeTags();
     }
 
+    (() => {
+      const qStep = parseInt(new URLSearchParams(location.search).get('step'), 10);
+      if (Number.isFinite(qStep) && qStep >= 0) {
+        if (qStep < PHASES.length) {
+          curPhaseIdx = qStep; curBeatIdx = 0;
+        } else {
+          curPhaseIdx = 0; curBeatIdx = Math.min(PHASES[0].beats.length - 1, qStep);
+        }
+      }
+    })();
     renderBeat();
     animate();
   })();

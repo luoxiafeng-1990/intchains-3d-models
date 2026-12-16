@@ -525,6 +525,17 @@
   let encUserCameraDirty = false;
   encControls.addEventListener("start", () => { encUserCameraDirty = true; });
   encRenderer.domElement.addEventListener("wheel", () => { encUserCameraDirty = true; }, { passive: true });
+  ["t3-label-layer", "t4-label-layer"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      encRenderer.domElement.dispatchEvent(new WheelEvent("wheel", {
+        deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+        clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey, bubbles: false, cancelable: true
+      }));
+    }, { passive: false });
+  });
 
   encScene.add(new THREE.AmbientLight(0xf1f5f9, 1.15));
   const encDL = new THREE.DirectionalLight(0xffffff, 1.2);
@@ -804,6 +815,12 @@
     }
 
     const h = encHostEl();
+    const ll = encLabelLayer();
+    if (ll) {
+      const dist = encCam.position.distanceTo(encControls.target);
+      const z = Math.max(0.76, Math.min(1.85, Math.pow(29.5 / Math.max(8.0, dist), 0.72)));
+      ll.style.setProperty("--lbl-zoom", z.toFixed(3));
+    }
     if (h) {
       const w = h.clientWidth, hh = h.clientHeight;
       for (const l of encLabels) {
@@ -966,6 +983,23 @@
       }
       modalRenderer.render(modalScene, modalCamera);
     }
+  }
+  function applyUrlDeepLink() {
+    let qs;
+    try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+    const tabN = parseInt(qs.get("tab"), 10);
+    const stepN = parseInt(qs.get("step"), 10);
+    if (Number.isFinite(tabN) && tabN >= 1 && tabN <= 7) switchSceneTab(tabN);
+    if (Number.isFinite(stepN) && stepN >= 0 && stepN <= 7) {
+      setTimeout(() => {
+        if (typeof window._t1ApplyStep === "function") window._t1ApplyStep(stepN, 0);
+      }, 260);
+    }
+  }
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", applyUrlDeepLink);
+  } else {
+    applyUrlDeepLink();
   }
   animateLoop();
 })();

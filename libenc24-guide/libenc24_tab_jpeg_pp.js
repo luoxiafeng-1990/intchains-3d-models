@@ -155,26 +155,48 @@
 
     // Left ChronoCallTree3D Control Spine for Tab 4 (PreProcess -> High32 -> 64b Stitch -> g_dma_pool)
     jpegTreeGroup = new THREE.Group();
-    jpegTreeGroup.position.set(-10.0, 0.2, 0.2);
+    jpegTreeGroup.position.set(-10.2, 0.2, 0.2);
     const jTrunk = E.makeCylinder(0.08, 0.11, 6.2, 0x8b5a2b, { emissive: 0x451a03 });
     jpegTreeGroup.add(jTrunk);
     const jSpineDefs = [
-      { y: 2.3, node: "j3_pp", title: "1.PreProcess+SAD", sub: "17格式/防抖/AI缩放", target: () => ppGroup.position },
-      { y: 0.8, node: "j3_high32", title: "2.High-32bit检查", sub: "Temp DMA+memcpy", target: () => jpgGroup.position.clone().add(new THREE.Vector3(-0.3, 0.8, 0.8)) },
-      { y: -0.7, node: "j3_stitch", title: "3.MSB/LSB缝合", sub: "outputStrmBase&=~7", target: () => jpgGroup.position.clone().add(new THREE.Vector3(-0.3, 1.1, 0)) },
-      { y: -2.2, node: "j3_pool", title: "4.g_dma_pool[16]", sub: "Pop/Push 4MB ring_", target: () => jpgGroup.position.clone().add(poolGroup.position) },
+      { y: 2.3, depth: 0, node: "j3_pp", title: "1.PreProcess+SAD", sub: "17格式/防抖/AI缩放", target: () => ppGroup.position },
+      { y: 0.8, depth: 1, node: "j3_high32", title: "2.High-32bit检查", sub: "Temp DMA+memcpy", target: () => jpgGroup.position.clone().add(new THREE.Vector3(-0.3, 0.8, 0.8)) },
+      { y: -0.7, depth: 1, node: "j3_stitch", title: "3.MSB/LSB缝合", sub: "outputStrmBase&=~7", target: () => jpgGroup.position.clone().add(new THREE.Vector3(-0.3, 1.1, 0)) },
+      { y: -2.2, depth: 0, node: "j3_pool", title: "4.g_dma_pool[16]", sub: "Pop/Push 4MB ring_", target: () => jpgGroup.position.clone().add(poolGroup.position) },
     ];
     jpegTreeNodes = [];
+    const jCoords = [];
+    let jStemLastY = null;
     jSpineDefs.forEach((sd, idx) => {
-      const twig = E.makeBox(0.95, 0.08, 0.08, 0x6b472f, { emissive: 0x451a03 });
-      twig.position.set(0.48, sd.y, 0);
+      const depth = sd.depth || 0;
+      const leafX = 1.05 + depth * 0.82;
+      if (depth > 0 && jCoords[0]) {
+        const px = jCoords[0].x;
+        const pyStart = jStemLastY !== null ? jStemLastY : (jCoords[0].y - 0.21);
+        jStemLastY = sd.y;
+        const dropH = Math.abs(pyStart - sd.y);
+        if (dropH > 0.02) {
+          const drop = E.makeBox(0.06, dropH, 0.06, 0x38bdf8, { emissive: 0x0284c7 });
+          drop.position.set(px, (pyStart + sd.y) * 0.5, 0);
+          jpegTreeGroup.add(drop);
+        }
+        const twigLen = Math.max(0.14, (leafX - 0.34) - px);
+        const twig = E.makeBox(twigLen, 0.065, 0.065, 0x38bdf8, { emissive: 0x0284c7 });
+        twig.position.set(px + twigLen * 0.5, sd.y, 0);
+        jpegTreeGroup.add(twig);
+      } else {
+        const twig = E.makeBox(0.74, 0.08, 0.08, 0x6b472f, { emissive: 0x451a03 });
+        twig.position.set(0.37, sd.y, 0);
+        jpegTreeGroup.add(twig);
+      }
       const leaf = E.makeBox(0.68, 0.42, 0.36, idx === jpegActiveStep ? 0xd97706 : 0x059669, {
         emissive: idx === jpegActiveStep ? 0xf59e0b : 0x10b981,
         edgeColor: idx === jpegActiveStep ? 0xfde047 : 0x6ee7b7
       });
-      leaf.position.set(1.1, sd.y, 0);
+      leaf.position.set(leafX, sd.y, 0);
+      jCoords[idx] = { x: leafX, y: sd.y };
       E.bindHit(leaf, sd.node, jpegTreeGroup);
-      jpegTreeGroup.add(twig, leaf);
+      jpegTreeGroup.add(leaf);
       jpegTreeNodes.push({ leaf, sd, idx });
     });
     gJpeg.add(jpegTreeGroup);

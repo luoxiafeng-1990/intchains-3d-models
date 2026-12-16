@@ -45,9 +45,9 @@
   let t4GateStep = 1; // 0: 30s采样, 1: ≥25 PASS, 2: [24.5,25) 60s复采, 3: <24.5 FAIL
 
   const TAB_CAMERAS = {
-    1: { pos: [0.8, -0.8, 49.0], target: [0.8, -0.8, 0] },
+    1: { pos: [1.5, -0.6, 52.0], target: [1.5, -0.6, 0] },
     2: { pos: [0.0, -0.8, 39.0], target: [0.0, -0.8, 0] },
-    3: { pos: [1.0, -0.2, 43.0], target: [1.0, -0.2, 0] },
+    3: { pos: [0.0, -0.2, 47.0], target: [0.0, -0.2, 0] },
     4: { pos: [1.4, -0.2, 42.0], target: [1.4, -0.2, 0] }
   };
 
@@ -71,13 +71,18 @@
     const pa = new THREE.Vector3(), pb = new THREE.Vector3();
     meshA.getWorldPosition(pa);
     meshB.getWorldPosition(pb);
+    if (pa.distanceToSquared(pb) < 0.04) return null;
     const mid = pa.clone().lerp(pb, 0.5);
     mid.z += (arcH !== undefined ? arcH : 1.8);
     const curve = new THREE.CatmullRomCurve3([pa, mid, pb]);
-    const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 24, radius || 0.055, 8, false),
-      new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.65, transparent: true, opacity: 0.85 })
-    );
+    const r = radius || 0.055;
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.65, transparent: true, opacity: 0.85 });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, r, 8, false), mat);
+    const tan = curve.getTangent(0.86).normalize();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r * 3.0, Math.max(0.28, r * 7.4), 10), mat);
+    cone.position.copy(curve.getPoint(0.86));
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+    tube.add(cone);
     mainGroup.add(tube);
     return tube;
   }
@@ -115,6 +120,14 @@
         if (bridge.togglePinTooltip) bridge.togglePinTooltip('t14lbl:' + (o.nodeId || text), () => showTooltip(meta, ev, true));
       });
     }
+    div.addEventListener('wheel', ev => {
+      if (!canvasEl) return;
+      canvasEl.dispatchEvent(new WheelEvent('wheel', {
+        deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+        clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey, bubbles: true, cancelable: true
+      }));
+      ev.preventDefault();
+    }, { passive: false });
     labelLayer.appendChild(div);
     labels.push({ mesh, el: div, yOffset: o.yOffset || 0, dx: o.dx || 0, dy: o.dy || 0, anchorCfg: o.anchorCfg || null });
     return div;
@@ -286,40 +299,50 @@
     const step = steps[t1StepIdx] || steps[0];
     const beat = (step.beats && step.beats[t1BeatIdx]) || step.beats[0];
 
-    // 1. Zone 1: ChronoCallTree3D on left (T0..T4)
+    // 1. Zone 1 (Left x=-16.8): Standardized Depth-Indented ChronoCallTree3D (T0..T4)
     const callSteps = [
-      { id: 'T0_setup', y: 5.2, text: 'T0: buildCommands\n+ cleanArtifact', col: 0xf59e0b },
-      { id: 'T1_pub', y: 2.6, text: 'T1: spawn(qa_cv_pub)\n输入发布者', col: 0x38bdf8 },
-      { id: 'T2_dut', y: 0.0, text: 'T2: ros2 launch\n被测节点组', col: 0x0ea5e9 },
-      { id: 'T3_sub', y: -2.6, text: 'T3: spawn(qa_cv)\nwatch + SystemPeak', col: 0x10b981 },
-      { id: 'T4_judge', y: -5.2, text: 'T4: 逆序 stopChild\n+ judge + result.json', col: 0xa78bfa }
+      { id: 'T0_setup', depth: 0, text: 'T0: buildCommands + cleanArtifact', desc: 'CaseRunner::run() 初始化命令参数与 {work_dir}' },
+      { id: 'T1_pub',   depth: 1, text: 'T1: spawn(qa_cv_pub)',              desc: '在独立进程组启动输入发布者 (setpgid)' },
+      { id: 'T2_dut',   depth: 1, text: 'T2: ros2 launch DUT',               desc: '在独立进程组拉起被测 ROS2 节点 (topsbot_cv)' },
+      { id: 'T3_sub',   depth: 1, text: 'T3: spawn(qa_cv) + SystemPeak',     desc: '启动通用订阅端并并行采样整机 /proc 指标' },
+      { id: 'T4_judge', depth: 0, text: 'T4: 逆序 stopChild + judge()',      desc: '按 Sub → Launch → Pub 逆序回收并输出 result.json' }
     ];
     const focusSet = new Set(beat.focus || []);
-    const treeObjs = {};
-    const trunk = makeEdgesBox(0.32, 12.6, 0.32, 0x1e293b, 0x38bdf8, 0.9, 0.25);
-    trunk.position.set(-12.6, 0, 0);
-    mainGroup.add(trunk);
-    const treeHdr = makeEdgesBox(4.2, 0.65, 0.35, 0x0f172a, 0x38bdf8, 0.92, 0.3);
-    treeHdr.position.set(-12.6, 7.0, 0);
-    mainGroup.add(treeHdr);
-    addLabel(treeHdr, 'ChronoCallTree3D\nCaseRunner 因果轴', 't4-layer-tag chrono-tag', {
-      title: 'CaseRunner::run() 时序轴', loc: 'CaseRunner.cpp:494-657',
-      desc: '严格按 T0→T1→T2→T3→T4 执行，并在退出时按 Sub→Launch→Pub 逆序关闭独立进程组。'
-    });
-
-    callSteps.forEach((cs, idx) => {
+    const treeSteps = callSteps.map((cs, idx) => {
       const lit = focusSet.has(cs.id);
       const done = idx < t1StepIdx;
-      const node = makeEdgesBox(4.4, 1.35, 0.5, lit ? 0x78350f : (done ? 0x064e3b : 0x0f172a), lit ? 0xfde047 : (done ? 0x10b981 : 0x334155), 0.95, lit ? 0.65 : 0.25);
-      node.position.set(-12.6, cs.y, 0.2);
-      mainGroup.add(node);
-      if (lit) pulseTargets.push(node);
-      treeObjs[cs.id] = node;
-      addLabel(node, (lit ? '★ ' : (done ? '✓ ' : '')) + cs.text, 't4-cell ' + (lit ? 'active-field' : (done ? 'done-field' : 'dim-field')), {
-        title: cs.text, loc: 'CaseRunner.cpp', desc: '点击切换到此时间拍',
-        _onClick: () => setTab1Step(idx)
-      }, { nodeId: 't1_' + cs.id });
+      return {
+        nodeId: 't1_' + cs.id,
+        lbl: cs.text,
+        depth: cs.depth,
+        isActive: lit,
+        isDone: done,
+        col: lit ? 0xf59e0b : (done ? 0x10b981 : 0x38bdf8),
+        meta: {
+          title: cs.text,
+          loc: 'CaseRunner.cpp:494-657',
+          desc: cs.desc,
+          _onClick: () => setTab1Step(idx)
+        },
+        onClick: () => setTab1Step(idx)
+      };
     });
+    PREFABS.buildCanonicalChronoCallTree3D(mainGroup, {
+      trunkX: -20.8,
+      headerLabel: 'ChronoCallTree3D\nCaseRunner 因果轴',
+      hdrDx: 2.2,
+      hdrY: 8.2,
+      yTop: 5.6,
+      yBot: -5.6,
+      minSpan: 6.0,
+      minTrunkH: 12.2,
+      steps: treeSteps,
+      arcs: [
+        { from: 0, to: 1, kind: 'dispatch', isLit: focusSet.has('T1_pub') },
+        { from: 0, to: 2, kind: 'dispatch', isLit: focusSet.has('T2_dut') },
+        { from: 0, to: 3, kind: 'dispatch', isLit: focusSet.has('T3_sub') }
+      ]
+    }, addLabel);
 
     // 2. Zone 2 (Center-Left): Dual-Repo Architecture Blocks (components vs topsbot_cc)
     const runnerBox = makeEdgesBox(6.8, 3.2, 0.75, 0x0c4a6e, 0x38bdf8, 0.94, 0.38);
@@ -361,9 +384,9 @@
     if (beat.dutOn && beat.subOn) makeArchedPipe(dutBox, subBox, 0x38bdf8, 0.06, 1.2);
     makeArchedPipe(runnerBox, dutBox, 0xa78bfa, 0.04, -0.8);
 
-    // 3. Zone 3 (Center-Right): XArrayDispatchRack3D -> 判定槽位矩阵
+    // 3. Zone 3 (Right): XArrayDispatchRack3D -> 判定槽位矩阵 (cleanly clear right of subBox)
     PREFABS.buildMatureXArrayRack3D(mainGroup, {
-      cx: 4.5, cy: 4.2, scale: 0.92,
+      cx: 12.0, cy: 1.5, scale: 0.76,
       state: {
         slots: 4, litIdx: beat.judgeIdx,
         hdrText: 'CaseRunner 判定槽位 (QA_MEASURE + Artifact)',
@@ -580,47 +603,47 @@
     const ban = document.getElementById('t14-seq-banner');
     if (ban) ban.textContent = `Tab 3 · 1:N 多订阅拓扑 (${t3Queue.length} 订阅者) ↔ 节点/仿真/真机V0.6 测试需求全景 [${t3Tier}]`;
 
-    // 1. Canonical 1.0x LinkedList1DStrip3D for 1:N / N:1 Subscribers!
+    // 1. Canonical LinkedList1DStrip3D for 1:N / N:1 Subscribers!
     PREFABS.buildMatureLinkedList1D3D(mainGroup, {
-      cx: -8.6, cy: 5.0, scale: 0.94,
+      cx: -9.6, cy: 5.2, scale: 0.68,
       state: { listName: 'Topic /tbmem_img 并发订阅链 (1:N)', nodes: t3Queue, litIdx: t3LitIdx, kref: t3Kref }
     }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
 
     // 2. Lower-Left: 1:N & N:1 Topology Contrast Boxes (stacked cleanly to stay well clear of right column)
     const topoA = makeEdgesBox(6.8, 2.5, 0.7, 0x064e3b, 0x34d399, 0.95, 0.42);
-    topoA.position.set(-8.6, -2.0, 0.15);
+    topoA.position.set(-9.6, -2.0, 0.15);
     mainGroup.add(topoA);
     addLabel(topoA, '1:N 广播 / 多模型复用\nSYS-E2E-01: YOLO + MobileNet\nSYS-PERF-05: +1 / +4 并发订阅', 't4-cell done-field', {
       title: '1:N 拓扑需求', desc: '测试架构不能写死 1:1；CaseRunner 需支持 subscribers[] 数组同时拉起多个测量订阅者。'
     });
 
     const topoB = makeEdgesBox(6.8, 2.5, 0.7, 0x1e1b4b, 0xa78bfa, 0.95, 0.42);
-    topoB.position.set(-8.6, -5.8, 0.15);
+    topoB.position.set(-9.6, -5.8, 0.15);
     mainGroup.add(topoB);
     addLabel(topoB, 'N:1 多路融合 / 10轮反复启停\nSYS-STAB-04: 查 /dev/video*\n与 8000/8080/9090 端口释放', 't4-cell', {
       title: 'N:1 与反复启停', desc: '支持多路感知输入融合（publishers[]）以及多轮循环启停后的设备/端口清理校验。'
     });
 
     // 3. Right: 5 Test Tiers & V0.6 Gate Matrix
-    const tierBack = makeEdgesBox(8.6, 12.0, 0.3, 0x0b1526, 0x38bdf8, 0.88, 0.22);
-    tierBack.position.set(2.2, 0.2, -0.35);
+    const tierBack = makeEdgesBox(10.6, 12.6, 0.3, 0x0b1526, 0x38bdf8, 0.90, 0.22);
+    tierBack.position.set(4.8, 0.2, -0.35);
     mainGroup.add(tierBack);
     addLabel(tierBack, '测试需求全景 (主方案 + V0.6 SOP)', 't4-layer-tag chrono-tag', {
       title: '全量测试需求分级', desc: '点击右侧任一层查看详细清单；纯 SDK (OpenCV RVV/Eigen/OpenBLAS) 与 Firmware 不在此框架内。'
-    }, { anchorCfg: { ax: 0, ay: 6.0, az: 0, attach: 'bottom' }, dy: -4 });
+    }, { anchorCfg: { ax: 0, ay: 6.3, az: 0, attach: 'bottom' }, dy: -4 });
 
     const tiers = [
       { id: 'NODE', y: 4.5, lbl: '1. 节点测试 (Unit/DDS)\nQoS 14项 · CV · WebViz · 2D/3D相机/IMU/麦', col: 0x0284c7 },
       { id: 'SIM',  y: 2.3, lbl: '2. 仿真集成 (ros2 bag + Gazebo)\nmcap+zstd 回放 · gz sim headless (.sdf)', col: 0x0ea5e9 },
-      { id: 'SOP47',y: 0.1, lbl: '3. V0.6 场景 SOP (47条: 46 PASS / 1 FAIL)\nUSBCAM(8)·YOLO(12)·PPOCR(FAIL)·CENTERPOINT等', col: 0x059669 },
+      { id: 'SOP47',y: 0.1, lbl: '3. V0.6 场景 SOP (47条: 46 PASS/1 FAIL)\nUSBCAM(8)·YOLO(12)·PPOCR(FAIL)', col: 0x059669 },
       { id: 'SYS',  y: -2.1,lbl: '4. 真机系统补充 SYS-* (22条)\nE2E(5) · PERF(6) · STAB(4) · FAULT(7)', col: 0x7c3aed },
-      { id: 'GATE', y: -4.3,lbl: '5. 三级发版门禁\n冒烟(2) · 发版(6) · RMW/相机/NPU变更(+5)', col: 0xd97706 }
+      { id: 'GATE', y: -4.3,lbl: '5. 三级发版门禁\n冒烟(2)·发版(6)·RMW/相机/NPU(+5)', col: 0xd97706 }
     ];
     let prevT = null;
     tiers.forEach(tr => {
       const lit = t3Tier === tr.id;
-      const box = makeEdgesBox(7.2, 1.45, 0.6, lit ? tr.col : 0x0f172a, lit ? 0xfbbf24 : tr.col, 0.94, lit ? 0.6 : 0.25);
-      box.position.set(2.2, tr.y, 0.15);
+      const box = makeEdgesBox(9.2, 1.48, 0.6, lit ? tr.col : 0x0f172a, lit ? 0xfbbf24 : tr.col, 0.94, lit ? 0.6 : 0.25);
+      box.position.set(4.8, tr.y, 0.15);
       mainGroup.add(box);
       if (lit) pulseTargets.push(box);
       if (prevT) makeArchedPipe(prevT, box, 0x38bdf8, 0.04, 0.4);
@@ -672,13 +695,13 @@
 
     // 1. DevtmpfsWoodTree3D for board devices & topics
     PREFABS.buildMatureDevtmpfsWoodTree3D(mainGroup, {
-      cx: -9.2, cy: 4.4, scale: 0.90,
+      cx: -10.8, cy: 5.8, scale: 0.84,
       state: { stage: 'bud', dirLabel: '/dev/video0 + /dev/vipcore ★', budLabel: '/tbmem_img (SHM/DMA)\n/detections /ocr /seg' }
     }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
 
     // 2. XArrayDispatchRack3D for hz 采样判定门禁
     PREFABS.buildMatureXArrayRack3D(mainGroup, {
-      cx: -9.2, cy: -6.5, scale: 0.92,
+      cx: -10.8, cy: -6.8, scale: 0.86,
       state: {
         slots: 4, litIdx: t4GateStep,
         hdrText: 'topic hz 门禁判定流水线 (相机+WebViz 全开)',
@@ -690,8 +713,8 @@
     }, (m, t, c, mt, o) => addLabel(m, t, c, mt, o));
 
     // 3. Top-Right: Architecture Coverage Gap Summary
-    const gapBox = makeEdgesBox(8.8, 4.2, 0.55, 0x0f172a, 0x38bdf8, 0.94, 0.30);
-    gapBox.position.set(3.6, 5.4, 0);
+    const gapBox = makeEdgesBox(8.8, 3.8, 0.55, 0x0f172a, 0x38bdf8, 0.94, 0.30);
+    gapBox.position.set(3.8, 6.2, 0);
     mainGroup.add(gapBox);
     addLabel(gapBox, '当前参考底座 vs 完整需求差距总览\n• 已打样: Image 1:1 (qa_cv + CaseRunner)\n• 待修: 非string参数Bug / check-sysroot / /opt/tbors\n• 待扩: QoS透传 / 1:N多路 / tb_* 非Image探针', 't4-cell done-field', {
       title: '当前底座与目标差距', desc: '修完 3 个 Bug 并扩展 QoS/多节点/多消息探针后，即可平滑承载全部节点与 SYS-* 测试例。'
@@ -702,46 +725,57 @@
       code_bugs: {
         title: '排雷 ①: 现有参考分支实测发现的 3 处源码 Bug',
         nodes: [
-          { t: '1. CaseRunner.cpp:265,281: if(!it.value().is_string()) continue → 丢弃数字/布尔参数!', c: 'del-field', s: 'CaseRunner' },
-          { t: '2. 连锁影响: cv_empty_input.json 的 publish_empty:true / rate_hz:10 被静默跳过', c: 'active-field', s: 'CaseJsonSpec' },
-          { t: '3. Makefile.am:315: check-sysroot 仍强查 lib(rclcpp|rcl).so，与注释不链接矛盾', c: 'active-field', s: 'Ros2Plugin' },
-          { t: '4. cv_no_input.json: launch.file 误拼为 /opt/tbors/humble/... (应为 tbros)', c: 'done-field', s: 'CaseJsonSpec' }
+          { t: '1. CaseRunner.cpp:265,281: if(!it.value().is_string()) continue → 丢弃数字/布尔参数!', short: '1. CaseRunner 丢弃数字/布尔参', c: 'del-field', s: 'CaseRunner' },
+          { t: '2. 连锁影响: cv_empty_input.json 的 publish_empty:true / rate_hz:10 被静默跳过', short: '2. 空输入 publish_empty 被跳过', c: 'active-field', s: 'CaseJsonSpec' },
+          { t: '3. Makefile.am:315: check-sysroot 仍强查 lib(rclcpp|rcl).so，与注释不链接矛盾', short: '3. Makefile check-sysroot 矛盾', c: 'active-field', s: 'Ros2Plugin' },
+          { t: '4. cv_no_input.json: launch.file 误拼为 /opt/tbors/humble/... (应为 tbros)', short: '4. cv_no_input /opt/tbors 拼写错', c: 'done-field', s: 'CaseJsonSpec' }
         ]
       },
       gaps: {
         title: '排雷 ②: 编写全量测试例前需扩展的 4 项引擎能力',
         nodes: [
-          { t: '1. QoS 透传缺口: qa_cv.cpp 已收 qos_* 参数，CaseRunner.cpp 尚未从 JSON 透传', c: 'active-field', s: 'QaCvNode' },
-          { t: '2. 拓扑缺口: CaseRunner 仅支持 0..1 pub + 0..1 sub，需扩至 1:N / N:1 数组', c: 'active-field', s: 'CaseRunner' },
-          { t: '3. 消息缺口: 需补充 tb_img(phys_addr)、tb_det、tb_cls、tb_seg、tb_ocr 探针', c: 'done-field', s: 'SensorImageMsg' },
-          { t: '4. 故障与时延: 需支持分阶段 kill/restart 子进程、端口释放检查、P50/P95 分位', c: 'done-field', s: 'SystemPeak' }
+          { t: '1. QoS 透传缺口: qa_cv.cpp 已收 qos_* 参数，CaseRunner.cpp 尚未从 JSON 透传', short: '1. QoS 透传 JSON 缺口', c: 'active-field', s: 'QaCvNode' },
+          { t: '2. 拓扑缺口: CaseRunner 仅支持 0..1 pub + 0..1 sub，需扩至 1:N / N:1 数组', short: '2. 拓扑扩至 1:N / N:1 数组', c: 'active-field', s: 'CaseRunner' },
+          { t: '3. 消息缺口: 需补充 tb_img(phys_addr)、tb_det、tb_cls、tb_seg、tb_ocr 探针', short: '3. 补 tb_img/det/cls/seg/ocr 探针', c: 'done-field', s: 'SensorImageMsg' },
+          { t: '4. 故障与时延: 需支持分阶段 kill/restart 子进程、端口释放检查、P50/P95 分位', short: '4. kill/restart 与 P50/P95 时延', c: 'done-field', s: 'SystemPeak' }
         ]
       },
       ros2_traps: {
         title: '排雷 ③: 测试需求文档强调的 ROS2 / 板端 5 大易踩坑',
         nodes: [
-          { t: '1. 本地节点不是 LifecycleNode: 不做 §3.1 configure/activate 状态机', c: 'active-field', s: 'QaCvNode' },
-          { t: '2. demo launch 不转发 use_sim_time / video_device: 必须拆包 launch 或改 yaml', c: 'del-field', s: 'CaseJsonSpec' },
-          { t: '3. YOLO auto 陷阱: setup_subscriptions() 不认 auto，会走 else 订 TbMsg480P', c: 'del-field', s: 'SensorImageMsg' },
-          { t: '4. QoS 不对称: /tbmem_img(BEST_EFFORT)+RELIABLE 订=断；/detections(RELIABLE)+BE 订=通', c: 'done-field', s: 'RosQosProfile' }
+          { t: '1. 本地节点不是 LifecycleNode: 不做 §3.1 configure/activate 状态机', short: '1. 非 LifecycleNode 节点', c: 'active-field', s: 'QaCvNode' },
+          { t: '2. demo launch 不转发 use_sim_time / video_device: 必须拆包 launch 或改 yaml', short: '2. demo launch 不转发参数', c: 'del-field', s: 'CaseJsonSpec' },
+          { t: '3. YOLO auto 陷阱: setup_subscriptions() 不认 auto，会走 else 订 TbMsg480P', short: '3. YOLO auto 误退 TbMsg480P', c: 'del-field', s: 'SensorImageMsg' },
+          { t: '4. QoS 不对称: /tbmem_img(BEST_EFFORT)+RELIABLE 订=断；/detections(RELIABLE)+BE 订=通', short: '4. QoS RELIABLE vs BE 不对称', c: 'done-field', s: 'RosQosProfile' }
         ]
       }
     };
     const bt = bugTrees[t4Mode] || bugTrees.code_bugs;
-    const btBack = makeEdgesBox(10.0, 9.2, 0.3, 0x1a0b1e, 0xf43f5e, 0.90, 0.25);
-    btBack.position.set(3.6, -3.4, -0.35);
-    mainGroup.add(btBack);
-    addLabel(btBack, bt.title, 't4-layer-tag del-field', { title: bt.title, desc: '提前排雷：避免编写测试例时踩到参数丢失、QoS方向误判或 launch 不转发参数的坑。' }, { anchorCfg: { ax: 0, ay: 4.6, az: 0, attach: 'bottom' }, dy: -4 });
-
-    let prevBt = null;
-    bt.nodes.forEach((bn, i) => {
-      const box = makeEdgesBox(8.8, 1.32, 0.55, i === 0 ? 0x4c0519 : (i >= 2 ? 0x064e3b : 0x451a03), i === 0 ? 0xf43f5e : (i >= 2 ? 0x34d399 : 0xfbbf24), 0.94, 0.42);
-      box.position.set(3.6, -0.6 - i * 1.90, 0.15);
-      mainGroup.add(box);
-      if (prevBt) makeArchedPipe(prevBt, box, i >= 2 ? 0x10b981 : 0xfbbf24, 0.045, 0.35);
-      prevBt = box;
-      addLabel(box, bn.t, 't4-cell ' + bn.c, { title: bn.t, structId: bn.s, desc: bt.title });
-    });
+    const btDepths = [0, 1, 0, 1];
+    const btSteps = bt.nodes.map((bn, i) => ({
+      nodeId: `t4_bt_${i}`,
+      lbl: bn.short || bn.t,
+      depth: btDepths[i] || 0,
+      isActive: i === 0,
+      isDone: i >= 2,
+      col: i === 0 ? 0xf43f5e : (i === 1 ? 0xfbbf24 : 0x10b981),
+      meta: { title: bn.t, structId: bn.s, desc: bn.t + ' — ' + bt.title }
+    }));
+    PREFABS.buildCanonicalChronoCallTree3D(mainGroup, {
+      trunkX: -0.4,
+      headerLabel: bt.title.replace(/:\s*/, '\n'),
+      hdrDx: 3.4,
+      hdrY: 2.5,
+      yTop: 0.2,
+      yBot: -6.8,
+      minSpan: 4.5,
+      minTrunkH: 8.0,
+      trunkPadTop: 0.6,
+      trunkPadBot: 0.6,
+      nodeIdPrefix: 't4_bt_',
+      steps: btSteps,
+      arcs: [{ from: 0, to: 1, kind: 'direct', isLit: true }, { from: 2, to: 3, kind: 'direct' }]
+    }, addLabel);
 
     renderLiveShell('#tab4-shell-card', {
       devTree: [{ t: '/dev/video0 & /dev/vipcore', tag: '' }, { t: '+ 端口守卫: 8000 / 8080 / 9090', tag: 'add' }],
@@ -858,6 +892,11 @@
   function updateLabelsAndConnectors() {
     if (!camera || !canvasEl || currentSubTab > 4) return;
     const w = canvasEl.clientWidth || 1000, h = canvasEl.clientHeight || 600;
+    const defCam = TAB_CAMERAS[currentSubTab] || TAB_CAMERAS[1];
+    const refZ = (defCam && defCam.pos && defCam.pos[2]) || 44.0;
+    const dist = controls ? camera.position.distanceTo(controls.target) : refZ;
+    const lblZoom = Math.max(0.70, Math.min(2.05, Math.pow(refZ / Math.max(8, dist), 0.72)));
+    if (labelLayer) labelLayer.style.setProperty('--lbl-zoom', lblZoom.toFixed(3));
     const posCache = new Map();
     const projectPoint = (mesh, yOff, anchorCfg) => {
       const v = new THREE.Vector3();

@@ -253,34 +253,44 @@ window.TAB7_WORKBENCH_FILES = [
               1509
             ],
             "note": "T0(insmod/initcall): do_one_initcall() 调 viv_dev_init 注册 viv_dev_driver；无任何用户 App 参与！cdev_map 无 M199，/dev/galcore 尚不存在！",
+            "mounts": [
+              "struct",
+              "shell"
+            ],
             "modelState": {
-              "vfs": {
-                "stage": "none",
-                "emptyText": "T0: 尚无 /dev/galcore\n(尚未调 device_create · file=NULL)"
-              },
-              "cdev": {
-                "mode": "none",
-                "major": 199,
-                "fopsName": "&driver_fops"
-              },
-              "wood": {
-                "stage": "req"
-              },
+              "structs": [
+                {
+                  "structId": "gcsPLATFORM",
+                  "highlightFields": [
+                    "driver",
+                    "name",
+                    "ops"
+                  ],
+                  "overrides": {
+                    "name": "\"galcore\"",
+                    "driver": "&viv_dev_driver (.probe=viv_dev_probe)"
+                  },
+                  "runtimeDeps": {
+                    "ops": {
+                      "structId": "gcsPLATFORM_OPERATIONS",
+                      "badge": "&default_ops"
+                    }
+                  }
+                }
+              ],
               "shell": {
                 "badge": "T0: module_init",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (尚无 /dev/galcore)"
+                  "/dev/mem (1:1)",
+                  "/dev/hx280 (240:0)"
                 ],
                 "sys": [
-                  "/sys/bus/platform/drivers/",
-                  "  + galcore (挂接 .probe=viv_dev_probe)"
+                  "+ /sys/bus/platform/drivers/galcore/module -> /sys/module/galcore"
                 ],
                 "proc": [
-                  "/proc/devices:",
-                  "  1 mem · 10 misc · 240 hx280",
-                  "  (尚无 199 galcore)"
+                  "/proc/devices",
+                  "/proc/iomem"
                 ]
               }
             }
@@ -294,32 +304,50 @@ window.TAB7_WORKBENCH_FILES = [
               1291
             ],
             "note": "T1(platform 总线匹配 tps,npu): really_probe() 回调 viv_dev_probe(pdev) → _InitModuleParam → adjustParam(_AdjustParam) → L1300 调 drv_init。",
+            "mounts": [
+              "plat_dt",
+              "struct",
+              "shell"
+            ],
             "modelState": {
-              "vfs": {
-                "stage": "none",
-                "emptyText": "T1: DT 参数与 0x180000000 池就绪\n(/dev/galcore 仍未建 · file=NULL)"
+              "plat_dt": {
+                "activeCount": 4,
+                "litField": 1
               },
-              "cdev": {
-                "mode": "none",
-                "major": 199
-              },
-              "wood": {
-                "stage": "req"
-              },
+              "structs": [
+                {
+                  "structId": "gcsPLATFORM",
+                  "highlightFields": [
+                    "device",
+                    "ops",
+                    "coreCount",
+                    "params"
+                  ],
+                  "overrides": {
+                    "coreCount": "2 (npu1 + npu2)",
+                    "ops": "&default_ops"
+                  },
+                  "runtimeDeps": {
+                    "ops": {
+                      "structId": "gcsPLATFORM_OPERATIONS",
+                      "badge": "adjustParam"
+                    }
+                  }
+                }
+              ],
               "shell": {
                 "badge": "T1: DT probe",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  (仍无 /dev/galcore)"
+                  "/dev/mem (1:1)",
+                  "/dev/hx280 (240:0)"
                 ],
                 "sys": [
-                  "/sys/devices/platform/",
-                  "  + vip_npu (0xc7000000/0xc7800000)"
+                  "+ /sys/devices/platform/vip_npu/driver -> /sys/bus/platform/drivers/galcore"
                 ],
                 "proc": [
-                  "/proc/iomem:",
-                  "  + 180000000-187ffffff contiguous"
+                  "+ /proc/device-tree/vip_npu/compatible",
+                  "+ /proc/iomem/180000000_contiguous"
                 ]
               }
             }
@@ -333,33 +361,52 @@ window.TAB7_WORKBENCH_FILES = [
               1131
             ],
             "note": "T2+T3: drv_init 先调 gckGALDEVICE_Construct/Start 初始化双核、MMU、WAIT-LINK 环与守护线程，再于 L1131 调 viv_char_device_node_create。",
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ],
             "modelState": {
-              "vfs": {
-                "stage": "class_only",
-                "litClass": true,
-                "emptyText": "T2/T3: 核/MMU/IRQ 就绪\n即将注册 M199 字符节点"
+              "list": {
+                "listName": "allocatorList",
+                "nodes": [
+                  "gfp",
+                  "user",
+                  "dmabuf",
+                  "dma",
+                  "reserved-mem"
+                ],
+                "litIdx": 4,
+                "noKref": true
               },
-              "cdev": {
-                "mode": "none",
-                "major": 199
-              },
-              "wood": {
-                "stage": "req"
-              },
+              "structs": [
+                {
+                  "structId": "gckGALDEVICE",
+                  "highlightFields": [
+                    "platform",
+                    "devCount",
+                    "devices[gcdDEVICE_COUNT]",
+                    "contiguousBases[gcdSYSTEM_RESERVE_COUNT]"
+                  ],
+                  "overrides": {
+                    "devCount": "1 (2 cores)",
+                    "contiguousBases[gcdSYSTEM_RESERVE_COUNT]": "0x180000000 (128MB)"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "T2+T3: Start就绪",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  (节点尚待下一步注册)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  + galcore_deamon/0-0 & 0-1"
+                  "+ /sys/kernel/debug/gc/vidmem",
+                  "+ /sys/kernel/irq/npu1/actions"
                 ],
                 "proc": [
-                  "/proc/interrupts:",
-                  "  + C_NPU0_IRQn · C_NPU1_IRQn"
+                  "+ /proc/interrupts",
+                  "+ /proc/self/fd/0 -> anon_inode:[galcore]"
                 ]
               }
             }
@@ -372,7 +419,15 @@ window.TAB7_WORKBENCH_FILES = [
               1038,
               1070
             ],
-            "note": "T4: register_chrdev(199, \"galcore\", &driver_fops) 注册 probes[199] 共享长条，device_create 创建 /dev/galcore (199:0)；此时 struct file 仍为 NULL（尚未被 open）！",
+            "note": "T4: register_chrdev(199, \"galcore\", &driver_fops) 先占 chrdevs[199] 再插 cdev_map->probes[199]（两表经 MKDEV(199,0) 桥接、严格分离）；device_create 建 /dev/galcore (199:0)，此时 struct file=NULL！",
+            "mounts": [
+              "vfs",
+              "chrdevs",
+              "cdev_map",
+              "devtmpfs_tree",
+              "struct",
+              "shell"
+            ],
             "modelState": {
               "vfs": {
                 "stage": "node_ready",
@@ -396,6 +451,37 @@ window.TAB7_WORKBENCH_FILES = [
                 "litDentry": true,
                 "litInode": true
               },
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "amber",
+                "hdrLabel": "chrdevs[255]",
+                "typeName": "struct char_device_struct *",
+                "structId": "char_device_struct",
+                "loc": "fs/char_dev.c:119",
+                "desc": "反事实分离：chrdevs[199] 占 199:0..255 主设备号，cdev_map->probes[199] 挂 &driver_fops，经 dev_t 整数桥接！",
+                "rows": [
+                  {
+                    "idxLbl": "[199]",
+                    "state": "add",
+                    "label": "[199] +\"galcore\"\n(char_device_struct *)"
+                  },
+                  {
+                    "idxLbl": "[10]",
+                    "state": "used",
+                    "label": "[10] \"misc\""
+                  },
+                  {
+                    "idxLbl": "[240]",
+                    "state": "used",
+                    "label": "[240] \"hx280\""
+                  },
+                  {
+                    "idxLbl": "[1]",
+                    "state": "used",
+                    "label": "[1] \"mem\""
+                  }
+                ]
+              },
               "cdev": {
                 "mode": "shared199",
                 "major": 199,
@@ -406,20 +492,40 @@ window.TAB7_WORKBENCH_FILES = [
                 "dirLabel": "device_create\n(\"/dev/galcore\") ★",
                 "budLbl": "/dev/galcore [199:0]"
               },
+              "structs": [
+                {
+                  "structId": "cdev",
+                  "highlightFields": [
+                    "ops",
+                    "dev",
+                    "count"
+                  ],
+                  "overrides": {
+                    "ops": "&driver_fops (无 .mmap!)",
+                    "dev": "MKDEV(199, 0)",
+                    "count": "256"
+                  },
+                  "runtimeDeps": {
+                    "ops": {
+                      "structId": "file_operations",
+                      "badge": "&driver_fops"
+                    }
+                  }
+                }
+              ],
               "shell": {
                 "badge": "T4: 节点就绪",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  + crw-rw-rw- /dev/galcore (199:0)"
+                  "+ /dev/galcore (199:0)",
+                  "/dev/hx280 (240:0)"
                 ],
                 "sys": [
-                  "/sys/class/graphics_class/",
-                  "  + galcore -> dev=199:0"
+                  "+ /sys/class/graphics_class/galcore/dev",
+                  "+ /sys/class/graphics_class/galcore/subsystem -> /sys/class/graphics_class"
                 ],
                 "proc": [
-                  "/proc/devices:",
-                  "  + 199 galcore (0..255 共享)"
+                  "+ /proc/devices"
                 ]
               }
             }
@@ -464,8 +570,10 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "driver_fops.open 入口: open(\"/dev/galcore\") → drv_open(L565) → viv_get_dev_index(L87)",
         "mounts": [
           "vfs",
+          "chrdevs",
           "cdev_map",
           "dispatch",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -473,8 +581,10 @@ window.TAB7_WORKBENCH_FILES = [
           "CrossLibLinkedList3D",
           "ChronoCallTree3D",
           "VfsTripleMatrix3D",
+          "ArrayCuboidRack3D",
           "CdevMapProbesRack3D",
           "gckDEVICE_DispatchRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -546,6 +656,25 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litFile": true
               },
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "amber",
+                "hdrLabel": "chrdevs[255]",
+                "typeName": "struct char_device_struct *",
+                "structId": "char_device_struct",
+                "rows": [
+                  {
+                    "idxLbl": "[199]",
+                    "state": "used",
+                    "label": "[199] \"galcore\""
+                  },
+                  {
+                    "idxLbl": "[10]",
+                    "state": "used",
+                    "label": "[10] \"misc\""
+                  }
+                ]
+              },
               "cdev": {
                 "mode": "shared199",
                 "major": 199,
@@ -555,21 +684,42 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data",
+                    "f_inode"
+                  ],
+                  "overrides": {
+                    "f_op": "&driver_fops (replace_fops 换表!)",
+                    "private_data": "kzalloc(gcsHAL_PRIVATE_DATA)"
+                  },
+                  "runtimeDeps": {
+                    "private_data": {
+                      "structId": "gcsHAL_PRIVATE_DATA",
+                      "badge": "drv_open 分配"
+                    },
+                    "f_op": {
+                      "structId": "file_operations",
+                      "badge": "&driver_fops"
+                    }
+                  }
+                }
+              ],
               "shell": {
                 "badge": "open 绑定 file#1",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/class/graphics_class/galcore",
-                  "  dev=199:0"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  + fd=3 -> /dev/galcore",
-                  "  ~ filp->private_data = priv"
+                  "+ /proc/self/fd/3 -> /dev/galcore",
+                  "+ /proc/self/fdinfo/3"
                 ]
               }
             }
@@ -599,6 +749,20 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litFile": true
               },
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "amber",
+                "hdrLabel": "chrdevs[255]",
+                "typeName": "struct char_device_struct *",
+                "structId": "char_device_struct",
+                "rows": [
+                  {
+                    "idxLbl": "[199]",
+                    "state": "mod",
+                    "label": "[199] iminor=0 → dev[0]"
+                  }
+                ]
+              },
               "cdev": {
                 "mode": "shared199",
                 "major": 199,
@@ -608,20 +772,31 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "gcsHAL_PRIVATE_DATA",
+                  "highlightFields": [
+                    "device",
+                    "pidOpen",
+                    "devIndex"
+                  ],
+                  "overrides": {
+                    "devIndex": "0",
+                    "device": "galDevice->devices[0]"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "绑定进程PID",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  + AttachProcess(device[0], PID)"
+                  "+ /sys/kernel/debug/gc/clients"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  ~ fd=3 就绪待 ioctl"
+                  "~ /proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -668,6 +843,7 @@ window.TAB7_WORKBENCH_FILES = [
           "vfs",
           "cdev_map",
           "dispatch",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -677,6 +853,7 @@ window.TAB7_WORKBENCH_FILES = [
           "VfsTripleMatrix3D",
           "CdevMapProbesRack3D",
           "gckDEVICE_DispatchRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -759,7 +936,7 @@ window.TAB7_WORKBENCH_FILES = [
               695,
               744
             ],
-            "note": "sys_ioctl(fd, 30000, &iface) 直接命中 driver_fops.unlocked_ioctl；drv_ioctl 依次扇出调用 viv_get_dev_index 与 gckDEVICE_Dispatch（各步骤间不是链式互调）。",
+            "note": "sys_ioctl(fd, 30000, &iface) 直接命中 driver_fops.unlocked_ioctl；drv_ioctl 依次扇出调用 viv_get_dev_index 与 gckDEVICE_Dispatch。",
             "modelState": {
               "vfs": {
                 "stage": "fops_swapped",
@@ -786,20 +963,30 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 1
               },
+              "structs": [
+                {
+                  "structId": "gcsHAL_INTERFACE",
+                  "highlightFields": [
+                    "command",
+                    "hardwareType",
+                    "coreIndex"
+                  ],
+                  "overrides": {
+                    "command": "gcvHAL_LOCK_VIDEO_MEMORY"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "ioctl(30000)",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  ~ copy_from_user(&iface)"
+                  "~ /sys/kernel/debug/gc/vidmem"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  ~ fd=3 ioctl(30000)"
+                  "~ /proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -836,20 +1023,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "gcsHAL_PRIVATE_DATA",
+                  "highlightFields": [
+                    "device",
+                    "devIndex"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "定位 device[0]",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  ~ devIndex = 0"
+                  "/sys/kernel/debug/gc/clients"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  ~ 取 data->device"
+                  "/proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -888,20 +1081,28 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "gcsDEVICE",
+                  "highlightFields": [
+                    "coreNum",
+                    "kernels[gcvCORE_COUNT]",
+                    "mmus[gcvHARDWARE_NUM_TYPES]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "跨核 Dispatch 完成",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  + Dispatch -> gckKERNEL[coreIndex]"
+                  "+ /sys/kernel/debug/gc/idle"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  ~ copy_to_user 回写用户态"
+                  "~ /proc/self/fd/3 -> /dev/galcore",
+                  "+ /proc/self/maps"
                 ]
               }
             }
@@ -947,6 +1148,7 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "vfs",
           "cdev_map",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -954,6 +1156,8 @@ window.TAB7_WORKBENCH_FILES = [
           "CrossLibLinkedList3D",
           "ChronoCallTree3D",
           "VfsTripleMatrix3D",
+          "CdevMapProbesRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -1027,20 +1231,30 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "shared199",
                 "major": 199
               },
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_count",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_count": "0 → __fput()",
+                    "private_data": "kfree(data)"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "release 清理 PID",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (静态节点保留)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/class/graphics_class/galcore",
-                  "  dev=199:0"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  - fd=3 已关闭 · kfree(private_data)"
+                  "- /proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -1072,20 +1286,27 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "shared199",
                 "major": 199
               },
+              "structs": [
+                {
+                  "structId": "gckDB",
+                  "highlightFields": [
+                    "dbMutex",
+                    "lastDatabase",
+                    "videoMemList"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "显存回收完成",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (等待下次 open)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  - PID 从 gckDB 注销"
+                  "- /sys/kernel/debug/gc/clients"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  (已无 galcore 打开句柄)"
+                  "/proc/devices"
                 ]
               }
             }
@@ -1115,6 +1336,7 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "驱动卸载链 (无App): viv_dev_exit →[platform_driver.remove]→ viv_dev_remove → drv_exit → node_destroy",
         "mounts": [
           "vfs",
+          "chrdevs",
           "cdev_map",
           "devtmpfs_tree",
           "shell"
@@ -1123,6 +1345,7 @@ window.TAB7_WORKBENCH_FILES = [
           "KernelTriggerTree3D",
           "ChronoCallTree3D",
           "VfsTripleMatrix3D",
+          "ArrayCuboidRack3D",
           "CdevMapProbesRack3D",
           "DevtmpfsWoodTree3D",
           "LiveKernelStateShell3D"
@@ -1193,6 +1416,11 @@ window.TAB7_WORKBENCH_FILES = [
               1522
             ],
             "note": "rmmod 触发 viv_dev_exit → platform_driver_unregister(&viv_dev_driver)，无用户态 App 直接调用。",
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "shell"
+            ],
             "modelState": {
               "vfs": {
                 "stage": "node_ready",
@@ -1212,25 +1440,17 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "shared199",
                 "major": 199
               },
-              "wood": {
-                "stage": "dev_ready",
-                "dirLabel": "device_create\n(\"/dev/galcore\") ★",
-                "budLbl": "/dev/galcore [199:0]"
-              },
               "shell": {
                 "badge": "rmmod 卸载开始",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (即将移除)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/bus/platform/drivers/",
-                  "  ~ 注销 viv_dev_driver"
+                  "~ /sys/bus/platform/drivers/galcore"
                 ],
                 "proc": [
-                  "/proc/devices:",
-                  "  199 galcore (准备摘除)"
+                  "/proc/devices"
                 ]
               }
             }
@@ -1243,6 +1463,12 @@ window.TAB7_WORKBENCH_FILES = [
               1331
             ],
             "note": "总线回调 .remove = viv_dev_remove，L1344 调 drv_exit()。",
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "devtmpfs_tree",
+              "shell"
+            ],
             "modelState": {
               "vfs": {
                 "stage": "node_ready",
@@ -1271,16 +1497,13 @@ window.TAB7_WORKBENCH_FILES = [
                 "badge": ".remove 回调",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/devices/platform/",
-                  "  ~ vip_npu 解绑"
+                  "- /sys/devices/platform/vip_npu/driver"
                 ],
                 "proc": [
-                  "/proc/devices:",
-                  "  199 galcore"
+                  "/proc/devices"
                 ]
               }
             }
@@ -1293,6 +1516,13 @@ window.TAB7_WORKBENCH_FILES = [
               1147
             ],
             "note": "逆序清理：先 destroy /dev 节点与 misc，再 unregister_chrdev(199)、Stop 与 Destroy gckGALDEVICE。",
+            "mounts": [
+              "vfs",
+              "chrdevs",
+              "cdev_map",
+              "devtmpfs_tree",
+              "shell"
+            ],
             "modelState": {
               "vfs": {
                 "stage": "deleted",
@@ -1308,6 +1538,25 @@ window.TAB7_WORKBENCH_FILES = [
                   }
                 ]
               },
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "amber",
+                "hdrLabel": "chrdevs[255]",
+                "typeName": "struct char_device_struct *",
+                "structId": "char_device_struct",
+                "rows": [
+                  {
+                    "idxLbl": "[199]",
+                    "state": "del",
+                    "label": "[199] -已释放 (unregister)"
+                  },
+                  {
+                    "idxLbl": "[10]",
+                    "state": "used",
+                    "label": "[10] \"misc\""
+                  }
+                ]
+              },
               "cdev": {
                 "mode": "deleted",
                 "major": 199
@@ -1319,16 +1568,13 @@ window.TAB7_WORKBENCH_FILES = [
                 "badge": "drv_exit 逆序回收",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/",
-                  "  - 已删除 /dev/galcore"
+                  "- /dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/class/graphics_class/",
-                  "  - class_destroy"
+                  "- /sys/class/graphics_class/galcore"
                 ],
                 "proc": [
-                  "/proc/devices:",
-                  "  - 199 galcore 摘桶"
+                  "- /proc/devices"
                 ]
               }
             }
@@ -1341,6 +1587,12 @@ window.TAB7_WORKBENCH_FILES = [
               1023
             ],
             "note": "L1025: device_destroy(galDevice->class, MKDEV(major, 0)) 从 devtmpfs 移除设备节点。",
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "devtmpfs_tree",
+              "shell"
+            ],
             "modelState": {
               "vfs": {
                 "stage": "deleted",
@@ -1367,16 +1619,14 @@ window.TAB7_WORKBENCH_FILES = [
                 "badge": "卸载完成",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/",
-                  "  - /dev/galcore 已不存在"
+                  "- /dev/galcore (199:0)",
+                  "/dev/hx280 (240:0)"
                 ],
                 "sys": [
-                  "/sys/bus/platform/drivers/",
-                  "  - galcore 已移除"
+                  "- /sys/bus/platform/drivers/galcore"
                 ],
                 "proc": [
-                  "/proc/devices:",
-                  "  - 199 槽位空出"
+                  "- /proc/devices"
                 ]
               }
             }
@@ -1406,12 +1656,14 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "Linux PM 并列回调 (无App · 互不调用): viv_dev_suspend & viv_dev_resume",
         "mounts": [
           "pm_state",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "KernelTriggerTree3D",
           "ChronoCallTree3D",
           "PmPowerStateRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -1461,20 +1713,27 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "gckKERNEL",
+                  "highlightFields": [
+                    "core",
+                    "hardware",
+                    "sema"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "PM 休眠",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/power/state",
-                  "  ~ SetPowerState(OFF)"
+                  "~ /sys/devices/platform/vip_npu/power/runtime_status"
                 ],
                 "proc": [
-                  "/proc/driver/galcore",
-                  "  ~ 电源挂起"
+                  "/proc/interrupts"
                 ]
               }
             }
@@ -1491,20 +1750,27 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "gckKERNEL",
+                  "highlightFields": [
+                    "core",
+                    "hardware",
+                    "sema"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "PM 唤醒",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/power/state",
-                  "  + SetPowerState(ON)"
+                  "+ /sys/devices/platform/vip_npu/power/runtime_status"
                 ],
                 "proc": [
-                  "/proc/driver/galcore",
-                  "  + 恢复就绪"
+                  "/proc/interrupts"
                 ]
               }
             }
@@ -1719,7 +1985,13 @@ window.TAB7_WORKBENCH_FILES = [
               733,
               734
             ],
-            "note": "viv_dev_probe 通过 default_ops.adjustParam 进入 _AdjustParam；分别调用 gpu_parse_dt (L733) 与 gpu_add_power_domains (L734)（无 App 参与）。",
+            "note": "viv_dev_probe 通过 default_ops.adjustParam 进入 _AdjustParam；分别调用 gpu_parse_dt (L733) 与 gpu_add_power_domains (L734)。",
+            "mounts": [
+              "plat_dt",
+              "pm_state",
+              "struct",
+              "shell"
+            ],
             "modelState": {
               "plat_dt": {
                 "activeCount": 1,
@@ -1728,20 +2000,33 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 1
               },
+              "structs": [
+                {
+                  "structId": "gcsPLATFORM",
+                  "highlightFields": [
+                    "ops",
+                    "params",
+                    "coreCount"
+                  ],
+                  "runtimeDeps": {
+                    "ops": {
+                      "structId": "gcsPLATFORM_OPERATIONS",
+                      "badge": "adjustParam"
+                    }
+                  }
+                }
+              ],
               "shell": {
                 "badge": "probe: _AdjustParam",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (设备树 probe 进行中 · 无/dev/galcore)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/bus/platform/devices/",
-                  "  vip_npu (tps,npu)"
+                  "/sys/bus/platform/devices/vip_npu"
                 ],
                 "proc": [
-                  "/proc/device-tree/",
-                  "  vip_npu/cluster0@c7000000"
+                  "/proc/device-tree/vip_npu/compatible"
                 ]
               }
             }
@@ -1755,28 +2040,39 @@ window.TAB7_WORKBENCH_FILES = [
               364
             ],
             "note": "AST L733 调用点：L364-365 硬编码 contiguousBase=0x180000000 (128MB) 而未读 DTS memory-region；且 L356 用 be32_to_cpu 读 64-bit reg。",
+            "mounts": [
+              "plat_dt",
+              "struct",
+              "shell"
+            ],
             "modelState": {
               "plat_dt": {
                 "activeCount": 3,
                 "litField": 1
               },
-              "pm": {
-                "activeIdx": 1
-              },
+              "structs": [
+                {
+                  "structId": "gckGALDEVICE",
+                  "highlightFields": [
+                    "contiguousBases[gcdSYSTEM_RESERVE_COUNT]",
+                    "contiguousSizes[gcdSYSTEM_RESERVE_COUNT]"
+                  ],
+                  "overrides": {
+                    "contiguousBases[gcdSYSTEM_RESERVE_COUNT]": "0x180000000 (40PA)"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "DT 128MB硬编码",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  (尚未注册 M199)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/devices/platform/vip_npu/",
-                  "  ~ reg 0xc7000000/0xc7800000"
+                  "~ /sys/devices/platform/vip_npu/of_node"
                 ],
                 "proc": [
-                  "/proc/iomem:",
-                  "  + 硬编码 0x180000000 (128MB)"
+                  "+ /proc/iomem/180000000_contiguous"
                 ]
               }
             }
@@ -1789,7 +2085,13 @@ window.TAB7_WORKBENCH_FILES = [
               278,
               302
             ],
-            "note": "实查两处真实 Bug: 局部变量 num_clks 从未回写全局变量 gpd.num_clks(卸载泄露!); L302 get_global_core_index() 返回 -1 时越界写 local_core_index[-1]！",
+            "note": "实查两处 Bug: 局部 num_clks 未回写 gpd.num_clks(卸载泄露); L302 get_global_core_index() 返回 -1 时越界写 local_core_index[-1]！",
+            "mounts": [
+              "plat_dt",
+              "array_table",
+              "pm_state",
+              "shell"
+            ],
             "modelState": {
               "plat_dt": {
                 "activeCount": 4,
@@ -1798,20 +2100,42 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 0
               },
+              "arrayTable": {
+                "id": "gpd_idx",
+                "accent": "amber",
+                "hdrLabel": "gpd.local_core_index[]",
+                "typeName": "int[gcvCORE_COUNT]",
+                "desc": "gpu_add_power_domains@L302: 未检查 index < 0，返回 -1 时直接越界写入 local_core_index[-1]！",
+                "loc": "gc_hal_kernel_platform_default.c:302",
+                "rows": [
+                  {
+                    "idxLbl": "[-1]",
+                    "state": "del",
+                    "label": "[-1] !越界写(index<0未判)"
+                  },
+                  {
+                    "idxLbl": "[0]",
+                    "state": "mod",
+                    "label": "[0] clk_core0 (npu1)"
+                  },
+                  {
+                    "idxLbl": "[1]",
+                    "state": "mod",
+                    "label": "[1] clk_core1 (npu2)"
+                  }
+                ]
+              },
               "shell": {
                 "badge": "⚠ 越界/泄露陷阱",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/",
-                  "  (probe 初始化中)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/clk/",
-                  "  ~ gpd.num_clks 仍为 0!"
+                  "~ /sys/kernel/debug/clk/npu1/clk_enable_count"
                 ],
                 "proc": [
-                  "/proc/kmsg:",
-                  "  ! local_core_index[-1] 越界风险"
+                  "~ /proc/device-tree/vip_npu/clocks"
                 ]
               }
             }
@@ -1824,6 +2148,11 @@ window.TAB7_WORKBENCH_FILES = [
               208
             ],
             "note": "AST L301 调用点：解析 \"clk_core0\" / \"clk_core1\" 映射 core index；若 DT 名字不匹配直接 return -1。",
+            "mounts": [
+              "plat_dt",
+              "pm_state",
+              "shell"
+            ],
             "modelState": {
               "plat_dt": {
                 "activeCount": 4,
@@ -1836,16 +2165,14 @@ window.TAB7_WORKBENCH_FILES = [
                 "badge": "核号映射返回",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  (probe 返回 AdjustParam)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/clk/",
-                  "  ~ clk_core0 -> index 0 / -1"
+                  "~ /sys/kernel/debug/clk/npu1/clk_rate",
+                  "~ /sys/kernel/debug/clk/npu2/clk_rate"
                 ],
                 "proc": [
-                  "/proc/kmsg:",
-                  "  ~ 返回后回到 probe 继续 drv_init"
+                  "/proc/device-tree/vip_npu/clock-names"
                 ]
               }
             }
@@ -1873,6 +2200,7 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "plat_dt",
           "pm_state",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -1880,6 +2208,7 @@ window.TAB7_WORKBENCH_FILES = [
           "ChronoCallTree3D",
           "PlatformDtConfigRack3D",
           "PmPowerStateRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -1954,20 +2283,26 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 1
               },
+              "structs": [
+                {
+                  "structId": "gcsPLATFORM",
+                  "highlightFields": [
+                    "ops",
+                    "driver"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "gckPLATFORM_Init",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (挂接 default_ops)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/bus/platform/",
-                  "  + vip_npu 匹配准备"
+                  "+ /sys/bus/platform/drivers/galcore"
                 ],
                 "proc": [
-                  "/proc/devices:",
-                  "  (M199 尚未注册)"
+                  "/proc/devices"
                 ]
               }
             }
@@ -1988,20 +2323,26 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "gcsPLATFORM",
+                  "highlightFields": [
+                    "ops",
+                    "dev"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "Terminate 卸载",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  (卸载清理中)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/bus/platform/",
-                  "  - 释放 platform 资源"
+                  "- /sys/bus/platform/devices/vip_npu/driver"
                 ],
                 "proc": [
-                  "/proc/kmsg:",
-                  "  ~ L1201 gpu_remove_power_domains"
+                  "/proc/devices"
                 ]
               }
             }
@@ -2022,20 +2363,26 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "gcsPLATFORM_OPERATIONS",
+                  "highlightFields": [
+                    "putPower",
+                    "setClock"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "释放电源域",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/",
-                  "  (卸载完成)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/clk/",
-                  "  - clk_put 电源域回收"
+                  "- /sys/kernel/debug/clk/npu1/clk_enable_count"
                 ],
                 "proc": [
-                  "/proc/kmsg:",
-                  "  ! 若 gpd.num_clks==0 则漏释!"
+                  "/proc/interrupts"
                 ]
               }
             }
@@ -2066,6 +2413,7 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "plat_dt",
           "pm_state",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -2073,6 +2421,7 @@ window.TAB7_WORKBENCH_FILES = [
           "ChronoCallTree3D",
           "PlatformDtConfigRack3D",
           "PmPowerStateRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -2177,20 +2526,25 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "gcsPLATFORM_OPERATIONS",
+                  "highlightFields": [
+                    "setClock"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "_set_clock 800MHz",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/clk/npu/",
-                  "  + enable_count = 1"
+                  "+ /sys/kernel/debug/clk/npu1/clk_enable_count"
                 ],
                 "proc": [
-                  "/proc/driver/galcore",
-                  "  ~ default_ops.setClock"
+                  "/proc/interrupts"
                 ]
               }
             }
@@ -2211,20 +2565,25 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "gcsPLATFORM_OPERATIONS",
+                  "highlightFields": [
+                    "setPower"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "_set_power 空桩",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/power/",
-                  "  ~ return gcvSTATUS_OK (常通电)"
+                  "~ /sys/devices/platform/vip_npu/power/runtime_status"
                 ],
                 "proc": [
-                  "/proc/driver/galcore",
-                  "  ~ default_ops.setPower"
+                  "/proc/iomem"
                 ]
               }
             }
@@ -2245,20 +2604,26 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "gcsPLATFORM_OPERATIONS",
+                  "highlightFields": [
+                    "getGPUPhysical",
+                    "getCPUPhysical"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "物理地址直通",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/bus/platform/",
-                  "  + GPUPhysical == CPUPhysical"
+                  "/sys/bus/platform/devices/vip_npu"
                 ],
                 "proc": [
-                  "/proc/iomem",
-                  "  0x180000000 1:1 直映"
+                  "+ /proc/iomem/180000000_contiguous"
                 ]
               }
             }
@@ -2373,14 +2738,16 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "probe 期 40VA 页表初始化链 (无App): gckMMU_Construct → _Construct → FillFlatMapping → Page4K → _SetPage",
         "mounts": [
           "mmu_pt",
-          "pm_state",
+          "array_table",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "KernelTriggerTree3D",
           "ChronoCallTree3D",
           "MmuPageTableRack3D",
-          "PmPowerStateRack3D",
+          "ArrayCuboidRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -2553,23 +2920,46 @@ window.TAB7_WORKBENCH_FILES = [
               "mmu_pt": {
                 "litIdx": 0
               },
-              "pm": {
-                "activeIdx": 0
+              "arrayTable": {
+                "id": "mtlb",
+                "accent": "sky",
+                "hdrLabel": "mtlbLogical[1024]",
+                "typeName": "gctUINT32 *",
+                "structId": "gckMMU",
+                "rows": [
+                  {
+                    "idxLbl": "[0]",
+                    "state": "add",
+                    "label": "[0] MTLB Low32VA"
+                  },
+                  {
+                    "idxLbl": "[6]",
+                    "state": "add",
+                    "label": "[6] MTLB 0x180000000"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "mtlbLogical",
+                    "mtlbEntries",
+                    "mtlbPhysical"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "MMU 初始化(无App)",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (probe 期尚未 open)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  + processPageTable = 0 (全核共享)"
+                  "+ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/iomem:",
-                  "  + gckKERNEL_Construct@L755"
+                  "/proc/iomem"
                 ]
               }
             }
@@ -2587,23 +2977,46 @@ window.TAB7_WORKBENCH_FILES = [
               "mmu_pt": {
                 "litIdx": 1
               },
-              "pm": {
-                "activeIdx": 0
+              "arrayTable": {
+                "id": "areas",
+                "accent": "sky",
+                "hdrLabel": "gckMMU dynamicAreas",
+                "typeName": "gcsMMU_MAP *",
+                "structId": "gckMMU",
+                "rows": [
+                  {
+                    "idxLbl": "[Low32]",
+                    "state": "add",
+                    "label": "[0] dynamicLowArea4K"
+                  },
+                  {
+                    "idxLbl": "[Hi40]",
+                    "state": "add",
+                    "label": "[1] dynamicArea4K"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "dynamicLowArea4K",
+                    "dynamicArea4K",
+                    "staticSTLB"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "建 32/40VA 两域",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  (内核静态构造)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  + dynamicLowArea + dynamicArea"
+                  "~ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/iomem:",
-                  "  ~ L2571 建 FlatMapping"
+                  "/proc/iomem"
                 ]
               }
             }
@@ -2621,23 +3034,40 @@ window.TAB7_WORKBENCH_FILES = [
               "mmu_pt": {
                 "litIdx": 2
               },
-              "pm": {
-                "activeIdx": 0
+              "arrayTable": {
+                "id": "flat",
+                "accent": "emerald",
+                "hdrLabel": "gpuPhysicalRanges[]",
+                "typeName": "gctPHYS_ADDR_T[]",
+                "structId": "gckMMU",
+                "rows": [
+                  {
+                    "idxLbl": "[0]",
+                    "state": "mod",
+                    "label": "[0] 0x180000000..0x187ffffff"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "flatMapping",
+                    "gpuPhysicalRanges[gcdMAX_FLAT_MAPPING_COUNT]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "平坦映射 128MB",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (probe 进行中)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  + 0xC0000000 <-> 0x180000000"
+                  "+ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/iomem:",
-                  "  + L3848 写入 4K 页表"
+                  "+ /proc/iomem/180000000_contiguous"
                 ]
               }
             }
@@ -2655,23 +3085,40 @@ window.TAB7_WORKBENCH_FILES = [
               "mmu_pt": {
                 "litIdx": 3
               },
-              "pm": {
-                "activeIdx": 0
+              "arrayTable": {
+                "id": "stlb4k",
+                "accent": "emerald",
+                "hdrLabel": "stlb4K[] PTE",
+                "typeName": "gctUINT32[]",
+                "structId": "gckMMU",
+                "rows": [
+                  {
+                    "idxLbl": "[0]",
+                    "state": "add",
+                    "label": "[0] PA_lo | (Ext<<4) | W | P"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "staticSTLB",
+                    "pageTableOver4G"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "4K Flat页表落盘",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (probe 即建好预留MMU)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  + STLB PTE 填入 40PA 高8位"
+                  "+ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  + MMU 就绪"
+                  "/proc/vmallocinfo"
                 ]
               }
             }
@@ -2708,14 +3155,16 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "VA 槽分配 AST 链 (无App): gckMMU_AllocatePagesEx → _AllocatePages → { _Collect, _Link }",
         "mounts": [
           "mmu_pt",
-          "dispatch",
+          "array_table",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "KernelTriggerTree3D",
           "ChronoCallTree3D",
           "MmuPageTableRack3D",
-          "gckDEVICE_DispatchRack3D",
+          "ArrayCuboidRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -2884,24 +3333,39 @@ window.TAB7_WORKBENCH_FILES = [
               "mmu_pt": {
                 "litIdx": 0
               },
-              "dispatch": {
-                "slots": 4,
-                "litIdx": 1
+              "arrayTable": {
+                "id": "areamap",
+                "accent": "sky",
+                "hdrLabel": "area->map[]",
+                "typeName": "gctUINT32[]",
+                "rows": [
+                  {
+                    "idxLbl": "[0]",
+                    "state": "used",
+                    "label": "[0] Free VA Run"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "dynamicArea4K",
+                    "pageTableMutex"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "分配虚拟页槽",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  ~ AllocatePagesEx(pageCount, type)"
+                  "~ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/vmallocinfo:",
-                  "  ~ L3326 进入 _AllocatePages"
+                  "/proc/vmallocinfo"
                 ]
               }
             }
@@ -2914,29 +3378,44 @@ window.TAB7_WORKBENCH_FILES = [
               2988,
               3072
             ],
-            "note": "根据 type 分流至 Low32VA (gcvPAGE_TYPE_4K 命令环) 或 High40VA；调用 _Collect / _Link 维护 area->map 数组空闲索引。",
+            "note": "根据 type 分流至 Low32VA 或 High40VA；调用 _Collect / _Link 维护 area->map 数组空闲索引。",
             "modelState": {
               "mmu_pt": {
                 "litIdx": 1
               },
-              "dispatch": {
-                "slots": 4,
-                "litIdx": 1
+              "arrayTable": {
+                "id": "areamap",
+                "accent": "sky",
+                "hdrLabel": "area->map[]",
+                "typeName": "gctUINT32[]",
+                "rows": [
+                  {
+                    "idxLbl": "[idx]",
+                    "state": "mod",
+                    "label": "[idx] Split Slot"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "dynamicLowArea4K",
+                    "dynamicArea4K"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "区池检索分裂",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  ~ 选 area->map 槽位"
+                  "~ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/vmallocinfo:",
-                  "  ~ L3072 _Collect · L3086 _Link"
+                  "/proc/vmallocinfo"
                 ]
               }
             }
@@ -2953,24 +3432,38 @@ window.TAB7_WORKBENCH_FILES = [
               "mmu_pt": {
                 "litIdx": 2
               },
-              "dispatch": {
-                "slots": 4,
-                "litIdx": 1
+              "arrayTable": {
+                "id": "areamap",
+                "accent": "emerald",
+                "hdrLabel": "area->map[]",
+                "typeName": "gctUINT32[]",
+                "rows": [
+                  {
+                    "idxLbl": "[free]",
+                    "state": "add",
+                    "label": "[free] Merged Range"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "dynamicArea4K"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "碎片合并",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  + 合并相邻空闲 STLB 槽"
+                  "+ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/vmallocinfo:",
-                  "  ~ _Collect() 完成"
+                  "/proc/vmallocinfo"
                 ]
               }
             }
@@ -2982,29 +3475,43 @@ window.TAB7_WORKBENCH_FILES = [
             "hl": [
               81
             ],
-            "note": "AST L3086: 将分裂剩下的余块索引重插 area->map 空闲区链（未另调用 _Collect）。",
+            "note": "AST L3086: 将分裂剩下的余块索引重插 area->map 空闲区链。",
             "modelState": {
               "mmu_pt": {
                 "litIdx": 1
               },
-              "dispatch": {
-                "slots": 4,
-                "litIdx": 1
+              "arrayTable": {
+                "id": "areamap",
+                "accent": "sky",
+                "hdrLabel": "area->map[]",
+                "typeName": "gctUINT32[]",
+                "rows": [
+                  {
+                    "idxLbl": "[next]",
+                    "state": "add",
+                    "label": "[next] Remainder Slot"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "dynamicArea4K"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "更新空闲槽索引",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  + 更新 area->map 空闲槽"
+                  "+ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  + 虚拟 VA 地址分配完毕"
+                  "/proc/vmallocinfo"
                 ]
               }
             }
@@ -3041,14 +3548,16 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "40PA 写入 STLB AST 链: gckMMU_SetPage(L3339) → _SetPage(L202)",
         "mounts": [
           "mmu_pt",
-          "dispatch",
+          "array_table",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "KernelTriggerTree3D",
           "ChronoCallTree3D",
           "MmuPageTableRack3D",
-          "gckDEVICE_DispatchRack3D",
+          "ArrayCuboidRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -3136,24 +3645,44 @@ window.TAB7_WORKBENCH_FILES = [
               "mmu_pt": {
                 "litIdx": 2
               },
-              "dispatch": {
-                "slots": 4,
-                "litIdx": 2
+              "arrayTable": {
+                "id": "stlb_entry",
+                "accent": "sky",
+                "hdrLabel": "stlb[] 32-bit PTE",
+                "typeName": "gctUINT32",
+                "rows": [
+                  {
+                    "idxLbl": "[31:12]",
+                    "state": "used",
+                    "label": "PageAddress (PA_lo)"
+                  },
+                  {
+                    "idxLbl": "[11:4]",
+                    "state": "mod",
+                    "label": "PageAddressExt (PA_hi)"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "mtlbLogical",
+                    "staticSTLB"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "拆分 40-bit 物理页",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  ~ PageAddressExt = PA >> 32"
+                  "~ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  ~ L3365 调用 _SetPage"
+                  "/proc/self/maps"
                 ]
               }
             }
@@ -3171,24 +3700,49 @@ window.TAB7_WORKBENCH_FILES = [
               "mmu_pt": {
                 "litIdx": 3
               },
-              "dispatch": {
-                "slots": 4,
-                "litIdx": 2
+              "arrayTable": {
+                "id": "stlb_entry",
+                "accent": "amber",
+                "hdrLabel": "stlb[idx] = _SetPage()",
+                "typeName": "gctUINT32",
+                "rows": [
+                  {
+                    "idxLbl": "[31:12]",
+                    "state": "add",
+                    "label": "PA[31:12]"
+                  },
+                  {
+                    "idxLbl": "[11:4]",
+                    "state": "add",
+                    "label": "Ext<<4 (PA[39:32])"
+                  },
+                  {
+                    "idxLbl": "[2:0]",
+                    "state": "used",
+                    "label": "Writable|Present"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "pageTableOver4G",
+                    "staticSTLB"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "40PA PTE 落盘",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  + PTE = PA_lo | (Ext<<4) | W|P"
+                  "+ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  + 40VA -> 40PA 硬件映射生效"
+                  "/proc/self/maps"
                 ]
               }
             }
@@ -3393,23 +3947,45 @@ window.TAB7_WORKBENCH_FILES = [
               "cmd_ring": {
                 "litIdx": 0
               },
-              "pm": {
-                "activeIdx": 0
+              "arrayTable": {
+                "id": "cmd_q",
+                "accent": "sky",
+                "hdrLabel": "queues[gcdCOMMAND_QUEUES]",
+                "typeName": "gcsCOMMAND_QUEUE[8]",
+                "rows": [
+                  {
+                    "idxLbl": "[0]",
+                    "state": "add",
+                    "label": "[0] 4KB 32VA Ring"
+                  },
+                  {
+                    "idxLbl": "[1]",
+                    "state": "add",
+                    "label": "[1] 4KB 32VA Ring"
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "gckCOMMAND",
+                  "highlightFields": [
+                    "queues[gcdCOMMAND_QUEUES]",
+                    "size",
+                    "feType"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "Command 队列初始化",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (probe 期未开设备)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  + 2x4KB <4GB VA 队列"
+                  "+ /sys/kernel/debug/gc/cmd"
                 ],
                 "proc": [
-                  "/proc/iomem:",
-                  "  + FE 取指锁定 Low32VA"
+                  "/proc/iomem"
                 ]
               }
             }
@@ -3430,20 +4006,27 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "gckCOMMAND",
+                  "highlightFields": [
+                    "running",
+                    "waitPos",
+                    "idle"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "Start() 启动 FE",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  (内核构造期)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/cmd",
-                  "  ~ L1760 -> _StartWaitLinkFE"
+                  "~ /sys/kernel/debug/gc/cmd"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  ~ 准备首帧 WAIT-LINK"
+                  "/proc/interrupts"
                 ]
               }
             }
@@ -3464,20 +4047,27 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "gckCOMMAND",
+                  "highlightFields": [
+                    "waitPos",
+                    "logical",
+                    "address"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "FE 空转 WAIT-LINK",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (待 user Commit 改写)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/cmd",
-                  "  + FE spinning WAIT->0x00"
+                  "+ /sys/kernel/debug/gc/cmd"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  + npu1/2 前端就绪"
+                  "/proc/interrupts"
                 ]
               }
             }
@@ -3497,20 +4087,27 @@ window.TAB7_WORKBENCH_FILES = [
               "pm": {
                 "activeIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "gckCOMMAND",
+                  "highlightFields": [
+                    "index",
+                    "newQueue",
+                    "queues[gcdCOMMAND_QUEUES]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "队列同步完成",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (probe 完成等待 open)"
+                  "/dev/mem (1:1)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/cmd",
-                  "  + _NewQueue 队列环切换就绪"
+                  "+ /sys/kernel/debug/gc/cmd"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  + 0 App 参与全部启动"
+                  "/proc/interrupts"
                 ]
               }
             }
@@ -3537,14 +4134,18 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "运行时提交命令链: gckCOMMAND_Commit → { EnterCommit, _CommitWaitLinkOnce → CheckFlushMMU }",
         "mounts": [
           "cmd_ring",
+          "array_table",
           "dispatch",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "KernelTriggerTree3D",
           "ChronoCallTree3D",
           "WaitLinkCommandRack3D",
+          "ArrayCuboidRack3D",
           "gckDEVICE_DispatchRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -3720,20 +4321,27 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "gckCOMMAND",
+                  "highlightFields": [
+                    "mutexContext",
+                    "queues[gcdCOMMAND_QUEUES]",
+                    "waitPos"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "COMMAND_Commit",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/cmd",
-                  "  ~ SwitchMMU + _Commit"
+                  "~ /sys/kernel/debug/gc/cmd"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  ~ 持 commitMutex"
+                  "/proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -3754,20 +4362,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "gckCOMMAND",
+                  "highlightFields": [
+                    "atomCommit",
+                    "powerSemaphore"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "EnterCommit 上电",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/cmd",
-                  "  ~ _IncrementCommitAtom()"
+                  "~ /sys/kernel/debug/gc/cmd"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  ~ PowerState = ON"
+                  "/proc/interrupts"
                 ]
               }
             }
@@ -3780,29 +4394,48 @@ window.TAB7_WORKBENCH_FILES = [
               1963,
               2037
             ],
-            "note": "L2061 检查刷新 MMU；随后在用户命令尾挂新 WAIT-LINK，并原子覆写旧 WAIT → LINK(用户cmd)! NPU 无需停机立刻跳转执行！",
+            "note": "L2061 检查刷新 MMU；随后在用户命令尾挂新 WAIT-LINK，并原子覆写旧 WAIT → LINK(用户cmd)！",
             "modelState": {
               "cmd_ring": {
                 "litIdx": 2
+              },
+              "arrayTable": {
+                "id": "cmd_q",
+                "accent": "amber",
+                "hdrLabel": "queues[] WAIT→LINK",
+                "typeName": "gcsCOMMAND_QUEUE[8]",
+                "rows": [
+                  {
+                    "idxLbl": "[waitPos]",
+                    "state": "mod",
+                    "label": "old WAIT => LINK(user_cmd)"
+                  }
+                ]
               },
               "dispatch": {
                 "slots": 4,
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "gckCOMMAND",
+                  "highlightFields": [
+                    "waitPos",
+                    "commitStamp"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "⚡ WAIT→LINK 唤醒",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/cmd",
-                  "  + 旧 WAIT 原子改写为 LINK"
+                  "+ /sys/kernel/debug/gc/cmd"
                 ],
                 "proc": [
-                  "/proc/interrupts:",
-                  "  + 等 NPU FE 触发 C_NPUx_IRQ"
+                  "+ /proc/interrupts"
                 ]
               }
             }
@@ -3823,20 +4456,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 2
               },
+              "structs": [
+                {
+                  "structId": "gckMMU",
+                  "highlightFields": [
+                    "mtlbLogical",
+                    "staticSTLB"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "刷新 GPU TLB",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  + L344 gckCOMMAND_CheckFlushMMU"
+                  "+ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  + 确保新 40VA 页表可见"
+                  "/proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -3937,6 +4576,7 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "vfs",
           "cdev_map",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -3945,6 +4585,7 @@ window.TAB7_WORKBENCH_FILES = [
           "ChronoCallTree3D",
           "VfsTripleMatrix3D",
           "CdevMapProbesRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -4110,39 +4751,38 @@ window.TAB7_WORKBENCH_FILES = [
               1524
             ],
             "note": "任意 HAL 接口首次调用 gcoOS_GetTLS (L1524)：L1532 调 _GetTLS，L1536 检查 !bDeviceOpen 调 _OpenDevice。",
+            "mounts": [
+              "struct",
+              "shell"
+            ],
             "modelState": {
-              "vfs": {
-                "stage": "node_ready",
-                "focusRow": "galcore",
-                "fopsLabel": "&driver_fops",
-                "rows": [
-                  {
-                    "key": "galcore",
-                    "path": "/dev/galcore",
-                    "rdev": "199:0",
-                    "active": true,
-                    "present": true
+              "structs": [
+                {
+                  "structId": "gcsTLS",
+                  "highlightFields": [
+                    "currentCoreIndex",
+                    "currentDevIndex",
+                    "currentHardware"
+                  ],
+                  "runtimeDeps": {
+                    "defaultHardware": {
+                      "structId": "_gcoHARDWARE",
+                      "badge": "TLS defaultHW"
+                    }
                   }
-                ]
-              },
-              "cdev": {
-                "mode": "shared199",
-                "major": 199
-              },
+                }
+              ],
               "shell": {
                 "badge": "GetTLS 检测",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (静态存在)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/class/graphics_class/galcore",
-                  "  bDeviceOpen == FALSE"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  (尚未 open /dev/galcore)"
+                  "/proc/devices"
                 ]
               }
             }
@@ -4155,39 +4795,31 @@ window.TAB7_WORKBENCH_FILES = [
               1428
             ],
             "note": "AST L1442：加进程锁检查 gcProcessKey，未初始化时先跑 _ModuleConstructor。",
+            "mounts": [
+              "struct",
+              "shell"
+            ],
             "modelState": {
-              "vfs": {
-                "stage": "node_ready",
-                "focusRow": "galcore",
-                "fopsLabel": "&driver_fops",
-                "rows": [
-                  {
-                    "key": "galcore",
-                    "path": "/dev/galcore",
-                    "rdev": "199:0",
-                    "active": true,
-                    "present": true
-                  }
-                ]
-              },
-              "cdev": {
-                "mode": "shared199",
-                "major": 199
-              },
+              "structs": [
+                {
+                  "structId": "gcsTLS",
+                  "highlightFields": [
+                    "currentType",
+                    "currentCoreIndex"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "_GetTLS 加锁",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  ~ pthread_getspecific(gcProcessKey)"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  (分配线程 gcsTLS)"
+                  "/proc/self/maps"
                 ]
               }
             }
@@ -4200,39 +4832,33 @@ window.TAB7_WORKBENCH_FILES = [
               976
             ],
             "note": "创建 pthread_key 与 _ConstructOs()；严格遵循懒加载设计，此时不 open /dev/galcore。",
+            "mounts": [
+              "struct",
+              "shell"
+            ],
             "modelState": {
-              "vfs": {
-                "stage": "node_ready",
-                "focusRow": "galcore",
-                "fopsLabel": "&driver_fops",
-                "rows": [
-                  {
-                    "key": "galcore",
-                    "path": "/dev/galcore",
-                    "rdev": "199:0",
-                    "active": false,
-                    "present": true
-                  }
-                ]
-              },
-              "cdev": {
-                "mode": "shared199",
-                "major": 199
-              },
+              "structs": [
+                {
+                  "structId": "gcsPLS",
+                  "highlightFields": [
+                    "os",
+                    "hal",
+                    "contiguousSize"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "constructor(未open)",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  + 建 gcPLS & gcProcessKey"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  0,1,2 (仍无 fd=3)"
+                  "/proc/self/fd/0",
+                  "/proc/self/fd/1"
                 ]
               }
             }
@@ -4245,7 +4871,14 @@ window.TAB7_WORKBENCH_FILES = [
               1153,
               1274
             ],
-            "note": "回到 gcoOS_GetTLS@L1536 调 _OpenDevice()：open('/dev/galcore') 失败重试5秒后直接 exit(1)！成功则于 L1274 调 _QueryVideoMemory。",
+            "note": "回到 gcoOS_GetTLS@L1536 调 _OpenDevice()：open('/dev/galcore') 失败重试5秒后直接 exit(1)！",
+            "mounts": [
+              "vfs",
+              "chrdevs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ],
             "modelState": {
               "vfs": {
                 "stage": "fops_swapped",
@@ -4263,25 +4896,47 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litFile": true
               },
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "amber",
+                "hdrLabel": "chrdevs[255]",
+                "typeName": "struct char_device_struct *",
+                "rows": [
+                  {
+                    "idxLbl": "[199]",
+                    "state": "used",
+                    "label": "[199] \"galcore\""
+                  }
+                ]
+              },
               "cdev": {
                 "mode": "shared199",
                 "major": 199,
                 "lit": "pillar0"
               },
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "&driver_fops"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "open 建 fd=3!",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/class/graphics_class/galcore",
-                  "  + bDeviceOpen = TRUE"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  + fd=3 -> /dev/galcore (199:0)"
+                  "+ /proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -4294,6 +4949,12 @@ window.TAB7_WORKBENCH_FILES = [
               542
             ],
             "note": "AST L571：查询显存基址与容量，内部调用 gcoOS_DeviceControl 查询内核。",
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ],
             "modelState": {
               "vfs": {
                 "stage": "fops_swapped",
@@ -4315,20 +4976,27 @@ window.TAB7_WORKBENCH_FILES = [
                 "major": 199,
                 "lit": "pillar0"
               },
+              "structs": [
+                {
+                  "structId": "gcsPLS",
+                  "highlightFields": [
+                    "contiguousSize",
+                    "contiguousPhysName",
+                    "internalSize"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "查询保留显存池",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  ~ 查 128MB 池 (0x180000000)"
+                  "~ /sys/kernel/debug/gc/vidmem"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  ~ fd=3 准备 ioctl(30000)"
+                  "~ /proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -4341,6 +5009,13 @@ window.TAB7_WORKBENCH_FILES = [
               2910
             ],
             "note": "用户态唯一 ioctl 出口：附带 tls->currentCoreIndex 跨越边界进入 drv_ioctl(30000)。",
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "dispatch",
+              "struct",
+              "shell"
+            ],
             "modelState": {
               "vfs": {
                 "stage": "fops_swapped",
@@ -4363,20 +5038,31 @@ window.TAB7_WORKBENCH_FILES = [
                 "major": 199,
                 "lit": "pillar0"
               },
+              "dispatch": {
+                "slots": 4,
+                "litIdx": 1
+              },
+              "structs": [
+                {
+                  "structId": "gcsHAL_INTERFACE",
+                  "highlightFields": [
+                    "command",
+                    "coreIndex",
+                    "hardwareType"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "ioctl(30000) 入核",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  ~ coreIndex 进 drv_ioctl"
+                  "~ /sys/kernel/debug/gc/idle"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  ~ fd=3 ioctl(30000, &iface)"
+                  "~ /proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -4489,6 +5175,7 @@ window.TAB7_WORKBENCH_FILES = [
           "vfs",
           "cdev_map",
           "vx_pipeline",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -4498,6 +5185,7 @@ window.TAB7_WORKBENCH_FILES = [
           "VfsTripleMatrix3D",
           "CdevMapProbesRack3D",
           "TaOpVxPipelineRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -4596,7 +5284,7 @@ window.TAB7_WORKBENCH_FILES = [
               436,
               447
             ],
-            "note": "上游仅来自 tacocv ta_cv_yuv2bgr() (ta_cv_yuv2rgb.c:78)；实查含 #ifdef VX_MEMORY_TYPE_HOST_PHYSICAL 恒假与 YUV420P V=data[1] 重复 bug。",
+            "note": "上游仅来自 tacocv ta_cv_yuv2bgr()；实查含 #ifdef VX_MEMORY_TYPE_HOST_PHYSICAL 恒假与 YUV420P V=data[1] 重复 bug。",
             "modelState": {
               "vfs": {
                 "stage": "fops_swapped",
@@ -4623,20 +5311,27 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "taop",
                 "litIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "ta_avframe",
+                  "highlightFields": [
+                    "data[TA_AV_NUM_DATA_POINTERS]",
+                    "linesize[TA_AV_NUM_DATA_POINTERS]",
+                    "format"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "⚠ ta_yuv2rgb 隐患",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  ! 每帧重复 CreateContext + VXC JIT"
+                  "/sys/kernel/debug/gc/vidmem"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  ~ YUV420P: data[1] 绑2次漏 V!"
+                  "~ /proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -4673,20 +5368,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "taop",
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "vx_Kernel_info",
+                  "highlightFields": [
+                    "resource_name",
+                    "kernel_index"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "导出 NBG 钩子",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  + ta_test_save_nbg -> vxGenerateNBG"
+                  "/sys/kernel/debug/gc/idle"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  + output.nb"
+                  "+ /proc/self/fd/4"
                 ]
               }
             }
@@ -4728,6 +5429,8 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "tacocv morph 调用链 (AST L819→L934): ta_erode_vx → ta_save_nbg_file (node[6] 栈溢出!)",
         "mounts": [
           "vx_pipeline",
+          "array_table",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -4735,6 +5438,8 @@ window.TAB7_WORKBENCH_FILES = [
           "CrossLibLinkedList3D",
           "ChronoCallTree3D",
           "TaOpVxPipelineRack3D",
+          "ArrayCuboidRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -4823,26 +5528,52 @@ window.TAB7_WORKBENCH_FILES = [
               840,
               866
             ],
-            "note": "仅由 ta_cv_morph.c:52 调用；与 ta_add_weighted_vx 无任何调用关系！本函数栈上 vx_node node[3] 在 RGB24 分支越界写至 node[6]！",
+            "note": "栈上 vx_node node[3] 在 RGB24 分支越界写至 node[6]！",
             "modelState": {
               "vx_pipeline": {
                 "mode": "taop",
                 "litIdx": 2
               },
+              "arrayTable": {
+                "id": "erode_nodes",
+                "accent": "amber",
+                "hdrLabel": "vx_node node[3] (OOB!)",
+                "typeName": "vx_node[3]",
+                "loc": "ta_op/vx_common.c:866",
+                "rows": [
+                  {
+                    "idxLbl": "[0..2]",
+                    "state": "used",
+                    "label": "[0..2] 合法栈槽"
+                  },
+                  {
+                    "idxLbl": "[6]",
+                    "state": "del",
+                    "label": "[6] !越界写入 node[6]"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "ta_avframe",
+                  "highlightFields": [
+                    "data[TA_AV_NUM_DATA_POINTERS]",
+                    "width",
+                    "height"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "致命: 栈溢出",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/",
-                  "  ! stack overrun at node[6]"
+                  "/sys/kernel/debug/gc/vidmem"
                 ],
                 "proc": [
-                  "/proc/self/maps:",
-                  "  ! 踩坏栈帧 4 个指针!"
+                  "~ /proc/self/maps"
                 ]
               }
             }
@@ -4860,20 +5591,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "taop",
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "vx_Kernel_info",
+                  "highlightFields": [
+                    "resource_name",
+                    "kernel"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "save_nbg_file",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/",
-                  "  + 导出 erode.nb"
+                  "/sys/kernel/debug/gc/idle"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  + fopen(..., \"wb\")"
+                  "+ /proc/self/fd/4"
                 ]
               }
             }
@@ -4915,6 +5652,8 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "tacocv add_weighted 调用链 (AST L2059→L2155): ta_add_weighted_vx → ta_save_nbg_file",
         "mounts": [
           "vx_pipeline",
+          "array_table",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -4922,6 +5661,8 @@ window.TAB7_WORKBENCH_FILES = [
           "CrossLibLinkedList3D",
           "ChronoCallTree3D",
           "TaOpVxPipelineRack3D",
+          "ArrayCuboidRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -5015,26 +5756,45 @@ window.TAB7_WORKBENCH_FILES = [
             "hl": [
               2072
             ],
-            "note": "仅由 ta_cv_add_weighted.c:23 调用；GRAY8 错乘 3 步长越界，且 input_2_vx[0]=NULL 直接传给 create_add_weighted_node！",
+            "note": "GRAY8 错乘 3 步长越界，且 input_2_vx[0]=NULL 直接传给 create_add_weighted_node！",
             "modelState": {
               "vx_pipeline": {
                 "mode": "taop",
                 "litIdx": 1
               },
+              "arrayTable": {
+                "id": "addw_in",
+                "accent": "amber",
+                "hdrLabel": "input_2_vx[]",
+                "typeName": "vx_image[4]",
+                "rows": [
+                  {
+                    "idxLbl": "[0]",
+                    "state": "del",
+                    "label": "[0] = NULL !解引用风险"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "ta_avframe",
+                  "highlightFields": [
+                    "format",
+                    "linesize[TA_AV_NUM_DATA_POINTERS]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "致命: NULL 解引用",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/",
-                  "  ! input_2_vx[0] == NULL"
+                  "/sys/kernel/debug/gc/vidmem"
                 ],
                 "proc": [
-                  "/proc/self/maps:",
-                  "  ! SIGSEGV risk"
+                  "~ /proc/self/maps"
                 ]
               }
             }
@@ -5052,20 +5812,25 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "taop",
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "vx_Kernel_info",
+                  "highlightFields": [
+                    "resource_name"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "save_nbg_file",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/",
-                  "  + 导出 add_weighted.nb"
+                  "/sys/kernel/debug/gc/idle"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  + L2155 保存 NBG"
+                  "+ /proc/self/fd/4"
                 ]
               }
             }
@@ -5085,11 +5850,13 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "0-caller 独立/遗留函数: ta_draw_rectangle_vx (空桩) · ta_draw_line_vx → swap_color",
         "mounts": [
           "vx_pipeline",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "ChronoCallTree3D",
           "TaOpVxPipelineRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -5219,26 +5986,32 @@ window.TAB7_WORKBENCH_FILES = [
             "hl": [
               9
             ],
-            "note": "全仓检索入度为 0，且函数体仅 return 0（未接任何上游或下游）。",
+            "note": "全仓检索入度为 0，且函数体仅 return 0。",
             "modelState": {
               "vx_pipeline": {
                 "mode": "taop",
                 "litIdx": -1
               },
+              "structs": [
+                {
+                  "structId": "ta_avframe",
+                  "highlightFields": [
+                    "width",
+                    "height"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "∅ 0 AST callers",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  (未调用)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/",
-                  "  0 上游 callers"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  0 打开句柄"
+                  "/proc/devices"
                 ]
               }
             }
@@ -5256,20 +6029,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "taop",
                 "litIdx": 1
               },
+              "structs": [
+                {
+                  "structId": "ta_avframe",
+                  "highlightFields": [
+                    "data[TA_AV_NUM_DATA_POINTERS]",
+                    "format"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "draw_line 内部调用",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/",
-                  "  ~ L187 -> swap_color()"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  0 外部 callers"
+                  "/proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -5287,20 +6066,25 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "taop",
                 "litIdx": 2
               },
+              "structs": [
+                {
+                  "structId": "ta_avframe",
+                  "highlightFields": [
+                    "format"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "swap_color",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/",
-                  "  + color swap"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  0 外部 callers"
+                  "/proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }
@@ -5386,7 +6170,9 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "vfs",
           "vx_pipeline",
+          "array_table",
           "dispatch",
+          "struct",
           "shell"
         ],
         "mountNames": [
@@ -5394,7 +6180,9 @@ window.TAB7_WORKBENCH_FILES = [
           "ChronoCallTree3D",
           "VfsTripleMatrix3D",
           "TaOpVxPipelineRack3D",
+          "ArrayCuboidRack3D",
           "gckDEVICE_DispatchRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -5543,7 +6331,7 @@ window.TAB7_WORKBENCH_FILES = [
               302,
               344
             ],
-            "note": "nbrun 本身是终端执行进程(OS execve->main)；main.c:302 若设 env 会强退单核！不设该 env 并传参 2 启动双 pthread，并依次扇出调 B..F。",
+            "note": "nbrun 本身是终端执行进程(OS execve->main)；不设 env 并传参 2 启动双 pthread，并依次扇出调 B..F。",
             "modelState": {
               "vfs": {
                 "stage": "node_ready",
@@ -5563,24 +6351,49 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "nbrun",
                 "litIdx": 0
               },
+              "arrayTable": {
+                "id": "threads",
+                "accent": "violet",
+                "hdrLabel": "pthread_t thread[2]",
+                "typeName": "pthread_t[2]",
+                "rows": [
+                  {
+                    "idxLbl": "[0]",
+                    "state": "add",
+                    "label": "[0] coreIndex=0 (npu1)"
+                  },
+                  {
+                    "idxLbl": "[1]",
+                    "state": "add",
+                    "label": "[1] coreIndex=1 (npu2)"
+                  }
+                ]
+              },
               "dispatch": {
                 "slots": 4,
                 "litIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "vsi_nn_graph",
+                  "highlightFields": [
+                    "ctx",
+                    "g",
+                    "nodes"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "main() 扇出起点",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  deviceCount = 2"
+                  "/sys/class/graphics_class/galcore/dev"
                 ],
                 "proc": [
-                  "/proc/self/task:",
-                  "  main -> Create / Verify / Process"
+                  "/proc/self/task/main"
                 ]
               }
             }
@@ -5618,20 +6431,28 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 1
               },
+              "structs": [
+                {
+                  "structId": "vsi_nn_graph",
+                  "highlightFields": [
+                    "tensors",
+                    "nodes",
+                    "node_table"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "仅 1 个 NBG 节点",
                 "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  ~ VSI_NN_OP_NBG (1 node)"
+                  "~ /sys/kernel/debug/gc/vidmem"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  + fd=3 (/dev/galcore) + fd=4 (.nb)"
+                  "+ /proc/self/fd/3 -> /dev/galcore",
+                  "+ /proc/self/fd/4"
                 ]
               }
             }
@@ -5668,20 +6489,27 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 2
               },
+              "structs": [
+                {
+                  "structId": "vsi_nn_graph",
+                  "highlightFields": [
+                    "g",
+                    "tensors",
+                    "tensor_num"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "Patch40bitVa完成",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/mmu",
-                  "  + Cmd<4GB, Weights>=4GB 重定位"
+                  "+ /sys/kernel/debug/gc/mmu"
                 ],
                 "proc": [
-                  "/proc/driver/galcore:",
-                  "  ~ VerifyGraph 瞬完成"
+                  "+ /proc/self/maps"
                 ]
               }
             }
@@ -5715,25 +6543,51 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "nbrun",
                 "litIdx": 3
               },
+              "arrayTable": {
+                "id": "threads",
+                "accent": "emerald",
+                "hdrLabel": "pthread_t thread[2]",
+                "typeName": "pthread_t[2]",
+                "rows": [
+                  {
+                    "idxLbl": "[0]",
+                    "state": "add",
+                    "label": "[0] RUNNING npu1"
+                  },
+                  {
+                    "idxLbl": "[1]",
+                    "state": "add",
+                    "label": "[1] RUNNING npu2"
+                  }
+                ]
+              },
               "dispatch": {
                 "slots": 4,
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "gcsHAL_INTERFACE",
+                  "highlightFields": [
+                    "command",
+                    "coreIndex",
+                    "commitMutex"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "双核并发执行",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore (199:0)"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  + npu1 (0xc7000000) ACTIVE",
-                  "  + npu2 (0xc7800000) ACTIVE"
+                  "+ /sys/kernel/debug/gc/idle"
                 ],
                 "proc": [
-                  "/proc/interrupts:",
-                  "  + C_NPU0_IRQn · C_NPU1_IRQn"
+                  "+ /proc/interrupts",
+                  "+ /proc/self/task/thread0",
+                  "+ /proc/self/task/thread1"
                 ]
               }
             }
@@ -5770,20 +6624,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "vsi_nn_graph",
+                  "highlightFields": [
+                    "tensors",
+                    "tensor_table"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "输出结果",
                 "badgeCls": "",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  + 两核均已完成并回收输出"
+                  "/sys/kernel/debug/gc/idle"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  ~ Top5 输出完毕"
+                  "/proc/self/fd/1"
                 ]
               }
             }
@@ -5819,20 +6679,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "slots": 4,
                 "litIdx": -1
               },
+              "structs": [
+                {
+                  "structId": "vsi_nn_graph",
+                  "highlightFields": [
+                    "ctx",
+                    "g"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "释放退出",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/",
-                  "  /dev/galcore"
+                  "/dev/galcore (199:0)"
                 ],
                 "sys": [
-                  "/sys/kernel/debug/gc/",
-                  "  - ReleaseNeuralNetwork"
+                  "- /sys/kernel/debug/gc/vidmem"
                 ],
                 "proc": [
-                  "/proc/self/fd:",
-                  "  - 关闭 fd=3"
+                  "- /proc/self/fd/3 -> /dev/galcore"
                 ]
               }
             }

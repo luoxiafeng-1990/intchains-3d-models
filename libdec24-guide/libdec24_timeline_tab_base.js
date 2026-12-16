@@ -25,7 +25,7 @@
     const w0 = Math.max(1, host.clientWidth || 900);
     const h0 = Math.max(1, host.clientHeight || 600);
     const camera = new THREE.PerspectiveCamera(42, w0 / h0, 0.1, 260);
-    const baseCam = cfg.baseCam || { x: -1.6, y: 1.5, z: 46.5, tx: -1.6, ty: 1.2, tz: 0 };
+    const baseCam = cfg.baseCam || { x: 0.4, y: 1.5, z: 54.0, tx: 0.4, ty: 1.2, tz: 0 };
     camera.position.set(baseCam.x, baseCam.y, baseCam.z);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -57,7 +57,11 @@
     rootGroup.add(pipeGroup);
     scene.add(rootGroup);
 
-    const proj = APP.createStageProjector(host, labelLayer, leaderSvg, camera);
+    const proj = APP.createStageProjector(host, labelLayer, leaderSvg, camera, {
+      target: controls.target,
+      refDist: Math.max(8, camera.position.distanceTo(controls.target)),
+      onWheel: () => { userCameraDirty = true; }
+    });
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
 
@@ -126,21 +130,23 @@
       mA.getWorldPosition(p1);
       mB.getWorldPosition(p2);
       if (p1.distanceTo(p2) < 0.2) return;
-      const mid = new THREE.Vector3().lerpVectors(p1, p2, 0.5);
-      mid.z += arch;
-      mid.y += arch * 0.22;
-      const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
+      const s1 = p1.clone(); s1.z = Math.min(s1.z, -0.35);
+      const s2 = p2.clone(); s2.z = Math.min(s2.z, -0.35);
+      const mid = new THREE.Vector3().lerpVectors(s1, s2, 0.5);
+      mid.z = Math.min(s1.z, s2.z) - Math.max(1.20, Math.abs(arch || 1.6) * 0.72);
+      mid.y += Math.abs(arch || 1.6) * 0.14;
+      const curve = new THREE.CatmullRomCurve3([p1, s1, mid, s2, p2]);
       const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 22, radius, 8, false),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.72, transparent: true, opacity: 0.9 })
+        new THREE.TubeGeometry(curve, 26, radius, 8, false),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.72, transparent: true, opacity: 0.88 })
       );
       pipeGroup.add(tube);
-      const tan = curve.getTangent(0.95).normalize();
+      const tan = curve.getTangent(0.92).normalize();
       const cone = new THREE.Mesh(
         new THREE.ConeGeometry(radius * 2.9, radius * 7.2, 10),
         new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.75 })
       );
-      cone.position.copy(curve.getPoint(0.95));
+      cone.position.copy(curve.getPoint(0.92));
       cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
       pipeGroup.add(cone);
     }
@@ -184,12 +190,12 @@
       const h = Math.max(1, host.clientHeight || 600);
       const aspect = Math.max(0.55, w / h);
       const vTan = Math.tan((42 * 0.5) * Math.PI / 180);
-      const worldHalfW = cfg.worldHalfW || 27.5;
-      const worldHalfH = showingOverlay ? (cfg.worldHalfHOverlay || 21.5) : (cfg.worldHalfH || 17.8);
+      const worldHalfW = cfg.worldHalfW || 37.5;
+      const worldHalfH = showingOverlay ? (cfg.worldHalfHOverlay || 24.5) : (cfg.worldHalfH || 20.0);
       const zW = worldHalfW / (vTan * aspect);
       const zH = worldHalfH / vTan;
       const zDist = Math.max(46.0, Math.min(96.0, Math.max(zW, zH)));
-      const cy = showingOverlay ? (baseCam.ty - 2.6) : (baseCam.ty + 0.8);
+      const cy = showingOverlay ? (baseCam.ty - 2.4) : (baseCam.ty + 0.8);
       return { x: baseCam.x, y: cy + 0.4, z: zDist, tx: baseCam.tx, ty: cy, tz: baseCam.tz || 0 };
     }
 
@@ -199,6 +205,7 @@
       camera.position.set(c.x, c.y, c.z);
       controls.target.set(c.tx, c.ty, c.tz);
       controls.update();
+      if (proj && proj.setRefDist) proj.setRefDist(camera.position.distanceTo(controls.target));
     }
 
     function renderCodeOverlay(step, beat, bIdx) {
@@ -308,7 +315,7 @@
           treeArcs.push({ from: i, to: i + 1, kind: i === curStepIdx - 1 ? 'dispatch' : 'direct', isLit: !isPanorama && i === curStepIdx });
         }
         const tRes = P.buildCanonicalChronoCallTree3D(baysGroup, {
-          trunkX: -24.4,
+          trunkX: -27.8,
           steps: treeSteps,
           arcs: treeArcs,
           headerLabel: cfg.treeHeader || '时序调用树\n(ChronoCallTree)'
@@ -316,37 +323,37 @@
         activeLeafMesh = tRes.leafMeshes[activeLeafIdx] || tRes.leafMeshes.find(Boolean) || null;
       }
 
-      // Zone 2 Upper (-5.1, +5.4): VfsTripleMatrix3D or LinkedList1DStrip3D
+      // Zone 2 Upper (-5.4, +8.2): VfsTripleMatrix3D or LinkedList1DStrip3D (scale tuned to 28x21.6 v42 chassis!)
       if (mounts.includes('vfs') && P.buildMatureVfsTripleMatrix3D) {
         refs.vfs = P.buildMatureVfsTripleMatrix3D(baysGroup, {
-          cx: -5.1, cy: 5.4, scale: 1.0, state: Object.assign({ profile: 'libdec24' }, st.vfs || { stage: 'none' })
+          cx: -5.4, cy: 8.2, scale: 0.56, state: Object.assign({ profile: 'libdec24' }, st.vfs || { stage: 'none' })
         }, (m, txt, cls, mt, o) => addLabelAndTrack(m, txt, cls, mt, Object.assign({ defaultStructId: 'file' }, o)));
       }
       if (mounts.includes('list_upper') && P.buildMatureLinkedList1D3D) {
         refs.list = P.buildMatureLinkedList1D3D(baysGroup, {
-          cx: -5.1, cy: 5.4, scale: 1.0, state: Object.assign({ profile: 'libdec24' }, st.list || { nodes: [], litIdx: -1 })
+          cx: -5.4, cy: 8.2, scale: 0.62, state: Object.assign({ profile: 'libdec24' }, st.list || { nodes: [], litIdx: -1 })
         }, (m, txt, cls, mt, o) => addLabelAndTrack(m, txt, cls, mt, Object.assign({ defaultStructId: 'bi_list' }, o)));
       }
 
-      // Zone 2 Lower (-5.1, -8.3): AnonInodesFops3D, DevtmpfsWoodTree3D, or LinkedList1DStrip3D
+      // Zone 2 Lower (-5.4, -10.8): AnonInodesFops3D, DevtmpfsWoodTree3D, or LinkedList1DStrip3D
       if (mounts.includes('anon') && P.buildMatureAnonInodes3D) {
         refs.anon = P.buildMatureAnonInodes3D(baysGroup, {
-          cx: -5.1, cy: -8.3, scale: 1.0, state: Object.assign({ profile: 'libdec24' }, st.anon || { state: 'idle' })
+          cx: -5.4, cy: -10.8, scale: 0.54, state: Object.assign({ profile: 'libdec24' }, st.anon || { state: 'idle' })
         }, (m, txt, cls, mt, o) => addLabelAndTrack(m, txt, cls, mt, Object.assign({ defaultStructId: st.anon && st.anon.specs ? 'taco_vdec_output_ctx' : 'dma_buf' }, o)));
       } else if (mounts.includes('devtmpfs_tree') && P.buildMatureDevtmpfsWoodTree3D) {
         refs.wood = P.buildMatureDevtmpfsWoodTree3D(baysGroup, {
-          cx: -5.1, cy: -8.3, scale: 1.0, state: Object.assign({ profile: 'libdec24' }, st.wood || { stage: 'wait' })
+          cx: -5.4, cy: -10.8, scale: 0.62, state: Object.assign({ profile: 'libdec24' }, st.wood || { stage: 'wait' })
         }, (m, txt, cls, mt, o) => addLabelAndTrack(m, txt, cls, mt, Object.assign({ defaultStructId: 'dentry' }, o)));
       } else if (mounts.includes('list_lower') && P.buildMatureLinkedList1D3D) {
         refs.list = P.buildMatureLinkedList1D3D(baysGroup, {
-          cx: -5.1, cy: -8.3, scale: 1.0, state: Object.assign({ profile: 'libdec24' }, st.list || { nodes: [], litIdx: -1 })
+          cx: -5.4, cy: -10.8, scale: 0.62, state: Object.assign({ profile: 'libdec24' }, st.list || { nodes: [], litIdx: -1 })
         }, (m, txt, cls, mt, o) => addLabelAndTrack(m, txt, cls, mt, Object.assign({ defaultStructId: 'bi_list' }, o)));
       }
 
-      // Zone 3 Upper (+5.7, +5.4): CdevMapProbesRack3D
+      // Zone 3 Upper (+10.4, +8.2): CdevMapProbesRack3D
       if (mounts.includes('cdev_map') && P.buildMatureCdevMapRack3D) {
         refs.cdev = P.buildMatureCdevMapRack3D(baysGroup, {
-          cx: 5.7, cy: 5.4, scale: 1.0, state: Object.assign({ profile: 'libdec24' }, st.cdev || { mode: 'none' })
+          cx: 10.4, cy: 8.2, scale: 0.62, state: Object.assign({ profile: 'libdec24' }, st.cdev || { mode: 'none' })
         }, (m, txt, cls, mt, o) => {
           const isCdevNode = o && (o.nodeId === 't7_cdev_m10' || o.nodeId === 't7_cdev_m1' || o.nodeId === 't7_cdev_heap' || o.nodeId === 't7_cdev_reserve' || o.nodeId === 't7_cdev_m250');
           return addLabelAndTrack(m, txt, cls, mt, Object.assign({
@@ -357,30 +364,36 @@
         });
       }
 
-      // Zone 3 Lower (+5.7, -8.3): IOCTL / Pool / XArray Dispatch Rack
+      // Zone 3 Lower (+10.4, -10.8): ArrayCuboidRack3D / IOCTL / XArray Dispatch Rack
+      if (mounts.includes('array') && P.buildMatureArrayCuboidRack3D) {
+        refs.array = P.buildMatureArrayCuboidRack3D(baysGroup, {
+          cx: 10.4, cy: -10.8, scale: 0.68, state: Object.assign({ profile: 'libdec24' }, st.array || { elements: [] })
+        }, (m, txt, cls, mt, o) => addLabelAndTrack(m, txt, cls, mt, Object.assign({ defaultStructId: 'hantrodec_t' }, o)));
+      }
       if (mounts.includes('xarray') && P.buildMatureXArrayRack3D) {
         refs.xarray = P.buildMatureXArrayRack3D(baysGroup, {
-          cx: 5.7, cy: -8.3, scale: 1.0, state: Object.assign({ profile: 'libdec24' }, st.xa || { slots: 4, litIdx: -1 })
+          cx: 10.4, cy: -10.8, scale: 0.68, state: Object.assign({ profile: 'libdec24' }, st.xa || { slots: 4, litIdx: -1 })
         }, (m, txt, cls, mt, o) => addLabelAndTrack(m, txt, cls, mt, Object.assign({ defaultStructId: 'hantrodec_t' }, o)));
       }
 
-      // Zone 4 Far Right (+16.8, -0.4): LiveKernelStateShell3D (Command-free)
+      // Zone 4 Far Right (+25.4, -0.4): LiveKernelStateShell3D (Command-free)
       if (mounts.includes('shell')) {
-        const shW = 12.6, shH = 24.4, shD = 0.66, shX = 16.8, shY = -0.4;
+        const shW = 12.6, shH = 20.4, shD = 0.66, shX = 25.4, shY = -2.4;
         const shHdr = P.makeEdgesBox(shW, 0.24, 0.28, 0x16a34a, 0x4ade80, 0.96, 0.45);
-        shHdr.position.set(shX, 14.60, 0);
+        shHdr.position.set(shX, 15.2, 0);
         baysGroup.add(shHdr);
         addLabelAndTrack(shHdr, cfg.shellHeader || '外部状态\n(/dev·/sys·/proc)', 't4-layer-tag shell-tag', {
           title: 'LiveKernelStateShell3D · 1:1 代码节拍同步状态',
           pills: [['green', 'devtmpfs + sysfs + proc'], ['amber', '+新增 / ~变更 / -销毁']],
           desc: '仅展示当前节拍后内核真实存在的 /dev、/sys、/proc 与核心池状态，绝不含虚构终端命令。',
           loc: step.loc || ''
-        }, { nodeId: `t${cfg.tabNum}_shell_hdr`, dy: -6, anchorCfg: { ax: 0, ay: 0.12, az: 0, attach: 'bottom' } });
+        }, { nodeId: `t${cfg.tabNum}_shell_hdr`, dy: -16, anchorCfg: { ax: 0, ay: 0.12, az: 0, attach: 'bottom' } });
 
         const slab = P.makeEdgesBox(shW, shH, shD, 0x05131f, 0x22c55e, 0.94, 0.35);
         slab.position.set(shX, shY, 0);
         baysGroup.add(slab);
         shellSlabMesh = slab;
+        shellSlabMesh.userData._shDims = { w: shW, h: shH, d: shD };
 
         const cap = P.makeEdgesBox(shW + 0.18, 0.34, shD + 0.12, 0x22c55e, 0x4ade80, 0.98, 0.55);
         cap.position.set(shX, shY + shH * 0.5 + 0.22, 0);
@@ -579,7 +592,7 @@
     function tick() {
       controls.update();
       proj.tick();
-      APP.projectShellCardRect(host, shellCard, (overlay && overlay.style.display !== 'none') ? overlay : null, shellSlabMesh, camera);
+      APP.projectShellCardRect(host, shellCard, (overlay && overlay.style.display !== 'none') ? overlay : null, shellSlabMesh, camera, (shellSlabMesh && shellSlabMesh.userData._shDims) || null);
       renderer.render(scene, camera);
     }
 

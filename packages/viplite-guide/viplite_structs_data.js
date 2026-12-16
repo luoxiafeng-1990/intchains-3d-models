@@ -2,7 +2,7 @@
 window.PROJECT_STRUCT_CATEGORIES = [
   {
     "id": "all",
-    "label": "全部(42)"
+    "label": "全部(53)"
   },
   {
     "id": "vfs",
@@ -10,11 +10,11 @@ window.PROJECT_STRUCT_CATEGORIES = [
   },
   {
     "id": "drv",
-    "label": "驱动/TPS/PM(12)"
+    "label": "驱动/TPS/PM(15)"
   },
   {
     "id": "mmu",
-    "label": "40VA/MMU显存(8)"
+    "label": "40VA/MMU显存(11)"
   },
   {
     "id": "task",
@@ -22,11 +22,11 @@ window.PROJECT_STRUCT_CATEGORIES = [
   },
   {
     "id": "nbg",
-    "label": "NBG格式/网络(4)"
+    "label": "NBG格式/网络(7)"
   },
   {
     "id": "llm",
-    "label": "AcuityLLM(4)"
+    "label": "AcuityLLM(6)"
   }
 ];
 window.PROJECT_STRUCT_DEFAULT_CHAIN = ["vip_network_t", "nbg_fmt_descriptor_t", "nbg_desc_operation_t"];
@@ -77,6 +77,7 @@ window.PROJECT_STRUCT_PRESETS = [
     "label": "NBG .nb加载链路",
     "chain": [
       "vip_network_t",
+      "nbglk_segment_t",
       "nbg_fmt_descriptor_t",
       "nbg_desc_operation_t"
     ]
@@ -87,8 +88,8 @@ window.PROJECT_STRUCT_PRESETS = [
       "llm_engine_t",
       "PhaseBase",
       "llm_phase_info_t",
-      "llm_tensor_t",
-      "vip_llm_task_t"
+      "llm_block_t",
+      "llm_nbg_t"
     ]
   }
 ];
@@ -1850,7 +1851,7 @@ window.PROJECT_STRUCT_DB = {
     "name": "struct _vipdrv_priority_queue",
     "cat": "task",
     "loc": "vip_drv/src/vip_drv_util.h:150-155",
-    "role": "基于二叉树最大堆 vipdrv_max_heap_t 实现的抢占式优先级任务队列。",
+    "role": "优先级任务队列：max_heap 是 vipdrv_max_heap_t 数组 (task_heap_count+1 个，末元素 max_heap[max_heap_count] 为链表哨兵，util.c:279-281/390)。",
     "fields": [
       {
         "name": "max_heap",
@@ -1883,7 +1884,7 @@ window.PROJECT_STRUCT_DB = {
     "name": "struct _vipdrv_max_heap",
     "cat": "task",
     "loc": "vip_drv/src/vip_drv_util.h:143-148",
-    "role": "max_heap 二叉堆节点：head 指回节点数组槽位，left/right 维护优先级堆序。",
+    "role": "单个任务堆：head 是 vipdrv_queue_node_t 数组 (QUEUE_CAPABILITY 槽) 按 parent=(i-1)/2 维护二叉最大堆 (util.c:319-355)；非空堆经 left/right 串成按 head[0] 排序的双向链 (util.c:476-493)。",
     "fields": [
       {
         "name": "head",
@@ -1918,7 +1919,7 @@ window.PROJECT_STRUCT_DB = {
     "name": "struct _vipdrv_queue_node",
     "cat": "task",
     "loc": "vip_drv/src/vip_drv_util.h:137-141",
-    "role": "优先队列节点句柄（记录入堆顺序 index 与数据负载 data，无 Linux kref）。",
+    "role": "优先队列节点（记录入堆顺序 index 与数据负载 data 指针）。",
     "fields": [
       {
         "name": "index",
@@ -2083,6 +2084,245 @@ window.PROJECT_STRUCT_DB = {
       }
     ]
   },
+  "nbglk_segment_t": {
+    "name": "struct _nbg_segment",
+    "cat": "nbg",
+    "loc": "nbg_linker/inc/nbg_lk_network.h:367-410",
+    "role": "NBG 链接分段单元（network->segments[i] 数组元素，区分 NPU 硬件段与 CPU Hook 段）。",
+    "fields": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "vip_network"
+      },
+      {
+        "name": "index",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "operation_cnt",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "operations",
+        "type": "nbg_desc_operation_t*",
+        "val": "nbg_desc_operation_t*"
+      },
+      {
+        "name": "name",
+        "type": "vip_char_t*",
+        "val": "vip_char_t*"
+      },
+      {
+        "name": "sh_cmd_buffer",
+        "type": "nbglk_videomemory_t",
+        "val": "nbglk_videomemory_t"
+      },
+      {
+        "name": "states_buffer",
+        "type": "nbglk_videomemory_t",
+        "val": "nbglk_videomemory_t",
+        "key": true
+      },
+      {
+        "name": "command_size",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "is_sw_segm",
+        "type": "volatile vip_bool_e",
+        "val": "volatile vip_bool_e"
+      },
+      {
+        "name": "sw_segm",
+        "type": "nbglk_sw_base_t*",
+        "val": "nbglk_sw_base_t*"
+      },
+      {
+        "name": "split_info",
+        "type": "nbglk_split_info_t*",
+        "val": "nbglk_split_info_t*"
+      },
+      {
+        "name": "record_list",
+        "type": "nbglk_hashmap_t",
+        "val": "nbglk_hashmap_t"
+      },
+      {
+        "name": "start_time",
+        "type": "vip_uint64_t",
+        "val": "[if vpmdENABLE_RECORD_INFO] vip_uint64_t"
+      },
+      {
+        "name": "end_time",
+        "type": "vip_uint64_t",
+        "val": "[if vpmdENABLE_CNN_PROFILING] vip_uint64_t"
+      },
+      {
+        "name": "core_id_mask",
+        "type": "vip_uint8_t",
+        "val": "[if vpmdENABLE_CNN_PROFILING] vip_uint8_t"
+      },
+      {
+        "name": "submitted",
+        "type": "vip_uint8_t",
+        "val": "[if vpmdENABLE_CNN_PROFILING] vip_uint8_t"
+      },
+      {
+        "name": "uid",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "bp_hook_cnt",
+        "type": "vip_uint32_t",
+        "val": "[if vpmdENABLE_CAPTURE || vpmdENABLE_CNN_PROFILING] vip_uint32_t"
+      },
+      {
+        "name": "bp_hooks",
+        "type": "nbglk_hook_info_t**",
+        "val": "[if vpmdENABLE_CANCELATION > 1] nbglk_hook_info_t**"
+      },
+      {
+        "name": "multi_core",
+        "type": "nbglk_multicore_patch_info_t",
+        "val": "[if vpmdENABLE_CANCELATION > 1] nbglk_multicore_patch_info_t"
+      },
+      {
+        "name": "l2_patch",
+        "type": "nbglk_l2_sram_patch_info_t",
+        "val": "nbglk_l2_sram_patch_info_t"
+      }
+    ]
+  },
+  "nbglk_device_t": {
+    "name": "struct _nbglk_device",
+    "cat": "nbg",
+    "loc": "nbg_linker/inc/nbg_lk_context.h:103-124",
+    "role": "libNBGlinker.so 单设备状态描述符（SRAM / device_vis / hw_target）。",
+    "fields": [
+      {
+        "name": "index",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "core_count",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "core_id",
+        "type": "vip_uint32_t*",
+        "val": "vip_uint32_t*"
+      },
+      {
+        "name": "axi_sram_base",
+        "type": "vip_virtual_t",
+        "val": "vip_virtual_t"
+      },
+      {
+        "name": "axi_sram_size",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "hw_target",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "hw_type",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "vip_sram_base",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "vip_sram_size",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "l2_sram_base",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "l2_sram_size",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "device_vis",
+        "type": "vip_uint64_t",
+        "val": "vip_uint64_t",
+        "key": true
+      },
+      {
+        "name": "mem_align_size",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "share_mem_device_vis",
+        "type": "vip_uint64_t",
+        "val": "vip_uint64_t"
+      }
+    ]
+  },
+  "nbglk_context_t": {
+    "name": "struct _nbglk_context",
+    "cat": "nbg",
+    "loc": "nbg_linker/inc/nbg_lk_context.h:126-141",
+    "role": "libNBGlinker.so 用户态全局上下文（持有 devices[] 设备数组与 initialize 引用计数）。",
+    "fields": [
+      {
+        "name": "initialize",
+        "type": "volatile vip_int8_t",
+        "val": "volatile vip_int8_t",
+        "key": true
+      },
+      {
+        "name": "initialize_mutex",
+        "type": "void*",
+        "val": "void*"
+      },
+      {
+        "name": "device_count",
+        "type": "vip_uint32_t",
+        "val": "[if vpmdENABLE_MULTIPLE_TASK] vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "devices",
+        "type": "nbglk_device_t*",
+        "val": "nbglk_device_t*",
+        "sub": "nbglk_device_t",
+        "key": true
+      },
+      {
+        "name": "file_path",
+        "type": "vip_char_t*",
+        "val": "vip_char_t*"
+      },
+      {
+        "name": "func_config",
+        "type": "viphal_feature_config_t",
+        "val": "viphal_feature_config_t"
+      }
+    ]
+  },
   "vip_network_t": {
     "name": "struct _vip_network",
     "cat": "nbg",
@@ -2097,7 +2337,8 @@ window.PROJECT_STRUCT_DB = {
       {
         "name": "context",
         "type": "nbglk_context",
-        "val": "nbglk_context"
+        "val": "nbglk_context",
+        "sub": "nbglk_context_t"
       },
       {
         "name": "device",
@@ -2281,6 +2522,7 @@ window.PROJECT_STRUCT_DB = {
         "name": "segments",
         "type": "nbglk_segment_t*",
         "val": "[if vpmdFLEXA_DMA] nbglk_segment_t*",
+        "sub": "nbglk_segment_t",
         "key": true
       },
       {
@@ -3035,6 +3277,253 @@ window.PROJECT_STRUCT_DB = {
       }
     ]
   },
+  "vipdrv_query_database_t": {
+    "name": "struct _vipdrv_query_database",
+    "cat": "drv",
+    "loc": "vip_drv/inc/vip_drv_share.h:329-343",
+    "role": "IOCTL QUERY_DATABASE 用户/内核交互载荷：返回 hw_cid[]、hw_type[]、device_count 与 sys_heap_size。",
+    "fields": [
+      {
+        "name": "sys_heap_size",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "hw_cid",
+        "type": "vip_uint32_t [vipdMAX_DEVICE_NUM]",
+        "val": "[if vpmdENABLE_SYS_MEMORY_HEAP] vip_uint32_t [vipdMAX_DEVICE_NUM]",
+        "key": true
+      },
+      {
+        "name": "device_count",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "hw_type",
+        "type": "vip_uint32_t [vipdMAX_DEVICE_NUM]",
+        "val": "vip_uint32_t [vipdMAX_DEVICE_NUM]",
+        "key": true
+      },
+      {
+        "name": "func_config",
+        "type": "vipdrv_feature_config_t",
+        "val": "vipdrv_feature_config_t"
+      }
+    ]
+  },
+  "vipdrv_wrap_user_physical_t": {
+    "name": "struct _vipdrv_wrap_user_physical",
+    "cat": "mmu",
+    "loc": "vip_drv/inc/vip_drv_share.h:261-283",
+    "role": "WRAP_USER_PHYSICAL IOCTL 参数块：传入 physical_table[]、size_table[] 与返回 virtual_addr/mem_id。",
+    "fields": [
+      {
+        "name": "physical_table",
+        "type": "vip_address_t [MAX_WRAP_USER_PHYSICAL_TABLE_SIZE]",
+        "val": "vip_address_t [MAX_WRAP_USER_PHYSICAL_TABLE_SIZE]",
+        "key": true
+      },
+      {
+        "name": "size_table",
+        "type": "vip_size_t [MAX_WRAP_USER_PHYSICAL_TABLE_SIZE]",
+        "val": "vip_size_t [MAX_WRAP_USER_PHYSICAL_TABLE_SIZE]",
+        "key": true
+      },
+      {
+        "name": "physical_num",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "memory_type",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "device_vis",
+        "type": "vip_uint64_t",
+        "val": "vip_uint64_t"
+      },
+      {
+        "name": "device_index",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      },
+      {
+        "name": "mem_id",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "virtual_addr",
+        "type": "vip_address_t",
+        "val": "vip_address_t",
+        "key": true
+      },
+      {
+        "name": "logical",
+        "type": "vip_uint64_t",
+        "val": "vip_uint64_t"
+      },
+      {
+        "name": "alloc_flag",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t"
+      }
+    ]
+  },
+  "vipdrv_mmu_page_info_t": {
+    "name": "struct _vipdrv_mmu_page_info",
+    "cat": "mmu",
+    "loc": "vip_drv/src/memory/vip_drv_mmu.c:74-80",
+    "role": "一次 40VA 映射占用的 MTLB/STLB 起止索引范围与页大小类型 (4K/64K/1M/16M)。",
+    "fields": [
+      {
+        "name": "mtlb_start",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "mtlb_end",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "stlb_start",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "stlb_end",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "page_type",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      }
+    ]
+  },
+  "vipdrv_alloc_mgt_t": {
+    "name": "struct _vipdrv_alloc_mgt",
+    "cat": "mmu",
+    "loc": "vip_drv/src/memory/vip_drv_mem_allocator.h:152-157",
+    "role": "显存分配器管理链表节点：内嵌 vipdrv_allocator_t 基类并以 next 单向串接 context->alloc_list_head。",
+    "fields": [
+      {
+        "name": "allocator",
+        "type": "vipdrv_allocator_t",
+        "val": "vipdrv_allocator_t",
+        "key": true
+      },
+      {
+        "name": "next",
+        "type": "struct _vipdrv_allocator*",
+        "val": "struct _vipdrv_allocator*",
+        "sub": "vipdrv_allocator_t",
+        "key": true
+      },
+      {
+        "name": "base_callback",
+        "type": "vipdrv_allocator_callback_t",
+        "val": "vipdrv_allocator_callback_t"
+      }
+    ]
+  },
+  "vip_dual_bus_config_t": {
+    "name": "struct _vip_dual_bus_config",
+    "cat": "drv",
+    "loc": "vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:75-81",
+    "role": "TPS SoC Dual-Bus 读写配比与寄存器基址配置 (rw_ratio[4] = {0x47,0x24,0x47,0x24})。",
+    "fields": [
+      {
+        "name": "reg_size",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "rw_ratio",
+        "type": "vip_uint32_t [4]",
+        "val": "vip_uint32_t [4]",
+        "key": true
+      },
+      {
+        "name": "enable_dual_bus",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "reg_phy_base",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "reg_base",
+        "type": "void *",
+        "val": "void *",
+        "key": true
+      }
+    ]
+  },
+  "vip_platform_vendor_t": {
+    "name": "struct _vip_platform_vendor",
+    "cat": "drv",
+    "loc": "vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:84-92",
+    "role": "TPS 板级平台全局容器 tps_platform：含 base(vendor)、regulator[vipdMAX_CORE] 与 dual_bus_config。",
+    "fields": [
+      {
+        "name": "base",
+        "type": "vipdrv_vipcore_vendor_t",
+        "val": "vipdrv_vipcore_vendor_t",
+        "sub": "vipdrv_vipcore_vendor_t",
+        "key": true
+      },
+      {
+        "name": "device_number",
+        "type": "vip_uint32_t",
+        "val": "vip_uint32_t",
+        "key": true
+      },
+      {
+        "name": "heap_page",
+        "type": "struct page *",
+        "val": "struct page *"
+      },
+      {
+        "name": "regulator",
+        "type": "struct regulator * [vipdMAX_CORE]",
+        "val": "struct regulator * [vipdMAX_CORE]",
+        "key": true
+      },
+      {
+        "name": "regulator_voltage",
+        "type": "vip_uint32_t [vipdMAX_CORE]",
+        "val": "vip_uint32_t [vipdMAX_CORE]",
+        "key": true
+      },
+      {
+        "name": "dual_bus_config",
+        "type": "vip_dual_bus_config_t",
+        "val": "vip_dual_bus_config_t",
+        "sub": "vip_dual_bus_config_t",
+        "key": true
+      }
+    ]
+  },
   "llm_engine_t": {
     "name": "struct _llm_engine",
     "cat": "llm",
@@ -3268,6 +3757,7 @@ window.PROJECT_STRUCT_DB = {
         "name": "blocks",
         "type": "llm_block_t*",
         "val": "llm_block_t*",
+        "sub": "llm_block_t",
         "key": true
       },
       {
@@ -3301,6 +3791,177 @@ window.PROJECT_STRUCT_DB = {
         "name": "total_time",
         "type": "llm_float_t",
         "val": "llm_float_t"
+      }
+    ]
+  },
+  "llm_block_t": {
+    "name": "struct _llm_block",
+    "cat": "llm",
+    "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/inc/vip_llm_phase_info.h:71-85",
+    "role": "LLM Phase 下挂的 NBG 块节点（blocks[j]）：持有 nbgs[] 数组与 nbgs IO 缓冲池。",
+    "fields": [
+      {
+        "name": "index",
+        "type": "llm_uint32_t",
+        "val": "llm_uint32_t",
+        "key": true
+      },
+      {
+        "name": "phase",
+        "type": "llm_phase_info_t*",
+        "val": "llm_phase_info_t*",
+        "sub": "llm_phase_info_t",
+        "key": true
+      },
+      {
+        "name": "type",
+        "type": "llm_block_type_e",
+        "val": "llm_block_type_e",
+        "key": true
+      },
+      {
+        "name": "nbg_count",
+        "type": "llm_uint32_t",
+        "val": "llm_uint32_t",
+        "key": true
+      },
+      {
+        "name": "nbgs",
+        "type": "llm_nbg_t*",
+        "val": "llm_nbg_t*",
+        "sub": "llm_nbg_t",
+        "key": true
+      },
+      {
+        "name": "nbg_io_mem_pool",
+        "type": "llm_nbg_io_memory_pool_t",
+        "val": "llm_nbg_io_memory_pool_t"
+      }
+    ]
+  },
+  "llm_nbg_t": {
+    "name": "struct _llm_nbg",
+    "cat": "llm",
+    "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/inc/vip_llm_network.h:22-87",
+    "role": "单个预编译 LLM NBG 网络描述对象（nbg_data[] / nbg_size[] / inputs / outputs / weight_share）。",
+    "fields": [
+      {
+        "name": "index",
+        "type": "llm_uint32_t",
+        "val": "llm_uint32_t",
+        "key": true
+      },
+      {
+        "name": "nbg_name",
+        "type": "std::string",
+        "val": "std::string",
+        "key": true
+      },
+      {
+        "name": "path",
+        "type": "std::string",
+        "val": "std::string"
+      },
+      {
+        "name": "alm_offset",
+        "type": "llm_uint64_t*",
+        "val": "llm_uint64_t*"
+      },
+      {
+        "name": "alm_size",
+        "type": "llm_uint64_t*",
+        "val": "llm_uint64_t*"
+      },
+      {
+        "name": "input_count",
+        "type": "llm_uint32_t",
+        "val": "llm_uint32_t"
+      },
+      {
+        "name": "inputs",
+        "type": "llm_tensor_t**",
+        "val": "llm_tensor_t**"
+      },
+      {
+        "name": "output_count",
+        "type": "llm_uint32_t",
+        "val": "llm_uint32_t"
+      },
+      {
+        "name": "outputs",
+        "type": "llm_tensor_t**",
+        "val": "llm_tensor_t**"
+      },
+      {
+        "name": "weight_share_nbg",
+        "type": "llm_nbg_t*",
+        "val": "llm_nbg_t*",
+        "key": true
+      },
+      {
+        "name": "nbg_data",
+        "type": "llm_ptr*",
+        "val": "llm_ptr*",
+        "key": true
+      },
+      {
+        "name": "nbg_size",
+        "type": "llm_uint64_t*",
+        "val": "llm_uint64_t*",
+        "key": true
+      },
+      {
+        "name": "block",
+        "type": "llm_block_t*",
+        "val": "llm_block_t*",
+        "sub": "llm_block_t"
+      },
+      {
+        "name": "llm_network",
+        "type": "llm_network_t**",
+        "val": "llm_network_t**"
+      },
+      {
+        "name": "llm_task",
+        "type": "llm_task_t*",
+        "val": "llm_task_t*",
+        "sub": "vip_llm_task_t",
+        "key": true
+      },
+      {
+        "name": "next_in_task",
+        "type": "llm_nbg_t*",
+        "val": "llm_nbg_t*"
+      },
+      {
+        "name": "pre_in_task",
+        "type": "llm_nbg_t*",
+        "val": "llm_nbg_t*"
+      },
+      {
+        "name": "weight_share_out",
+        "type": "llm_uint32_t :1",
+        "val": "llm_uint32_t :1"
+      },
+      {
+        "name": "dup_network",
+        "type": "llm_uint32_t :1",
+        "val": "llm_uint32_t :1"
+      },
+      {
+        "name": "dup_count",
+        "type": "llm_uint32_t",
+        "val": "llm_uint32_t"
+      },
+      {
+        "name": "dup_networks",
+        "type": "llm_network_t**",
+        "val": "llm_network_t**"
+      },
+      {
+        "name": "reserved",
+        "type": "llm_uint32_t :30",
+        "val": "llm_uint32_t :30"
       }
     ]
   },

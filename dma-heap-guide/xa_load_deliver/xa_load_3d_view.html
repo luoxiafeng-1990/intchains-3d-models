@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dma_heap_open / xa_load · 3D 动态内核场景（MODEL REV 2026-12-10-xaload-3d-v2）</title>
+<style>
+  :root{
+    --bg:#04070f; --panel:#080e1a; --panel2:#0b1424; --line:#1b2b45;
+    --fg:#e6edf7; --dim:#8ba0bd; --orange:#f59e0b; --blue:#3b82f6; --green:#10b981;
+    --violet:#8b5cf6; --rose:#f43f5e; --amber:#fbbf24; --cyan:#22d3ee;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font-family:"JetBrains Mono","SFMono-Regular",Consolas,"Noto Sans SC",system-ui,sans-serif}
+  #app{display:grid;grid-template-rows:auto 1fr;height:100vh;overflow:hidden}
+  header{padding:8px 14px 6px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0a1220,#060b14)}
+  .hrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.2px}
+  h1 small{color:var(--dim);font-weight:400;font-size:11px;margin-left:6px}
+  .rev{margin-left:auto;font-size:10px;padding:3px 8px;border:1px solid #2b4a73;border-radius:99px;
+    color:#9fd0ff;background:#0a1a2e;letter-spacing:.4px;white-space:nowrap}
+  .controls{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .btn{cursor:pointer;border:1px solid var(--line);background:#0c1626;color:var(--fg);border-radius:6px;
+    padding:4px 9px;font-size:11.5px;line-height:1.4;text-decoration:none;white-space:nowrap;font-family:inherit}
+  .btn:hover{background:#132238;border-color:#2b4a73}
+  .btn.pri{background:#123; border-color:#2b6cb0}
+  .btn.on{background:#1a3350;border-color:#3b82f6;color:#cfe4ff}
+  .cam{display:inline-flex;gap:3px;margin-left:6px;padding-left:8px;border-left:1px solid var(--line)}
+  .cam .btn{font-size:10.5px;padding:3px 7px}
+  #scrub{width:200px;accent-color:#3b82f6}
+  #pos{font-size:11.5px;color:var(--dim);min-width:52px;text-align:center}
+  #stepname{font-size:12px;color:#ffd28a;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  main{display:grid;grid-template-columns:minmax(420px,40%) 1fr;min-height:0}
+  /* ---- 左：代码 ---- */
+  #left{display:grid;grid-template-rows:auto 1fr auto;min-height:0;border-right:1px solid var(--line);background:var(--panel)}
+  .lhd{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--dim)}
+  .lhd .path{color:#9fd0ff}
+  .lhd .sha{margin-left:auto;font-size:9.5px;color:#5c7characters}
+  #codewrap{overflow:auto;min-height:0;padding:4px 0 10px}
+  table.code{border-collapse:collapse;width:100%;font-size:12px;line-height:1.55}
+  table.code td{padding:0 8px;vertical-align:top;white-space:pre}
+  table.code td.ln{width:1%;text-align:right;color:#40536e;user-select:none;border-right:1px solid #13203a;padding-right:10px}
+  table.code tr.hi td{background:#132a4a;box-shadow:inset 3px 0 0 var(--amber)}
+  table.code tr.hi td.ln{color:var(--amber)}
+  table.code tr.key td{background:#10203a}
+  table.code .k{color:#ff9ecb}.code .s{color:#a5e3a0}.code .c{color:#5d718c}.code .f{color:#8fd3ff}.code .n{color:#f2c98a}.code .t{color:#c3a6ff}
+  #codenote{padding:6px 10px;border-top:1px solid var(--line);font-size:11px;color:#9fb3cd;background:#070d17;line-height:1.6}
+  /* ---- 右：3D ---- */
+  #right{position:relative;min-width:0;min-height:0;background:radial-gradient(120% 90% at 50% 0%,#0a1526 0%,#04070f 70%)}
+  #x3-host{position:absolute;inset:0}
+  #x3-host canvas{display:block}
+  #x3-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .x3-label{position:absolute;transform:translate(-50%,-50%);font-size:clamp(10.0px, calc(10.8px * var(--lbl-zoom, 1)), 18px);line-height:1.2;padding:calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1));
+    border-radius:4px;white-space:nowrap;text-align:center;color:#dbe7f6;background:rgba(4,8,16,.88);
+    border:1px solid rgba(120,150,190,.32);pointer-events:auto;cursor:default}
+  .x3-label.hdr{font-size:clamp(10.6px, calc(11.4px * var(--lbl-zoom, 1)), 20px);font-weight:700;background:rgba(4,8,16,.94);letter-spacing:.3px}
+  .x3-label.hdr.orange{color:#ffcf7a;border-color:#8a5a10}
+  .x3-label.hdr.blue{color:#9ec5ff;border-color:#1d4ed8}
+  .x3-label.hdr.green{color:#86efac;border-color:#047857}
+  .x3-label.hdr.violet{color:#d8b4fe;border-color:#6d28d9}
+  .x3-label.obj{font-size:clamp(10.0px, calc(10.4px * var(--lbl-zoom, 1)), 18px);background:rgba(4,8,16,.92)}
+  .x3-label.obj.orange{color:#ffd9a0;border-color:#a16207}
+  .x3-label.obj.blue{color:#bcd6ff;border-color:#1e40af}
+  .x3-label.obj.green{color:#a7f3d0;border-color:#047857}
+  .x3-label.obj.violet{color:#e9d5ff;border-color:#7c3aed}
+  .x3-label.obj.cyan{color:#a5f3fc;border-color:#0e7490}
+  .x3-label.obj.rose{color:#fecdd3;border-color:#be123c}
+  .x3-label.field{font-size:clamp(10.0px, calc(10.2px * var(--lbl-zoom, 1)), 18px);padding:1.5px 5px;color:#ffe3b0;background:rgba(8,12,20,.90);border-color:#7c4a03}
+  .x3-label.cell{font-size:clamp(10.0px, calc(10.2px * var(--lbl-zoom, 1)), 18px);padding:1.5px 5px;color:#cbd9ec;background:rgba(6,12,22,.88)}
+  .x3-label.cell.dim{opacity:.82}
+  .x3-label.cell.orange{color:#ffcf7a}.x3-label.cell.blue{color:#9ec5ff}.x3-label.cell.green{color:#86efac}.x3-label.cell.violet{color:#d8b4fe}
+  .x3-label.tiny{font-size:clamp(10.0px, calc(10.2px * var(--lbl-zoom, 1)), 16px);color:#93c5fd;background:rgba(4,8,16,.78);border:none;padding:1px 4px}
+  .x3-label.tiny.amber{color:#fcd34d}.x3-label.tiny.cyan{color:#67e8f9}.x3-label.tiny.green{color:#6ee7b7}
+  .x3-label.tick{font-size:clamp(10.0px, calc(10.2px * var(--lbl-zoom, 1)), 16px);color:#94a3b8;background:transparent;border:none;padding:0}
+  .x3-label.note{font-size:clamp(10.0px, calc(10.2px * var(--lbl-zoom, 1)), 18px);padding:2px 6px;color:#bfdbfe;background:rgba(8,20,40,.90);border-color:#1d4ed8;white-space:normal;max-width:calc(146px * var(--lbl-zoom, 1))}
+  .x3-label.empty{font-size:clamp(10.0px, calc(10.2px * var(--lbl-zoom, 1)), 18px);padding:2px 6px;color:#7f9ec4;background:rgba(8,16,30,.84);border:1px dashed #2b4a73;white-space:normal;max-width:calc(150px * var(--lbl-zoom, 1))}
+  .x3-label.has-tt:hover{border-color:#7dd3fc;color:#fff}
+  #x3-tooltip{position:absolute;display:none;z-index:20;width:380px;padding:8px 10px;border-radius:8px;
+    background:rgba(6,12,22,.97);border:1px solid #2b4a73;box-shadow:0 8px 30px rgba(0,0,0,.6);font-size:11px;line-height:1.5;pointer-events:none}
+  .tt-title{font-weight:700;color:#bfe0ff;margin-bottom:3px;font-size:12px}
+  .tt-row{color:#c7d6e8}.tt-row b{display:inline-block;min-width:74px;color:#7dd3fc;font-weight:600}
+  .tt-row.neg b{color:#fca5a5}.tt-row.neg{color:#fecaca}
+  .tt-loc{margin-top:3px;color:#6f88a8;font-size:10px}
+  #x3-flash{position:absolute;inset:0;display:none;pointer-events:none;z-index:15;
+    background:radial-gradient(60% 50% at 50% 50%,rgba(244,63,94,0) 30%,rgba(244,63,94,.20) 70%,rgba(244,63,94,.42) 100%);
+    box-shadow:inset 0 0 120px rgba(244,63,94,.55);animation:x3pulse 1.2s ease-in-out infinite}
+  #x3-flash::after{content:"-ENODEV · xa_load 返回 NULL · open() 失败";position:absolute;left:50%;top:12px;transform:translateX(-50%);
+    font-size:12px;font-weight:700;color:#ffe4e6;background:rgba(120,10,30,.85);border:1px solid #f43f5e;padding:3px 12px;border-radius:99px}
+  @keyframes x3pulse{0%,100%{opacity:.65}50%{opacity:1}}
+  #x3-hud{position:absolute;left:10px;bottom:10px;z-index:12;font-size:10.5px;color:#a9bdd6;
+    background:rgba(6,12,22,.82);border:1px solid #1b2b45;border-radius:7px;padding:5px 9px;pointer-events:none;max-width:calc(100% - 20px)}
+  #x3-hud span{font-weight:700}
+  #x3-hud .h-chr{color:#fbbf24}#x3-hud .h-map{color:#93c5fd}#x3-hud .h-xa{color:#6ee7b7}#x3-hud .h-vfs{color:#d8b4fe}#x3-hud .h-file{color:#67e8f9}
+  #x3-legend{position:absolute;right:10px;top:10px;z-index:12;font-size:10px;color:#93a9c4;background:rgba(6,12,22,.8);
+    border:1px solid #1b2b45;border-radius:7px;padding:5px 8px;line-height:1.7;pointer-events:none}
+  #x3-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+  .badge-hidden{display:none!important}
+  body.fs main{grid-template-columns:0 1fr}
+  body.fs #left{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="hrow">
+    <h1>dma_heap_open · <code>xa_load</code> 动态内核场景<small>Linux 6.6.0 · /dev/dma_heap/carveout-heap 一次 open() 的全链路</small></h1>
+    <span class="rev" id="rev">MODEL REV 2026-12-10-xaload-3d-v2</span>
+  </div>
+  <div class="controls">
+    <button class="btn" id="prev">◀ 上一步</button>
+    <button class="btn pri" id="play">▶ 播放</button>
+    <button class="btn" id="next">下一步 ▶</button>
+    <input type="range" id="scrub" min="1" max="10" step="1" value="1">
+    <span id="pos">1 / 10</span>
+    <button class="btn" id="fsbtn">⛶ 全屏 3D</button>
+    <a class="btn" id="back2d" href="dma_heap_open_xaload_strip_animation.html?step=1">↩ 2D 对照版</a>
+    <span class="cam">
+      <button class="btn" data-cam="overview">全景</button>
+      <button class="btn" data-cam="chrdevs">表A</button>
+      <button class="btn" data-cam="cdevmap">表B</button>
+      <button class="btn" data-cam="xarray">表C</button>
+      <button class="btn" data-cam="vfs">VFS</button>
+      <button class="btn" data-cam="wide">全景宽</button>
+    </span>
+  </div>
+  <div id="stepname"></div>
+</header>
+<main>
+  <section id="left">
+    <div class="lhd"><span class="path" id="codepath">drivers/dma-buf/dma-heap.c</span>
+      <span id="codesym"></span><span class="sha" id="codesha"></span></div>
+    <div id="codewrap"><table class="code" id="code"></table></div>
+    <div id="codenote"></div>
+  </section>
+  <section id="right">
+    <div id="x3-host"></div>
+    <div id="x3-labels"></div>
+    <div id="x3-tooltip"></div>
+    <div id="x3-flash"></div>
+    <div id="x3-hud"></div>
+    <div id="x3-legend">
+      <div><i style="background:#f59e0b"></i>表A chrdevs[255]　<i style="background:#3b82f6"></i>表B cdev_map→probes[255]</div>
+      <div><i style="background:#10b981"></i>表C dma_heap_minors(XArray)　<i style="background:#8b5cf6"></i>VFS devtmpfs</div>
+      <div>包含关系＝父子实体　引用＝跨台流光箭头　鼠标悬停＝四件套</div>
+    </div>
+  </section>
+</main>
+</div>
+</div>
+<script src="../vendor/three.min.js?v=2026-12-10-xaload-3d-v2"></script>
+<script src="../vendor/OrbitControls.js?v=2026-12-10-xaload-3d-v2"></script>
+<script>
+window.__X3_STEPS = {"1": {"chrdevStruct": true, "xaSlot0": false, "heap": false, "probe": false, "inode": false, "file": false, "leaf": false, "iCdev": false, "fopHeap": false, "priv": false, "nullBranch": false, "trail": false, "hit": false, "xaTrail": false, "xaVoid": false, "xaDim": false, "arrows": [], "cam": "overview"}, "2": {"chrdevStruct": true, "xaSlot0": true, "heap": true, "probe": false, "inode": false, "file": false, "leaf": false, "iCdev": false, "fopHeap": false, "priv": false, "nullBranch": false, "trail": false, "hit": false, "xaTrail": false, "xaVoid": false, "xaDim": false, "arrows": [], "cam": "xarray"}, "3": {"chrdevStruct": true, "xaSlot0": true, "heap": true, "probe": true, "inode": false, "file": false, "leaf": false, "iCdev": false, "fopHeap": false, "priv": false, "nullBranch": false, "trail": false, "hit": false, "xaTrail": false, "xaVoid": false, "xaDim": false, "arrows": ["probeData"], "cam": "cdevmap"}, "4": {"chrdevStruct": true, "xaSlot0": true, "heap": true, "probe": true, "inode": true, "file": false, "leaf": true, "iCdev": false, "fopHeap": false, "priv": false, "nullBranch": false, "trail": false, "hit": false, "xaTrail": false, "xaVoid": false, "xaDim": false, "arrows": [], "cam": "vfs"}, "5": {"chrdevStruct": true, "xaSlot0": true, "heap": true, "probe": true, "inode": true, "file": true, "leaf": true, "iCdev": false, "fopHeap": false, "priv": false, "nullBranch": false, "trail": false, "hit": false, "xaTrail": false, "xaVoid": false, "xaDim": false, "arrows": ["fInode"], "cam": "vfs"}, "6": {"chrdevStruct": true, "xaSlot0": true, "heap": true, "probe": true, "inode": true, "file": true, "leaf": true, "iCdev": false, "fopHeap": false, "priv": false, "nullBranch": false, "trail": true, "hit": false, "xaTrail": false, "xaVoid": false, "xaDim": false, "arrows": ["fInode"], "cam": "cdevmap"}, "7": {"chrdevStruct": true, "xaSlot0": true, "heap": true, "probe": true, "inode": true, "file": true, "leaf": true, "iCdev": false, "fopHeap": false, "priv": false, "nullBranch": false, "trail": true, "hit": true, "xaTrail": false, "xaVoid": false, "xaDim": false, "arrows": ["fInode"], "cam": "cdevmap"}, "8": {"chrdevStruct": true, "xaSlot0": true, "heap": true, "probe": true, "inode": true, "file": true, "leaf": true, "iCdev": true, "fopHeap": true, "priv": false, "nullBranch": false, "trail": false, "hit": true, "xaTrail": false, "xaVoid": false, "xaDim": false, "arrows": ["iCdev", "fops", "fInode", "probeData"], "cam": "wide"}, "9": {"chrdevStruct": true, "xaSlot0": true, "heap": true, "probe": true, "inode": true, "file": true, "leaf": true, "iCdev": true, "fopHeap": true, "priv": true, "nullBranch": false, "trail": false, "hit": true, "xaTrail": true, "xaVoid": false, "xaDim": false, "arrows": ["fPriv", "iCdev", "fops"], "cam": "xarray"}, "10": {"chrdevStruct": true, "xaSlot0": true, "heap": true, "probe": true, "inode": true, "file": true, "leaf": true, "iCdev": true, "fopHeap": true, "priv": true, "nullBranch": true, "trail": false, "hit": true, "xaTrail": false, "xaVoid": true, "xaDim": true, "arrows": ["fPriv", "iCdev", "fops"], "cam": "wide"}};
+window.__X3_STEPMETA = {
+ "1": {
+  "name": "开机：alloc_chrdev_region 占 major（只写 chrdevs[]）",
+  "code_file": "drivers/dma-buf/dma-heap.c",
+  "code_lines": "480-493",
+  "symbol": "dma_heap_init",
+  "snippet_sha256": "8282f261b58a6de6f980c0e7188617f6ef3528e8f1d683be0692f23ff7e9c0d0",
+  "code_text": "\tint ret;\n\n\tret = alloc_chrdev_region(&dma_heap_devt, 0, NUM_HEAP_MINORS, DEVNAME);\n\tif (ret)\n\t\treturn ret;\n\n\tdma_heap_class = class_create(DEVNAME);\n\tif (IS_ERR(dma_heap_class)) {\n\t\tunregister_chrdev_region(dma_heap_devt, NUM_HEAP_MINORS);\n\t\treturn PTR_ERR(dma_heap_class);\n\t}\n\tdma_heap_class->devnode = dma_heap_devnode;\n\n\treturn 0;\n"
+ },
+ "2": {
+  "name": "dma_heap_add：xa_alloc 拿 minor 0，MKDEV 拼出 250:0",
+  "code_file": "drivers/dma-buf/dma-heap.c",
+  "code_lines": "408-418",
+  "symbol": "dma_heap_add",
+  "snippet_sha256": "b1722fee50037747c24e4faba52ca29ee2031f5fdcf1391eb4e8ce944b523d01",
+  "code_text": "\t/* Find unused minor number */\n\tret = xa_alloc(&dma_heap_minors, &minor, heap,\n\t\t       XA_LIMIT(0, NUM_HEAP_MINORS - 1), GFP_KERNEL);\n\tif (ret < 0) {\n\t\tpr_err(\"dma_heap: Unable to get minor number for heap\\n\");\n\t\terr_ret = ERR_PTR(ret);\n\t\tgoto err0;\n\t}\n\n\t/* Create device */\n\theap->heap_devt = MKDEV(MAJOR(dma_heap_devt), minor);\n"
+ },
+ "3": {
+  "name": "cdev_init + cdev_add：probes[250] 桶里挂 probe{n=1,data=heap->heap_cdev}",
+  "code_file": "drivers/dma-buf/dma-heap.c",
+  "code_lines": "420-422",
+  "symbol": "dma_heap_add",
+  "snippet_sha256": "6d9b4a8655808c504f83be491a9ff4b82cac9da7a28587a68520c2a9161baaf2",
+  "code_text": "\tcdev_init(&heap->heap_cdev, &dma_heap_fops);\n\tret = cdev_add(&heap->heap_cdev, heap->heap_devt, 1);\n\tif (ret < 0) {\n"
+ },
+ "4": {
+  "name": "device_create → devtmpfs vfs_mknod：inode 诞生，i_rdev=250:0，i_fop=&def_chr_fops",
+  "code_file": "fs/inode.c",
+  "code_lines": "2336-2343",
+  "symbol": "init_special_inode",
+  "snippet_sha256": "86a73135ccb55f0cca1672ee08b153f1d0654485a881c11d21d9949a0a3a0808",
+  "code_text": "void init_special_inode(struct inode *inode, umode_t mode, dev_t rdev)\n{\n\tinode->i_mode = mode;\n\tif (S_ISCHR(mode)) {\n\t\tinode->i_fop = &def_chr_fops;\n\t\tinode->i_rdev = rdev;\n\t} else if (S_ISBLK(mode)) {\n\t\tif (IS_ENABLED(CONFIG_BLOCK))\n"
+ },
+ "5": {
+  "name": "open()：alloc_empty_file 造 struct file，f_inode=inode，f_op=fops_get(i_fop)=def_chr_fops",
+  "code_file": "fs/open.c",
+  "code_lines": "928-952",
+  "symbol": "do_dentry_open",
+  "snippet_sha256": "f9dfb18cd7e6fb006b42a0f0cf312edea171c1d54196e557b535babc97580eaa",
+  "code_text": "\t/* POSIX.1-2008/SUSv4 Section XSI 2.9.7 */\n\tif (S_ISREG(inode->i_mode) || S_ISDIR(inode->i_mode))\n\t\tf->f_mode |= FMODE_ATOMIC_POS;\n\n\tf->f_op = fops_get(inode->i_fop);\n\tif (WARN_ON(!f->f_op)) {\n\t\terror = -ENODEV;\n\t\tgoto cleanup_all;\n\t}\n\n\terror = security_file_open(f);\n\tif (error)\n\t\tgoto cleanup_all;\n\n\terror = break_lease(file_inode(f), f->f_flags);\n\tif (error)\n\t\tgoto cleanup_all;\n\n\t/* normally all 3 are set; ->open() can clear them if needed */\n\tf->f_mode |= FMODE_LSEEK | FMODE_PREAD | FMODE_PWRITE;\n\tif (!open)\n\t\topen = f->f_op->open;\n\tif (open) {\n\t\terror = open(inode, f);\n\t\tif (error)\n"
+ },
+ "6": {
+  "name": "chrdev_open：【这里是 250 的来源】kobj_lookup(cdev_map, inode->i_rdev)",
+  "code_file": "fs/char_dev.c",
+  "code_lines": "381-399",
+  "symbol": "chrdev_open",
+  "snippet_sha256": "8dd674f4494c4ed52edddbbd42f9fc8c2ae59e505b6cee7826ed6929bb9ca6da",
+  "code_text": "\tp = inode->i_cdev;\n\tif (!p) {\n\t\tstruct kobject *kobj;\n\t\tint idx;\n\t\tspin_unlock(&cdev_lock);\n\t\tkobj = kobj_lookup(cdev_map, inode->i_rdev, &idx);\n\t\tif (!kobj)\n\t\t\treturn -ENXIO;\n\t\tnew = container_of(kobj, struct cdev, kobj);\n\t\tspin_lock(&cdev_lock);\n\t\t/* Check i_cdev again in case somebody beat us to it while\n\t\t   we dropped the lock. */\n\t\tp = inode->i_cdev;\n\t\tif (!p) {\n\t\t\tinode->i_cdev = p = new;\n\t\t\tlist_add(&inode->i_devices, &p->list);\n\t\t\tnew = NULL;\n\t\t} else if (!cdev_get(p))\n\t\t\tret = -ENXIO;\n"
+ },
+ "7": {
+  "name": "kobj_lookup：probes[MAJOR(dev)%255]=probes[250]，exact_lock(cdev_get)→exact_match→&cdev->kobj",
+  "code_file": "drivers/base/map.c",
+  "code_lines": "104-126",
+  "symbol": "kobj_lookup",
+  "snippet_sha256": "ed93863615803e18f3d2ad509174ffcc5e241d619639dd997e090ffc95183bfc",
+  "code_text": "\t\tstruct kobject *(*probe)(dev_t, int *, void *);\n\t\tstruct module *owner;\n\t\tvoid *data;\n\n\t\tif (p->dev > dev || p->dev + p->range - 1 < dev)\n\t\t\tcontinue;\n\t\tif (p->range - 1 >= best)\n\t\t\tbreak;\n\t\tif (!try_module_get(p->owner))\n\t\t\tcontinue;\n\t\towner = p->owner;\n\t\tdata = p->data;\n\t\tprobe = p->get;\n\t\tbest = p->range - 1;\n\t\t*index = dev - p->dev;\n\t\tif (p->lock && p->lock(dev, data) < 0) {\n\t\t\tmodule_put(owner);\n\t\t\tcontinue;\n\t\t}\n\t\tmutex_unlock(domain->lock);\n\t\tkobj = probe(dev, index, data);\n\t\t/* Currently ->owner protects _only_ ->probe() itself. */\n\t\tmodule_put(owner);\n"
+ },
+ "8": {
+  "name": "container_of 得 cdev，缓存 inode->i_cdev；replace_fops(file, &dma_heap_fops)；再调 f_op->open",
+  "code_file": "fs/char_dev.c",
+  "code_lines": "390-419",
+  "symbol": "chrdev_open",
+  "snippet_sha256": "2e8993f43d5bbe849a5d688ccf33ee1faff59f5c6e41cca5265bf0d8a4b9d9ef",
+  "code_text": "\t\tspin_lock(&cdev_lock);\n\t\t/* Check i_cdev again in case somebody beat us to it while\n\t\t   we dropped the lock. */\n\t\tp = inode->i_cdev;\n\t\tif (!p) {\n\t\t\tinode->i_cdev = p = new;\n\t\t\tlist_add(&inode->i_devices, &p->list);\n\t\t\tnew = NULL;\n\t\t} else if (!cdev_get(p))\n\t\t\tret = -ENXIO;\n\t} else if (!cdev_get(p))\n\t\tret = -ENXIO;\n\tspin_unlock(&cdev_lock);\n\tcdev_put(new);\n\tif (ret)\n\t\treturn ret;\n\n\tret = -ENXIO;\n\tfops = fops_get(p->ops);\n\tif (!fops)\n\t\tgoto out_cdev_put;\n\n\treplace_fops(filp, fops);\n\tif (filp->f_op->open) {\n\t\tret = filp->f_op->open(inode, filp);\n\t\tif (ret)\n\t\t\tgoto out_cdev_put;\n\t}\n\n\treturn 0;\n"
+ },
+ "9": {
+  "name": "dma_heap_open：iminor(inode)=MINOR(i_rdev)=0 → xa_load(&dma_heap_minors, 0)",
+  "code_file": "drivers/dma-buf/dma-heap.c",
+  "code_lines": "197-206",
+  "symbol": "dma_heap_open",
+  "snippet_sha256": "ec782caa32a1c3f1b4c9a64ab7e0d171f519cd7f469cc384c35f5cd845230120",
+  "code_text": "static int dma_heap_open(struct inode *inode, struct file *file)\n{\n\tstruct dma_heap *heap;\n\n\theap = xa_load(&dma_heap_minors, iminor(inode));\n\tif (!heap) {\n\t\tpr_err(\"dma_heap: minor %d unknown.\\n\", iminor(inode));\n\t\treturn -ENODEV;\n\t}\n\n"
+ },
+ "10": {
+  "name": "异常分支：xa_load 返回 NULL/xa_is_zero → -ENODEV；ioctl 里 heap=file->private_data 直接用",
+  "code_file": "drivers/dma-buf/dma-heap.c",
+  "code_lines": "202-217",
+  "symbol": "dma_heap_open / dma_heap_ioctl_allocate",
+  "snippet_sha256": "11ac0d037ac11909ff774ac855213909cc589111af72a6711a893364e0f88211",
+  "code_text": "\tif (!heap) {\n\t\tpr_err(\"dma_heap: minor %d unknown.\\n\", iminor(inode));\n\t\treturn -ENODEV;\n\t}\n\n\t/* instance data as context */\n\tfile->private_data = heap;\n\tnonseekable_open(inode, file);\n\n\treturn 0;\n}\n\nstatic long dma_heap_ioctl_allocate(struct file *file, void *data)\n{\n\tstruct dma_heap_allocation_data *heap_allocation = data;\n\tstruct dma_heap *heap = file->private_data;\n"
+ }
+};
+
+</script>
+<script>
+/* ===== xa_load 3D 引擎 v2：三张独立 rack + VFS 树 + 跨 rack 引用箭头 + 查找轨迹 =====
+ * MODEL REV 2026-12-10-xaload-3d-v2
+ * 硬规则（LINUX_KERNEL_3D_SKILL_EXPERIENCE.md）：
+ *  A. 表 A chrdevs / 表 B cdev_map->probes / 表 C dma_heap_minors / VFS 树 各自独立 root Group
+ *  B. 包含关系=父子；引用（heap_cdev / probe.data / i_cdev / private_data / f_op）用跨 rack 箭头
+ *  C. tooltip 四件套：身份 / 创建者 / 写入位置+字段 / 反事实
+ *  D. T0 空桶 probes[250] 必须画出来（0 个真实 struct probe）
+ *  E. struct 成员名必须与源码一致（fs/char_dev.c:34-41 / drivers/base/map.c:19-30 / include/linux/fs.h）
+ */
+(function () {
+  'use strict';
+  const X3 = (window.X3 = {});
+  const REV = '2026-12-10-xaload-3d-v4';
+  const COL = {
+    bg: 0x04070f,
+    orange: 0xf59e0b, blue: 0x3b82f6, green: 0x10b981, violet: 0x8b5cf6,
+    rose: 0xf43f5e, amber: 0xfbbf24, cyan: 0x22d3ee, gray: 0x94a3b8
+  };
+  let renderer, scene, camera, controls, host, labelLayer, tooltipEl, raycaster, mouse;
+  let flashEl, hudEl;
+  const roots = {}, arrows = {};
+  const world = new THREE.Group();
+  const labelSpecs = [];
+  let hoverable = [];
+  const keyLights = [];
+  let currentStep = 1;
+  let camTween = null;
+  let stepLock = false;
+
+  /* ---------- 基础几何 ---------- */
+  function mat(fill, opacity, emissive) {
+    return new THREE.MeshPhongMaterial({ color: fill, emissive: emissive || 0x000000, emissiveIntensity: 0.9,
+      transparent: opacity !== undefined && opacity < 1, opacity: opacity === undefined ? 1 : opacity,
+      shininess: 45, side: THREE.DoubleSide, depthWrite: opacity === undefined || opacity >= 1 });
+  }
+  function box(w, h, d, fill, edge, opacity, emissive) {
+    const g = new THREE.BoxGeometry(w, h, d);
+    const m = new THREE.Mesh(g, mat(fill, opacity, emissive));
+    if (edge !== null && edge !== undefined) {
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: edge, transparent: true, opacity: 0.9 }));
+      m.add(e);
+    }
+    return m;
+  }
+  function plane(w, h, fill, edge, opacity) {
+    const g = new THREE.PlaneGeometry(w, h);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: fill, transparent: true, opacity: opacity === undefined ? 0.92 : opacity, side: THREE.DoubleSide }));
+    if (edge !== null && edge !== undefined) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: edge, transparent: true, opacity: 0.9 })));
+    return m;
+  }
+  function rod(a, b, colorHex, r, opacity) {
+    const dir = new THREE.Vector3().subVectors(b, a); const len = dir.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r || 0.06, r || 0.06, Math.max(0.01, len), 8),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: opacity === undefined ? 0.9 : opacity }));
+    m.position.copy(a).add(dir.multiplyScalar(0.5));
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(b, a).normalize());
+    return m;
+  }
+  function curveArrow(p1, p2, lift, colorHex, radius) {
+    const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5); mid.y += lift || 2.5;
+    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, radius || 0.09, 8, false),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 })));
+    const pts = curve.getPoints(60), tip = pts[pts.length - 1], prev = pts[pts.length - 4];
+    const cone = new THREE.Mesh(new THREE.ConeGeometry((radius || 0.09) * 3.4, 0.9, 12), new THREE.MeshBasicMaterial({ color: colorHex }));
+    cone.position.copy(tip); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(tip, prev).normalize());
+    g.add(cone);
+    // 流光点
+    const flow = new THREE.Mesh(new THREE.SphereGeometry((radius || 0.09) * 2.2, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
+    g.add(flow); g.userData.flow = { mesh: flow, curve };
+    return g;
+  }
+  function worldPos(obj) { const v = new THREE.Vector3(); obj.getWorldPosition(v); return v; }
+  // opts: { dx, dy } 像素偏移；{ anchor: 'center'|'left'|'right'|'top'|'bottom' } 对齐方式
+  function addLabel(obj, text, cls, meta, opts) {
+    const o = opts || {};
+    labelSpecs.push({ obj, text, cls: cls || '', meta: meta || null, dx: o.dx || 0, dy: o.dy || 0, anchor: o.anchor || 'center' });
+    return obj;
+  }
+  function tag(obj, info) { obj.userData.__info = info; hoverable.push(obj); return obj; }
+
+  /* ---------- 机架底座（实色填充背景矩形板 + 前凸 3D 立体台座） ---------- */
+  function rackBase(w, h, colorHex) {
+    const g = new THREE.Group();
+    g.add(box(w, 0.36, h, 0x0b162a, colorHex, 1, 0x091628).translateY(0));
+    const backWall = box(w, 12.8, 0.28, 0x081326, colorHex, 0.94, 0x07152a);
+    backWall.position.set(0, 6.4, -h / 2 - 0.14);
+    g.add(backWall);
+    const post = (x) => { const p = box(0.22, 12.8, 0.22, colorHex, colorHex, 0.85, colorHex); p.position.set(x, 6.4, -h / 2 + 0.08); g.add(p); };
+    post(-w / 2 + 0.14); post(w / 2 - 0.14);
+    const board = plane(w - 0.4, h - 0.4, 0x0e1d36, colorHex, 0.96); board.rotation.x = -Math.PI / 2; board.position.y = 0.20; g.add(board);
+    return g;
+  }
+
+  /* ================= 表 A：chrdevs[255] ================= */
+  function buildChrdevsRack() {
+    const R = new THREE.Group(); R.name = 'chrdevsRoot'; R.position.set(-34, 0, -16);
+    R.add(rackBase(22, 12, COL.orange));
+    const hdr = box(10.4, 1.1, 0.55, 0x3a2408, COL.orange, 1, 0x7c4a03); hdr.position.set(0, 12.2, 0); R.add(hdr);
+    tag(hdr, { title: '表 A · chrdevs[255]', id: 'fs/char_dev.c:34-41', who: '内核静态数组（.bss）',
+      write: 'alloc_chrdev_region → __register_chrdev_region 写 chrdevs[major_to_index(major)]',
+      field: 'struct char_device_struct { next; major; baseminor; minorct; name[64]; cdev } *chrdevs[255]',
+      counter: '它不是 cdev_map，不是 struct probe，不负责把 major 映射到 fops。只回答「这个号段被谁占了」。', loc: 'fs/char_dev.c:34-41' });
+    addLabel(hdr, '表 A · chrdevs[255]\nstruct char_device_struct *', 'hdr orange', null, { dy: -16, anchor: 'bottom' });
+
+    // 下标刻度条（前移 z=9.4，226/250 dx 左右错开 8px 零重叠）
+    const axis = box(17.6, 0.12, 0.12, 0x3a2408, COL.orange, 0.9); axis.position.set(0, 0.45, 9.4); R.add(axis);
+    [10, 226, 250].forEach((mj) => {
+      const x = -8.6 + (mj / 255) * 17.2;
+      const tk = box(0.12, 0.45, 0.12, COL.orange, COL.orange, 1); tk.position.set(x, 0.45, 9.4); R.add(tk);
+      const lab = box(1.5, 0.32, 0.06, 0x000000, null, 0);
+      lab.position.set(x, 0.05, 9.4); R.add(lab);
+      addLabel(lab, String(mj), 'tick orange', null, { dy: 8, anchor: 'top', dx: mj === 226 ? -8 : (mj === 250 ? 8 : 0) });
+    });
+
+    // chrdevs[250] 槽（右上角，远离左方本体与下方邻居）
+    const slotG = new THREE.Group(); slotG.position.set(11.4, 9.2, 0.6); R.add(slotG);
+    const slot = box(4.2, 0.7, 1.35, 0x2a1a04, COL.orange, 1, 0x3a2408); slotG.add(slot);
+    tag(slot, { title: 'chrdevs[250]：一个槽，存指针', id: 'struct char_device_struct *', who: '静态数组元素', write: '__register_chrdev_region 写入',
+      field: '指针值 → struct char_device_struct 本体', counter: '槽不是 struct probe；probes[250] 是另一张表的另一个槽。', loc: 'fs/char_dev.c:41' });
+    addLabel(slot, 'chrdevs[250]', 'cell orange', null);
+
+    // 结构体本体（左移 + 宽 2 列网格，水平左右完全拉开、竖向 3.8 单位零重叠）
+    const cdG = new THREE.Group(); cdG.position.set(-6.8, 4.4, 1.4); R.add(cdG); cdG.visible = false;
+    const cd = box(15.6, 8.2, 1.1, 0x2a1a04, COL.orange, 1, 0x1a1002); cdG.add(cd);
+    tag(cd, { title: 'struct char_device_struct —— 表 A 条目本体', id: 'fs/char_dev.c:35-40', who: 'kzalloc（__register_chrdev_region 内）',
+      write: 'chrdevs[250] 指向它；链表 next', field: 'next / major=250 / baseminor=0 / minorct=128 / name[64]="dma_heap" / cdev=NULL',
+      counter: '它不保存 fops，也不参与 open 查找；cdev 字段注释是 will die，6.6 里一直是 NULL。', loc: 'fs/char_dev.c:34-41 · 578-640' });
+    const cdTopAnchor = box(0.1, 0.1, 0.1, 0x000000, null, 0); cdTopAnchor.position.set(-4.6, 4.4, -0.2); cdG.add(cdTopAnchor);
+    addLabel(cdTopAnchor, 'struct char_device_struct *', 'obj orange', null, { dy: -10, anchor: 'bottom' });
+    // 字段盒：左右宽列 x=-6.4/+5.2 + 上下 3.8 单位高差，彻底零接触
+    const flds = [['next = NULL', -6.4, 2.6, 0.6], ['major = 250', 5.0, 2.6, 0.6], ['baseminor = 0', -6.6, -1.2, 2.4], ['minorct = 128', 5.2, -1.2, 2.4]];
+    flds.forEach((f) => {
+      const b = box(3.6, 0.46, 0.34, 0x1a0f02, 0x92400e, 1); b.position.set(f[1], f[2], f[3]); cdG.add(b);
+      addLabel(b, f[0], 'field orange', null);
+    });
+    const fCdev = box(3.8, 0.5, 0.34, 0x1a0f02, COL.rose, 1, 0x4c0519); fCdev.position.set(-0.6, -3.4, 4.2); cdG.add(fCdev);
+    tag(fCdev, { title: 'char_device_struct.cdev', id: 'struct cdev *', who: 'alloc_chrdev_region 中保持 NULL', write: '内核 6.6 不用于 open 分发',
+      field: 'NULL（注释：will die）', counter: 'open 找的是 cdev_map->probes[250]，不是这里。', loc: 'fs/char_dev.c:40' });
+    addLabel(fCdev, 'cdev = NULL (will die)', 'field rose', null, { dy: 6, anchor: 'top' });
+
+    // 指针箭头 槽 → 本体（x=5.6, y=10.65, dy:-2 精准卡在顶部 hdr 下沿与左框之间）
+    const ptr = new THREE.Group(); R.add(ptr); ptr.visible = false;
+    ptr.add(rod(new THREE.Vector3(9.2, 9.2, 0.8), new THREE.Vector3(0.5, 7.6, 1.8), COL.amber, 0.07));
+    const ptrAnchor = box(0.1, 0.1, 0.1, 0x000000, null, 0); ptrAnchor.position.set(5.6, 10.65, 0.0); ptr.add(ptrAnchor);
+    addLabel(ptrAnchor, 'chrdevs[250] → 本体', 'tiny amber', null, { dy: -2, anchor: 'bottom' });
+
+    // 邻居槽：x=10.2 左收 1.0 单位，让出右侧给表 B 哈希环
+    [[10, 'misc', 10.2, 6.0, -0.4], [226, 'drm', 10.2, 2.2, 2.8]].forEach((it) => {
+      const nb = box(3.0, 0.72, 1.25, 0x1e1304, 0x92400e, 0.96); nb.position.set(it[2], it[3], it[4]); R.add(nb);
+      addLabel(nb, 'chrdevs[' + it[0] + ']→' + it[1], 'cell dim', null);
+    });
+
+    R.userData = { slotG, cdG, fCdev, ptr };
+    return R;
+  }
+
+  /* ================= 表 B：cdev_map->probes[255] ================= */
+  function buildCdevMapRack() {
+    const R = new THREE.Group(); R.name = 'cdevMapRoot'; R.position.set(0, 0, -16);
+    R.add(rackBase(24, 12, COL.blue));
+    const hdr = box(12.2, 1.1, 0.55, 0x0b1a33, COL.blue, 1, 0x123a6b); hdr.position.set(0, 11.4, 0); R.add(hdr);
+    tag(hdr, { title: '表 B · struct kobj_map *cdev_map', id: 'drivers/base/map.c:19-30', who: 'chrdev_init() → kobj_map_init(base_probe, &chrdevs_lock)',
+      write: 'cdev_add() → kobj_map(cdev_map, dev, count, NULL, exact_match, exact_lock, p)',
+      field: 'struct kobj_map { struct probe {next, dev, range, owner, get, lock, data} *probes[255]; struct mutex *lock; }',
+      counter: '与 chrdevs[] 是两张表：cdev_add 不写 chrdevs；alloc_chrdev_region 不写 probes。', loc: 'drivers/base/map.c:19-30' });
+    addLabel(hdr, '表 B · cdev_map\nstruct probe *probes[255]', 'hdr blue', null, { dy: -16, anchor: 'bottom' });
+
+    // 下标来源：哈希环（x=-9.5 避开 chrdevs[10]，y=7.2, z=-3.4 -> 424..454px 阶梯层）
+    const ringG = new THREE.Group(); ringG.position.set(-9.5, 7.2, -3.4); R.add(ringG);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.09, 10, 72), new THREE.MeshBasicMaterial({ color: COL.blue, transparent: true, opacity: 0.78 }));
+    ringG.add(ring);
+    const rlab = box(0.2, 0.2, 0.2, 0x000000, null, 0); rlab.position.set(0, 0, 0); ringG.add(rlab);
+    addLabel(rlab, 'MAJOR(dev)%255\n250%255 = 250', 'note blue', null);
+    tag(ring, { title: '桶下标怎么算', id: 'drivers/base/map.c:104', who: 'kobj_lookup', write: 'p = domain->probes[MAJOR(dev) % 255]',
+      field: 'MAJOR(inode->i_rdev)=250 → 下标 250', counter: '255 个桶是哈希槽，不是 255 个次设备号。', loc: 'drivers/base/map.c:104' });
+
+    // 桶 probes[250]（head 抬高 y=3.3, z=-3.2 -> ~402..419px，彻底高过 ringG 顶沿）
+    const bucket = new THREE.Group(); bucket.position.set(0.8, 5.4, 0.4); R.add(bucket);
+    const head = box(7.4, 0.8, 1.4, 0x0f2444, COL.blue, 1, 0x0e2a4d); head.position.set(0.4, 3.3, -3.2); bucket.add(head);
+    tag(head, { title: 'probes[250] 桶头', id: 'struct probe *', who: 'kobj_map_init 指向 base 哨兵', write: 'kobj_map(): s=&probes[index%255]',
+      field: '指针 → 链表（空桶时只有 base 哨兵）', counter: '桶 ≠ 次设备数组。桶里现在 0 个真实 struct probe。', loc: 'drivers/base/map.c:28,58,147-151' });
+    addLabel(head, 'probes[250] (struct probe *)', 'cell blue', null, { dy: -10, anchor: 'bottom' });
+
+    // 哨兵 base（左下前景 x=-3.4, y=-4.7, z=5.3 -> 下沉至 ~503px，与 probes[226] 彻底拉开）
+    const sentinel = new THREE.Group(); sentinel.position.set(-3.4, -4.7, 5.3); bucket.add(sentinel);
+    const sb = box(6.8, 0.68, 1.2, 0x0e1d36, 0x1d4ed8, 0.96); sentinel.add(sb);
+    tag(sb, { title: 'base 哨兵 probe', id: 'drivers/base/map.c:145-151', who: 'kobj_map_init', write: '每个 probes[i] 初始都指向它',
+      field: 'next=NULL / dev=1 / range=~0 / owner=NULL / get=base_probe / lock=NULL / data=NULL', counter: 'base_probe 会 request_module("char-major-250-0") 后 return NULL；因为 dev=1 不覆盖 250:0，查 250:0 根本走不到它。', loc: 'drivers/base/map.c:145-151 · fs/char_dev.c:666-672' });
+    addLabel(sb, 'base 哨兵 (dev=1, get=base_probe)', 'cell dim', null);
+
+    // 空桶提示（T0 · 居中偏右 x=2.8, y=-0.1, z=0.5 -> ~458..476px）
+    const emptyG = new THREE.Group(); emptyG.position.set(2.8, -0.1, 0.5); bucket.add(emptyG);
+    const eb = box(6.4, 1.25, 1.45, 0x102848, 0x3b82f6, 0.96); emptyG.add(eb);
+    const ebl = box(0.2, 0.2, 0.2, 0x000000, null, 0); ebl.position.set(0, 0, 0.8); emptyG.add(ebl);
+    addLabel(ebl, '0 probe · 等 cdev_add()', 'empty blue', null);
+
+    // T3 真实 probe
+    const probeG = new THREE.Group(); probeG.position.set(0, 2.35, 0); bucket.add(probeG); probeG.visible = false;
+    const pn = box(8.2, 4.3, 1.3, 0x0b1a33, COL.blue, 1, 0x0e2a4d); probeG.add(pn);
+    tag(pn, { title: 'struct probe —— 表 B 条目本体', id: 'drivers/base/map.c:20-27', who: 'kobj_map(): kmalloc_array(n, sizeof(struct probe))',
+      write: 's=&probes[250%255]；while(*s && (*s)->range < range) 后插入', field: 'next / dev=MKDEV(250,0) / range=1 / owner=NULL / get=exact_match / lock=exact_lock / data=&heap->heap_cdev',
+      counter: 'probe 不存 fops；fops 在 data 指向的 struct cdev->ops 里。', loc: 'drivers/base/map.c:32-64' });
+    addLabel(pn, 'struct probe (1 个真实节点)', 'obj blue', null, { dy: -8, anchor: 'bottom' });
+    const fData = box(4.4, 0.5, 0.16, 0x0a1a33, COL.amber, 1, 0x78350f); fData.position.set(0.6, -1.55, 0.7); probeG.add(fData);
+    tag(fData, { title: 'probe.data —— 唯一把 probe 与 cdev 连起来的字段', id: 'void *', who: 'kobj_map(..., void *data)，cdev_add:491 传 p=&heap->heap_cdev',
+      write: 'kobj_lookup:120 data=p->data → :126 kobj=probe(dev,index,data)=exact_match → container_of(kobj, struct cdev, kobj)',
+      field: '&heap->heap_cdev', counter: 'probe 本身不是 cdev。', loc: 'fs/char_dev.c:491 · drivers/base/map.c:120-126' });
+    addLabel(fData, 'data = &heap->heap_cdev', 'field amber', null, { dx: 14, anchor: 'left' });
+    const fGet = box(5.2, 0.44, 0.14, 0x0a1a33, COL.cyan, 1); fGet.position.set(-0.9, 0.55, 0.7); probeG.add(fGet);
+    addLabel(fGet, 'dev=250:0   range=1   get=exact_match', 'field cyan', null, { dx: 14, anchor: 'left' });
+    const fLock = box(3.2, 0.44, 0.14, 0x0a1a33, COL.rose, 1); fLock.position.set(-1.9, -0.45, 0.7); probeG.add(fLock);
+    addLabel(fLock, 'lock = exact_lock', 'field rose', null, { dx: 14, anchor: 'left' });
+
+    // 邻居桶（右列 x=11.4；probes[226]→drm 置于 y=2.8, z=2.7 -> ~482..499px，稳卡空桶与哨兵之间）
+    [[10, 'misc'], [226, 'drm']].forEach((it, i) => {
+      const nb = box(2.8, 0.60, 1.25, 0x06101f, 0x1d4ed8, 0.96); nb.position.set(11.4, 8.6 - i * 5.8, -1.8 + i * 4.5); R.add(nb);
+      addLabel(nb, 'probes[' + it[0] + ']→' + it[1], 'cell dim', null);
+    });
+
+    // 查找轨迹：T6 进入 / T7 命中
+    const trail = new THREE.Group(); R.add(trail); trail.visible = false;
+    const tRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.12, 10, 72), new THREE.MeshBasicMaterial({ color: COL.cyan, transparent: true, opacity: 0.95 }));
+    tRing.position.copy(ringG.position); trail.add(tRing);
+    const tPath = rod(new THREE.Vector3(-6.2, 2.4, 0.6), new THREE.Vector3(-1.4, 4.9, 0.4), COL.cyan, 0.07); trail.add(tPath);
+    const tHit = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.1, 10, 48), new THREE.MeshBasicMaterial({ color: COL.amber, transparent: true, opacity: 0.95 }));
+    tHit.position.set(4.6, 4.9, 1.15); trail.add(tHit);
+    const tArrow = curveArrow(new THREE.Vector3(1.0, 4.9, 1.2), new THREE.Vector3(1.0, 4.4, 1.2), 0.6, COL.amber, 0.08); trail.add(tArrow);
+    const tlb = box(0.2, 0.2, 0.2, 0x000000, null, 0); tlb.position.set(-5.8, 5.2, 0.6); trail.add(tlb);
+    addLabel(tlb, 'kobj_lookup(cdev_map, 250:0)', 'tiny cyan', null);
+
+    R.userData = { sentinel, emptyG, probeG, trail, head };
+    return R;
+  }
+
+  /* ================= 表 C：dma_heap_minors（XArray） ================= */
+  function buildXArrayRack() {
+    const R = new THREE.Group(); R.name = 'XArrayRoot'; R.position.set(34, 0, -16);
+    R.add(rackBase(22, 12, COL.green));
+    const hdr = box(10.6, 1.1, 0.55, 0x04231b, COL.green, 1, 0x064e3b); hdr.position.set(0, 12.6, 0); R.add(hdr);
+    tag(hdr, { title: '表 C · dma_heap_minors', id: 'drivers/dma-buf/dma-heap.c:56', who: 'DEFINE_XARRAY_ALLOC(dma_heap_minors) 全局静态 XArray',
+      write: 'xa_alloc(&dma_heap_minors, &minor, heap, XA_LIMIT(0,127), GFP_KERNEL)；xa_load 读',
+      field: 'struct xarray { xa_head; xa_flags; xa_lock }；index=minor，value=struct dma_heap *',
+      counter: '这张表与 major=250 无关，只按 minor 索引。open 时先用 250 找 cdev，再用 minor 查它。', loc: 'drivers/dma-buf/dma-heap.c:56,409-410' });
+    addLabel(hdr, '表 C · DEFINE_XARRAY_ALLOC\ndma_heap_minors', 'hdr green', null, { dy: -16, anchor: 'bottom' });
+
+    // xa_head 头（居中高悬于 y=9.4，与 XA[0..3] 留出宽空隙）
+    const headG = new THREE.Group(); headG.position.set(0.0, 9.4, 0.5); R.add(headG);
+    const hb = box(5.0, 1.1, 0.9, 0x04231b, COL.green, 1, 0x052e26); headG.add(hb);
+    tag(hb, { title: 'struct xarray 头部', id: 'include/linux/xarray.h', who: 'DEFINE_XARRAY_ALLOC 静态初始化', write: 'xa_alloc → xas_store 沿 xa_head 下钻',
+      field: 'xa_head / xa_flags / xa_lock', counter: '不是数组！XArray 是压缩基数树，内存里没有连续 128 个槽。', loc: 'lib/xarray.c' });
+    addLabel(hb, 'struct xarray\nxa_head  xa_flags  xa_lock', 'obj green', null, { dy: -10, anchor: 'bottom' });
+
+    // 逻辑槽 XA[0..3]（交错 Y + 宽水平间距，确保 10px 标签在全景下零重叠）
+    const slots = [];
+    for (let i = 0; i < 4; i++) {
+      const g = new THREE.Group();
+      const sx = -8.4 + i * 5.6;
+      const sy = (i % 2 === 0) ? 4.2 : 1.4;
+      g.position.set(sx, sy, 0.5 + (i % 2) * 1.4); R.add(g);
+      const p = box(3.0, 1.35, 1.1, 0x021a14, 0x065f46, 0.96); g.add(p);
+      tag(p, { title: 'XArray 逻辑槽 index=' + i, id: 'void *entry', who: '首次 xa_alloc 前不存在', write: 'xa_alloc 选第一个可用位',
+        field: i === 0 ? '0 → &heap（T2 后）' : 'xa_zero() 空洞标记', counter: '空槽≠NULL 指针；DEFINE_XARRAY_ALLOC 用 xa_zero 标记“已占未填”中间态。', loc: 'drivers/dma-buf/dma-heap.c:409' });
+      addLabel(p, 'XA[' + i + ']', 'cell green dim', null);
+      slots.push({ g, p, i, sx, sy });
+    }
+    const idx = box(16.8, 0.1, 0.1, 0x065f46, COL.green, 0.9); idx.position.set(0.0, 0.4, 0.9); R.add(idx);
+    slots.forEach(s => { R.add(rod(new THREE.Vector3(s.sx, 7.6, 0.5), new THREE.Vector3(s.sx, s.sy + 0.7, 0.5 + (s.i % 2) * 1.4), COL.green, 0.05, 0.7)); });
+
+    // heap 本体（T2）
+    const heapG = new THREE.Group(); heapG.position.set(-3.0, 1.6, 0.6); R.add(heapG); heapG.visible = false;
+    const hbox = box(9.4, 4.0, 1.2, 0x021a14, COL.green, 1, 0x052e26); heapG.add(hbox);
+    tag(hbox, { title: 'struct dma_heap —— 一个堆的运行时对象', id: 'drivers/dma-buf/dma-heap.c:41-50', who: 'dma_heap_add: kzalloc(sizeof(*heap))',
+      write: 'xa_alloc 登记进 dma_heap_minors（index=minor，value=heap）', field: 'name / ops / priv / heap_devt / list / heap_cdev / refcount / heap_dev',
+      counter: 'heap 不是 cdev；heap 内嵌一个 struct cdev 成员 heap_cdev。', loc: 'drivers/dma-buf/dma-heap.c:41-50,399' });
+    addLabel(hbox, 'struct dma_heap   name="carveout-heap"  heap_devt=250:0', 'obj green', null, { dy: -46, anchor: 'top' });
+    const hcG = new THREE.Group(); hcG.position.set(0, -1.15, 0.5); heapG.add(hcG);
+    const hCdev = box(4.6, 0.9, 0.7, 0x0a1f18, COL.amber, 1, 0x78350f); hcG.add(hCdev);
+    tag(hCdev, { title: 'dma_heap.heap_cdev —— 内嵌 struct cdev（包含关系）', id: 'include/linux/cdev.h:14-21', who: 'cdev_init(&heap->heap_cdev, &dma_heap_fops)',
+      write: 'cdev_add(&heap->heap_cdev, heap_devt, 1) 把 &heap->heap_cdev 作为 data 交给 kobj_map',
+      field: 'kobj / owner / ops=&dma_heap_fops / list / dev=250:0 / count=1', counter: '它是 heap 结构体内的成员，不是 heap 的指针引用。', loc: 'drivers/dma-buf/dma-heap.c:420-421' });
+    addLabel(hCdev, 'heap_cdev (struct cdev)  ops=&dma_heap_fops', 'field amber', null, { dy: 16, anchor: 'top' });
+
+    // 查表轨迹 T9
+    const xaTrail = new THREE.Group(); R.add(xaTrail); xaTrail.visible = false;
+    const q = box(3.6, 0.5, 0.3, 0x000000, null, 0); q.position.set(-4.2, 6.8, 1.0); xaTrail.add(q);
+    addLabel(q, 'xa_load(&dma_heap_minors, 0)', 'tiny green', null);
+    const qa = curveArrow(new THREE.Vector3(-4.2, 6.5, 1.0), new THREE.Vector3(-4.2, 5.2, 1.0), 1.0, COL.green, 0.08); xaTrail.add(qa);
+    const qb = curveArrow(new THREE.Vector3(-4.2, 3.2, 1.0), new THREE.Vector3(-3.4, 2.1, 1.0), 0.8, COL.green, 0.08); xaTrail.add(qb);
+
+    // 异常：空洞
+    const voidG = new THREE.Group(); voidG.position.set(0.2, 2.0, 0.6); R.add(voidG); voidG.visible = false;
+    const vb = box(6.6, 1.4, 1.0, 0x2a0710, COL.rose, 0.95, 0x4c0519); voidG.add(vb);
+    addLabel(vb, 'entry = xa_zero() / NULL\nxa_load 返回 NULL', 'obj rose', null);
+
+    R.userData = { slots, heapG, hCdev, xaTrail, voidG };
+    return R;
+  }
+
+  /* ================= VFS 树 ================= */
+  /* ================= VFS 区：devtmpfs 目录树 + dentry + inode + file =================
+   * 布局（rack 原点 vfsRoot = (-35,0,30)，局部坐标）：
+   *   x -9..-2  : 目录柱  / → /dev → /dev/dma_heap（纵向堆叠，靠左）
+   *   x -1..+6  : 叶子 dentry "carveout-heap"
+   *   x -5..+4  : struct inode（4 个字段卡）
+   *   x +6..+15 : struct file（3 个字段卡，T5 才出现）
+   * 设计目标：相机 vfs 位姿下三块都完整落在 3D 视口内（左代码面板占 40%）。
+   */
+  function buildVfsTree() {
+    const R = new THREE.Group(); R.name = 'vfsRoot'; R.position.set(-6, -2.5, 33.5);
+    R.add(rackBase(26, 18, COL.violet));
+    const hdr = box(13.0, 0.95, 0.5, 0x160d2e, COL.violet, 1, 0x4c1d95); hdr.position.set(0, 8.6, -6.2); R.add(hdr);
+    tag(hdr, { title: 'VFS · devtmpfs 树', id: 'fs/devtmpfs.c:114,219', who: 'device_create → device_add → devtmpfs_create_node → vfs_mknod',
+      write: 'fs/inode.c init_special_inode() 写 i_rdev / i_fop', field: 'dentry 链 + 叶子 inode',
+      counter: 'inode 不是 cdev_add 创建的！是 device_create 触发 devtmpfs mknod 创建的。', loc: 'fs/devtmpfs.c:219 · fs/inode.c:2336-2343' });
+    addLabel(hdr, 'VFS · devtmpfs   / → /dev → /dev/dma_heap', 'hdr violet', null, { dy: -16, anchor: 'bottom' });
+
+    // ---- 层 1：目录柱（Z/X/Y 错开，俯视视角不叠压）----
+    const dirs = [['/', -11.4, 8.2, 2.4, -7.2], ['/dev', -9.4, 5.8, 3.4, -4.4], ['/dev/dma_heap', -7.6, 3.4, 4.6, -1.6]];
+    let prev = null;
+    dirs.forEach((d, i) => {
+      const g = new THREE.Group(); g.position.set(d[1], d[2], d[4]); R.add(g);
+      const b = box(d[3], 0.75, 0.7, 0x160d2e, COL.violet, 0.95); g.add(b);
+      tag(b, { title: 'devtmpfs 目录 dentry', id: 'struct dentry', who: i === 0 ? '根' : 'devtmpfs 内核线程 mkdir', write: 'd_alloc / d_add',
+        field: 'd_name / d_parent / d_inode', counter: '目录项只是名字，不含设备号。', loc: 'fs/dcache.c' });
+      addLabel(b, d[0], 'cell violet', null);
+      if (prev) { R.add(rod(new THREE.Vector3(prev[0], prev[1] - 0.38, prev[2]), new THREE.Vector3(d[1], d[2] + 0.38, d[4]), COL.violet, 0.05, 0.75)); }
+      prev = [d[1], d[2], d[4]];
+    });
+
+    // ---- 层 2：叶子 dentry（T4）----
+    const leafG = new THREE.Group(); leafG.position.set(0.5, 6.0, -4.4); R.add(leafG); leafG.visible = false;
+    const leaf = box(7.6, 0.85, 0.8, 0x160d2e, COL.violet, 1, 0x3b0764); leafG.add(leaf);
+    tag(leaf, { title: '字符设备节点 dentry', id: 'struct dentry', who: 'devtmpfs_create_node → vfs_mknod(dev, name, S_IFCHR, dev->devt)',
+      write: 'd_add + init_special_inode', field: 'd_name="carveout-heap" / d_inode', counter: 'dentry 里没有 major/minor，设备号在 inode->i_rdev。', loc: 'drivers/base/devtmpfs.c:219' });
+    addLabel(leaf, 'carveout-heap (dentry)', 'obj violet', null, { dy: -14, anchor: 'bottom' });
+    // 目录柱 → 叶子：细线连接
+    R.add(rod(new THREE.Vector3(-5.7, 5.55, -5.0), new THREE.Vector3(-3.3, 6.0, -4.4), COL.violet, 0.05, 0.75));
+    // 叶子 → inode：父子关系（dentry->d_inode）
+    R.add(rod(new THREE.Vector3(0.5, 5.55, -4.4), new THREE.Vector3(0.2, 6.05, -3.4), COL.violet, 0.05, 0.75));
+
+    // ---- 层 3 左：struct inode（T4）----
+    const inoG = new THREE.Group(); inoG.position.set(0.0, 4.3, -2.8); R.add(inoG); inoG.visible = false;
+    const ino = box(9.4, 3.3, 0.9, 0x2a0d4a, COL.violet, 1, 0x3b0764); inoG.add(ino);
+    tag(ino, { title: 'struct inode —— 唯一同时保存「设备号」和「初始 fops」', id: 'fs/inode.c:2336-2343', who: 'new_inode + init_special_inode（devtmpfs vfs_mknod 路径）',
+      write: 'i_rdev = rdev（= device->devt）；i_fop = &def_chr_fops', field: 'i_mode / i_rdev / i_fop / i_devices / i_cdev',
+      counter: 'inode 不保存最终 fops；open 时 chrdev_open 会 replace_fops 改 file->f_op。', loc: 'fs/inode.c:2336-2343' });
+    addLabel(ino, 'struct inode', 'obj violet', null, { dy: -58, anchor: 'top' });
+    const iRdev = box(4.0, 0.46, 0.14, 0x2a0d4a, COL.amber, 1, 0x78350f); iRdev.position.set(-2.35, 0.92, 0.5); inoG.add(iRdev);
+    tag(iRdev, { title: 'inode->i_rdev —— 「250 从哪来」的答案', id: 'dev_t', who: 'vfs_mknod 的 dev 参数 = device->devt = heap->heap_devt（dma-heap.c:418 MKDEV）',
+      write: 'init_special_inode(inode, mode, rdev)', field: 'MAJOR=250  MINOR=0',
+      counter: '250 不是硬编码，也不是 cdev_add 写的；来自 dma_heap_init 的 alloc_chrdev_region 动态分配的 major。', loc: 'fs/inode.c:2341 · include/linux/kdev_t.h:10' });
+    addLabel(iRdev, 'i_rdev = 250:0  ← 250 从这里来', 'field amber', null, { dy: -12, anchor: 'bottom' });
+    const iFop = box(4.0, 0.46, 0.14, 0x2a0d4a, COL.blue, 1, 0x1e3a8a); iFop.position.set(2.35, 0.92, 0.5); inoG.add(iFop);
+    tag(iFop, { title: 'inode->i_fop：所有字符设备的「第一跳」', id: 'const struct file_operations *', who: 'init_special_inode 固定写死', write: 'open 时 f->f_op = fops_get(inode->i_fop)',
+      field: 'def_chr_fops = { .open = chrdev_open, .llseek = noop_llseek }', counter: '它不是 dma_heap_fops。', loc: 'fs/char_dev.c:452-455' });
+    addLabel(iFop, 'i_fop = &def_chr_fops', 'field blue', null, { dy: -12, anchor: 'bottom' });
+    const iCdev = box(4.0, 0.46, 0.14, 0x2a0d4a, COL.rose, 1, 0x4c0519); iCdev.position.set(-2.35, -0.92, 0.5); inoG.add(iCdev);
+    tag(iCdev, { title: 'inode->i_cdev：cdev 缓存', id: 'struct cdev *', who: 'chrdev_open 首次成功后才填', write: 'chrdev_open:394 inode->i_cdev = p',
+      field: 'NULL → &heap->heap_cdev', counter: '它是缓存，不是查找源；查找源永远是 cdev_map。', loc: 'fs/char_dev.c:381,394' });
+    addLabel(iCdev, 'i_cdev = NULL（open 后才填）', 'field rose', null, { dy: 14, anchor: 'top' });
+    const iMode = box(4.0, 0.46, 0.14, 0x2a0d4a, COL.violet, 1, 0x4c1d95); iMode.position.set(2.35, -0.92, 0.5); inoG.add(iMode);
+    tag(iMode, { title: 'inode->i_mode / i_devices', id: 'umode_t / struct list_head', who: 'init_special_inode 设 S_IFCHR',
+      write: 'chrdev_open 把 inode 挂到 cdev->list', field: 'S_IFCHR|0600 / 空链表', counter: 'i_devices 是「这个 inode 挂在哪些 cdev 上」的双向链表节点。', loc: 'include/linux/fs.h:672-728' });
+    addLabel(iMode, 'i_mode=S_IFCHR|0600 · i_devices', 'field violet', null, { dy: 14, anchor: 'top' });
+
+    // ---- 层 3 右：struct file（T5）----
+    const fileG = new THREE.Group(); fileG.position.set(10.6, 4.3, -2.8); R.add(fileG); fileG.visible = false;
+    const fb = box(8.8, 3.3, 0.9, 0x0c2a3a, COL.cyan, 1, 0x083344); fileG.add(fb);
+    tag(fb, { title: 'struct file —— 每次 open 一个「会话对象」', id: 'fs/file_table.c:188 alloc_empty_file · fs/open.c:895-952 do_dentry_open', who: 'alloc_empty_file()',
+      write: 'do_dentry_open：f_inode=inode(:903)、f_op=fops_get(i_fop)(:932)', field: 'f_count / f_path / f_inode / f_op / private_data',
+      counter: 'file 与 inode 多对一：每次 open 新建 file，共用同一个 inode。', loc: 'include/linux/fs.h:1005-1021 · fs/open.c:903,932' });
+    addLabel(fb, 'struct file', 'obj cyan', null, { dy: -52, anchor: 'top' });
+    const fInode = box(4.0, 0.46, 0.14, 0x0c2a3a, COL.violet, 1, 0x4c1d95); fInode.position.set(-2.2, 0.92, 0.5); fileG.add(fInode);
+    tag(fInode, { title: 'file->f_inode / f_path', id: 'struct inode * / struct path', who: 'do_dentry_open:903 f->f_inode = inode',
+      write: 'f_path 指向 dentry+挂载点', field: 'f_inode→inode · f_path→carveout-heap dentry', counter: 'file 靠 f_inode 才能拿到 i_rdev，从而知道要找哪个设备。', loc: 'fs/open.c:903 · include/linux/fs.h:1013' });
+    addLabel(fInode, 'f_inode → inode', 'field violet', null, { dy: -12, anchor: 'bottom' });
+    const fFop = box(4.0, 0.46, 0.14, 0x0c2a3a, COL.blue, 1, 0x1e3a8a); fFop.position.set(2.2, 0.92, 0.5); fileG.add(fFop);
+    tag(fFop, { title: 'file->f_op 的两次赋值', id: 'const struct file_operations *', who: '第一次 do_dentry_open:932 f->f_op=fops_get(inode->i_fop)',
+      write: '第二次 chrdev_open:412 replace_fops(filp, fops)，fops=p->ops=&dma_heap_fops', field: 'def_chr_fops → &dma_heap_fops',
+      counter: '不要以为 f_op 一上来就是 dma_heap_fops。', loc: 'fs/open.c:932 · fs/char_dev.c:412' });
+    addLabel(fFop, 'f_op = def_chr_fops', 'field blue', null, { dy: -12, anchor: 'bottom' });
+    const fPriv = box(4.8, 0.46, 0.14, 0x0c2a3a, COL.rose, 1, 0x4c0519); fPriv.position.set(0, -0.92, 0.5); fileG.add(fPriv);
+    tag(fPriv, { title: 'file->private_data', id: 'void *', who: 'alloc_empty_file 时全零 → NULL', write: 'dma_heap_open:208 file->private_data = heap；ioctl:217 heap=file->private_data',
+      field: 'NULL → struct dma_heap *', counter: 'ioctl 只认 private_data；它为空时 ioctl 拿不到 heap。', loc: 'drivers/dma-buf/dma-heap.c:208,217' });
+    addLabel(fPriv, 'private_data = NULL', 'field rose', null, { dy: 14, anchor: 'top' });
+    // file → inode 细线（同区父子/引用，用 rod 以免和跨区箭头混淆）
+    R.add(rod(new THREE.Vector3(6.6, 4.3, -2.6), new THREE.Vector3(4.9, 4.3, -2.6), COL.cyan, 0.05, 0.6));
+
+    R.userData = { leafG, inoG, fileG, iRdev, iFop, iCdev, fInode, fFop, fPriv };
+    return R;
+  }
+
+  /* ================= 跨 rack 引用箭头 ================= */
+  function buildArrows() {
+    const G = new THREE.Group(); G.name = 'refArrows'; world.add(G);
+    const mk = (p1, p2, lift, color, r) => { const a = curveArrow(p1, p2, lift, color, r); a.visible = false; G.add(a); return a; };
+    arrows.probeData = mk(new THREE.Vector3(2.6, 4.4, -14.9), new THREE.Vector3(38.0, 0.45, -14.9), 4.8, COL.amber, 0.1);
+    arrows.iCdev = mk(new THREE.Vector3(-8.35, 3.38, 23.7), new THREE.Vector3(38.0, 0.45, -14.9), 6.2, COL.rose, 0.1);
+    arrows.fInode = mk(new THREE.Vector3(2.4, 5.22, 23.7), new THREE.Vector3(-1.3, 4.3, 23.5), 0.9, COL.cyan, 0.08);
+    arrows.fPriv = mk(new THREE.Vector3(4.6, 3.38, 23.7), new THREE.Vector3(35.0, 3.6, -15.4), 7.2, COL.green, 0.1);
+    arrows.fops = mk(new THREE.Vector3(6.8, 5.22, 23.7), new THREE.Vector3(38.0, 0.45, -14.9), 3.8, COL.blue, 0.08);
+    return G;
+  }
+
+  /* ================= init ================= */
+  function init(hostEl) {
+    host = hostEl;
+    labelLayer = document.getElementById('x3-labels');
+    tooltipEl = document.getElementById('x3-tooltip');
+    flashEl = document.getElementById('x3-flash');
+    hudEl = document.getElementById('x3-hud');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(COL.bg);
+    scene.fog = new THREE.FogExp2(COL.bg, 0.0024);
+    const r = () => ({ w: Math.max(1, host.clientWidth), h: Math.max(1, host.clientHeight) });
+    const r0 = r();
+    camera = new THREE.PerspectiveCamera(42, r0.w / r0.h, 0.1, 1200);
+    camera.position.set(0, 62, 134);
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(r0.w, r0.h);
+    host.appendChild(renderer.domElement);
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 2, 6); controls.enableDamping = true; controls.dampingFactor = 0.09;
+    controls.minDistance = 10; controls.maxDistance = 300;
+    scene.add(new THREE.AmbientLight(0xcfe0ff, 0.95));
+    const d1 = new THREE.DirectionalLight(0xffffff, 1.25); d1.position.set(40, 80, 60); scene.add(d1);
+    const d2 = new THREE.DirectionalLight(0x7aa2ff, 0.55); d2.position.set(-60, 30, -50); scene.add(d2);
+    const grid = new THREE.GridHelper(260, 65, 0x1b3352, 0x0b1524); grid.position.y = -0.35; scene.add(grid);
+
+    roots.chrdevs = buildChrdevsRack(); world.add(roots.chrdevs);
+    roots.cdevmap = buildCdevMapRack(); world.add(roots.cdevmap);
+    roots.xarray = buildXArrayRack(); world.add(roots.xarray);
+    roots.vfs = buildVfsTree(); world.add(roots.vfs);
+    scene.add(world);
+    buildArrows();
+
+    // 标签
+    labelSpecs.forEach(sp => {
+      const el = document.createElement('div');
+      el.className = 'x3-label ' + sp.cls;
+      el.innerHTML = String(sp.text).replace(/\n/g, '<br>');
+      if (sp.meta) {
+        el.classList.add('has-tt');
+        el.addEventListener('mouseenter', e => {
+          const m = sp.meta;
+          tooltipEl.innerHTML = '<div class="tt-title">' + (m.title || '') + '</div>' +
+            '<div class="tt-row"><b>身份</b>' + (m.id || '') + '</div>' +
+            '<div class="tt-row"><b>创建者</b>' + (m.who || '') + '</div>' +
+            '<div class="tt-row"><b>写入位置/字段</b>' + (m.write || '') + '</div>' +
+            '<div class="tt-row"><b>字段</b>' + (m.field || '') + '</div>' +
+            '<div class="tt-row neg"><b>反事实</b>' + (m.counter || '') + '</div>' +
+            (m.loc ? '<div class="tt-loc">' + m.loc + '</div>' : '');
+          tooltipEl.style.display = 'block';
+          const rc = host.getBoundingClientRect();
+          tooltipEl.style.left = Math.max(6, Math.min(rc.width - 400, e.clientX - rc.left + 16)) + 'px';
+          tooltipEl.style.top = Math.max(6, Math.min(rc.height - 220, e.clientY - rc.top + 16)) + 'px';
+        });
+        el.addEventListener('mouseleave', () => { tooltipEl.style.display = 'none'; });
+      }
+      labelLayer.appendChild(el); sp.el = el;
+    });
+
+    raycaster = new THREE.Raycaster(); mouse = new THREE.Vector2();
+    window.addEventListener('resize', onResize);
+    renderer.domElement.addEventListener('mousemove', onHover);
+    renderer.domElement.addEventListener('click', onPick);
+    labelLayer.addEventListener('wheel', ev => {
+      ev.preventDefault();
+      renderer.domElement.dispatchEvent(new WheelEvent('wheel', {
+        deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+        clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey,
+        bubbles: false, cancelable: true
+      }));
+    }, { passive: false });
+    new ResizeObserver(onResize).observe(host);
+    animate();
+    window.X3_READY = true;
+  }
+  function onResize() {
+    if (!host || !renderer) return;
+    const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
+    camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
+  }
+  function pickAt(ev) {
+    const rc = host.getBoundingClientRect();
+    mouse.x = ((ev.clientX - rc.left) / rc.width) * 2 - 1;
+    mouse.y = -((ev.clientY - rc.top) / rc.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(world.children, true);
+    for (const h of hits) { let o = h.object; while (o && !o.userData.__info) o = o.parent; if (o) return o; }
+    return null;
+  }
+  function onHover(ev) {
+    const o = pickAt(ev);
+    renderer.domElement.style.cursor = o ? 'pointer' : 'grab';
+    if (o) {
+      // 复用 tooltip 结构，鼠标跟随显示
+      const m = o.userData.__info;
+      if (!m) return;
+      tooltipEl.innerHTML = '<div class="tt-title">' + (m.title || '') + '</div>' +
+        '<div class="tt-row"><b>身份</b>' + (m.id || '') + '</div>' +
+        '<div class="tt-row"><b>创建者</b>' + (m.who || '') + '</div>' +
+        '<div class="tt-row"><b>写入位置/字段</b>' + (m.write || '') + '</div>' +
+        '<div class="tt-row"><b>字段</b>' + (m.field || '') + '</div>' +
+        '<div class="tt-row neg"><b>反事实</b>' + (m.counter || '') + '</div>' +
+        (m.loc ? '<div class="tt-loc">' + m.loc + '</div>' : '');
+      tooltipEl.style.display = 'block';
+      const rc = host.getBoundingClientRect();
+      tooltipEl.style.left = Math.max(6, Math.min(rc.width - 400, ev.clientX - rc.left + 18)) + 'px';
+      tooltipEl.style.top = Math.max(6, Math.min(rc.height - 230, ev.clientY - rc.top + 18)) + 'px';
+    } else {
+      tooltipEl.style.display = 'none';
+    }
+  }
+  function onPick(ev) {
+    const o = pickAt(ev);
+    if (o) window.dispatchEvent(new CustomEvent('x3-pick', { detail: o.userData.__info }));
+  }
+
+  /* ================= 每步状态 ================= */
+  function show(obj, on) { if (obj) obj.visible = !!on; }
+  function glow(obj, hex, inten) {
+    obj.traverse(o => { if (o.material && o.material.emissive) { o.material.emissive.setHex(hex); o.material.emissiveIntensity = inten; } });
+  }
+  function setText(obj, txt) {
+    if (!obj) return;
+    const sp = labelSpecs.find(s => s.obj === obj);
+    if (sp && sp.el) sp.el.innerHTML = String(txt).replace(/\n/g, '<br>');
+  }
+  const CAM = {
+    overview: [0, 62, 134, 0, 2, -2],
+    chrdevs: [-24.0, 17.5, 16.0, -36.0, 6.4, -16],
+    cdevmap: [0, 16, 17, 0, 2.6, -16],
+    xarray: [38, 18, 18, 36, 3.5, -16],
+    vfs: [-8.0, 21.5, 52.0, -4.0, 5.4, 18],
+    wide: [4, 58, 96, 2, 2, 4]
+  };
+
+  function applyStep(n) {
+    currentStep = n;
+    const S = (window.__X3_STEPS || {})[n] || {};
+    const st = Object.assign({
+      chrdevStruct: false, xaSlot0: false, heap: false, probe: false,
+      inode: false, file: false, leaf: false, xaDim: false,
+      iCdev: false, fopHeap: false, priv: false, nullBranch: false,
+      trail: false, hit: false, xaTrail: false, xaVoid: false,
+      arrows: [], cam: 'overview'
+    }, S);
+
+    // 表 A
+    show(roots.chrdevs.userData.cdG, st.chrdevStruct);
+    show(roots.chrdevs.userData.ptr, st.chrdevStruct);
+    show(roots.chrdevs.userData.fCdev, st.chrdevStruct);
+    // 表 B
+    show(roots.cdevmap.userData.probeG, st.probe);
+    show(roots.cdevmap.userData.emptyG, !st.probe);
+    show(roots.cdevmap.userData.trail, st.trail || st.hit);
+    roots.cdevmap.userData.trail.children.forEach(c => { if (c.material && c.material.color) c.material.color.setHex(st.hit ? COL.amber : COL.cyan); });
+    // 表 C
+    const xa = roots.xarray.userData;
+    show(xa.heapG, st.heap);
+    xa.slots.forEach((s, i) => {
+      if (i === 0) {
+        if (st.xaDim) { glow(s.p, 0x4c0519, 0.9); setText(s.p, 'XA[0]\nxa_zero()/NULL ← 没堆'); }
+        else { glow(s.p, st.xaSlot0 ? 0x10b981 : 0x022c22, st.xaSlot0 ? 1.0 : 0.25); setText(s.p, st.xaSlot0 ? 'XA[0]\nminor=0 → &heap' : 'XA[0]'); }
+      }
+    });
+    show(xa.xaTrail, st.xaTrail);
+    show(xa.voidG, st.xaVoid);
+    // VFS
+    const v = roots.vfs.userData;
+    show(v.leafG, st.leaf); show(v.inoG, st.inode); show(v.fileG, st.file);
+    if (st.iCdev) { glow(v.iCdev, 0x10b981, 1.0); setText(v.iCdev, 'i_cdev = &heap->heap_cdev'); }
+    else { glow(v.iCdev, 0x4c0519, 0.5); setText(v.iCdev, 'i_cdev = NULL'); }
+    if (st.fopHeap) { glow(v.fFop, 0x10b981, 1.0); setText(v.fFop, 'f_op = &dma_heap_fops'); }
+    else { glow(v.fFop, 0x1e3a8a, 0.6); setText(v.fFop, 'f_op = def_chr_fops'); }
+    if (st.priv) { glow(v.fPriv, 0x10b981, 1.0); setText(v.fPriv, 'private_data = heap'); }
+    else { glow(v.fPriv, 0x4c0519, 0.5); setText(v.fPriv, 'private_data = NULL'); }
+    // 箭头
+    Object.keys(arrows).forEach(k => show(arrows[k], st.arrows.includes(k)));
+    // 异常闪屏
+    if (flashEl) flashEl.style.display = st.nullBranch ? 'block' : 'none';
+    // HUD 计数
+    if (hudEl) {
+      hudEl.innerHTML = '<span class="h-chr">chrdevs[250]</span> ' + (st.chrdevStruct ? 'char_device_struct(cdev=NULL)' : '空槽') +
+        ' &nbsp;|&nbsp; <span class="h-map">probes[250]</span> ' + (st.probe ? '1 个真实 struct probe' : '0 个真实 struct probe（仅 base 哨兵）') +
+        ' &nbsp;|&nbsp; <span class="h-xa">XA[0]</span> ' + (st.xaSlot0 ? '&heap' : '空') +
+        ' &nbsp;|&nbsp; <span class="h-vfs">inode</span> ' + (st.inode ? '250:0' : '未创建') +
+        ' &nbsp;|&nbsp; <span class="h-file">file</span> ' + (st.file ? (st.fopHeap ? 'f_op=heap_fops' : 'f_op=def_chr_fops') : '未创建');
+    }
+    // 相机
+    if (CAM[st.cam]) camTween = { from: camera.position.clone(), to: new THREE.Vector3().fromArray(CAM[st.cam].slice(0, 3)),
+      tf: controls.target.clone(), tt: new THREE.Vector3().fromArray(CAM[st.cam].slice(3, 6)), t0: performance.now(), dur: 1000 };
+    // 通知外部
+    window.dispatchEvent(new CustomEvent('x3-step', { detail: { step: n, state: st } }));
+  }
+
+  /* ================= 渲染 ================= */
+  const tmpV = new THREE.Vector3();
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = performance.now();
+    if (camTween) {
+      const k = Math.min(1, (t - camTween.t0) / camTween.dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      camera.position.lerpVectors(camTween.from, camTween.to, e);
+      controls.target.lerpVectors(camTween.tf, camTween.tt, e);
+      if (k >= 1) camTween = null;
+    }
+    controls.update();
+    // 箭头流光
+    Object.values(arrows).forEach(a => {
+      if (!a.visible || !a.userData.flow) return;
+      const f = a.userData.flow, u = (t / 1800) % 1;
+      const p = f.curve.getPoint(u); a.worldToLocal(p); f.mesh.position.copy(p);
+      f.mesh.scale.setScalar(0.8 + 0.4 * Math.sin(t / 160));
+    });
+    // 标签投影
+    if (labelLayer) {
+      const w = host.clientWidth, h = host.clientHeight;
+      const dist = camera.position.distanceTo(controls.target);
+      const zLbl = Math.max(0.75, Math.min(1.26, Math.pow(130.0 / Math.max(42.0, dist), 0.30)));
+      labelLayer.style.setProperty('--lbl-zoom', zLbl.toFixed(3));
+      labelSpecs.forEach(sp => {
+        if (!sp.el) return;
+        let vis = true, o = sp.obj;
+        while (o) { if (!o.visible) { vis = false; break; } o = o.parent; }
+        if (!vis) { sp.el.style.display = 'none'; return; }
+        tmpV.copy(worldPos(sp.obj)).project(camera);
+        if (tmpV.z > 1) { sp.el.style.display = 'none'; return; }
+        sp.el.style.display = 'block';
+        const px = (tmpV.x * 0.5 + 0.5) * w + sp.dx;
+        const py = (-tmpV.y * 0.5 + 0.5) * h + sp.dy;
+        sp.el.style.left = Math.round(px) + 'px';
+        sp.el.style.top = Math.round(py) + 'px';
+        // anchor 决定 el 相对锚点的对齐（el 用 transform 平移，不改变 left/top 语义）
+        let tf = 'translate(-50%,-50%)';
+        if (sp.anchor === 'left') tf = 'translate(0,-50%)';
+        else if (sp.anchor === 'right') tf = 'translate(-100%,-50%)';
+        else if (sp.anchor === 'top') tf = 'translate(-50%,0)';
+        else if (sp.anchor === 'bottom') tf = 'translate(-50%,-100%)';
+        if (sp.el.dataset.tf !== tf) { sp.el.style.transform = tf; sp.el.dataset.tf = tf; }
+        sp.el.style.zIndex = String(1000 + Math.round((1 - tmpV.z) * 100));
+      });
+    }
+    renderer.render(scene, camera);
+  }
+
+  X3.init = init;
+  X3.applyStep = applyStep;
+  X3.REV = REV;
+  X3.camera = () => camera;
+  X3.controls = () => controls;
+  X3.setCam = (name) => { if (CAM[name]) camTween = { from: camera.position.clone(), to: new THREE.Vector3().fromArray(CAM[name].slice(0, 3)), tf: controls.target.clone(), tt: new THREE.Vector3().fromArray(CAM[name].slice(3, 6)), t0: performance.now(), dur: 800 }; };
+  X3.CAM = CAM;
+})();
+
+</script>
+<script>
+/* ===== 页面控制器：左代码逐行高亮 ↔ 右 3D 场景（?step=N） ===== */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const META = window.__X3_STEPMETA || {};
+  const N = Object.keys(META).length;
+  let cur = 1, timer = null;
+
+  const NOTE = {
+    1: 'alloc_chrdev_region 只做一件事：在 <b>chrdevs[major % 255]</b> 挂一个 <code>struct char_device_struct</code>，把选中的 dev_t 回写 <code>dma_heap_devt</code>。此时 <b>cdev = NULL</b>：不建 struct probe、不写 cdev_map、不建 /dev 节点。',
+    2: '<code>xa_alloc(&amp;dma_heap_minors, &amp;minor, heap, 0, 0, GFP_KERNEL)</code> 把 <b>heap 指针</b>存进 XArray 槽 0，拿回 minor=0；<code>MKDEV(250, 0)</code> 拼出 heap_devt。这一步 <b>不碰 chrdevs / cdev_map</b>。',
+    3: '<code>cdev_init</code> 只填 <code>heap_cdev.ops/owner/kobj</code>；真正的挂表发生在 <code>cdev_add(&amp;heap_cdev, dev, 1)</code> → <code>kobj_map()</code>：<b>kmalloc 一个 struct probe</b>{dev=250:0, range=1, get=exact_match, data=&amp;heap_cdev}，插进 <b>probes[MAJOR(dev)%255]=probes[250]</b> 桶的链表。这就是“250”第一次进表 B。',
+    4: '<code>device_create</code> → devtmpfs → <code>vfs_mknod</code> → <code>init_special_inode</code>：inode 在这里诞生，<b>i_rdev=250:0</b>、<b>i_fop=&amp;def_chr_fops</b>、<b>i_cdev=NULL</b>。设备节点只是“号码+默认 fops”，还不知道谁是驱动。',
+    5: '<code>do_dentry_open</code>：<code>alloc_empty_file</code> 造 struct file，<code>f_inode=inode</code>，<code>f_op=fops_get(i_fop)=def_chr_fops</code>；随后 <code>f_op-&gt;open</code> 调用的是 <b>chrdev_open</b>，不是 dma_heap_open。',
+    6: '<b>“250 从哪来”</b>：<code>chrdev_open</code> 里 <code>kobj_lookup(cdev_map, inode-&gt;i_rdev, &amp;idx)</code>。i_rdev 是 inode 自带的 250:0；<code>MAJOR(dev)=dev&gt;&gt;20=250</code>，<code>250 % 255 = 250</code> → 直接定位 probes[250] 桶。major 只用来算桶下标，真正匹配的是完整 dev_t。',
+    7: '<code>kobj_lookup</code> 沿 probes[250] 链表逐个 <code>p-&gt;range</code> 过滤，再 <code>exact_lock</code>→<code>exact_match</code> 要求 <code>p-&gt;dev == dev</code>；命中后 <code>*index = dev - p-&gt;dev = 0</code>，返回 <code>p-&gt;data</code>（即 <code>&amp;heap-&gt;heap_cdev.kobj</code>）。',
+    8: '<code>container_of(kobj, struct cdev, kobj)</code> 得到 cdev；<code>inode-&gt;i_cdev = p</code> 缓存、挂 <code>inode-&gt;i_devices</code>；<code>replace_fops(file, fops_get(p-&gt;ops))</code> 把 <b>f_op 换成 dma_heap_fops</b>；最后 <code>f_op-&gt;open</code> 才进入 dma_heap_open。',
+    9: '<code>dma_heap_open</code>：<code>iminor(inode)=MINOR(i_rdev)=0</code> → <code>xa_load(&amp;dma_heap_minors, 0)</code>。XA[0] 存的是 <b>&amp;heap</b>（不是 cdev），命中后 <code>file-&gt;private_data = heap</code>，<code>nonseekable_open</code>。',
+    10: '<b>异常分支</b>：<code>xa_load</code> 返回 NULL（或 xa_is_zero 的哨兵）→ <code>pr_err</code> + <b>-ENODEV</b>，open() 失败；对照 ioctl：<code>heap = file-&gt;private_data</code> 不做 NULL 检查直接 <code>heap-&gt;ops-&gt;allocate</code>。'
+  };
+  const HILITE = {
+    1: [/alloc_chrdev_region/, /return 0/, /^static int dma_heap_init/],
+    2: [/xa_alloc/, /MKDEV/],
+    3: [/cdev_init/, /cdev_add/],
+    4: [/init_special_inode|i_fop|i_rdev/],
+    5: [/alloc_empty_file|f_inode|f_op/],
+    6: [/kobj_lookup|kobj_lookup\(cdev_map/, /i_rdev/],
+    7: [/exact_match|exact_lock|probes\[|index/],
+    8: [/container_of|i_cdev|replace_fops|f_op->open/],
+    9: [/xa_load|iminor|private_data/],
+    10: [/xa_load|!heap|ENODEV|private_data/]
+  };
+  const KEY = {
+    1: [/ret = alloc_chrdev_region/], 2: [/xa_alloc|MKDEV/], 3: [/cdev_add/],
+    4: [/i_rdev|i_fop/], 5: [/f_op = fops_get|f_inode/], 6: [/kobj_lookup/],
+    7: [/exact_match|p->dev/], 8: [/replace_fops|i_cdev/], 9: [/xa_load/], 10: [/ENODEV|!heap/]
+  };
+
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function paint(line) {
+    const e = esc(line);
+    return e.replace(/(\/\*.*?\*\/|\/\/.*$)/g, '<span class="c">$1</span>')
+      .replace(/(&quot;.*?&quot;|"[^"]*")/g, '<span class="s">$1</span>')
+      .replace(/\b(int|struct|void|static|unsigned|long|char|const|return|if|else|for|while|size_t|bool|true|false|NULL|ERR_PTR|IS_ERR)\b/g, '<span class="k">$1</span>')
+      .replace(/\b([A-Za-z_]\w*)\s*\(/g, '<span class="f">$1</span>(')
+      .replace(/\b(0x[0-9a-fA-F]+|\d+)\b/g, '<span class="n">$1</span>');
+  }
+  function renderCode(m) {
+    const lines = m.code_text.replace(/\n+$/, '').split('\n');
+    const a = parseInt(String(m.code_lines).split('-')[0], 10);
+    let html = '';
+    lines.forEach((ln, i) => {
+      const no = a + i;
+      const hit = (HILITE[m.step] || []).some(r => r.test(ln));
+      const key = (KEY[m.step] || []).some(r => r.test(ln));
+      html += '<tr class="' + (hit ? 'hi ' : '') + (key ? 'key' : '') + '"><td class="ln">' + no + '</td><td>' + (paint(ln) || ' ') + '</td></tr>';
+    });
+    $('code').innerHTML = html;
+    const r = $('code').querySelector('tr.hi');
+    if (r) { const w = $('codewrap'); w.scrollTop = Math.max(0, r.offsetTop - 80); }
+  }
+
+  function go(n) {
+    cur = Math.max(1, Math.min(N, n | 0));
+    const m = META[cur];
+    if (!m) return;
+    if (window.X3_READY) window.X3.applyStep(cur);
+    renderCode(m);
+    $('pos').textContent = cur + ' / ' + N;
+    $('stepname').textContent = '步骤 ' + cur + ' · ' + m.name;
+    $('codepath').textContent = m.code_file;
+    $('codesym').textContent = m.symbol ? ('· ' + m.symbol + '()') : '';
+    $('codesha').textContent = 'L' + m.code_lines + ' · sha256 ' + String(m.snippet_sha256).slice(0, 12);
+    $('codenote').innerHTML = '<b style="color:#ffd28a">STEP ' + cur + '</b> ' + (NOTE[cur] || '');
+    $('scrub').value = cur;
+    $('back2d').href = 'dma_heap_open_xaload_strip_animation.html?step=' + cur;
+    try { history.replaceState(null, '', '?step=' + cur); } catch (e) {}
+    document.querySelectorAll('.cam .btn').forEach(b => b.classList.toggle('on', b.dataset.cam === (m.scene_state || {}).cam));
+  }
+
+  function boot() {
+    window.X3.init($('x3-host'));
+    $('prev').onclick = () => go(cur - 1);
+    $('next').onclick = () => go(cur + 1);
+    $('scrub').oninput = (e) => go(+e.target.value);
+    $('play').onclick = function () {
+      if (timer) { clearInterval(timer); timer = null; this.textContent = '▶ 播放'; return; }
+      if (cur >= N) go(1);
+      this.textContent = '⏸ 暂停';
+      timer = setInterval(() => {
+        if (cur >= N) { clearInterval(timer); timer = null; $('play').textContent = '▶ 播放'; return; }
+        go(cur + 1);
+      }, 2600);
+    };
+    $('fsbtn').onclick = function () {
+      document.body.classList.toggle('fs');
+      this.classList.toggle('on', document.body.classList.contains('fs'));
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+    };
+    document.querySelectorAll('.cam .btn').forEach(b => b.onclick = () => window.X3.setCam(b.dataset.cam));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') go(cur - 1);
+      else if (e.key === 'ArrowRight') go(cur + 1);
+      else if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+    });
+    window.addEventListener('x3-pick', (e) => {
+      const m = e.detail; if (!m) return;
+      $('codenote').innerHTML = '<b style="color:#7dd3fc">3D 点选</b> ' + (m.title || '') +
+        '<br><b style="color:#7dd3fc">身份</b> ' + (m.id || '') + '<br><b style="color:#7dd3fc">创建者</b> ' + (m.who || '') +
+        '<br><b style="color:#7dd3fc">字段</b> ' + (m.field || '') + '<br><b style="color:#fca5a5">反事实</b> ' + (m.counter || '');
+    });
+    const q = new URLSearchParams(location.search).get('step');
+    go(Math.max(1, Math.min(N, parseInt(q || '1', 10) || 1)));
+    // 若带 ?play=1（出片用），自动播
+    if (new URLSearchParams(location.search).get('play') === '1') $('play').click();
+  }
+  if (window.THREE) boot();
+  else window.addEventListener('load', boot);
+})();
+
+</script>
+</body>
+</html>

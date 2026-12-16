@@ -2162,13 +2162,11 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "genpool",
           "struct",
-          "procfs_sys",
           "shell"
         ],
         "mountNames": [
           "GenPoolMemory3D",
           "StructTower3D",
-          "ProcSysFsTree3D",
           "LiveKernelStateShell3D"
         ],
         "origin": {
@@ -2415,63 +2413,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "UMAP_ATTR 宏注册回调，格式化每通道 H.264 帧率供 /proc/umap/venc/h264/frame_rate 展示。",
             "modelState": {
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D (/proc/umap/venc/h264/frame_rate)",
-                "desc": "通过 /dev/umap misc 读取 /proc/umap/venc/h264/frame_rate 实时帧率统计。",
-                "nodes": [
-                  {
-                    "label": "/proc/umap/\n(目录)",
-                    "kind": "dir",
-                    "pos": [
-                      -3.5,
-                      2.95
-                    ]
-                  },
-                  {
-                    "label": "/proc/umap/\nvenc/",
-                    "kind": "dir",
-                    "pos": [
-                      3.5,
-                      2.95
-                    ]
-                  },
-                  {
-                    "label": "venc/h264/\nframe_rate",
-                    "kind": "file",
-                    "lit": true,
-                    "pos": [
-                      -3.5,
-                      0.25
-                    ]
-                  },
-                  {
-                    "label": "venc_h264_get_fps()\n[seq_file读]",
-                    "kind": "cb",
-                    "lit": true,
-                    "pos": [
-                      3.5,
-                      0.25
-                    ]
-                  }
-                ],
-                "links": [
-                  [
-                    0,
-                    1,
-                    "tree"
-                  ],
-                  [
-                    1,
-                    2,
-                    "tree"
-                  ],
-                  [
-                    2,
-                    3,
-                    "cb"
-                  ]
-                ]
-              },
               "shell": {
                 "dev": [
                   "/dev/umap [misc 10:124]"
@@ -2485,10 +2426,9 @@ window.TAB7_WORKBENCH_FILES = [
               }
             },
             "mounts": [
-              "procfs_sys",
               "shell"
             ],
-            "focusBay": "procfs"
+            "focusBay": "shell"
           }
         ]
       }
@@ -4165,13 +4105,11 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "genpool",
           "struct",
-          "procfs_sys",
           "shell"
         ],
         "mountNames": [
           "GenPoolMemory3D",
           "StructTower3D",
-          "ProcSysFsTree3D",
           "LiveKernelStateShell3D"
         ],
         "origin": {
@@ -4418,63 +4356,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "UMAP_ATTR 宏注册回调，报告 JPEG 编码实时 fps。",
             "modelState": {
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D (/proc/umap/venc/jpeg/frame_rate)",
-                "desc": "通过 /dev/umap misc 读取 /proc/umap/venc/jpeg/frame_rate 实时帧率统计。",
-                "nodes": [
-                  {
-                    "label": "/proc/umap/\n(目录)",
-                    "kind": "dir",
-                    "pos": [
-                      -3.5,
-                      2.95
-                    ]
-                  },
-                  {
-                    "label": "/proc/umap/\nvenc/",
-                    "kind": "dir",
-                    "pos": [
-                      3.5,
-                      2.95
-                    ]
-                  },
-                  {
-                    "label": "venc/jpeg/\nframe_rate",
-                    "kind": "file",
-                    "lit": true,
-                    "pos": [
-                      -3.5,
-                      0.25
-                    ]
-                  },
-                  {
-                    "label": "venc_jpeg_get_fps()\n[seq_file读]",
-                    "kind": "cb",
-                    "lit": true,
-                    "pos": [
-                      3.5,
-                      0.25
-                    ]
-                  }
-                ],
-                "links": [
-                  [
-                    0,
-                    1,
-                    "tree"
-                  ],
-                  [
-                    1,
-                    2,
-                    "tree"
-                  ],
-                  [
-                    2,
-                    3,
-                    "cb"
-                  ]
-                ]
-              },
               "shell": {
                 "dev": [
                   "/dev/umap [misc 10:124]"
@@ -4488,10 +4369,9 @@ window.TAB7_WORKBENCH_FILES = [
               }
             },
             "mounts": [
-              "procfs_sys",
               "shell"
             ],
-            "focusBay": "procfs"
+            "focusBay": "shell"
           }
         ]
       },
@@ -9165,14 +9045,12 @@ window.TAB7_WORKBENCH_FILES = [
           "devtmpfs_tree",
           "vfs",
           "cdev_map",
-          "procfs_sys",
           "shell"
         ],
         "mountNames": [
           "DevtmpfsWoodTree3D",
           "VfsTripleMatrix3D",
           "CdevMapProbesRack3D",
-          "ProcSysFsTree3D",
           "LiveKernelStateShell3D"
         ],
         "origin": {
@@ -9547,82 +9425,6 @@ window.TAB7_WORKBENCH_FILES = [
                 "m1Lbl": "M1: &memory_fops\n[/dev/mem MMIO]",
                 "pillarCount": 2
               },
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D · venc_umap_init() (/proc/umap/venc/*)",
-                "desc": "venc_umap_init 创建 /proc/umap/venc 目录及 h264/jpeg frame_rate seq_file。",
-                "nodes": [
-                  {
-                    "label": "/proc/umap/\n(目录)",
-                    "kind": "dir",
-                    "pos": [
-                      -3.5,
-                      2.95
-                    ]
-                  },
-                  {
-                    "label": "/proc/umap/\nvenc/",
-                    "kind": "dir",
-                    "lit": true,
-                    "pos": [
-                      3.5,
-                      2.95
-                    ]
-                  },
-                  {
-                    "label": "h264/\nframe_rate",
-                    "kind": "file",
-                    "lit": true,
-                    "pos": [
-                      -3.5,
-                      0.25
-                    ]
-                  },
-                  {
-                    "label": "jpeg/\nframe_rate",
-                    "kind": "file",
-                    "lit": true,
-                    "pos": [
-                      3.5,
-                      0.25
-                    ]
-                  },
-                  {
-                    "label": "proc_ops\n.proc_show",
-                    "kind": "cb",
-                    "pos": [
-                      0.0,
-                      -2.55
-                    ]
-                  }
-                ],
-                "links": [
-                  [
-                    0,
-                    1,
-                    "tree"
-                  ],
-                  [
-                    1,
-                    2,
-                    "tree"
-                  ],
-                  [
-                    1,
-                    3,
-                    "tree"
-                  ],
-                  [
-                    2,
-                    4,
-                    "cb"
-                  ],
-                  [
-                    3,
-                    4,
-                    "cb"
-                  ]
-                ]
-              },
               "shell": {
                 "dev": [
                   "+ /dev/umap [misc 10:124]"
@@ -9638,12 +9440,11 @@ window.TAB7_WORKBENCH_FILES = [
               }
             },
             "mounts": [
-              "procfs_sys",
               "vfs",
               "cdev_map",
               "shell"
             ],
-            "focusBay": "procfs"
+            "focusBay": "shell"
           },
           {
             "label": "4/4 rmmod → 逆序销毁",
@@ -9766,7 +9567,6 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "genpool",
           "struct",
-          "procfs_sys",
           "devtmpfs_tree",
           "vfs",
           "cdev_map",
@@ -9776,7 +9576,6 @@ window.TAB7_WORKBENCH_FILES = [
         "mountNames": [
           "GenPoolMemory3D",
           "StructTower3D",
-          "ProcSysFsTree3D",
           "DevtmpfsWoodTree3D",
           "VfsTripleMatrix3D",
           "CdevMapProbesRack3D",
@@ -10056,58 +9855,6 @@ window.TAB7_WORKBENCH_FILES = [
                 "headerLabel": "H1 双核 & Sem 槽\n(静态硬件核)",
                 "loc": "linux_reference/kernel_module/hx280enc.c · ewl_x280_common.c"
               },
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D · ReserveIO (/proc/iomem + sysfs)",
-                "desc": "request_mem_region 在 /proc/iomem 登记 0xc900_0000..0xc900_04af 与 0xc910_0000..0xc910_04af。",
-                "nodes": [
-                  {
-                    "label": "/proc/iomem\n(根节点)",
-                    "kind": "dir",
-                    "pos": [
-                      -3.5,
-                      2.95
-                    ]
-                  },
-                  {
-                    "label": "0xc900_0000\n[venc0 1.172KB]",
-                    "kind": "file",
-                    "lit": true,
-                    "pos": [
-                      -3.5,
-                      0.25
-                    ]
-                  },
-                  {
-                    "label": "0xc910_0000\n[venc1 1.172KB]",
-                    "kind": "file",
-                    "lit": true,
-                    "pos": [
-                      3.5,
-                      0.25
-                    ]
-                  },
-                  {
-                    "label": "/sys/devices/\nplatform/venc",
-                    "kind": "dir",
-                    "pos": [
-                      3.5,
-                      2.95
-                    ]
-                  }
-                ],
-                "links": [
-                  [
-                    0,
-                    1,
-                    "tree"
-                  ],
-                  [
-                    0,
-                    2,
-                    "tree"
-                  ]
-                ]
-              },
               "shell": {
                 "dev": [],
                 "proc": [
@@ -10121,11 +9868,10 @@ window.TAB7_WORKBENCH_FILES = [
               }
             },
             "mounts": [
-              "procfs_sys",
               "xarray",
               "shell"
             ],
-            "focusBay": "procfs"
+            "focusBay": "shell"
           },
           {
             "label": "3/4 cdev_add + device_create",
@@ -12009,11 +11755,9 @@ window.TAB7_WORKBENCH_FILES = [
         "id": "ch_hx_umap_agg",
         "title": "umap 内核模块聚合回调 venc_frame_rate_agg (.agg_fn L570)",
         "mounts": [
-          "procfs_sys",
           "shell"
         ],
         "mountNames": [
-          "ProcSysFsTree3D",
           "LiveKernelStateShell3D"
         ],
         "origin": {
@@ -12085,63 +11829,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "当读取 /proc/umap/venc/* 时由 umap 内核框架以 results[count] 回调，按 pid 格式化 seq_printf 输出。",
             "modelState": {
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D · /proc/umap/venc/* 多路聚合",
-                "desc": "venc_frame_rate_agg 汇总全部活跃通道 FPS 并通过 /proc/umap/venc/* 暴露给用户态。",
-                "nodes": [
-                  {
-                    "label": "/proc/umap/\nvenc/",
-                    "kind": "dir",
-                    "pos": [
-                      -3.5,
-                      2.95
-                    ]
-                  },
-                  {
-                    "label": "/dev/umap\n[10:124]",
-                    "kind": "dev",
-                    "pos": [
-                      3.5,
-                      2.95
-                    ]
-                  },
-                  {
-                    "label": "h264/\nframe_rate",
-                    "kind": "file",
-                    "lit": true,
-                    "pos": [
-                      -3.5,
-                      0.25
-                    ]
-                  },
-                  {
-                    "label": "jpeg/\nframe_rate",
-                    "kind": "file",
-                    "lit": true,
-                    "pos": [
-                      3.5,
-                      0.25
-                    ]
-                  }
-                ],
-                "links": [
-                  [
-                    0,
-                    2,
-                    "tree"
-                  ],
-                  [
-                    0,
-                    3,
-                    "tree"
-                  ],
-                  [
-                    1,
-                    2,
-                    "cb"
-                  ]
-                ]
-              },
               "shell": {
                 "dev": [
                   "/dev/umap [misc 10:124]"
@@ -12156,10 +11843,9 @@ window.TAB7_WORKBENCH_FILES = [
               }
             },
             "mounts": [
-              "procfs_sys",
               "shell"
             ],
-            "focusBay": "procfs"
+            "focusBay": "shell"
           }
         ]
       }

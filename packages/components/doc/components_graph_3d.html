@@ -85,7 +85,7 @@
       background: #020617; border: 1px solid rgba(56, 189, 248, 0.3);
       border-radius: 7px; padding: 6px 8px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 9.5px; color: #7dd3fc; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4;
+      font-size: 9.5px; color: #7dd3fc; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; line-height: 1.4;
     }
     .graph-struct-box {
       background: #020617; border: 1px solid rgba(168, 85, 247, 0.35);
@@ -108,7 +108,7 @@
     }
     .insp-title { font-size: 13px; font-weight: 700; color: #f8fafc; border-bottom: 1px solid rgba(148, 163, 184, 0.2); padding-bottom: 5px; }
     .insp-role { font-size: 10.5px; color: #fbbf24; font-weight: 600; }
-    .insp-file { font-family: ui-monospace, monospace; font-size: 9.5px; color: #38bdf8; background: rgba(2, 6, 23, 0.85); padding: 4px 6px; border-radius: 4px; overflow-wrap: anywhere; word-break: normal; }
+    .insp-file { font-family: ui-monospace, monospace; font-size: 9.5px; color: #38bdf8; background: rgba(2, 6, 23, 0.85); padding: 4px 6px; border-radius: 4px; overflow-wrap: break-word; word-break: normal; }
     .insp-desc { font-size: 11px; line-height: 1.45; color: #cbd5e1; }
     .insp-list { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: #94a3b8; }
     .insp-list li::before { content: "▸ "; color: #38bdf8; }
@@ -141,7 +141,8 @@
     .node-label {
       position: absolute; transform: translate(-50%, -100%);
       background: rgba(11, 17, 32, 0.92); border: 1px solid rgba(148, 163, 184, 0.45);
-      border-radius: 5px; padding: 2px 6px; font-size: 10px; font-weight: 600; color: #f8fafc;
+      border-radius: 5px; padding: calc(2px * var(--lbl-zoom, 1)) calc(6px * var(--lbl-zoom, 1));
+      font-size: calc(10px * var(--lbl-zoom, 1)); font-weight: 600; color: #f8fafc;
       white-space: nowrap; pointer-events: auto; cursor: pointer;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
     }
@@ -156,7 +157,7 @@
     .node-label.pool-label {
       background: rgba(120, 53, 15, 0.9); border-color: rgba(245, 158, 11, 0.82); color: #fef3c7;
     }
-    .node-label .sub { display: block; font-size: 8.5px; font-weight: 400; color: #94a3b8; }
+    .node-label .sub { display: block; font-size: calc(8.5px * var(--lbl-zoom, 1)); font-weight: 400; color: #94a3b8; }
     .node-label.focused .sub { color: #fde68a; }
     .node-label.zone-label .sub { color: #d8b4fe; }
     .node-label.pool-label .sub { color: #fcd34d; }
@@ -650,6 +651,13 @@
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
+    labelsLayer.addEventListener("wheel", (ev) => {
+      renderer.domElement.dispatchEvent(new WheelEvent("wheel", {
+        deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+        clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey, bubbles: true, cancelable: true
+      }));
+      ev.preventDefault();
+    }, { passive: false });
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.78));
     const dirLight = new THREE.DirectionalLight(0xe0f2fe, 0.85);
@@ -740,7 +748,7 @@
       const faceMat = new THREE.MeshBasicMaterial({ map: plaqueTex, transparent: true, opacity: active ? 0.98 : 0.42 });
       const edgeMat = new THREE.MeshPhongMaterial({ color: active ? 0x1e293b : 0x0f172a, transparent: true, opacity: active ? 0.95 : 0.35 });
       const plaque = new THREE.Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, faceMat, edgeMat]);
-      plaque.position.set(0, baseBottomY + 0.12, frontZ + 0.38);
+      plaque.position.set(0, baseBottomY - 0.04, frontZ + 0.68);
       plaque.rotation.x = -0.52;
       group.add(plaque);
     }
@@ -1229,7 +1237,7 @@
 
     function createWireContainer(id, center, size, title, sub, edgeColor = 0xc084fc) {
       const geo = new THREE.BoxGeometry(size[0], size[1], size[2]);
-      const mat = new THREE.MeshBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.05, depthWrite: false });
+      const mat = new THREE.MeshBasicMaterial({ color: 0x0d1b36, transparent: true, opacity: 0.18, depthWrite: false });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(center[0], center[1], center[2]);
       mesh.add(new THREE.LineSegments(
@@ -1475,17 +1483,17 @@
         renderPhysicalSourceZone(-15.8, [-10.0, 0.5, 0], activeSources);
         createWireContainer("build_graph_box", [0.8, 0.5, 0], [24.2, 6.2, 13.4], "BuildGraph (HwSwCompare)", "PacketRecorder(包池) → Connector(1:N共享) → hw/sw(各自解池) → Sync");
 
-        createBoxNode("recorder_worker", "FfmpegPacketRecorderWorker", "producers[\"packet_datasource\"] (只抽包!)", [-8.2, 0.5, 0], [3.6, 2.2, 2.2], 0x2563eb, "", 1, true);
+        createBoxNode("recorder_worker", "FfmpegPacketRecorderWorker", "producers[\"packet_datasource\"] (只抽包!)", [-9.2, 0.5, 0], [3.6, 2.2, 2.2], 0x2563eb, "", -1, true);
         createBufferPoolRack("packet_pool", "Packet Pool", "PACKET_VIDEO 包池 (非解码池!)", [-3.6, 0.5, 0], [3.4, 2.4, 2.4], 2);
         createBoxNode("conn_from_prod", "Connector (1:N 共享)", "EncodedPacketSourceFromBuffer (Fetch广播)", [1.2, 0.5, 0], [3.6, 2.3, 2.6], 0x0ea5e9, "", -1, true);
 
-        createBoxNode("hw_decoder", "FFmpegDecodeWorker (hw)", "consumers[\"hw_decoder\"] (taco)", [6.4, 0.5, -4.4], [3.4, 1.9, 2.1], 0x2563eb, "", 1, true);
-        createBoxNode("sw_decoder", "FFmpegDecodeWorker (sw)", "consumers[\"sw_decoder\"] (ffmpeg)", [6.4, 0.5, 4.4], [3.4, 1.9, 2.1], 0x64748b, "", -1, true);
+        createBoxNode("hw_decoder", "FFmpegDecodeWorker (hw)", "consumers[\"hw_decoder\"] (taco)", [6.0, 0.5, -5.2], [3.4, 1.9, 2.1], 0x2563eb, "", 1, true);
+        createBoxNode("sw_decoder", "FFmpegDecodeWorker (sw)", "consumers[\"sw_decoder\"] (ffmpeg)", [6.0, 0.5, 5.2], [3.4, 1.9, 2.1], 0x64748b, "", -1, true);
 
-        createBufferPoolRack("decode_pool", "hw_decoder Pool", "DECODE_VIDEO_PRIMARY", [11.0, 0.5, -4.4], [3.2, 2.2, 2.2], -1);
-        createBufferPoolRack("decode_pool", "sw_decoder Pool", "DECODE_VIDEO_PRIMARY", [11.0, 0.5, 4.4], [3.2, 2.2, 2.2], -2);
+        createBufferPoolRack("decode_pool", "hw_decoder Pool", "DECODE_VIDEO_PRIMARY", [11.4, 0.5, -5.2], [3.2, 2.2, 2.2], -1);
+        createBufferPoolRack("decode_pool", "sw_decoder Pool", "DECODE_VIDEO_PRIMARY", [11.4, 0.5, 5.2], [3.2, 2.2, 2.2], -2);
 
-        createBoxNode("sync_coordinator", "SyncCoordinator", "submitFilled前对比 + pending重排", [11.0, 4.3, 0], [3.8, 1.9, 2.8], 0x9333ea, "", 1, true);
+        createBoxNode("sync_coordinator", "SyncCoordinator", "submitFilled前对比 + pending重排", [11.4, 5.4, 0], [3.8, 1.9, 2.8], 0x9333ea, "", 1, true);
         createBoxNode("external_consume", "startMultiWorkerCompare()", "外部轮询消费 (DISPLAY/SAVE_RAW)", [17.6, 0.5, 0], [3.8, 2.3, 3.0], 0x059669, "", 1, true);
 
         createPipe([[-6.4, 0.5, 0], [-5.3, 0.5, 0]], 0xf59e0b, 0.45, 2);
@@ -1819,6 +1827,13 @@
 
       if (state.showLabels) {
         const w = window.innerWidth, h = window.innerHeight;
+        const gm = GRAPH_META[state.graph] || {};
+        const refD = (gm.cam && gm.target)
+          ? Math.hypot(gm.cam[0] - gm.target[0], gm.cam[1] - gm.target[1], gm.cam[2] - gm.target[2])
+          : 28.0;
+        const curD = camera.position.distanceTo(controls.target);
+        const lz = Math.max(0.72, Math.min(2.05, Math.pow(refD / Math.max(6, curD), 0.72)));
+        labelsLayer.style.setProperty("--lbl-zoom", lz.toFixed(3));
         labelEntries.forEach(entry => {
           tmpWorld.copy(entry.labelWorld).project(camera);
           if (tmpWorld.z > 1) {
@@ -1864,8 +1879,24 @@
       renderer.render(scene, camera);
     }
 
+    const qp = new URLSearchParams(window.location.search || "");
+    const qGraph = qp.get("graph");
+    if (qGraph && GRAPH_META[qGraph]) {
+      state.graph = qGraph;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.graph === qGraph));
+    }
     syncHudBounds();
     rebuildGraphScene();
+    const qStep = qp.get("step");
+    if (qStep !== null && qStep !== "") {
+      const sn = Math.max(0, Math.min((GRAPH_META[state.graph].beats || []).length - 1, parseInt(qStep, 10) || 0));
+      state.beatIdx = sn;
+      state.playing = false;
+      const playBtn = document.getElementById("btn-play");
+      if (playBtn) playBtn.textContent = "▶ 自动流转";
+      renderBeatSteps();
+      syncBeatHighlight();
+    }
     requestAnimationFrame(animate);
   </script>
 </body>

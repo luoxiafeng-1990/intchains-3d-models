@@ -2,8 +2,8 @@
 
 > **报告版本**：v1.0-Release (2026-11-09)  
 > **源码归属**：  
-> - 内核驱动：`/data/workshop-debian/linux/drivers/dma-buf/heaps/carveout_heap.c`、`dma-heap.c`（仓库：`ssh://git@gitlab.example.internal/dev/taco/linux-6.10.git`，分支：`dev`）  
-> - 用户态库：`/data/workshop-debian/packages/libdmabufheap/`（仓库：`ssh://git@gitlab.example.internal/dev/taco/libdmabufheap.git`，分支：`dev`）  
+> - 内核驱动：`/data/workshop-debian/linux/drivers/dma-buf/heaps/carveout_heap.c`、`dma-heap.c`（仓库：`ssh://git@gitlab.intchains.in:9002/dev/taco/linux-6.10.git`，分支：`dev`）  
+> - 用户态库：`/data/workshop-debian/packages/libdmabufheap/`（仓库：`ssh://git@gitlab.intchains.in:9002/dev/taco/libdmabufheap.git`，分支：`dev`）  
 > **可视化图表交付**：  
 > - 高分辨率架构图：`/home/ubuntu/ai-group-chat/workspace/dma_heap_architecture.png`  
 > - 交互式架构网页：`/home/ubuntu/ai-group-chat/workspace/dma_heap_architecture.html`  

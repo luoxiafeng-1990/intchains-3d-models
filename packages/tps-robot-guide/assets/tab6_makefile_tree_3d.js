@@ -397,8 +397,11 @@
         const fGeom = new THREE.BoxGeometry(f.compiled ? (provKey === 'added' ? 0.96 : provKey === 'modified' ? 0.86 : 0.76) : 0.72, f.compiled ? 0.36 : 0.28, f.compiled ? 0.46 : 0.34);
         const fMat = f.compiled
           ? new THREE.MeshStandardMaterial({ color: fCol, emissive: fCol, emissiveIntensity: provKey === 'added' ? 0.62 : 0.45, roughness: 0.26 })
-          : new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.42, wireframe: true });
+          : new THREE.MeshStandardMaterial({ color: 0x0f172a, transparent: true, opacity: 0.72, roughness: 0.55 });
         const fMesh = new THREE.Mesh(fGeom, fMat);
+        if (!f.compiled) {
+          fMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(fGeom), new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.85 })));
+        }
         fMesh.position.set(fx, y, 0);
         t6Group.add(fMesh);
 

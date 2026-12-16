@@ -9,6 +9,17 @@
   const CATS = window.PROJECT_STRUCT_CATEGORIES || [];
   const bridge = window.DMA_HEAP_3D_BRIDGE || {};
   const escHtml = bridge.escHtml || (s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  function fieldDeclHtml(f) {
+    // 优先使用与源码逐字一致的 decl；type/name 仅在缺 decl 时拼接
+    if (f && f.decl) return escHtml(String(f.decl));
+    const t = String(f && f.type || '');
+    const n = String(f && f.name || '');
+    if (/\(\*[A-Za-z_]/.test(t) && t.indexOf(n) >= 0) return escHtml(t);
+    if (/\[[^\]]*\]$/.test(n)) return escHtml(t + ' ' + n);
+    const star = /[*\s]$/.test(t) ? '' : ' ';
+    return escHtml(t + star + n);
+  }
+  const declOf = f => String(f && f.decl || ((f && f.type || '') + ' ' + (f && f.name || ''))).trim();
   const inspectMeta = bridge.inspectMeta || (() => {});
 
   const t5Host = document.getElementById('t5-canvas-host');
@@ -36,24 +47,10 @@
     box.prepend(div);
   }
 
-  function disposeObjTree(obj) {
-    if (!obj) return;
-    if (obj.geometry) obj.geometry.dispose();
-    if (obj.material) {
-      if (Array.isArray(obj.material)) obj.material.forEach(m => m && m.dispose());
-      else obj.material.dispose();
-    }
-    if (obj.children) obj.children.forEach(disposeObjTree);
-  }
-
   function clearT5Scene() {
     if (bridge.tooltipEl) bridge.tooltipEl.style.display = 'none';
     if (t5Group) {
-      while (t5Group.children.length > 0) {
-        const ch = t5Group.children[0];
-        t5Group.remove(ch);
-        disposeObjTree(ch);
-      }
+      while (t5Group.children.length > 0) t5Group.remove(t5Group.children[0]);
     }
     t5PipeGroup = null;
     t5Towers = [];
@@ -64,11 +61,7 @@
   function rebuildT5Pipes() {
     if (!t5Group) return;
     if (t5PipeGroup) {
-      while (t5PipeGroup.children.length > 0) {
-        const ch = t5PipeGroup.children[0];
-        t5PipeGroup.remove(ch);
-        disposeObjTree(ch);
-      }
+      while (t5PipeGroup.children.length > 0) t5PipeGroup.remove(t5PipeGroup.children[0]);
     } else {
       t5PipeGroup = new THREE.Group();
       t5Group.add(t5PipeGroup);
@@ -96,7 +89,7 @@
     const n = t5Towers.length;
     if (focusColIdx === -1) {
       const midX = (t5Towers[0].worldX + t5Towers[n - 1].worldX) * 0.5;
-      const zAll = n === 1 ? 24.5 : n === 2 ? 34.0 : Math.max(44.5, 8.5 + n * 12.0);
+      const zAll = n === 1 ? 24.5 : n === 2 ? 32.0 : Math.max(45.5, 11 + n * 10.8);
       t5Camera.position.set(midX, 0.3, zAll);
       t5Controls.target.set(midX, 0.0, 0.0);
       t5Controls.update();
@@ -136,12 +129,12 @@
       structId: f.sub && DB[f.sub] ? f.sub : node.structId,
       desc: `${f.val || ''}\n\n所属结构体说明：${def.role}`,
       kv: {
-        '成员声明': `${f.type} ${f.name};`,
+        '成员声明': declOf(f) + ';',
         '总成员数': `${def.fields.length} 个`,
         '源码定义': def.loc
       },
       loc: def.loc,
-      code: `${f.type} ${f.name}; /* ${f.val || ''} */`,
+      code: `${declOf(f)}; /* ${f.val || ''} */`,
       triggers: f.sub && DB[f.sub] ? `单击已向右展开 struct ${f.sub} 全部成员！` : '该成员非嵌套结构体'
     }, null);
 
@@ -167,7 +160,7 @@
     clearT5Scene();
 
     const towerW = 7.6, towerH = 11.4, towerD = 0.9;
-    const colStep = 11.8;
+    const colStep = 9.4;
     const centerShift = ((t5Chain.length - 1) * colStep) * 0.5;
 
     t5Chain.forEach((node, colIdx) => {
@@ -220,7 +213,7 @@
         const yOff = (towerH * 0.42) - (mappedSlot + 0.5) * sliceStep;
         const hasSub = Boolean(f.sub && DB[f.sub]);
         const isExp = Boolean(activeNext && activeNext.parentCol === colIdx && activeNext.parentFieldIdx === fi);
-        const isOps = String(f.type).includes('(*)') || String(f.name).includes('ops');
+        const isOps = String(f.type).includes('(*') || String(f.name).includes('ops');
         const col = isExp ? 0xfde047 : (hasSub ? 0xfbbf24 : (isOps ? 0xa78bfa : (f.key ? 0x34d399 : 0x38bdf8)));
         const bw = hasSub ? 0.62 : 0.38;
         const brick = new THREE.Mesh(
@@ -238,7 +231,7 @@
           _t5FieldIdx: fi,
           _t5Meta: {
             title: `${node.structId}.${f.name}`,
-            pills: [['blue', f.type], [hasSub ? 'amber' : 'green', hasSub ? `可 3D 展开 struct ${f.sub}` : '成员字段']],
+            pills: [['blue', declOf(f)], [hasSub ? 'amber' : 'green', hasSub ? `可 3D 展开 struct ${f.sub}` : '成员字段']],
             desc: `${f.val || ''}`,
             loc: def.loc
           }
@@ -248,7 +241,7 @@
         fieldBrickMap[fi] = brick;
       });
 
-      // Glowing Tube container rebuilt dynamically via rebuildT5Pipes()
+      // Glowing Tube container rebuilt dynamically when towers move
       const card = document.createElement('div');
       card.className = 't4-struct-card t5-struct-card' + (isRoot ? '' : ' is-child');
       card.dataset.colIdx = String(colIdx);
@@ -259,7 +252,7 @@
         const isExp = Boolean(activeNext && activeNext.parentCol === colIdx && activeNext.parentFieldIdx === fi);
         return `<div class="t4-sf-row${hasSub ? ' has-sub' : ''}${f.key ? ' is-key' : ''}${isExp ? ' is-expanded' : ''}" data-col="${colIdx}" data-fi="${fi}" data-sub="${f.sub || ''}" title="${escHtml(f.val || '')}">
           <div class="t4-sf-col1">
-            <span class="t4-sf-decl"><span style="color:#64748b;">${fi + 1}.</span> <span class="t4-sf-type">${escHtml(f.type)}</span> <span class="t4-sf-fname">${escHtml(f.name)}</span>${hasSub ? `<span class="t4-sf-subarrow" title="点击展开 struct ${escHtml(f.sub)}">▸</span>` : ''}</span>
+            <span class="t4-sf-decl"><span style="color:#64748b;">${fi + 1}.</span> ${fieldDeclHtml(f)}${hasSub ? `<span class="t4-sf-subarrow" title="点击展开 struct ${escHtml(f.sub)}">▸</span>` : ''}</span>
           </div>
           <div class="t4-sf-val">${escHtml(f.val || '')}</div>
         </div>`;
@@ -329,6 +322,9 @@
 
     rebuildT5Pipes();
     if (reframe) frameT5Camera(focusCol);
+    if (t5Scene) t5Scene.updateMatrixWorld(true);
+    projectT5Cards();
+    if (t5Renderer && t5Scene && t5Camera) t5Renderer.render(t5Scene, t5Camera);
     updateT5Breadcrumb();
     renderT5SidebarList();
   }
@@ -389,7 +385,6 @@
       const projW = Math.abs((pRB.x - pLT.x) * 0.5 * w5);
       const projH = Math.abs((pLT.y - pRB.y) * 0.5 * h5);
       const cw = tw.userW ? Math.round(tw.userW) : Math.max(t5Towers.length >= 4 ? 175 : 225, Math.min(350, Math.round(projW * 0.98)));
-      tw.lastZoomK = Math.max(0.45, Math.min(2.4, projW / Math.max(1, cw)));
       const minFitH = Math.min(440, 76 + ((tw.fieldBrickMap && tw.fieldBrickMap.length) || 6) * 32);
       const ch = tw.userH ? Math.round(tw.userH) : Math.max(minFitH, Math.min(560, Math.round(projH * 1.06) + 26));
       const fx = cx + (tw.userDx || 0);
@@ -408,7 +403,7 @@
 
   function setT5ChainIds(ids) {
     if (!t5Booted) initTab5IfNeeded();
-    t5Chain = (ids || window.PROJECT_STRUCT_DEFAULT_CHAIN || ['vipdrv_vipcore_device_t', 'vipdrv_vendor_device_t']).filter(sid => DB[sid]).map((sid, i, arr) => {
+    t5Chain = (ids || ['dma_heap']).filter(sid => DB[sid]).map((sid, i, arr) => {
       if (i === 0) return { structId: sid, parentCol: -1, parentFieldIdx: -1, parentFieldFrac: 0.5 };
       const prev = DB[arr[i - 1]];
       const fi = prev ? Math.max(0, prev.fields.findIndex(f => f.sub === sid)) : 0;
@@ -496,7 +491,7 @@
       if (t5Chain.length) { t5Chain = [t5Chain[0]]; renderT5StructScene(true, -1); }
     };
 
-    setT5ChainIds(window.PROJECT_STRUCT_DEFAULT_CHAIN || ['vipdrv_vipcore_device_t', 'vipdrv_vendor_device_t']);
+    setT5ChainIds(['dma_heap', 'cdev', 'kobject']);
   }
 
   window._initTab5IfNeeded = initTab5IfNeeded;

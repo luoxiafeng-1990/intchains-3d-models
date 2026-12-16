@@ -8,10 +8,15 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static vip_int32_t drv_open(struct inode* inode, struct file* file)",
     "params": [
       {
+        "name": "inode",
+        "type": "struct inode*",
+        "val": "(实参见调用方)",
+        "structId": "inode"
+      },
+      {
         "name": "file",
-        "type": "struct/ctx",
-        "val": "libVIPhal open() → replace_fops(&file_operations)",
-        "note": "chrdev_open() 按 probes[199] 完成换表，进入 drv_open 递增 open_device_count 并设 file->private_data。",
+        "type": "struct file*",
+        "val": "(实参见调用方)",
         "structId": "file"
       }
     ],
@@ -26,43 +31,25 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_to_kernel",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:vpm_run / CV",
-      "summary": "vpm_run / model-hub → libta_runtime.so → libNBGlinker.so → libVIPhal.so → /dev/vipcore",
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_init() open(device_name, O_RDWR) → file_operations.open (vip_drv_vipcore_device.c:348) → drv_open()",
       "triggerSteps": [
         {
-          "lbl": "U1: vpm_run / model-hub",
+          "lbl": "U1: viphal_os_init()",
           "depth": 0,
-          "loc": "vpm_run/vpm_run.c · model-hub/src/hal/ea65xx_runtime.cpp:56",
-          "desc": "用户态推理程序发起 NPU 加载或推理。"
-        },
-        {
-          "lbl": "U2: viphal_os_init/call_drv",
-          "depth": 1,
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c:78,229",
-          "desc": "libVIPhal.so 执行 open(\"/dev/vipcore\") / ioctl(VIPDRV_IOCTL) 陷入内核。"
+          "loc": "vip_hal_os.c:91",
+          "desc": "libVIPhal.so 实发 open(device_name, O_RDWR) 陷入 /dev/vipcore"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libta_runtime.so\nCV推理入口",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "ta_runtime 加载 .nb 模型并调 NBG 接口"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_create/run",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 VPMN 与分段调用 libVIPhal"
-        },
-        {
           "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "open/ioctl(\"/dev/vipcore\") 用户态唯一核外通信库"
+          "loc": "vip_hal_os.c:91",
+          "desc": "viphal_os_init() 发起 open() 系统调用"
         }
       ],
-      "targetLabel": "syscall → drv_open()"
+      "targetLabel": "syscall → file_operations.open → drv_open()"
     },
     "lines": [
       [
@@ -167,10 +154,15 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static vip_int32_t drv_release(struct inode* inode, struct file* file)",
     "params": [
       {
+        "name": "inode",
+        "type": "struct inode*",
+        "val": "(实参见调用方)",
+        "structId": "inode"
+      },
+      {
         "name": "file",
-        "type": "struct/ctx",
-        "val": "close(fd) → open_device_count-- → vipdrv_destroy()",
-        "note": "用户态关闭 fd 后，内核递减 open_device_count 并在最后引用退出时释放上下文资源。",
+        "type": "struct file*",
+        "val": "(实参见调用方)",
         "structId": "file"
       }
     ],
@@ -186,43 +178,25 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_to_kernel",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:vpm_run / CV",
-      "summary": "vpm_run / model-hub → libta_runtime.so → libNBGlinker.so → libVIPhal.so → /dev/vipcore",
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_uninit() close(private->device_fd) → file_operations.release (vip_drv_vipcore_device.c:349) → drv_release()",
       "triggerSteps": [
         {
-          "lbl": "U1: vpm_run / model-hub",
+          "lbl": "U1: viphal_os_uninit()",
           "depth": 0,
-          "loc": "vpm_run/vpm_run.c · model-hub/src/hal/ea65xx_runtime.cpp:56",
-          "desc": "用户态推理程序发起 NPU 加载或推理。"
-        },
-        {
-          "lbl": "U2: viphal_os_init/call_drv",
-          "depth": 1,
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c:78,229",
-          "desc": "libVIPhal.so 执行 open(\"/dev/vipcore\") / ioctl(VIPDRV_IOCTL) 陷入内核。"
+          "loc": "vip_hal_os.c:105",
+          "desc": "libVIPhal.so 实发 close(private->device_fd) 陷入 /dev/vipcore"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libta_runtime.so\nCV推理入口",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "ta_runtime 加载 .nb 模型并调 NBG 接口"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_create/run",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 VPMN 与分段调用 libVIPhal"
-        },
-        {
           "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "open/ioctl(\"/dev/vipcore\") 用户态唯一核外通信库"
+          "loc": "vip_hal_os.c:105",
+          "desc": "viphal_os_uninit() 发起 close() 系统调用"
         }
       ],
-      "targetLabel": "syscall → drv_release()"
+      "targetLabel": "syscall → file_operations.release → drv_release()"
     },
     "lines": [
       [
@@ -291,11 +265,20 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static long drv_ioctl(struct file* file, unsigned int ioctl_code, unsigned long arg)",
     "params": [
       {
-        "name": "ioctl_data",
-        "type": "struct/ctx",
-        "val": "copy_from_user(ioctl_data) → vipdrv_interface_call(28路)",
-        "note": "从用户态拷贝 command + bytes + buffer 并经纯 C switch(command) 路由至 28 条有效命令。",
-        "structId": "ioctl_data"
+        "name": "file",
+        "type": "struct file*",
+        "val": "(实参见调用方)",
+        "structId": "file"
+      },
+      {
+        "name": "ioctl_code",
+        "type": "unsigned int",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "arg",
+        "type": "unsigned long",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [
@@ -311,43 +294,25 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_to_kernel",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:vpm_run / CV",
-      "summary": "vpm_run / model-hub → libta_runtime.so → libNBGlinker.so → libVIPhal.so → /dev/vipcore",
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl()",
       "triggerSteps": [
         {
-          "lbl": "U1: vpm_run / model-hub",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vpm_run/vpm_run.c · model-hub/src/hal/ea65xx_runtime.cpp:56",
-          "desc": "用户态推理程序发起 NPU 加载或推理。"
-        },
-        {
-          "lbl": "U2: viphal_os_init/call_drv",
-          "depth": 1,
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c:78,229",
-          "desc": "libVIPhal.so 执行 open(\"/dev/vipcore\") / ioctl(VIPDRV_IOCTL) 陷入内核。"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libta_runtime.so\nCV推理入口",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "ta_runtime 加载 .nb 模型并调 NBG 接口"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_create/run",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 VPMN 与分段调用 libVIPhal"
-        },
-        {
           "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "open/ioctl(\"/dev/vipcore\") 用户态唯一核外通信库"
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
         }
       ],
-      "targetLabel": "syscall → drv_ioctl()"
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → drv_ioctl()"
     },
     "lines": [
       [
@@ -612,7 +577,63 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         305,
-        "    /* ... (81 lines total; see L240-320) ... */"
+        "    if ((arguments.error != VIP_ERROR_POWER_OFF) && (arguments.error != VIP_ERROR_CANCELED) &&"
+      ],
+      [
+        306,
+        "        (arguments.error != VIP_ERROR_NOT_FINISH)) {"
+      ],
+      [
+        307,
+        "        vipdrv_intrface_e index = arguments.command;"
+      ],
+      [
+        308,
+        "        if (index > VIPDRV_INTRFACE_MAX) {"
+      ],
+      [
+        309,
+        "            index = VIPDRV_INTRFACE_MAX;"
+      ],
+      [
+        310,
+        "        }"
+      ],
+      [
+        311,
+        "        PRINTK(\"vipcore, fail to ioctl, command[%d]: %s, status=%d\\n\", (vip_int32_t)arguments.command,"
+      ],
+      [
+        312,
+        "               ioctl_cmd_string[index], arguments.error);"
+      ],
+      [
+        313,
+        "        PRINTK(\"VIPLite driver version %d.%d.%d.%s\\n\", VERSION_MAJOR, VERSION_MINOR, VERSION_SUB_MINOR,"
+      ],
+      [
+        314,
+        "               VERSION_PATCH);"
+      ],
+      [
+        315,
+        "    }"
+      ],
+      [
+        316,
+        "    if (heap_data != VIP_NULL) {"
+      ],
+      [
+        317,
+        "        vipdrv_os_free_memory(heap_data);"
+      ],
+      [
+        318,
+        "    }"
+      ],
+      [
+        319,
+        "    return -1;"
       ],
       [
         320,
@@ -626,7 +647,24 @@ window.TAB7_FUNC_SOURCES = {
     "line": 322,
     "endLine": 333,
     "sig": "static long drv_compat_ioctl(struct file* file, unsigned int ioctl_code, unsigned long arg)",
-    "params": [],
+    "params": [
+      {
+        "name": "file",
+        "type": "struct file*",
+        "val": "(实参见调用方)",
+        "structId": "file"
+      },
+      {
+        "name": "ioctl_code",
+        "type": "unsigned int",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "arg",
+        "type": "unsigned long",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [],
     "callees": [
       "drv_ioctl"
@@ -635,43 +673,25 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_to_kernel",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:vpm_run / CV",
-      "summary": "vpm_run / model-hub → libta_runtime.so → libNBGlinker.so → libVIPhal.so → /dev/vipcore",
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.compat_ioctl (vip_drv_vipcore_device.c:353) → drv_compat_ioctl()",
       "triggerSteps": [
         {
-          "lbl": "U1: vpm_run / model-hub",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vpm_run/vpm_run.c · model-hub/src/hal/ea65xx_runtime.cpp:56",
-          "desc": "用户态推理程序发起 NPU 加载或推理。"
-        },
-        {
-          "lbl": "U2: viphal_os_init/call_drv",
-          "depth": 1,
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c:78,229",
-          "desc": "libVIPhal.so 执行 open(\"/dev/vipcore\") / ioctl(VIPDRV_IOCTL) 陷入内核。"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libta_runtime.so\nCV推理入口",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "ta_runtime 加载 .nb 模型并调 NBG 接口"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_create/run",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 VPMN 与分段调用 libVIPhal"
-        },
-        {
           "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "open/ioctl(\"/dev/vipcore\") 用户态唯一核外通信库"
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
         }
       ],
-      "targetLabel": "syscall → drv_compat_ioctl()"
+      "targetLabel": "syscall → file_operations.compat_ioctl → drv_compat_ioctl()"
     },
     "lines": [
       [
@@ -732,11 +752,10 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static vip_int32_t vipdrv_create_chrdev(vipdrv_phy_device_t* phy_dev)",
     "params": [
       {
-        "name": "inode",
-        "type": "struct/ctx",
-        "val": "device_create(199:0) → /dev/vipcore + debugfs/dev0/",
-        "note": "device_create() 唤醒 devtmpfsd 创建 /dev/vipcore [199:0] (inode i_fop=&def_chr_fops)，同时初始化 debugfs dev0/。",
-        "structId": "inode"
+        "name": "phy_dev",
+        "type": "vipdrv_phy_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_phy_device_t"
       }
     ],
     "callers": [
@@ -749,23 +768,29 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → vipdrv_create_chrdev()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: drv_init()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内核 probe → vipdrv_create_chrdev()"
+      "targetLabel": "probe/PM → vipdrv_create_chrdev()"
     },
     "lines": [
       [
@@ -924,7 +949,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 405,
     "endLine": 420,
     "sig": "static vip_int32_t vipdrv_destroy_chrdev(vipdrv_phy_device_t* phy_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "phy_dev",
+        "type": "vipdrv_phy_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_phy_device_t"
+      }
+    ],
     "callers": [
       "drv_destroy_device (vip_drv_vipcore_device.c:1523)"
     ],
@@ -932,20 +964,32 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_destroy_device (vip_drv_vipcore_device.c:1523)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device() → vipdrv_destroy_chrdev()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_destroy_device (vip_drv_vipcore_device.c:1523)",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "drv_destroy_device (vip_drv_vipcore_device.c:1523)",
-          "desc": "Code-Graph 实证内核调用方 drv_destroy_device (vip_drv_vipcore_device.c:1523)"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
+        },
+        {
+          "lbl": "K2: drv_exit()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
+        },
+        {
+          "lbl": "K3: drv_destroy_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1492",
+          "desc": "AST 实证调用方 drv_destroy_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1492-1539)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_destroy_chrdev()"
+      "targetLabel": "probe/PM → vipdrv_destroy_chrdev()"
     },
     "lines": [
       [
@@ -1020,7 +1064,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 422,
     "endLine": 435,
     "sig": "static vip_int32_t vipdrv_create_miscdev(vipdrv_phy_device_t* phy_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "phy_dev",
+        "type": "vipdrv_phy_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_phy_device_t"
+      }
+    ],
     "callers": [
       "drv_construct_device (vip_drv_vipcore_device.c:1416)"
     ],
@@ -1031,23 +1082,29 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → vipdrv_create_miscdev()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: drv_init()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内核 probe → vipdrv_create_miscdev()"
+      "targetLabel": "probe/PM → vipdrv_create_miscdev()"
     },
     "lines": [
       [
@@ -1114,32 +1171,45 @@ window.TAB7_FUNC_SOURCES = {
     "line": 437,
     "endLine": 442,
     "sig": "static vip_int32_t vipdrv_destroy_miscdev(vipdrv_phy_device_t* phy_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "phy_dev",
+        "type": "vipdrv_phy_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_phy_device_t"
+      }
+    ],
     "callers": [
       "drv_destroy_device (vip_drv_vipcore_device.c:1525)"
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_initcall",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核启动/退出\n(init/exit · 无App)",
-      "summary": "由内核 module_init/module_exit (insmod/rmmod) 触发，无用户态 App/.so 调用。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device() → vipdrv_destroy_miscdev()",
       "triggerSteps": [
         {
-          "lbl": "K1: do_initcalls / rmmod",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "init/main.c",
-          "desc": "内核模块加载或卸载阶段执行。"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
         },
         {
-          "lbl": "K2: module_drv_init / exit",
+          "lbl": "K2: drv_exit()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:780,850",
-          "desc": "驱动平台设备注册或逆序注销。"
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
+        },
+        {
+          "lbl": "K3: drv_destroy_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1492",
+          "desc": "AST 实证调用方 drv_destroy_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1492-1539)"
         }
       ],
-      "targetLabel": "内核态 vipdrv_destroy_miscdev()"
+      "targetLabel": "probe/PM → vipdrv_destroy_miscdev()"
     },
     "lines": [
       [
@@ -1176,11 +1246,10 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static vip_int32_t vipdrv_register_chrdev(vipdrv_vipcore_device_t* vipcore_dev)",
     "params": [
       {
-        "name": "file_operations",
-        "type": "struct/ctx",
-        "val": "register_chrdev(199, \"vipcore\", &file_operations)",
-        "note": "向 chrdevs[199] 与 cdev_map->probes[199] 插入一整段 range=256 的共享横条并挂 &file_operations（此时仍无 /dev 节点）。",
-        "structId": "file_operations"
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
       }
     ],
     "callers": [
@@ -1193,23 +1262,29 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → vipdrv_register_chrdev()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: drv_init()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内核 probe → vipdrv_register_chrdev()"
+      "targetLabel": "probe/PM → vipdrv_register_chrdev()"
     },
     "lines": [
       [
@@ -1292,32 +1367,45 @@ window.TAB7_FUNC_SOURCES = {
     "line": 463,
     "endLine": 472,
     "sig": "static vip_int32_t vipdrv_unregister_chrdev(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_destroy_device (vip_drv_vipcore_device.c:1532)"
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_initcall",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核启动/退出\n(init/exit · 无App)",
-      "summary": "由内核 module_init/module_exit (insmod/rmmod) 触发，无用户态 App/.so 调用。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device() → vipdrv_unregister_chrdev()",
       "triggerSteps": [
         {
-          "lbl": "K1: do_initcalls / rmmod",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "init/main.c",
-          "desc": "内核模块加载或卸载阶段执行。"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
         },
         {
-          "lbl": "K2: module_drv_init / exit",
+          "lbl": "K2: drv_exit()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:780,850",
-          "desc": "驱动平台设备注册或逆序注销。"
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
+        },
+        {
+          "lbl": "K3: drv_destroy_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1492",
+          "desc": "AST 实证调用方 drv_destroy_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1492-1539)"
         }
       ],
-      "targetLabel": "内核态 vipdrv_unregister_chrdev()"
+      "targetLabel": "probe/PM → vipdrv_unregister_chrdev()"
     },
     "lines": [
       [
@@ -1370,10 +1458,9 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static vip_int32_t vipdrv_create_class(vipdrv_vipcore_device_t* vipcore_dev)",
     "params": [
       {
-        "name": "vipdrv_vipcore_device_t",
-        "type": "struct/ctx",
-        "val": "class_create(\"vipcore_class\") + devnode(0666)",
-        "note": "在 sysfs 建立空类目录 /sys/class/vipcore_class/ 并绑定 vip_devnode() 赋权 0666。",
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
         "structId": "vipdrv_vipcore_device_t"
       }
     ],
@@ -1387,23 +1474,29 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → vipdrv_create_class()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: drv_init()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内核 probe → vipdrv_create_class()"
+      "targetLabel": "probe/PM → vipdrv_create_class()"
     },
     "lines": [
       [
@@ -1506,32 +1599,45 @@ window.TAB7_FUNC_SOURCES = {
     "line": 498,
     "endLine": 507,
     "sig": "static vip_int32_t vipdrv_destroy_class(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_destroy_device (vip_drv_vipcore_device.c:1531)"
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_initcall",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核启动/退出\n(init/exit · 无App)",
-      "summary": "由内核 module_init/module_exit (insmod/rmmod) 触发，无用户态 App/.so 调用。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device() → vipdrv_destroy_class()",
       "triggerSteps": [
         {
-          "lbl": "K1: do_initcalls / rmmod",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "init/main.c",
-          "desc": "内核模块加载或卸载阶段执行。"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
         },
         {
-          "lbl": "K2: module_drv_init / exit",
+          "lbl": "K2: drv_exit()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:780,850",
-          "desc": "驱动平台设备注册或逆序注销。"
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
+        },
+        {
+          "lbl": "K3: drv_destroy_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1492",
+          "desc": "AST 实证调用方 drv_destroy_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1492-1539)"
         }
       ],
-      "targetLabel": "内核态 vipdrv_destroy_class()"
+      "targetLabel": "probe/PM → vipdrv_destroy_class()"
     },
     "lines": [
       [
@@ -1582,19 +1688,31 @@ window.TAB7_FUNC_SOURCES = {
     "line": 513,
     "endLine": 612,
     "sig": "static irqreturn_t drv_irq_handler(int irq, void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "irq",
+        "type": "int",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [],
     "callees": [
       "vipdrv_os_inc_atomic",
       "vipdrv_os_wakeup_interrupt"
     ],
     "origin": {
-      "kind": "standalone",
+      "kind": "kernel_irq",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "drv_irq_handler() 在全仓 Code-Graph 入度为 0 (独立函数 / 回调占位，绝无伪造 App 调用方)",
+      "headerLabel": "硬件中断 ISR\n(request_irq · 无App)",
+      "summary": "request_irq(…, drv_irq_handler) @ drv_prepare_irq() (vip_drv_vipcore_device.c:714): drv_irq_handler()",
       "triggerSteps": [],
-      "targetLabel": "drv_irq_handler() [0 AST callers]"
+      "targetLabel": "IRQ → drv_irq_handler()"
     },
     "lines": [
       [
@@ -1859,7 +1977,139 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         578,
-        "    /* ... (100 lines total; see L513-612) ... */"
+        "        phy_core_map->irq_value |= IRQ_VALUE_FLAG;"
+      ],
+      [
+        579,
+        "        vipdrv_os_inc_atomic(phy_core_map->irq_count);"
+      ],
+      [
+        580,
+        "        vipdrv_os_wakeup_interrupt(&phy_core_map->irq_queue);"
+      ],
+      [
+        581,
+        "        return IRQ_HANDLED;"
+      ],
+      [
+        582,
+        "    } else if ((((((vip_uint32_t) (dma_value)) >> (0 ? 29:29)) & ((vip_uint32_t) ((((1 ? 29:29) - (0 ? 29:29) + 1) == 32) ? ~0U : (~0U & ((1U << (((1 ? 29:29) - (0 ? 29:29) + 1))) - 1U))))) )) {"
+      ],
+      [
+        583,
+        "        /* dma7 & dma8 complete irq */"
+      ],
+      [
+        584,
+        "        phy_core->irq_value = IRQ_VALUE_DMA;"
+      ],
+      [
+        585,
+        "        vipdrv_os_inc_atomic(phy_core_map->irq_count);"
+      ],
+      [
+        586,
+        "        vipdrv_os_wakeup_interrupt(&phy_core_map->irq_queue);"
+      ],
+      [
+        587,
+        "        return IRQ_HANDLED;"
+      ],
+      [
+        588,
+        "    }"
+      ],
+      [
+        589,
+        "#endif"
+      ],
+      [
+        590,
+        "#endif"
+      ],
+      [
+        591,
+        "#if vpmdENABLE_FUSA"
+      ],
+      [
+        592,
+        "    {"
+      ],
+      [
+        593,
+        "        uint32_t error_value_ext = 0, error_value = 0;"
+      ],
+      [
+        594,
+        "        phy_core_map = &phy_dev->phy_core[phy_core->irq_map];"
+      ],
+      [
+        595,
+        "        error_value = readl(register_base + 0x00340);"
+      ],
+      [
+        596,
+        "        error_value_ext = readl(register_base + 0x00350);"
+      ],
+      [
+        597,
+        "        if ((error_value != 0) || (error_value_ext != 0)) {"
+      ],
+      [
+        598,
+        "            PRINTK(\"irq error_value_ext=0x%x error_value=0x%x\\n\", error_value_ext, error_value);"
+      ],
+      [
+        599,
+        "            phy_core_map->irq_value |= IRQ_VALUE_ERROR_FUSA;"
+      ],
+      [
+        600,
+        "            vipdrv_os_wakeup_interrupt(&phy_core_map->irq_queue);"
+      ],
+      [
+        601,
+        "            handled_flag = 1;"
+      ],
+      [
+        602,
+        "        }"
+      ],
+      [
+        603,
+        "    }"
+      ],
+      [
+        604,
+        "#endif"
+      ],
+      [
+        605,
+        ""
+      ],
+      [
+        606,
+        "    if (1 == handled_flag) {"
+      ],
+      [
+        607,
+        "        return IRQ_HANDLED;"
+      ],
+      [
+        608,
+        "    }"
+      ],
+      [
+        609,
+        ""
+      ],
+      [
+        610,
+        "    /* Not our IRQ. */"
+      ],
+      [
+        611,
+        "    return IRQ_NONE;"
       ],
       [
         612,
@@ -1873,19 +2123,31 @@ window.TAB7_FUNC_SOURCES = {
     "line": 619,
     "endLine": 680,
     "sig": "static irqreturn_t irq_flexa_dma_handler(int irq, void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "irq",
+        "type": "int",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [],
     "callees": [
       "vipdrv_os_inc_atomic",
       "vipdrv_os_wakeup_interrupt"
     ],
     "origin": {
-      "kind": "standalone",
+      "kind": "kernel_irq",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "irq_flexa_dma_handler() 在全仓 Code-Graph 入度为 0 (独立函数 / 回调占位，绝无伪造 App 调用方)",
+      "headerLabel": "硬件中断 ISR\n(request_irq · 无App)",
+      "summary": "request_irq(…, irq_flexa_dma_handler) @ drv_prepare_irq() (vip_drv_vipcore_device.c:730): irq_flexa_dma_handler()",
       "triggerSteps": [],
-      "targetLabel": "irq_flexa_dma_handler() [0 AST callers]"
+      "targetLabel": "IRQ → irq_flexa_dma_handler()"
     },
     "lines": [
       [
@@ -2144,7 +2406,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 683,
     "endLine": 772,
     "sig": "static vip_int32_t drv_prepare_irq(vipdrv_phy_device_t* phy_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "phy_dev",
+        "type": "vipdrv_phy_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_phy_device_t"
+      }
+    ],
     "callers": [
       "drv_construct_device (vip_drv_vipcore_device.c:1423)"
     ],
@@ -2155,23 +2424,29 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → drv_prepare_irq()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: drv_init()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内核 probe → drv_prepare_irq()"
+      "targetLabel": "probe/PM → drv_prepare_irq()"
     },
     "lines": [
       [
@@ -2436,7 +2711,99 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         748,
-        "    /* ... (90 lines total; see L683-772) ... */"
+        "#endif"
+      ],
+      [
+        749,
+        ""
+      ],
+      [
+        750,
+        "    for (core_idx = 0; core_idx < phy_dev->phy_core_cnt; core_idx++) {"
+      ],
+      [
+        751,
+        "        vipdrv_phy_core_t* phy_core_map = VIP_NULL;"
+      ],
+      [
+        752,
+        "        if (core_idx >= vipdMP_NUM) {"
+      ],
+      [
+        753,
+        "            continue;"
+      ],
+      [
+        754,
+        "        }"
+      ],
+      [
+        755,
+        "        if (0 == phy_dev->vendor->device_core_number[core_idx]) {"
+      ],
+      [
+        756,
+        "            break;"
+      ],
+      [
+        757,
+        "        }"
+      ],
+      [
+        758,
+        ""
+      ],
+      [
+        759,
+        "        for (j = 0; j < phy_dev->vendor->device_core_number[core_idx]; j++) {"
+      ],
+      [
+        760,
+        "            phy_core_map = &phy_dev->phy_core[core_cnt++];"
+      ],
+      [
+        761,
+        "            phy_core_map->irq_map = irq_index;"
+      ],
+      [
+        762,
+        "#if !vpmdTASK_PARALLEL_ASYNC"
+      ],
+      [
+        763,
+        "            irq_index++;"
+      ],
+      [
+        764,
+        "#endif"
+      ],
+      [
+        765,
+        "        }"
+      ],
+      [
+        766,
+        "#if vpmdTASK_PARALLEL_ASYNC"
+      ],
+      [
+        767,
+        "        irq_index += phy_dev->vendor->device_core_number[core_idx];"
+      ],
+      [
+        768,
+        "#endif"
+      ],
+      [
+        769,
+        "    }"
+      ],
+      [
+        770,
+        ""
+      ],
+      [
+        771,
+        "    return 0;"
       ],
       [
         772,
@@ -2450,7 +2817,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 774,
     "endLine": 806,
     "sig": "static void drv_unprepare_irq(vipdrv_phy_device_t* phy_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "phy_dev",
+        "type": "vipdrv_phy_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_phy_device_t"
+      }
+    ],
     "callers": [
       "drv_destroy_device (vip_drv_vipcore_device.c:1515)"
     ],
@@ -2461,23 +2835,29 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device() → drv_unprepare_irq()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: drv_exit()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
+        },
+        {
+          "lbl": "K3: drv_destroy_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1492",
+          "desc": "AST 实证调用方 drv_destroy_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1492-1539)"
         }
       ],
-      "targetLabel": "内核 probe → drv_unprepare_irq()"
+      "targetLabel": "probe/PM → drv_unprepare_irq()"
     },
     "lines": [
       [
@@ -2620,7 +3000,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 808,
     "endLine": 821,
     "sig": "static vip_int32_t drv_prepare_register(vipdrv_phy_device_t* phy_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "phy_dev",
+        "type": "vipdrv_phy_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_phy_device_t"
+      }
+    ],
     "callers": [
       "drv_construct_device (vip_drv_vipcore_device.c:1429)"
     ],
@@ -2629,23 +3016,29 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → drv_prepare_register()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: drv_init()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内核 probe → drv_prepare_register()"
+      "targetLabel": "probe/PM → drv_prepare_register()"
     },
     "lines": [
       [
@@ -2712,7 +3105,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 823,
     "endLine": 826,
     "sig": "static void drv_unprepare_register(vipdrv_phy_device_t* phy_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "phy_dev",
+        "type": "vipdrv_phy_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_phy_device_t"
+      }
+    ],
     "callers": [
       "drv_destroy_device (vip_drv_vipcore_device.c:1514)"
     ],
@@ -2721,23 +3121,29 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device() → drv_unprepare_register()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: drv_exit()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
+        },
+        {
+          "lbl": "K3: drv_destroy_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1492",
+          "desc": "AST 实证调用方 drv_destroy_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1492-1539)"
         }
       ],
-      "targetLabel": "内核 probe → drv_unprepare_register()"
+      "targetLabel": "probe/PM → drv_unprepare_register()"
     },
     "lines": [
       [
@@ -2764,26 +3170,56 @@ window.TAB7_FUNC_SOURCES = {
     "line": 829,
     "endLine": 843,
     "sig": "static vip_uint64_t drv_mem_get_deviceVis(vipdrv_vipcore_device_t* vipcore_dev, vip_uint32_t dev_idx)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      },
+      {
+        "name": "dev_idx",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "drv_prepare_video_memory (vip_drv_vipcore_device.c:937)"
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_prepare_video_memory (vip_drv_vipcore_device.c:937)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → drv_prepare_video_memory() → drv_mem_get_deviceVis()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_prepare_video_memory (vip_drv_vipcore_device.c:937)",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "drv_prepare_video_memory (vip_drv_vipcore_device.c:937)",
-          "desc": "Code-Graph 实证内核调用方 drv_prepare_video_memory (vip_drv_vipcore_device.c:937)"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
+        },
+        {
+          "lbl": "K2: drv_init()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
+        },
+        {
+          "lbl": "K4: drv_prepare_video_memory()",
+          "depth": 3,
+          "loc": "vip_drv_vipcore_device.c:887",
+          "desc": "AST 实证调用方 drv_prepare_video_memory() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:887-984)"
         }
       ],
-      "targetLabel": "内部调用 → drv_mem_get_deviceVis()"
+      "targetLabel": "probe/PM → drv_mem_get_deviceVis()"
     },
     "lines": [
       [
@@ -2854,7 +3290,29 @@ window.TAB7_FUNC_SOURCES = {
     "line": 857,
     "endLine": 885,
     "sig": "static vip_int32_t drv_heap_overlap_check(vipdrv_vipcore_device_t* vipcore_dev, vip_physical_t physical, vip_uint64_t size, vip_uint32_t* heap_index)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      },
+      {
+        "name": "physical",
+        "type": "vip_physical_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size",
+        "type": "vip_uint64_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "heap_index",
+        "type": "vip_uint32_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "drv_prepare_video_memory (vip_drv_vipcore_device.c:929)"
     ],
@@ -2864,20 +3322,38 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_memory_overlap_check"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_prepare_video_memory (vip_drv_vipcore_device.c:929)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → drv_prepare_video_memory() → drv_heap_overlap_check()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_prepare_video_memory (vip_drv_vipcore_device.c:929)",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "drv_prepare_video_memory (vip_drv_vipcore_device.c:929)",
-          "desc": "Code-Graph 实证内核调用方 drv_prepare_video_memory (vip_drv_vipcore_device.c:929)"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
+        },
+        {
+          "lbl": "K2: drv_init()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
+        },
+        {
+          "lbl": "K4: drv_prepare_video_memory()",
+          "depth": 3,
+          "loc": "vip_drv_vipcore_device.c:887",
+          "desc": "AST 实证调用方 drv_prepare_video_memory() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:887-984)"
         }
       ],
-      "targetLabel": "内部调用 → drv_heap_overlap_check()"
+      "targetLabel": "probe/PM → drv_heap_overlap_check()"
     },
     "lines": [
       [
@@ -3004,7 +3480,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 887,
     "endLine": 984,
     "sig": "static vip_int32_t drv_prepare_video_memory(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_construct_device (vip_drv_vipcore_device.c:1457)"
     ],
@@ -3017,20 +3500,32 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_construct_device (vip_drv_vipcore_device.c:1457)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → drv_prepare_video_memory()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_construct_device (vip_drv_vipcore_device.c:1457)",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "drv_construct_device (vip_drv_vipcore_device.c:1457)",
-          "desc": "Code-Graph 实证内核调用方 drv_construct_device (vip_drv_vipcore_device.c:1457)"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
+        },
+        {
+          "lbl": "K2: drv_init()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内部调用 → drv_prepare_video_memory()"
+      "targetLabel": "probe/PM → drv_prepare_video_memory()"
     },
     "lines": [
       [
@@ -3295,7 +3790,131 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         952,
-        "    /* ... (98 lines total; see L887-984) ... */"
+        "                region = request_mem_region(vendor_dev->heap_physical[i], vendor_dev->heap_memsize[i],"
+      ],
+      [
+        953,
+        "                                            \"vip_reserved\");"
+      ],
+      [
+        954,
+        "                if (region == NULL) {"
+      ],
+      [
+        955,
+        "                    PRINTK(\"vipcore, warning request mem region, address=0x%\"PRIx64\", size=0x%\"PRIx64\"\\n\","
+      ],
+      [
+        956,
+        "                           vendor_dev->heap_physical[i], vendor_dev->heap_memsize[i]);"
+      ],
+      [
+        957,
+        "                }"
+      ],
+      [
+        958,
+        "            }"
+      ],
+      [
+        959,
+        ""
+      ],
+      [
+        960,
+        "            vipcore_dev->heap_infos[heap_cnt].vip_physical ="
+      ],
+      [
+        961,
+        "                        vendor_dev->ops->phy_cpu2vip(vendor_dev, vendor_dev->heap_physical[i]);"
+      ],
+      [
+        962,
+        "            vipcore_dev->heap_infos[heap_cnt].vip_memsize = vendor_dev->heap_memsize[i];"
+      ],
+      [
+        963,
+        "            vipcore_dev->heap_infos[heap_cnt].name = vendor_dev->heap_name[i];"
+      ],
+      [
+        964,
+        "            vipcore_dev->heap_infos[heap_cnt].ops.phy_cpu2vip = vipdrv_drv_get_vipphysical;"
+      ],
+      [
+        965,
+        "            vipcore_dev->heap_infos[heap_cnt].ops.phy_vip2cpu = vipdrv_drv_get_cpuphysical;"
+      ],
+      [
+        966,
+        "            vipcore_dev->heap_infos[heap_cnt].device_vis |= device_vis;"
+      ],
+      [
+        967,
+        "            pr_debug(\"vipcore: device%d heap_idx=%d cpu physical=0x%\"PRIx64\", size=0x%\"PRIx64\"\\n\", dev_idx, heap_cnt,"
+      ],
+      [
+        968,
+        "                     vendor_dev->heap_physical[i], vendor_dev->heap_memsize[i]);"
+      ],
+      [
+        969,
+        ""
+      ],
+      [
+        970,
+        "            heap_cnt++;"
+      ],
+      [
+        971,
+        "            vipcore_dev->heap_count = heap_cnt;"
+      ],
+      [
+        972,
+        "        }"
+      ],
+      [
+        973,
+        "    }"
+      ],
+      [
+        974,
+        ""
+      ],
+      [
+        975,
+        "    /* show heap infos */"
+      ],
+      [
+        976,
+        "    for (i = 0; i < vipcore_dev->heap_count; i++) {"
+      ],
+      [
+        977,
+        "        vipdrv_videomem_heap_info_t* heap = &vipcore_dev->heap_infos[i];"
+      ],
+      [
+        978,
+        "        pr_debug(\"vipcore: heap_idx=%d, name=%s, vip_phy=0x%\"PRIx64\", size=0x%\"PRIx64\" dev_vis=0x%\"PRIx64\"\\n\", i,"
+      ],
+      [
+        979,
+        "                 heap->name, heap->vip_physical, heap->vip_memsize, heap->device_vis);"
+      ],
+      [
+        980,
+        "    }"
+      ],
+      [
+        981,
+        ""
+      ],
+      [
+        982,
+        "    PRINTK_D(\"video memory heap count=%d\\n\", heap_cnt);"
+      ],
+      [
+        983,
+        "    return ret;"
       ],
       [
         984,
@@ -3309,7 +3928,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 986,
     "endLine": 1014,
     "sig": "static vip_int32_t drv_unprepare_video_memory(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_destroy_device (vip_drv_vipcore_device.c:1504)"
     ],
@@ -3319,20 +3945,32 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_free_memory"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_destroy_device (vip_drv_vipcore_device.c:1504)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device() → drv_unprepare_video_memory()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_destroy_device (vip_drv_vipcore_device.c:1504)",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "drv_destroy_device (vip_drv_vipcore_device.c:1504)",
-          "desc": "Code-Graph 实证内核调用方 drv_destroy_device (vip_drv_vipcore_device.c:1504)"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
+        },
+        {
+          "lbl": "K2: drv_exit()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
+        },
+        {
+          "lbl": "K3: drv_destroy_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1492",
+          "desc": "AST 实证调用方 drv_destroy_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1492-1539)"
         }
       ],
-      "targetLabel": "内部调用 → drv_unprepare_video_memory()"
+      "targetLabel": "probe/PM → drv_unprepare_video_memory()"
     },
     "lines": [
       [
@@ -3459,7 +4097,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1018,
     "endLine": 1159,
     "sig": "static vip_int32_t drv_show_params(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_construct_device (vip_drv_vipcore_device.c:1479)"
     ],
@@ -3469,20 +4114,32 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_construct_device (vip_drv_vipcore_device.c:1479)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → drv_show_params()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_construct_device (vip_drv_vipcore_device.c:1479)",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "drv_construct_device (vip_drv_vipcore_device.c:1479)",
-          "desc": "Code-Graph 实证内核调用方 drv_construct_device (vip_drv_vipcore_device.c:1479)"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
+        },
+        {
+          "lbl": "K2: drv_init()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内部调用 → drv_show_params()"
+      "targetLabel": "probe/PM → drv_show_params()"
     },
     "lines": [
       [
@@ -3747,7 +4404,307 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         1083,
-        "    /* ... (142 lines total; see L1018-1159) ... */"
+        "        for (j = 0; j < valid_heap_cnt; j++) {"
+      ],
+      [
+        1084,
+        "            vipdrv_os_snprint(tmp, 20, \"0x%010lx, \", vendor_dev->heap_memsize[j]);"
+      ],
+      [
+        1085,
+        "            tmp += 14;"
+      ],
+      [
+        1086,
+        "        }"
+      ],
+      [
+        1087,
+        "        PRINTK(\"%s\\n\", info);"
+      ],
+      [
+        1088,
+        "        tmp = info;"
+      ],
+      [
+        1089,
+        "        vipdrv_os_copy_memory(tmp, \"cpuContiguousBase   \", NAME_HEADER_SIZE);"
+      ],
+      [
+        1090,
+        "        tmp += NAME_HEADER_SIZE;"
+      ],
+      [
+        1091,
+        "        for (j = 0; j < valid_heap_cnt; j++) {"
+      ],
+      [
+        1092,
+        "            vipdrv_os_snprint(tmp, 20, \"0x%010lx, \", vendor_dev->heap_physical[j]);"
+      ],
+      [
+        1093,
+        "            tmp += 14;"
+      ],
+      [
+        1094,
+        "        }"
+      ],
+      [
+        1095,
+        "        PRINTK(\"%s\\n\", info);"
+      ],
+      [
+        1096,
+        "        tmp = info;"
+      ],
+      [
+        1097,
+        "        vipdrv_os_copy_memory(tmp, \"vipContiguousBase   \", NAME_HEADER_SIZE);"
+      ],
+      [
+        1098,
+        "        tmp += NAME_HEADER_SIZE;"
+      ],
+      [
+        1099,
+        "        for (j = 0; j < valid_heap_cnt; j++) {"
+      ],
+      [
+        1100,
+        "            vip_physical_t vip_physical ="
+      ],
+      [
+        1101,
+        "                        vendor_dev->ops->phy_cpu2vip(vendor_dev, vendor_dev->heap_physical[j]);"
+      ],
+      [
+        1102,
+        "            vipdrv_os_snprint(tmp, 20, \"0x%010lx, \", vip_physical);"
+      ],
+      [
+        1103,
+        "            tmp += 14;"
+      ],
+      [
+        1104,
+        "        }"
+      ],
+      [
+        1105,
+        "        PRINTK(\"%s\\n\", info);"
+      ],
+      [
+        1106,
+        "        tmp = info;"
+      ],
+      [
+        1107,
+        "        vipdrv_os_copy_memory(tmp, \"allocator name      \", NAME_HEADER_SIZE);"
+      ],
+      [
+        1108,
+        "        tmp += NAME_HEADER_SIZE;"
+      ],
+      [
+        1109,
+        "        for (j = 0; j < valid_heap_cnt; j++) {"
+      ],
+      [
+        1110,
+        "            vipdrv_os_snprint(tmp, 20, \"%s, \", vendor_dev->heap_name[j]);"
+      ],
+      [
+        1111,
+        "            tmp += 15;"
+      ],
+      [
+        1112,
+        "        }"
+      ],
+      [
+        1113,
+        "        PRINTK(\"%s\\n\", info);"
+      ],
+      [
+        1114,
+        "#endif"
+      ],
+      [
+        1115,
+        "        PRINTK(\"AXISramBaseAddress  0x%\"PRIx64\"\\n\", vendor_dev->axi_sram_base);"
+      ],
+      [
+        1116,
+        "        tmp = info;"
+      ],
+      [
+        1117,
+        "        vipdrv_os_copy_memory(tmp, \"AXISramSize         \", NAME_HEADER_SIZE);"
+      ],
+      [
+        1118,
+        "        tmp += NAME_HEADER_SIZE;"
+      ],
+      [
+        1119,
+        "        LOOP_PHY_DEV_CORE_START"
+      ],
+      [
+        1120,
+        "        vipdrv_os_snprint(tmp, 20, \"0x%08x, \", vendor_dev->axi_sram_size[core]);"
+      ],
+      [
+        1121,
+        "        tmp += 12;"
+      ],
+      [
+        1122,
+        "        LOOP_PHY_DEV_CORE_END"
+      ],
+      [
+        1123,
+        "        PRINTK(\"%s\\n\", info);"
+      ],
+      [
+        1124,
+        "        PRINTK(\"VIPSramBaseAddress  0x%08x\\n\", vendor_dev->vip_sram_base);"
+      ],
+      [
+        1125,
+        "        PRINTK(\"L2SramBaseAddress  0x%08x\\n\", vendor_dev->l2_sram_base);"
+      ],
+      [
+        1126,
+        "#if vpmdENABLE_RESERVE_PHYSICAL"
+      ],
+      [
+        1127,
+        "        PRINTK(\"reservePhysicalBase 0x%\"PRIx64\"\\n\", vendor_dev->reserve_physical_base);"
+      ],
+      [
+        1128,
+        "        PRINTK(\"reservePhysicalSize 0x%08x\\n\", vendor_dev->reserve_physical_size);"
+      ],
+      [
+        1129,
+        "#endif"
+      ],
+      [
+        1130,
+        "        tmp = info;"
+      ],
+      [
+        1131,
+        "        vipdrv_os_copy_memory(tmp, \"core cnt per-device \", NAME_HEADER_SIZE);"
+      ],
+      [
+        1132,
+        "        tmp += NAME_HEADER_SIZE;"
+      ],
+      [
+        1133,
+        "        LOOP_PHY_DEV_CORE_START"
+      ],
+      [
+        1134,
+        "        if (vendor_dev->device_core_number[core] != 0) {"
+      ],
+      [
+        1135,
+        "            vipdrv_os_snprint(tmp, 20, \"%02d, \", vendor_dev->device_core_number[core]);"
+      ],
+      [
+        1136,
+        "            tmp += 4;"
+      ],
+      [
+        1137,
+        "        }"
+      ],
+      [
+        1138,
+        "        LOOP_PHY_DEV_CORE_END"
+      ],
+      [
+        1139,
+        "        PRINTK(\"%s\\n\", info);"
+      ],
+      [
+        1140,
+        "        PRINTK(\"==================================\\n\");"
+      ],
+      [
+        1141,
+        "    }"
+      ],
+      [
+        1142,
+        ""
+      ],
+      [
+        1143,
+        "#if vpmdENABLE_SYS_MEMORY_HEAP"
+      ],
+      [
+        1144,
+        "    PRINTK(\"drvType             0x%08x\\n\", drvType);"
+      ],
+      [
+        1145,
+        "    PRINTK(\"sysHeapSize         0x%08x\\n\", vipcore_dev->sys_heap_size);"
+      ],
+      [
+        1146,
+        "#endif"
+      ],
+      [
+        1147,
+        "    tmp = info;"
+      ],
+      [
+        1148,
+        "    vipdrv_os_copy_memory(tmp, \"core cnt logc-dev   \", NAME_HEADER_SIZE);"
+      ],
+      [
+        1149,
+        "    tmp += NAME_HEADER_SIZE;"
+      ],
+      [
+        1150,
+        "    for (j = 0; j < vipcore_dev->logi_dev_cnt; j++) {"
+      ],
+      [
+        1151,
+        "        vipdrv_os_snprint(tmp, 20, \"%02d, \", vipcore_dev->logi_dev[j].core_cnt);"
+      ],
+      [
+        1152,
+        "        tmp += 4;"
+      ],
+      [
+        1153,
+        "    }"
+      ],
+      [
+        1154,
+        "    PRINTK(\"%s\\n\", info);"
+      ],
+      [
+        1155,
+        "    PRINTK(\"==================================\\n\");"
+      ],
+      [
+        1156,
+        ""
+      ],
+      [
+        1157,
+        "    PRINTK(\"mmu=%d 40va=%d\\n\", vpmdENABLE_MMU, vpmdENABLE_40BITVA);"
+      ],
+      [
+        1158,
+        "    return 0;"
       ],
       [
         1159,
@@ -3761,26 +4718,45 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1163,
     "endLine": 1188,
     "sig": "static vip_int32_t drv_disable_internel_clock(vipdrv_phy_device_t* phy_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "phy_dev",
+        "type": "vipdrv_phy_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_phy_device_t"
+      }
+    ],
     "callers": [
       "drv_construct_device (vip_drv_vipcore_device.c:1437)"
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_construct_device (vip_drv_vipcore_device.c:1437)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → drv_disable_internel_clock()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_construct_device (vip_drv_vipcore_device.c:1437)",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "drv_construct_device (vip_drv_vipcore_device.c:1437)",
-          "desc": "Code-Graph 实证内核调用方 drv_construct_device (vip_drv_vipcore_device.c:1437)"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
+        },
+        {
+          "lbl": "K2: drv_init()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内部调用 → drv_disable_internel_clock()"
+      "targetLabel": "probe/PM → drv_disable_internel_clock()"
     },
     "lines": [
       [
@@ -3895,7 +4871,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1191,
     "endLine": 1260,
     "sig": "static vip_int32_t drv_init_logical_device(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_construct_device (vip_drv_vipcore_device.c:1443)"
     ],
@@ -3905,20 +4888,32 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_construct_device (vip_drv_vipcore_device.c:1443)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → drv_init_logical_device()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_construct_device (vip_drv_vipcore_device.c:1443)",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "drv_construct_device (vip_drv_vipcore_device.c:1443)",
-          "desc": "Code-Graph 实证内核调用方 drv_construct_device (vip_drv_vipcore_device.c:1443)"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
+        },
+        {
+          "lbl": "K2: drv_init()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内部调用 → drv_init_logical_device()"
+      "targetLabel": "probe/PM → drv_init_logical_device()"
     },
     "lines": [
       [
@@ -4183,7 +5178,19 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         1256,
-        "    /* ... (70 lines total; see L1191-1260) ... */"
+        ""
+      ],
+      [
+        1257,
+        "    return ret;"
+      ],
+      [
+        1258,
+        "error:"
+      ],
+      [
+        1259,
+        "    return -1;"
       ],
       [
         1260,
@@ -4197,7 +5204,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1262,
     "endLine": 1272,
     "sig": "static vip_int32_t drv_uninit_logical_device(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_destroy_device (vip_drv_vipcore_device.c:1509)"
     ],
@@ -4205,20 +5219,32 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_free_memory"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_destroy_device (vip_drv_vipcore_device.c:1509)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device() → drv_uninit_logical_device()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_destroy_device (vip_drv_vipcore_device.c:1509)",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "drv_destroy_device (vip_drv_vipcore_device.c:1509)",
-          "desc": "Code-Graph 实证内核调用方 drv_destroy_device (vip_drv_vipcore_device.c:1509)"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
+        },
+        {
+          "lbl": "K2: drv_exit()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
+        },
+        {
+          "lbl": "K3: drv_destroy_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1492",
+          "desc": "AST 实证调用方 drv_destroy_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1492-1539)"
         }
       ],
-      "targetLabel": "内部调用 → drv_uninit_logical_device()"
+      "targetLabel": "probe/PM → drv_uninit_logical_device()"
     },
     "lines": [
       [
@@ -4273,7 +5299,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1274,
     "endLine": 1329,
     "sig": "static vip_int32_t drv_prepare_logical_device_info(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_construct_device (vip_drv_vipcore_device.c:1449)"
     ],
@@ -4282,20 +5315,32 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_construct_device (vip_drv_vipcore_device.c:1449)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device() → drv_prepare_logical_device_info()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_construct_device (vip_drv_vipcore_device.c:1449)",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "drv_construct_device (vip_drv_vipcore_device.c:1449)",
-          "desc": "Code-Graph 实证内核调用方 drv_construct_device (vip_drv_vipcore_device.c:1449)"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
+        },
+        {
+          "lbl": "K2: drv_init()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
+        },
+        {
+          "lbl": "K3: drv_construct_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1341",
+          "desc": "AST 实证调用方 drv_construct_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1341-1490)"
         }
       ],
-      "targetLabel": "内部调用 → drv_prepare_logical_device_info()"
+      "targetLabel": "probe/PM → drv_prepare_logical_device_info()"
     },
     "lines": [
       [
@@ -4530,7 +5575,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1331,
     "endLine": 1339,
     "sig": "static vip_int32_t drv_unprepare_logical_device_info(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_destroy_device (vip_drv_vipcore_device.c:1507)"
     ],
@@ -4538,20 +5590,32 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_free_memory"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_destroy_device (vip_drv_vipcore_device.c:1507)",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device() → drv_unprepare_logical_device_info()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_destroy_device (vip_drv_vipcore_device.c:1507)",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "drv_destroy_device (vip_drv_vipcore_device.c:1507)",
-          "desc": "Code-Graph 实证内核调用方 drv_destroy_device (vip_drv_vipcore_device.c:1507)"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
+        },
+        {
+          "lbl": "K2: drv_exit()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
+        },
+        {
+          "lbl": "K3: drv_destroy_device()",
+          "depth": 2,
+          "loc": "vip_drv_vipcore_device.c:1492",
+          "desc": "AST 实证调用方 drv_destroy_device() (vip_drv/src/os/linux/vip_drv_vipcore_device.c:1492-1539)"
         }
       ],
-      "targetLabel": "内部调用 → drv_unprepare_logical_device_info()"
+      "targetLabel": "probe/PM → drv_unprepare_logical_device_info()"
     },
     "lines": [
       [
@@ -4600,10 +5664,15 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "vip_int32_t drv_construct_device(vipdrv_vipcore_vendor_t* vipcore_vendor, vipdrv_vipcore_device_t* vipcore_dev)",
     "params": [
       {
-        "name": "vipdrv_vipcore_device_t",
-        "type": "struct/ctx",
-        "val": "LOOP_PHY_DEV_START 进入设备构建 (drvType=0, major=199)",
-        "note": "在 platform_probe 阶段由 drv_init() 调用；遍历 phy_dev_cnt 物理设备，此时 probes[199] 与 /dev 均未建。",
+        "name": "vipcore_vendor",
+        "type": "vipdrv_vipcore_vendor_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_vendor_t"
+      },
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
         "structId": "vipdrv_vipcore_device_t"
       }
     ],
@@ -4633,23 +5702,23 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".probe = vipdrv_platform_probe (vip_drv_vipcore_driver.c:765): vipdrv_platform_probe() → drv_init() → drv_construct_device()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vipdrv_platform_probe()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_vipcore_driver.c:673",
+          "desc": ".probe = vipdrv_platform_probe @ vip_drv_vipcore_driver.c:765"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: drv_init()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_vipcore_driver.c:412",
+          "desc": "AST 实证调用方 drv_init() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:412-460)"
         }
       ],
-      "targetLabel": "内核 probe → drv_construct_device()"
+      "targetLabel": "probe/PM → drv_construct_device()"
     },
     "lines": [
       [
@@ -4914,7 +5983,339 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         1406,
-        "    /* ... (150 lines total; see L1341-1490) ... */"
+        "    }"
+      ],
+      [
+        1407,
+        ""
+      ],
+      [
+        1408,
+        "    /* 1.3 register vipcore char device */"
+      ],
+      [
+        1409,
+        "    if (0 == drvType) {"
+      ],
+      [
+        1410,
+        "        ret = vipdrv_create_chrdev(phy_dev);"
+      ],
+      [
+        1411,
+        "        if (ret < 0) {"
+      ],
+      [
+        1412,
+        "            pr_err(\"vipcore: failed to create character device: %d\\n\", ret);"
+      ],
+      [
+        1413,
+        "            goto error;"
+      ],
+      [
+        1414,
+        "        }"
+      ],
+      [
+        1415,
+        "    } else {"
+      ],
+      [
+        1416,
+        "        ret = vipdrv_create_miscdev(phy_dev);"
+      ],
+      [
+        1417,
+        "        if (ret < 0) {"
+      ],
+      [
+        1418,
+        "            pr_err(\"vipcore: failed to create misc device: %d\\n\", ret);"
+      ],
+      [
+        1419,
+        "            goto error;"
+      ],
+      [
+        1420,
+        "        }"
+      ],
+      [
+        1421,
+        "    }"
+      ],
+      [
+        1422,
+        ""
+      ],
+      [
+        1423,
+        "    ret = drv_prepare_irq(phy_dev);"
+      ],
+      [
+        1424,
+        "    if (ret < 0) {"
+      ],
+      [
+        1425,
+        "        pr_err(\"vipcore: failed to register interrupt: %d\\n\", ret);"
+      ],
+      [
+        1426,
+        "        goto error;"
+      ],
+      [
+        1427,
+        "    }"
+      ],
+      [
+        1428,
+        ""
+      ],
+      [
+        1429,
+        "    ret = drv_prepare_register(phy_dev);"
+      ],
+      [
+        1430,
+        "    if (ret < 0) {"
+      ],
+      [
+        1431,
+        "        pr_err(\"vipcore: failed to prepare registers: %d\\n\", ret);"
+      ],
+      [
+        1432,
+        "        goto error;"
+      ],
+      [
+        1433,
+        "    }"
+      ],
+      [
+        1434,
+        ""
+      ],
+      [
+        1435,
+        "#if DEFAULT_DISABLE_INTERNEL_CLOCK"
+      ],
+      [
+        1436,
+        "    /* disable internel clock by default */"
+      ],
+      [
+        1437,
+        "    drv_disable_internel_clock(phy_dev);"
+      ],
+      [
+        1438,
+        "#endif"
+      ],
+      [
+        1439,
+        ""
+      ],
+      [
+        1440,
+        "    LOOP_PHY_DEV_END"
+      ],
+      [
+        1441,
+        ""
+      ],
+      [
+        1442,
+        "    /* 2. init logical device */"
+      ],
+      [
+        1443,
+        "    ret = drv_init_logical_device(vipcore_dev);"
+      ],
+      [
+        1444,
+        "    if (ret < 0) {"
+      ],
+      [
+        1445,
+        "        PRINTK_E(\"init logical device\\n\");"
+      ],
+      [
+        1446,
+        "        goto error;"
+      ],
+      [
+        1447,
+        "    }"
+      ],
+      [
+        1448,
+        ""
+      ],
+      [
+        1449,
+        "    ret = drv_prepare_logical_device_info(vipcore_dev);"
+      ],
+      [
+        1450,
+        "    if (ret < 0) {"
+      ],
+      [
+        1451,
+        "        PRINTK_E(\"prepare logical device\\n\");"
+      ],
+      [
+        1452,
+        "        goto error;"
+      ],
+      [
+        1453,
+        "    }"
+      ],
+      [
+        1454,
+        ""
+      ],
+      [
+        1455,
+        "    /* 3. init video memory heap */"
+      ],
+      [
+        1456,
+        "#if vpmdENABLE_VIDEO_MEMORY_HEAP"
+      ],
+      [
+        1457,
+        "    ret = drv_prepare_video_memory(vipcore_dev);"
+      ],
+      [
+        1458,
+        "    if (ret < 0) {"
+      ],
+      [
+        1459,
+        "        PRINTK_E(\"prepare video memory\\n\");"
+      ],
+      [
+        1460,
+        "        goto error;"
+      ],
+      [
+        1461,
+        "    }"
+      ],
+      [
+        1462,
+        "#if vpmdENABLE_DEBUGFS"
+      ],
+      [
+        1463,
+        "    for (i = 0; i < vipcore_dev->heap_count; i++) {"
+      ],
+      [
+        1464,
+        "        vipdrv_debug_get_videomemory_total_size(vipcore_dev->heap_infos[i].vip_memsize);"
+      ],
+      [
+        1465,
+        "    }"
+      ],
+      [
+        1466,
+        "#endif"
+      ],
+      [
+        1467,
+        "#else"
+      ],
+      [
+        1468,
+        "    pr_debug(\"vipcore: video memory heap is disabled\\n\");"
+      ],
+      [
+        1469,
+        "#endif"
+      ],
+      [
+        1470,
+        ""
+      ],
+      [
+        1471,
+        "#if vpmdENABLE_DEBUGFS"
+      ],
+      [
+        1472,
+        "    ret = vipdrv_debug_create_fs(vipcore_dev);"
+      ],
+      [
+        1473,
+        "    if (ret < 0) {"
+      ],
+      [
+        1474,
+        "        pr_err(\"vipcore: failed to create debug filesystem: %d\\n\", ret);"
+      ],
+      [
+        1475,
+        "    }"
+      ],
+      [
+        1476,
+        "#endif"
+      ],
+      [
+        1477,
+        ""
+      ],
+      [
+        1478,
+        "#if (vpmdENABLE_DEBUG_LOG > 1)"
+      ],
+      [
+        1479,
+        "    drv_show_params(vipcore_dev);"
+      ],
+      [
+        1480,
+        "#endif"
+      ],
+      [
+        1481,
+        ""
+      ],
+      [
+        1482,
+        "    return ret;"
+      ],
+      [
+        1483,
+        ""
+      ],
+      [
+        1484,
+        "error:"
+      ],
+      [
+        1485,
+        "    if (vipcore_dev->phy_dev != VIP_NULL) {"
+      ],
+      [
+        1486,
+        "        vipdrv_os_free_memory(vipcore_dev->phy_dev);"
+      ],
+      [
+        1487,
+        "        vipcore_dev->phy_dev = VIP_NULL;"
+      ],
+      [
+        1488,
+        "    }"
+      ],
+      [
+        1489,
+        "    return ret;"
       ],
       [
         1490,
@@ -4928,7 +6329,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1492,
     "endLine": 1539,
     "sig": "void drv_destroy_device(vipdrv_vipcore_device_t* vipcore_dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_dev",
+        "type": "vipdrv_vipcore_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_device_t"
+      }
+    ],
     "callers": [
       "drv_exit (vip_drv_vipcore_driver.c:409)"
     ],
@@ -4946,26 +6354,26 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_unregister_chrdev"
     ],
     "origin": {
-      "kind": "kernel_initcall",
+      "kind": "kernel_bus_probe",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核启动/退出\n(init/exit · 无App)",
-      "summary": "由内核 module_init/module_exit (insmod/rmmod) 触发，无用户态 App/.so 调用。",
+      "headerLabel": "总线匹配/PM 回调\n(platform_driver · 无App)",
+      "summary": ".remove = vipdrv_platform_remove (vip_drv_vipcore_driver.c:766): vipdrv_platform_remove() → drv_exit() → drv_destroy_device()",
       "triggerSteps": [
         {
-          "lbl": "K1: do_initcalls / rmmod",
+          "lbl": "K1: vipdrv_platform_remove()",
           "depth": 0,
-          "loc": "init/main.c",
-          "desc": "内核模块加载或卸载阶段执行。"
+          "loc": "vip_drv_vipcore_driver.c:704",
+          "desc": ".remove = vipdrv_platform_remove @ vip_drv_vipcore_driver.c:766"
         },
         {
-          "lbl": "K2: module_drv_init / exit",
+          "lbl": "K2: drv_exit()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:780,850",
-          "desc": "驱动平台设备注册或逆序注销。"
+          "loc": "vip_drv_vipcore_driver.c:401",
+          "desc": "AST 实证调用方 drv_exit() (vip_drv/src/os/linux/vip_drv_vipcore_driver.c:401-410)"
         }
       ],
-      "targetLabel": "内核态 drv_destroy_device()"
+      "targetLabel": "probe/PM → drv_destroy_device()"
     },
     "lines": [
       [
@@ -5168,7 +6576,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1541,
     "endLine": 1553,
     "sig": "vipdrv_phy_device_t* vipdrv_get_phy_device(vip_uint32_t index)",
-    "params": [],
+    "params": [
+      {
+        "name": "index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "flush_cache_continue (vip_drv_mem_allocator_common.c:378)",
       "flush_cache_destroy_continue (vip_drv_mem_allocator_common.c:365)",
@@ -5194,20 +6608,14 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: flush_cache_continue (vip_drv_mem_allocator_common.c:378), flush_cache_destroy_continue (vip_drv_mem_allocator_common.c:365), flush_cache_destroy_pages (vip_drv_mem_allocator_common.c:271)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vipdrv_mem_alloc_cma() → vipdrv_get_phy_device() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: flush_cache_continue (vip_drv_mem_allocator_common.c:378)",
+          "lbl": "K1: vipdrv_mem_alloc_cma()",
           "depth": 0,
-          "loc": "flush_cache_continue (vip_drv_mem_allocator_common.c:378)",
-          "desc": "Code-Graph 实证内核调用方 flush_cache_continue (vip_drv_mem_allocator_common.c:378)"
-        },
-        {
-          "lbl": "K2: flush_cache_destroy_continue (vip_drv_mem_allocator_common.c:365)",
-          "depth": 1,
-          "loc": "flush_cache_destroy_continue (vip_drv_mem_allocator_common.c:365)",
-          "desc": "Code-Graph 实证内核调用方 flush_cache_destroy_continue (vip_drv_mem_allocator_common.c:365)"
+          "loc": "vip_drv_mem_allocator_cma.c:165",
+          "desc": "AST 实证调用方 vipdrv_mem_alloc_cma() (vip_drv/src/os/linux/allocator/vip_drv_mem_allocator_cma.c:165-232)"
         }
       ],
       "targetLabel": "内部调用 → vipdrv_get_phy_device()"
@@ -5273,7 +6681,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1555,
     "endLine": 1568,
     "sig": "vipdrv_logi_device_t* vipdrv_get_logi_device(vip_uint32_t index)",
-    "params": [],
+    "params": [
+      {
+        "name": "index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_vipfreq_set (vip_drv_os_debug.c:480)"
     ],
@@ -5285,14 +6699,20 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_vipfreq_set (vip_drv_os_debug.c:480)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vip_debugfs_vip_freq_write() → vipdrv_vipfreq_set() → vipdrv_get_logi_device() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_vipfreq_set (vip_drv_os_debug.c:480)",
+          "lbl": "K1: vip_debugfs_vip_freq_write()",
           "depth": 0,
-          "loc": "vipdrv_vipfreq_set (vip_drv_os_debug.c:480)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_vipfreq_set (vip_drv_os_debug.c:480)"
+          "loc": "vip_drv_os_debug.c:2006",
+          "desc": "AST 实证调用方 vip_debugfs_vip_freq_write() (vip_drv/src/os/linux/vip_drv_os_debug.c:2006-2020)"
+        },
+        {
+          "lbl": "K2: vipdrv_vipfreq_set()",
+          "depth": 1,
+          "loc": "vip_drv_os_debug.c:442",
+          "desc": "AST 实证调用方 vipdrv_vipfreq_set() (vip_drv/src/os/linux/vip_drv_os_debug.c:442-489)"
         }
       ],
       "targetLabel": "内部调用 → vipdrv_get_logi_device()"
@@ -5362,7 +6782,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1571,
     "endLine": 1598,
     "sig": "vip_int32_t drv_platform_device_register(struct platform_driver* platform_drv)",
-    "params": [],
+    "params": [
+      {
+        "name": "platform_drv",
+        "type": "struct platform_driver*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "module_drv_init (vip_drv_vipcore_driver.c:809)"
     ],
@@ -5370,20 +6796,20 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_initcall",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: module_drv_init (vip_drv_vipcore_driver.c:809)",
+      "headerLabel": "内核 insmod/rmmod\n(module_init/exit · 无App)",
+      "summary": "module_init(module_drv_init) (vip_drv_vipcore_driver.c:850): module_drv_init() → drv_platform_device_register()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init (vip_drv_vipcore_driver.c:809)",
+          "lbl": "K1: module_drv_init()",
           "depth": 0,
-          "loc": "module_drv_init (vip_drv_vipcore_driver.c:809)",
-          "desc": "Code-Graph 实证内核调用方 module_drv_init (vip_drv_vipcore_driver.c:809)"
+          "loc": "vip_drv_vipcore_driver.c:780",
+          "desc": "module_init(module_drv_init) @ vip_drv_vipcore_driver.c:850"
         }
       ],
-      "targetLabel": "内部调用 → drv_platform_device_register()"
+      "targetLabel": "initcall → drv_platform_device_register()"
     },
     "lines": [
       [
@@ -5512,20 +6938,20 @@ window.TAB7_FUNC_SOURCES = {
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_initcall",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: module_drv_exit (vip_drv_vipcore_driver.c:835)",
+      "headerLabel": "内核 insmod/rmmod\n(module_init/exit · 无App)",
+      "summary": "module_exit(module_drv_exit) (vip_drv_vipcore_driver.c:851): module_drv_exit() → drv_platform_device_unregister()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_exit (vip_drv_vipcore_driver.c:835)",
+          "lbl": "K1: module_drv_exit()",
           "depth": 0,
-          "loc": "module_drv_exit (vip_drv_vipcore_driver.c:835)",
-          "desc": "Code-Graph 实证内核调用方 module_drv_exit (vip_drv_vipcore_driver.c:835)"
+          "loc": "vip_drv_vipcore_driver.c:833",
+          "desc": "module_exit(module_drv_exit) @ vip_drv_vipcore_driver.c:851"
         }
       ],
-      "targetLabel": "内部调用 → drv_platform_device_unregister()"
+      "targetLabel": "initcall → drv_platform_device_unregister()"
     },
     "lines": [
       [
@@ -5580,7 +7006,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 100,
     "endLine": 145,
     "sig": "static int getDualBusConfig(struct device *dev)",
-    "params": [],
+    "params": [
+      {
+        "name": "dev",
+        "type": "struct device *",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "setDualBusConfig (vip_drv_device_platform.c:152)"
     ],
@@ -5588,26 +7020,26 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_bus_probe",
+      "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vendor_adjust_param() → setDualBusConfig() → getDualBusConfig() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vendor_adjust_param()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
+          "loc": "vip_drv_device_platform.c:278",
+          "desc": "AST 实证调用方 vendor_adjust_param() (vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:278-404)"
         },
         {
-          "lbl": "K2: vipdrv_platform_probe",
+          "lbl": "K2: setDualBusConfig()",
           "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_device_platform.c:147",
+          "desc": "AST 实证调用方 setDualBusConfig() (vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:147-181)"
         }
       ],
-      "targetLabel": "内核 probe → getDualBusConfig()"
+      "targetLabel": "内部调用 → getDualBusConfig()"
     },
     "lines": [
       [
@@ -5804,10 +7236,9 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static int setDualBusConfig(vipdrv_vendor_device_t *device)",
     "params": [
       {
-        "name": "vipdrv_vendor_device_t",
-        "type": "struct/ctx",
-        "val": "L392 → setDualBusConfig() 写 0x47/0x24 + pm_runtime 200ms",
-        "note": "向子系统总线寄存器写入 AXI/AHB Dual-Bus 0x47/0x24 并启用 200ms autosuspend。",
+        "name": "device",
+        "type": "vipdrv_vendor_device_t *",
+        "val": "(实参见调用方)",
         "structId": "vipdrv_vendor_device_t"
       }
     ],
@@ -5821,26 +7252,20 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_bus_probe",
+      "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vendor_adjust_param() → setDualBusConfig() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vendor_adjust_param()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
-        },
-        {
-          "lbl": "K2: vipdrv_platform_probe",
-          "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_device_platform.c:278",
+          "desc": "AST 实证调用方 vendor_adjust_param() (vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:278-404)"
         }
       ],
-      "targetLabel": "内核 probe → setDualBusConfig()"
+      "targetLabel": "内部调用 → setDualBusConfig()"
     },
     "lines": [
       [
@@ -5991,7 +7416,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 183,
     "endLine": 202,
     "sig": "static int getRegulatorVoltage(struct device *dev, uint32_t* volt_array, int core_count)",
-    "params": [],
+    "params": [
+      {
+        "name": "dev",
+        "type": "struct device *",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "volt_array",
+        "type": "uint32_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "core_count",
+        "type": "int",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vendor_adjust_param (vip_drv_device_platform.c:380)"
     ],
@@ -5999,26 +7440,20 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_bus_probe",
+      "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vendor_adjust_param() → getRegulatorVoltage() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vendor_adjust_param()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
-        },
-        {
-          "lbl": "K2: vipdrv_platform_probe",
-          "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_device_platform.c:278",
+          "desc": "AST 实证调用方 vendor_adjust_param() (vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:278-404)"
         }
       ],
-      "targetLabel": "内核 probe → getRegulatorVoltage()"
+      "targetLabel": "内部调用 → getRegulatorVoltage()"
     },
     "lines": [
       [
@@ -6109,7 +7544,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 204,
     "endLine": 228,
     "sig": "static int setRegulatorVoltage(struct device *dev, vip_uint32_t core_count)",
-    "params": [],
+    "params": [
+      {
+        "name": "dev",
+        "type": "struct device *",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "core_count",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vendor_adjust_param (vip_drv_device_platform.c:386)"
     ],
@@ -6117,26 +7563,20 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_bus_probe",
+      "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vendor_adjust_param() → setRegulatorVoltage() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init()",
+          "lbl": "K1: vendor_adjust_param()",
           "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
-        },
-        {
-          "lbl": "K2: vipdrv_platform_probe",
-          "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
+          "loc": "vip_drv_device_platform.c:278",
+          "desc": "AST 实证调用方 vendor_adjust_param() (vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:278-404)"
         }
       ],
-      "targetLabel": "内核 probe → setRegulatorVoltage()"
+      "targetLabel": "内部调用 → setRegulatorVoltage()"
     },
     "lines": [
       [
@@ -6247,7 +7687,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 232,
     "endLine": 249,
     "sig": "static int enableClock(struct device *dev, const char *id, vip_uint64_t *clock_freq)",
-    "params": [],
+    "params": [
+      {
+        "name": "dev",
+        "type": "struct device *",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "id",
+        "type": "const char *",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "clock_freq",
+        "type": "vip_uint64_t *",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "set_vip_power_clk (vip_drv_device_platform.c:136)",
       "set_vip_power_clk (vip_drv_device_platform_taurus.c:161)",
@@ -6261,20 +7717,20 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: set_vip_power_clk (vip_drv_device_platform.c:136), set_vip_power_clk (vip_drv_device_platform_taurus.c:161), vendor_power_on (vip_drv_device_platform.c:473)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vipdrv_platform_power_off() → set_vip_power_clk() → enableClock() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: set_vip_power_clk (vip_drv_device_platform.c:136)",
+          "lbl": "K1: vipdrv_platform_power_off()",
           "depth": 0,
-          "loc": "set_vip_power_clk (vip_drv_device_platform.c:136)",
-          "desc": "Code-Graph 实证内核调用方 set_vip_power_clk (vip_drv_device_platform.c:136)"
+          "loc": "vip_drv_device_platform_a523.c:302",
+          "desc": "AST 实证调用方 vipdrv_platform_power_off() (vip_drv/src/os/linux/vendor/allwinner/vip_drv_device_platform_a523.c:302-316)"
         },
         {
-          "lbl": "K2: set_vip_power_clk (vip_drv_device_platform_taurus.c:161)",
+          "lbl": "K2: set_vip_power_clk()",
           "depth": 1,
-          "loc": "set_vip_power_clk (vip_drv_device_platform_taurus.c:161)",
-          "desc": "Code-Graph 实证内核调用方 set_vip_power_clk (vip_drv_device_platform_taurus.c:161)"
+          "loc": "vip_drv_device_platform_taurus.c:151",
+          "desc": "AST 实证调用方 set_vip_power_clk() (vip_drv/src/os/linux/vendor/chipup/vip_drv_device_platform_taurus.c:151-180)"
         }
       ],
       "targetLabel": "内部调用 → enableClock()"
@@ -6360,7 +7816,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 251,
     "endLine": 261,
     "sig": "static int disableClock(struct device *dev, const char *id, vip_uint64_t *clock_freq)",
-    "params": [],
+    "params": [
+      {
+        "name": "dev",
+        "type": "struct device *",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "id",
+        "type": "const char *",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "clock_freq",
+        "type": "vip_uint64_t *",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vendor_power_off (vip_drv_device_platform.c:299)",
       "vendor_power_off (vip_drv_device_platform.c:505)",
@@ -6372,20 +7844,14 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vendor_power_off (vip_drv_device_platform.c:299), vendor_power_off (vip_drv_device_platform.c:505), vendor_power_off (vip_drv_device_platform_tps.c:292)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vipdrv_platform_power_off() → disableClock() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: vendor_power_off (vip_drv_device_platform.c:299)",
+          "lbl": "K1: vipdrv_platform_power_off()",
           "depth": 0,
-          "loc": "vendor_power_off (vip_drv_device_platform.c:299)",
-          "desc": "Code-Graph 实证内核调用方 vendor_power_off (vip_drv_device_platform.c:299)"
-        },
-        {
-          "lbl": "K2: vendor_power_off (vip_drv_device_platform.c:505)",
-          "depth": 1,
-          "loc": "vendor_power_off (vip_drv_device_platform.c:505)",
-          "desc": "Code-Graph 实证内核调用方 vendor_power_off (vip_drv_device_platform.c:505)"
+          "loc": "vip_drv_device_platform_taurus.c:325",
+          "desc": "AST 实证调用方 vipdrv_platform_power_off() (vip_drv/src/os/linux/vendor/chipup/vip_drv_device_platform_taurus.c:325-341)"
         }
       ],
       "targetLabel": "内部调用 → disableClock()"
@@ -6445,10 +7911,9 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static vip_int32_t vendor_adjust_param(vipdrv_vendor_device_t *device)",
     "params": [
       {
-        "name": "vipdrv_vendor_device_t",
-        "type": "struct/ctx",
-        "val": "L293-391 读取 DTS of_node: memory-region(heap-exclusive) / IRQ / AHB",
-        "note": "解析 memory-region -> heap-exclusive (0x0000_0001_8000_0000)，循环子节点读 IRQ 与 AHB 基址 ioremap，设 cluster0/1 电压。",
+        "name": "device",
+        "type": "vipdrv_vendor_device_t *",
+        "val": "(实参见调用方)",
         "structId": "vipdrv_vendor_device_t"
       }
     ],
@@ -6461,26 +7926,12 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_bus_probe",
+      "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "总线匹配探测\n(DTS→probe · 无App)",
-      "summary": "由内核 platform_driver.probe (DTS \"tps,npu\") 触发，VFS 建静态节点或配置硬件寄存器，无用户态 App。",
-      "triggerSteps": [
-        {
-          "lbl": "K1: module_drv_init()",
-          "depth": 0,
-          "loc": "vip_drv_vipcore_driver.c:780,814",
-          "desc": "module_init 注册 vipdrv_platform_driver。"
-        },
-        {
-          "lbl": "K2: vipdrv_platform_probe",
-          "depth": 1,
-          "loc": "vip_drv_vipcore_driver.c:673,692",
-          "desc": "DTS compatible=\"tps,npu\" 匹配后纯内核探测路径。"
-        }
-      ],
-      "targetLabel": "内核 probe → vendor_adjust_param()"
+      "triggerSteps": [],
+      "summary": "vendor_adjust_param() [0 AST callers] · 以函数指针登记 @vip_drv_device_platform.c:549",
+      "targetLabel": "vendor_adjust_param() [0 AST callers]"
     },
     "lines": [
       [
@@ -6745,7 +8196,247 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         343,
-        "    /* ... (127 lines total; see L278-404) ... */"
+        "                     child_node->name, core_count, ret);"
+      ],
+      [
+        344,
+        "            return -EINVAL;"
+      ],
+      [
+        345,
+        "        }"
+      ],
+      [
+        346,
+        "        if(0 == device->register_physical[core_count]) {"
+      ],
+      [
+        347,
+        "            device->register_physical[core_count] = res.start;"
+      ],
+      [
+        348,
+        "            device->register_size[core_count] = resource_size(&res);"
+      ],
+      [
+        349,
+        "            vipdrv_AHB_register_map(device, device->register_physical[core_count],"
+      ],
+      [
+        350,
+        "                                    device->register_size[core_count],"
+      ],
+      [
+        351,
+        "                                    (void**)&device->register_base[core_count]);"
+      ],
+      [
+        352,
+        "            if (VIP_NULL == device->register_base[core_count]) {"
+      ],
+      [
+        353,
+        "                PRINTK_E(\"vipcore, fail to map register\\n\");"
+      ],
+      [
+        354,
+        "                return -1;"
+      ],
+      [
+        355,
+        "            }"
+      ],
+      [
+        356,
+        ""
+      ],
+      [
+        357,
+        "        }"
+      ],
+      [
+        358,
+        "        core_count++;"
+      ],
+      [
+        359,
+        "    }"
+      ],
+      [
+        360,
+        ""
+      ],
+      [
+        361,
+        "    device->device_core_number[0] = core_count;"
+      ],
+      [
+        362,
+        "    device->core_count = core_count;"
+      ],
+      [
+        363,
+        ""
+      ],
+      [
+        364,
+        "    for (int i = 0; i < device->core_count && i < vipdMAX_CORE; i++) {"
+      ],
+      [
+        365,
+        "        struct regulator *r;"
+      ],
+      [
+        366,
+        ""
+      ],
+      [
+        367,
+        "        if (tps_platform.regulator[i])    "
+      ],
+      [
+        368,
+        "            continue;"
+      ],
+      [
+        369,
+        ""
+      ],
+      [
+        370,
+        "        r = devm_regulator_get(&pdev->dev, supply_name[i]);"
+      ],
+      [
+        371,
+        "        if (IS_ERR(r)) {"
+      ],
+      [
+        372,
+        "            dev_warn(&pdev->dev, \"core %d regulator %s unavailable: %ld; voltage control disabled\\n\","
+      ],
+      [
+        373,
+        "                     i, supply_name[i], PTR_ERR(r));"
+      ],
+      [
+        374,
+        "            tps_platform.regulator[i] = NULL;"
+      ],
+      [
+        375,
+        "            continue;"
+      ],
+      [
+        376,
+        "        }"
+      ],
+      [
+        377,
+        "        tps_platform.regulator[i] = r;"
+      ],
+      [
+        378,
+        "        PRINTK_D(\"got regulator for core %d (%s)\\n\", i, supply_name[i]);"
+      ],
+      [
+        379,
+        "    }"
+      ],
+      [
+        380,
+        "    ret = getRegulatorVoltage(&pdev->dev, tps_platform.regulator_voltage, device->core_count);"
+      ],
+      [
+        381,
+        "    if (ret < 0) {"
+      ],
+      [
+        382,
+        "        PRINTK_E(\"failed to get regulator voltage for core %d during init\\n\", device->core_count);"
+      ],
+      [
+        383,
+        "        return ret;"
+      ],
+      [
+        384,
+        "    }"
+      ],
+      [
+        385,
+        "    "
+      ],
+      [
+        386,
+        "    ret = setRegulatorVoltage(&pdev->dev, device->core_count);"
+      ],
+      [
+        387,
+        "    if (ret < 0) {"
+      ],
+      [
+        388,
+        "        PRINTK_E(\"failed to set regulator voltage for core %d during init\\n\", device->core_count);"
+      ],
+      [
+        389,
+        "        return ret;"
+      ],
+      [
+        390,
+        "    }"
+      ],
+      [
+        391,
+        ""
+      ],
+      [
+        392,
+        "    ret = setDualBusConfig(device);"
+      ],
+      [
+        393,
+        "    if (ret < 0) {"
+      ],
+      [
+        394,
+        "        PRINTK_E(\"failed to set dual-bus config during init\\n\");"
+      ],
+      [
+        395,
+        "        return ret;"
+      ],
+      [
+        396,
+        "    }"
+      ],
+      [
+        397,
+        "    PRINTK_D(\"dual-bus config set success during init\\n\");"
+      ],
+      [
+        398,
+        ""
+      ],
+      [
+        399,
+        "    pm_runtime_enable(&pdev->dev);"
+      ],
+      [
+        400,
+        "    pm_runtime_set_autosuspend_delay(&pdev->dev, 200);"
+      ],
+      [
+        401,
+        "    pm_runtime_use_autosuspend(&pdev->dev);"
+      ],
+      [
+        402,
+        ""
+      ],
+      [
+        403,
+        "    return 0;"
       ],
       [
         404,
@@ -6759,7 +8450,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 411,
     "endLine": 442,
     "sig": "static vip_int32_t vendor_unadjust_param(vipdrv_vendor_device_t *device)",
-    "params": [],
+    "params": [
+      {
+        "name": "device",
+        "type": "vipdrv_vendor_device_t *",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vendor_device_t"
+      }
+    ],
     "callers": [],
     "callees": [
       "vipdrv_AHB_register_unmap",
@@ -6769,8 +8467,8 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vendor_unadjust_param() 在全仓 Code-Graph 入度为 0 (独立函数 / 回调占位，绝无伪造 App 调用方)",
       "triggerSteps": [],
+      "summary": "vendor_unadjust_param() [0 AST callers] · 以函数指针登记 @vip_drv_device_platform.c:550",
       "targetLabel": "vendor_unadjust_param() [0 AST callers]"
     },
     "lines": [
@@ -6910,7 +8608,19 @@ window.TAB7_FUNC_SOURCES = {
     "line": 450,
     "endLine": 483,
     "sig": "static vip_int32_t vendor_power_on(vipdrv_vendor_device_t *device, vip_uint32_t core_index)",
-    "params": [],
+    "params": [
+      {
+        "name": "device",
+        "type": "vipdrv_vendor_device_t *",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vendor_device_t"
+      },
+      {
+        "name": "core_index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vendor_adjust_param (vip_drv_device_platform_vim3.c:325)"
     ],
@@ -6922,14 +8632,14 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vendor_adjust_param (vip_drv_device_platform_vim3.c:325)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vendor_adjust_param() → vendor_power_on() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: vendor_adjust_param (vip_drv_device_platform_vim3.c:325)",
+          "lbl": "K1: vendor_adjust_param()",
           "depth": 0,
-          "loc": "vendor_adjust_param (vip_drv_device_platform_vim3.c:325)",
-          "desc": "Code-Graph 实证内核调用方 vendor_adjust_param (vip_drv_device_platform_vim3.c:325)"
+          "loc": "vip_drv_device_platform_vim3.c:248",
+          "desc": "AST 实证调用方 vendor_adjust_param() (vip_drv/src/os/linux/vendor/amlogic/vip_drv_device_platform_vim3.c:248-328)"
         }
       ],
       "targetLabel": "内部调用 → vendor_power_on()"
@@ -7079,7 +8789,19 @@ window.TAB7_FUNC_SOURCES = {
     "line": 491,
     "endLine": 517,
     "sig": "static vip_int32_t vendor_power_off(vipdrv_vendor_device_t *device, vip_uint32_t core_index)",
-    "params": [],
+    "params": [
+      {
+        "name": "device",
+        "type": "vipdrv_vendor_device_t *",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vendor_device_t"
+      },
+      {
+        "name": "core_index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [],
     "callees": [
       "disableClock",
@@ -7089,8 +8811,8 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vendor_power_off() 在全仓 Code-Graph 入度为 0 (独立函数 / 回调占位，绝无伪造 App 调用方)",
       "triggerSteps": [],
+      "summary": "vendor_power_off() [0 AST callers] · 以函数指针登记 @vip_drv_device_platform.c:554",
       "targetLabel": "vendor_power_off() [0 AST callers]"
     },
     "lines": [
@@ -7210,15 +8932,27 @@ window.TAB7_FUNC_SOURCES = {
     "line": 524,
     "endLine": 532,
     "sig": "static vip_physical_t vendor_get_vipphysical(vipdrv_vendor_device_t *device, vip_physical_t cpu_physical)",
-    "params": [],
+    "params": [
+      {
+        "name": "device",
+        "type": "vipdrv_vendor_device_t *",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vendor_device_t"
+      },
+      {
+        "name": "cpu_physical",
+        "type": "vip_physical_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [],
     "callees": [],
     "origin": {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vendor_get_vipphysical() 在全仓 Code-Graph 入度为 0 (独立函数 / 回调占位，绝无伪造 App 调用方)",
       "triggerSteps": [],
+      "summary": "vendor_get_vipphysical() [0 AST callers] · 以函数指针登记 @vip_drv_device_platform.c:552",
       "targetLabel": "vendor_get_vipphysical() [0 AST callers]"
     },
     "lines": [
@@ -7266,15 +9000,27 @@ window.TAB7_FUNC_SOURCES = {
     "line": 539,
     "endLine": 546,
     "sig": "static vip_physical_t vendor_get_cpuphysical(vipdrv_vendor_device_t *device, vip_physical_t vip_physical)",
-    "params": [],
+    "params": [
+      {
+        "name": "device",
+        "type": "vipdrv_vendor_device_t *",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vendor_device_t"
+      },
+      {
+        "name": "vip_physical",
+        "type": "vip_physical_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [],
     "callees": [],
     "origin": {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vendor_get_cpuphysical() 在全仓 Code-Graph 入度为 0 (独立函数 / 回调占位，绝无伪造 App 调用方)",
       "triggerSteps": [],
+      "summary": "vendor_get_cpuphysical() [0 AST callers] · 以函数指针登记 @vip_drv_device_platform.c:551",
       "targetLabel": "vendor_get_cpuphysical() [0 AST callers]"
     },
     "lines": [
@@ -7320,11 +9066,10 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "vip_int32_t vipdrv_vipcore_vendor_init(vipdrv_vipcore_vendor_t **vipcore_vendor)",
     "params": [
       {
-        "name": "vipdrv_vendor_device_t",
-        "type": "struct/ctx",
-        "val": "L565 初始化 vipdrv_vendor_device_t 骨架（尚无 DTS 物理映射）",
-        "note": "分配并绑定 TPS vendor ops 表；此时 heap_physical、register_base 与 IRQ 尚未从设备树填充。",
-        "structId": "vipdrv_vendor_device_t"
+        "name": "vipcore_vendor",
+        "type": "vipdrv_vipcore_vendor_t **",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_vendor_t"
       }
     ],
     "callers": [
@@ -7335,20 +9080,20 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_initcall",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: module_drv_init (vip_drv_vipcore_driver.c:795)",
+      "headerLabel": "内核 insmod/rmmod\n(module_init/exit · 无App)",
+      "summary": "module_init(module_drv_init) (vip_drv_vipcore_driver.c:850): module_drv_init() → vipdrv_vipcore_vendor_init()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_init (vip_drv_vipcore_driver.c:795)",
+          "lbl": "K1: module_drv_init()",
           "depth": 0,
-          "loc": "module_drv_init (vip_drv_vipcore_driver.c:795)",
-          "desc": "Code-Graph 实证内核调用方 module_drv_init (vip_drv_vipcore_driver.c:795)"
+          "loc": "vip_drv_vipcore_driver.c:780",
+          "desc": "module_init(module_drv_init) @ vip_drv_vipcore_driver.c:850"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_vipcore_vendor_init()"
+      "targetLabel": "initcall → vipdrv_vipcore_vendor_init()"
     },
     "lines": [
       [
@@ -7435,7 +9180,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 589,
     "endLine": 596,
     "sig": "vip_int32_t vipdrv_vipcore_vendor_uninit(vipdrv_vipcore_vendor_t *vipcore_vendor)",
-    "params": [],
+    "params": [
+      {
+        "name": "vipcore_vendor",
+        "type": "vipdrv_vipcore_vendor_t *",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_vipcore_vendor_t"
+      }
+    ],
     "callers": [
       "module_drv_exit (vip_drv_vipcore_driver.c:841)",
       "module_drv_init (vip_drv_vipcore_driver.c:825)"
@@ -7444,26 +9196,20 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_platform_device_auto_remove"
     ],
     "origin": {
-      "kind": "kernel_internal",
+      "kind": "kernel_initcall",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: module_drv_exit (vip_drv_vipcore_driver.c:841), module_drv_init (vip_drv_vipcore_driver.c:825)",
+      "headerLabel": "内核 insmod/rmmod\n(module_init/exit · 无App)",
+      "summary": "module_exit(module_drv_exit) (vip_drv_vipcore_driver.c:851): module_drv_exit() → vipdrv_vipcore_vendor_uninit()",
       "triggerSteps": [
         {
-          "lbl": "K1: module_drv_exit (vip_drv_vipcore_driver.c:841)",
+          "lbl": "K1: module_drv_exit()",
           "depth": 0,
-          "loc": "module_drv_exit (vip_drv_vipcore_driver.c:841)",
-          "desc": "Code-Graph 实证内核调用方 module_drv_exit (vip_drv_vipcore_driver.c:841)"
-        },
-        {
-          "lbl": "K2: module_drv_init (vip_drv_vipcore_driver.c:825)",
-          "depth": 1,
-          "loc": "module_drv_init (vip_drv_vipcore_driver.c:825)",
-          "desc": "Code-Graph 实证内核调用方 module_drv_init (vip_drv_vipcore_driver.c:825)"
+          "loc": "vip_drv_vipcore_driver.c:833",
+          "desc": "module_exit(module_drv_exit) @ vip_drv_vipcore_driver.c:851"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_vipcore_vendor_uninit()"
+      "targetLabel": "initcall → vipdrv_vipcore_vendor_uninit()"
     },
     "lines": [
       [
@@ -7506,7 +9252,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 83,
     "endLine": 254,
     "sig": "static vip_status_e do_init(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_init (vip_drv_interface.c:1185)",
       "vipdrv_interface_call (vip_drv_interface.c:1203)"
@@ -7537,26 +9289,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_init (vip_drv_interface.c:1185), vipdrv_interface_call (vip_drv_interface.c:1203)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_init()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_init (vip_drv_interface.c:1185)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_init (vip_drv_interface.c:1185)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_init (vip_drv_interface.c:1185)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_interface_call (vip_drv_interface.c:1203)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1203)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1203)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_init()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_init()"
     },
     "lines": [
       [
@@ -7821,7 +9587,427 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         148,
-        "    /* ... (172 lines total; see L83-254) ... */"
+        "                    vipdrv_hashmap_unuse(&context->process_id, i, vip_false_e);"
+      ],
+      [
+        149,
+        "                }"
+      ],
+      [
+        150,
+        "            }"
+      ],
+      [
+        151,
+        "        }"
+      ],
+      [
+        152,
+        "#endif"
+      ],
+      [
+        153,
+        ""
+      ],
+      [
+        154,
+        "        vipdrv_os_unlock_mutex(context->initialize_mutex);"
+      ],
+      [
+        155,
+        "#if defined(LINUX)"
+      ],
+      [
+        156,
+        "        mutex_unlock(&kinit_mutex);"
+      ],
+      [
+        157,
+        "#endif"
+      ],
+      [
+        158,
+        ""
+      ],
+      [
+        159,
+        "        return VIP_SUCCESS;"
+      ],
+      [
+        160,
+        "    }"
+      ],
+      [
+        161,
+        "#else"
+      ],
+      [
+        162,
+        "    if (context->initialize >= 1) {"
+      ],
+      [
+        163,
+        "        PRINTK_E(\"vipcore has been initialized, pid=0x%x\\n\", vipdrv_os_get_pid());"
+      ],
+      [
+        164,
+        "        status = VIP_ERROR_NOT_SUPPORTED;"
+      ],
+      [
+        165,
+        "        vipGoOnError(status);"
+      ],
+      [
+        166,
+        "    }"
+      ],
+      [
+        167,
+        "    vipdrv_os_zero_memory(context, sizeof(vipdrv_context_t));"
+      ],
+      [
+        168,
+        "#endif"
+      ],
+      [
+        169,
+        "    context->func_config.log_level = VIP_LOG_WARN;"
+      ],
+      [
+        170,
+        ""
+      ],
+      [
+        171,
+        "    /* 1. Initialize OS layer, driver layer and power on hardware. */"
+      ],
+      [
+        172,
+        "    status = vipdrv_os_init(init_data->video_mem_size);"
+      ],
+      [
+        173,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        174,
+        "        PRINTK_E(\"os initialize, status=%d.\\n\", status);"
+      ],
+      [
+        175,
+        "        vipGoOnError(status);"
+      ],
+      [
+        176,
+        "    }"
+      ],
+      [
+        177,
+        ""
+      ],
+      [
+        178,
+        "    /* 2. Init resource resource */"
+      ],
+      [
+        179,
+        "    status = vipdrv_context_init(context);"
+      ],
+      [
+        180,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        181,
+        "        PRINTK_E(\"initialize context resource, status=%d.\\n\", status);"
+      ],
+      [
+        182,
+        "        vipGoOnError(status);"
+      ],
+      [
+        183,
+        "    }"
+      ],
+      [
+        184,
+        ""
+      ],
+      [
+        185,
+        "    /* 3. Init video memory */"
+      ],
+      [
+        186,
+        "    status = vipdrv_video_memory_init();"
+      ],
+      [
+        187,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        188,
+        "        PRINTK_E(\"initialize video memory, status=%d.\\n\", status);"
+      ],
+      [
+        189,
+        "        vipGoOnError(status);"
+      ],
+      [
+        190,
+        "    }"
+      ],
+      [
+        191,
+        ""
+      ],
+      [
+        192,
+        "#if vpmdENABLE_POWER_MANAGEMENT"
+      ],
+      [
+        193,
+        "    /* 4. Initialize power managment */"
+      ],
+      [
+        194,
+        "    status = vipdrv_pm_init();"
+      ],
+      [
+        195,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        196,
+        "        PRINTK_E(\"os initialize power management, status=%d.\\n\", status);"
+      ],
+      [
+        197,
+        "        vipGoOnError(status);"
+      ],
+      [
+        198,
+        "    }"
+      ],
+      [
+        199,
+        "#endif"
+      ],
+      [
+        200,
+        ""
+      ],
+      [
+        201,
+        "#if vpmdENABLE_CAPTURE || (vpmdENABLE_HANG_DUMP > 1)"
+      ],
+      [
+        202,
+        "    vipOnError(vipdrv_register_dump_init(context));"
+      ],
+      [
+        203,
+        "#endif"
+      ],
+      [
+        204,
+        ""
+      ],
+      [
+        205,
+        "    /* 5. Reset hardware. */"
+      ],
+      [
+        206,
+        "    VIPDRV_LOOP_DEVICE_START"
+      ],
+      [
+        207,
+        "    status = vipdrv_device_hw_reset(dev);"
+      ],
+      [
+        208,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        209,
+        "        PRINTK_E(\"reset device %d\\n\", dev->device_index);"
+      ],
+      [
+        210,
+        "        vipGoOnError(VIP_ERROR_IO);"
+      ],
+      [
+        211,
+        "    }"
+      ],
+      [
+        212,
+        "    VIPDRV_LOOP_DEVICE_END"
+      ],
+      [
+        213,
+        ""
+      ],
+      [
+        214,
+        "    /* 6. Init hardware */"
+      ],
+      [
+        215,
+        "    VIPDRV_LOOP_DEVICE_START"
+      ],
+      [
+        216,
+        "    status = vipdrv_device_prepare_initcmd(dev);"
+      ],
+      [
+        217,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        218,
+        "        PRINTK_E(\"prepare init command\\n\");"
+      ],
+      [
+        219,
+        "        vipGoOnError(VIP_ERROR_IO);"
+      ],
+      [
+        220,
+        "    }"
+      ],
+      [
+        221,
+        ""
+      ],
+      [
+        222,
+        "#if vpmdTASK_PARALLEL_ASYNC"
+      ],
+      [
+        223,
+        "    VIPDRV_LOOP_HARDWARE_IN_DEVICE_START(dev)"
+      ],
+      [
+        224,
+        "    vipdrv_hw_wl_table_init(hw);"
+      ],
+      [
+        225,
+        "    VIPDRV_LOOP_HARDWARE_IN_DEVICE_END"
+      ],
+      [
+        226,
+        "#endif"
+      ],
+      [
+        227,
+        ""
+      ],
+      [
+        228,
+        "    status = vipdrv_device_hw_init(dev);"
+      ],
+      [
+        229,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        230,
+        "        PRINTK_E(\"init hardware device %d\\n\", dev->device_index);"
+      ],
+      [
+        231,
+        "        vipGoOnError(VIP_ERROR_IO);"
+      ],
+      [
+        232,
+        "    }"
+      ],
+      [
+        233,
+        "    VIPDRV_LOOP_DEVICE_END"
+      ],
+      [
+        234,
+        ""
+      ],
+      [
+        235,
+        "#if vpmdENABLE_DEBUG_LOG > 3"
+      ],
+      [
+        236,
+        "    vipdrv_report_clock();"
+      ],
+      [
+        237,
+        "#endif"
+      ],
+      [
+        238,
+        "    context->initialize = 1;"
+      ],
+      [
+        239,
+        "    PRINTK_D(\"do init done initialize num=%d pid=0x%x.\\n\", context->initialize, pid);"
+      ],
+      [
+        240,
+        ""
+      ],
+      [
+        241,
+        "onError:"
+      ],
+      [
+        242,
+        "#if vpmdENABLE_MULTIPLE_TASK"
+      ],
+      [
+        243,
+        "    if (context->initialize_mutex != VIP_NULL) {"
+      ],
+      [
+        244,
+        "        vipdrv_os_unlock_mutex(context->initialize_mutex);"
+      ],
+      [
+        245,
+        "    } else {"
+      ],
+      [
+        246,
+        "        PRINTK_E(\"error initialize mutex is NULL in do init\\n\");"
+      ],
+      [
+        247,
+        "    }"
+      ],
+      [
+        248,
+        "#if defined(LINUX)"
+      ],
+      [
+        249,
+        "    mutex_unlock(&kinit_mutex);"
+      ],
+      [
+        250,
+        "#endif"
+      ],
+      [
+        251,
+        "#endif"
+      ],
+      [
+        252,
+        ""
+      ],
+      [
+        253,
+        "    return status;"
       ],
       [
         254,
@@ -7852,26 +10038,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_zero_memory"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_destroy (vip_drv_interface.c:1171), vipdrv_interface_call (vip_drv_interface.c:1207)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_destroy()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_destroy (vip_drv_interface.c:1171)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_destroy (vip_drv_interface.c:1171)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_destroy (vip_drv_interface.c:1171)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_interface_call (vip_drv_interface.c:1207)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1207)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1207)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_destroy()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_destroy()"
     },
     "lines": [
       [
@@ -7890,7 +10090,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 380,
     "endLine": 432,
     "sig": "static vip_status_e do_read_register(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1211)"
     ],
@@ -7904,20 +10110,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1211)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_read_register()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1211)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1211)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1211)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_read_register()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_read_register()"
     },
     "lines": [
       [
@@ -8140,7 +10366,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 437,
     "endLine": 487,
     "sig": "static vip_status_e do_write_register(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1215)"
     ],
@@ -8154,20 +10386,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1215)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_write_register()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1215)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1215)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1215)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_write_register()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_write_register()"
     },
     "lines": [
       [
@@ -8382,7 +10634,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 494,
     "endLine": 540,
     "sig": "static vip_status_e do_allocation_videomem(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1227)"
     ],
@@ -8399,43 +10657,37 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_to_kernel",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:vpm_run / CV",
-      "summary": "vpm_run / model-hub → libta_runtime.so → libNBGlinker.so → libVIPhal.so → /dev/vipcore",
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_allocation_videomem()",
       "triggerSteps": [
         {
-          "lbl": "U1: vpm_run / model-hub",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vpm_run/vpm_run.c · model-hub/src/hal/ea65xx_runtime.cpp:56",
-          "desc": "用户态推理程序发起 NPU 加载或推理。"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "U2: viphal_os_init/call_drv",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c:78,229",
-          "desc": "libVIPhal.so 执行 open(\"/dev/vipcore\") / ioctl(VIPDRV_IOCTL) 陷入内核。"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libta_runtime.so\nCV推理入口",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "ta_runtime 加载 .nb 模型并调 NBG 接口"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_create/run",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 VPMN 与分段调用 libVIPhal"
-        },
-        {
           "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "open/ioctl(\"/dev/vipcore\") 用户态唯一核外通信库"
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
         }
       ],
-      "targetLabel": "syscall → do_allocation_videomem()"
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_allocation_videomem()"
     },
     "lines": [
       [
@@ -8634,7 +10886,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 542,
     "endLine": 581,
     "sig": "static vip_status_e do_wrap_videomem(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1318)"
     ],
@@ -8648,20 +10906,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1318)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_wrap_videomem()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1318)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1318)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1318)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_wrap_videomem()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_wrap_videomem()"
     },
     "lines": [
       [
@@ -8832,7 +11110,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 584,
     "endLine": 614,
     "sig": "static vip_status_e do_lock_videomem(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1263)"
     ],
@@ -8849,43 +11133,37 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_to_kernel",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:vpm_run / CV",
-      "summary": "vpm_run / model-hub → libta_runtime.so → libNBGlinker.so → libVIPhal.so → /dev/vipcore",
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_lock_videomem()",
       "triggerSteps": [
         {
-          "lbl": "U1: vpm_run / model-hub",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vpm_run/vpm_run.c · model-hub/src/hal/ea65xx_runtime.cpp:56",
-          "desc": "用户态推理程序发起 NPU 加载或推理。"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "U2: viphal_os_init/call_drv",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c:78,229",
-          "desc": "libVIPhal.so 执行 open(\"/dev/vipcore\") / ioctl(VIPDRV_IOCTL) 陷入内核。"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libta_runtime.so\nCV推理入口",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "ta_runtime 加载 .nb 模型并调 NBG 接口"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_create/run",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 VPMN 与分段调用 libVIPhal"
-        },
-        {
           "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "open/ioctl(\"/dev/vipcore\") 用户态唯一核外通信库"
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
         }
       ],
-      "targetLabel": "syscall → do_lock_videomem()"
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_lock_videomem()"
     },
     "lines": [
       [
@@ -9020,7 +11298,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 620,
     "endLine": 633,
     "sig": "static vip_status_e do_free_videomem(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1231)"
     ],
@@ -9029,20 +11313,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1231)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_free_videomem()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1231)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1231)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1231)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_free_videomem()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_free_videomem()"
     },
     "lines": [
       [
@@ -9109,7 +11413,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 638,
     "endLine": 652,
     "sig": "static vip_status_e do_map_user_logical(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1235)"
     ],
@@ -9118,20 +11428,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1235)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_map_user_logical()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1235)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1235)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1235)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_map_user_logical()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_map_user_logical()"
     },
     "lines": [
       [
@@ -9202,7 +11532,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 657,
     "endLine": 668,
     "sig": "static vip_status_e do_unmap_user_logical(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1238)"
     ],
@@ -9211,20 +11547,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1238)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_unmap_user_logical()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1238)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1238)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1238)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_unmap_user_logical()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_unmap_user_logical()"
     },
     "lines": [
       [
@@ -9283,7 +11639,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 670,
     "endLine": 683,
     "sig": "static vip_status_e do_wait_task(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1219)"
     ],
@@ -9292,20 +11654,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1219)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_wait_task()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1219)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1219)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1219)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_wait_task()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_wait_task()"
     },
     "lines": [
       [
@@ -9372,7 +11754,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 686,
     "endLine": 699,
     "sig": "static vip_status_e do_cancel_task(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1269)"
     ],
@@ -9380,20 +11768,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_task_tcb_cancel"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1269)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_cancel_task()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1269)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1269)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1269)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_cancel_task()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_cancel_task()"
     },
     "lines": [
       [
@@ -9460,7 +11868,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 702,
     "endLine": 716,
     "sig": "static vip_status_e do_submit_task(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1223)"
     ],
@@ -9472,43 +11886,37 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_to_kernel",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:vpm_run / CV",
-      "summary": "vpm_run / model-hub → libta_runtime.so → libNBGlinker.so → libVIPhal.so → /dev/vipcore",
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_submit_task()",
       "triggerSteps": [
         {
-          "lbl": "U1: vpm_run / model-hub",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vpm_run/vpm_run.c · model-hub/src/hal/ea65xx_runtime.cpp:56",
-          "desc": "用户态推理程序发起 NPU 加载或推理。"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "U2: viphal_os_init/call_drv",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c:78,229",
-          "desc": "libVIPhal.so 执行 open(\"/dev/vipcore\") / ioctl(VIPDRV_IOCTL) 陷入内核。"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libta_runtime.so\nCV推理入口",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "ta_runtime 加载 .nb 模型并调 NBG 接口"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_create/run",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 VPMN 与分段调用 libVIPhal"
-        },
-        {
           "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "open/ioctl(\"/dev/vipcore\") 用户态唯一核外通信库"
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
         }
       ],
-      "targetLabel": "syscall → do_submit_task()"
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_submit_task()"
     },
     "lines": [
       [
@@ -9579,7 +11987,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 721,
     "endLine": 772,
     "sig": "static vip_status_e do_query_database(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1242)"
     ],
@@ -9591,20 +12005,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1242)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_database()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1242)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1242)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1242)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_query_database()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_query_database()"
     },
     "lines": [
       [
@@ -9823,7 +12257,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 777,
     "endLine": 808,
     "sig": "static vip_status_e do_query_driver_status(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1246)"
     ],
@@ -9834,20 +12274,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_unlock_mutex"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1246)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_driver_status()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1246)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1246)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1246)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_query_driver_status()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_query_driver_status()"
     },
     "lines": [
       [
@@ -9986,7 +12446,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 810,
     "endLine": 843,
     "sig": "static vip_status_e do_query_device_info(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1250)"
     ],
@@ -9998,20 +12464,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1250)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_device_info()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1250)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1250)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1250)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_query_device_info()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_query_device_info()"
     },
     "lines": [
       [
@@ -10158,7 +12644,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 849,
     "endLine": 865,
     "sig": "static vip_status_e do_flush_cache(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1275)"
     ],
@@ -10166,20 +12658,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_mem_flush_cache"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1275)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_flush_cache()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1275)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1275)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1275)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_flush_cache()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_flush_cache()"
     },
     "lines": [
       [
@@ -10258,7 +12770,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 868,
     "endLine": 904,
     "sig": "static vip_status_e do_wrap_user_physical(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1254)"
     ],
@@ -10271,20 +12789,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1254)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_wrap_user_physical()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1254)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1254)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1254)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_wrap_user_physical()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_wrap_user_physical()"
     },
     "lines": [
       [
@@ -10443,7 +12981,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 909,
     "endLine": 944,
     "sig": "static vip_status_e do_wrap_user_memory(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1258)"
     ],
@@ -10456,20 +13000,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1258)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_wrap_user_memory()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1258)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1258)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1258)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_wrap_user_memory()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_wrap_user_memory()"
     },
     "lines": [
       [
@@ -10626,11 +13190,9 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static vip_status_e do_wrap_user_fd(void* data)",
     "params": [
       {
-        "name": "vipdrv_video_mem_handle_t",
-        "type": "struct/ctx",
-        "val": "L970 vipdrv_mem_wrap_userfd → dma_buf_get(4) + 40VA STLB",
-        "note": "导入外部进程 dma_buf fd：dma_buf_get(fd) 提取 sg_table 并填入 40VA STLB，存入 mem_database 返回 mem_id！",
-        "structId": "vipdrv_video_mem_handle_t"
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [
@@ -10648,43 +13210,37 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_to_kernel",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:vpm_run / CV",
-      "summary": "vpm_run / model-hub → libta_runtime.so → libNBGlinker.so → libVIPhal.so → /dev/vipcore",
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_wrap_user_fd()",
       "triggerSteps": [
         {
-          "lbl": "U1: vpm_run / model-hub",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vpm_run/vpm_run.c · model-hub/src/hal/ea65xx_runtime.cpp:56",
-          "desc": "用户态推理程序发起 NPU 加载或推理。"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "U2: viphal_os_init/call_drv",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c:78,229",
-          "desc": "libVIPhal.so 执行 open(\"/dev/vipcore\") / ioctl(VIPDRV_IOCTL) 陷入内核。"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libta_runtime.so\nCV推理入口",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "ta_runtime 加载 .nb 模型并调 NBG 接口"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_create/run",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 VPMN 与分段调用 libVIPhal"
-        },
-        {
           "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "open/ioctl(\"/dev/vipcore\") 用户态唯一核外通信库"
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
         }
       ],
-      "targetLabel": "syscall → do_wrap_user_fd()"
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_wrap_user_fd()"
     },
     "lines": [
       [
@@ -10851,7 +13407,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 993,
     "endLine": 1006,
     "sig": "static vip_status_e do_query_profiling(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1287)"
     ],
@@ -10859,20 +13421,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_task_profile_query"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1287)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_profiling()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1287)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1287)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1287)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_query_profiling()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_query_profiling()"
     },
     "lines": [
       [
@@ -10939,7 +13521,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1010,
     "endLine": 1022,
     "sig": "static vip_status_e do_query_mmu_info(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1297)"
     ],
@@ -10947,20 +13535,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_mmu_query_mmu_info"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1297)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1297)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1297)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1297)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_query_mmu_info()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_query_mmu_info()"
     },
     "lines": [
       [
@@ -11023,7 +13631,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1029,
     "endLine": 1052,
     "sig": "static vip_status_e do_power_management(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1292)"
     ],
@@ -11033,20 +13647,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1292)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_power_management()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1292)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1292)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1292)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_power_management()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_power_management()"
     },
     "lines": [
       [
@@ -11153,7 +13787,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1055,
     "endLine": 1071,
     "sig": "static vip_status_e do_query_register_dump(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1302)"
     ],
@@ -11162,20 +13802,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1302)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_register_dump()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1302)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1302)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1302)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_query_register_dump()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_query_register_dump()"
     },
     "lines": [
       [
@@ -11254,7 +13914,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1074,
     "endLine": 1083,
     "sig": "static vip_status_e do_create_task(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1306)"
     ],
@@ -11262,20 +13928,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_task_desc_create"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1306)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_create_task()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1306)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1306)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1306)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_create_task()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_create_task()"
     },
     "lines": [
       [
@@ -11326,7 +14012,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1085,
     "endLine": 1094,
     "sig": "static vip_status_e do_set_task_property(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1309)"
     ],
@@ -11334,20 +14026,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_task_desc_set_property"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1309)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_set_task_property()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1309)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1309)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1309)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_set_task_property()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_set_task_property()"
     },
     "lines": [
       [
@@ -11398,7 +14110,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1096,
     "endLine": 1106,
     "sig": "static vip_status_e do_destroy_task(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1312)"
     ],
@@ -11406,20 +14124,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_task_desc_destroy"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1312)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_destroy_task()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1312)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1312)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1312)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_destroy_task()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_destroy_task()"
     },
     "lines": [
       [
@@ -11474,7 +14212,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1108,
     "endLine": 1118,
     "sig": "static vip_status_e do_query_task(void* data)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_interface_call (vip_drv_interface.c:1315)"
     ],
@@ -11482,20 +14226,40 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_task_desc_query"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_interface_call (vip_drv_interface.c:1315)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_task()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_interface_call (vip_drv_interface.c:1315)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_interface_call (vip_drv_interface.c:1315)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_interface_call (vip_drv_interface.c:1315)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
         }
       ],
-      "targetLabel": "内部调用 → do_query_task()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → do_query_task()"
     },
     "lines": [
       [
@@ -11572,26 +14336,34 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: drv_release (vip_drv_vipcore_device.c:234), vip_debugfs_register_rw_write (vip_drv_os_debug.c:2425), vipdrv_vipfreq_show (vip_drv_os_debug.c:430)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_uninit() close(private->device_fd) → file_operations.release (vip_drv_vipcore_device.c:349) → drv_release() → vipdrv_destroy()",
       "triggerSteps": [
         {
-          "lbl": "K1: drv_release (vip_drv_vipcore_device.c:234)",
+          "lbl": "U1: viphal_os_uninit()",
           "depth": 0,
-          "loc": "drv_release (vip_drv_vipcore_device.c:234)",
-          "desc": "Code-Graph 实证内核调用方 drv_release (vip_drv_vipcore_device.c:234)"
+          "loc": "vip_hal_os.c:105",
+          "desc": "libVIPhal.so 实发 close(private->device_fd) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vip_debugfs_register_rw_write (vip_drv_os_debug.c:2425)",
+          "lbl": "K1: drv_release()",
           "depth": 1,
-          "loc": "vip_debugfs_register_rw_write (vip_drv_os_debug.c:2425)",
-          "desc": "Code-Graph 实证内核调用方 vip_debugfs_register_rw_write (vip_drv_os_debug.c:2425)"
+          "loc": "vip_drv_vipcore_device.c:225",
+          "desc": "file_operations.release @ vip_drv_vipcore_device.c:349"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_destroy()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:105",
+          "desc": "viphal_os_uninit() 发起 close() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.release → vipdrv_destroy()"
     },
     "lines": [
       [
@@ -11810,7 +14582,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1182,
     "endLine": 1187,
     "sig": "vip_status_e vipdrv_init(vipdrv_initialize_t* init_data)",
-    "params": [],
+    "params": [
+      {
+        "name": "init_data",
+        "type": "vipdrv_initialize_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vip_debugfs_register_rw_write (vip_drv_os_debug.c:2413)",
       "vipdrv_core_loading_get (vip_drv_os_debug.c:834)",
@@ -11824,20 +14602,14 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vip_debugfs_register_rw_write (vip_drv_os_debug.c:2413), vipdrv_core_loading_get (vip_drv_os_debug.c:834), vipdrv_vipfreq_show (vip_drv_os_debug.c:385)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vip_debugfs_register_rw_write() → vipdrv_init() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: vip_debugfs_register_rw_write (vip_drv_os_debug.c:2413)",
+          "lbl": "K1: vip_debugfs_register_rw_write()",
           "depth": 0,
-          "loc": "vip_debugfs_register_rw_write (vip_drv_os_debug.c:2413)",
-          "desc": "Code-Graph 实证内核调用方 vip_debugfs_register_rw_write (vip_drv_os_debug.c:2413)"
-        },
-        {
-          "lbl": "K2: vipdrv_core_loading_get (vip_drv_os_debug.c:834)",
-          "depth": 1,
-          "loc": "vipdrv_core_loading_get (vip_drv_os_debug.c:834)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_core_loading_get (vip_drv_os_debug.c:834)"
+          "loc": "vip_drv_os_debug.c:2395",
+          "desc": "AST 实证调用方 vip_debugfs_register_rw_write() (vip_drv/src/os/linux/vip_drv_os_debug.c:2395-2431)"
         }
       ],
       "targetLabel": "内部调用 → vipdrv_init()"
@@ -11877,11 +14649,14 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "vip_status_e vipdrv_interface_call(vipdrv_intrface_e command, void* data)",
     "params": [
       {
-        "name": "vipdrv_context_t",
-        "type": "struct/ctx",
-        "val": "switch(command=18) 命中 WRAP_USER_FD (28 路之一)",
-        "note": "纯 C switch(command) 映射 0..33 中 28 条有效命令，第 1280 行命中 case VIPDRV_INTRFACE_WRAP_USER_FD。",
-        "structId": "vipdrv_context_t"
+        "name": "command",
+        "type": "vipdrv_intrface_e",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [
@@ -11922,43 +14697,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_to_kernel",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:vpm_run / CV",
-      "summary": "vpm_run / model-hub → libta_runtime.so → libNBGlinker.so → libVIPhal.so → /dev/vipcore",
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call()",
       "triggerSteps": [
         {
-          "lbl": "U1: vpm_run / model-hub",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vpm_run/vpm_run.c · model-hub/src/hal/ea65xx_runtime.cpp:56",
-          "desc": "用户态推理程序发起 NPU 加载或推理。"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "U2: viphal_os_init/call_drv",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c:78,229",
-          "desc": "libVIPhal.so 执行 open(\"/dev/vipcore\") / ioctl(VIPDRV_IOCTL) 陷入内核。"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libta_runtime.so\nCV推理入口",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "ta_runtime 加载 .nb 模型并调 NBG 接口"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_create/run",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 VPMN 与分段调用 libVIPhal"
-        },
-        {
           "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "open/ioctl(\"/dev/vipcore\") 用户态唯一核外通信库"
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
         }
       ],
-      "targetLabel": "syscall → vipdrv_interface_call()"
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_interface_call()"
     },
     "lines": [
       [
@@ -12223,7 +14986,271 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         1259,
-        "    /* ... (133 lines total; see L1194-1326) ... */"
+        "        break;"
+      ],
+      [
+        1260,
+        ""
+      ],
+      [
+        1261,
+        "#if vpmdENABLE_MMU"
+      ],
+      [
+        1262,
+        "    case VIPDRV_INTRFACE_LOCK_VIDEO_MEMORY: /* VIP allocate va, but not allocate physical buffer */"
+      ],
+      [
+        1263,
+        "        status = do_lock_videomem(data);"
+      ],
+      [
+        1264,
+        "        break;"
+      ],
+      [
+        1265,
+        "#endif"
+      ],
+      [
+        1266,
+        ""
+      ],
+      [
+        1267,
+        "#if vpmdENABLE_CANCELATION"
+      ],
+      [
+        1268,
+        "    case VIPDRV_INTRFACE_CANCEL_TASK: /* VIP cancel task. */"
+      ],
+      [
+        1269,
+        "        status = do_cancel_task(data);"
+      ],
+      [
+        1270,
+        "        break;"
+      ],
+      [
+        1271,
+        "#endif"
+      ],
+      [
+        1272,
+        ""
+      ],
+      [
+        1273,
+        "#if vpmdENABLE_FLUSH_CPU_CACHE"
+      ],
+      [
+        1274,
+        "    case VIPDRV_INTRFACE_OPERATE_CACHE: /* flush/clean/invalid cpu cache */"
+      ],
+      [
+        1275,
+        "        status = do_flush_cache(data);"
+      ],
+      [
+        1276,
+        "        break;"
+      ],
+      [
+        1277,
+        "#endif"
+      ],
+      [
+        1278,
+        ""
+      ],
+      [
+        1279,
+        "#if vpmdENABLE_CREATE_BUF_FD"
+      ],
+      [
+        1280,
+        "    case VIPDRV_INTRFACE_WRAP_USER_FD:"
+      ],
+      [
+        1281,
+        "        status = do_wrap_user_fd(data);"
+      ],
+      [
+        1282,
+        "        break;"
+      ],
+      [
+        1283,
+        "#endif"
+      ],
+      [
+        1284,
+        ""
+      ],
+      [
+        1285,
+        "#if vpmdENABLE_TASK_PROFILE"
+      ],
+      [
+        1286,
+        "    case VIPDRV_INTRFACE_QUERY_PROFILING:"
+      ],
+      [
+        1287,
+        "        status = do_query_profiling(data);"
+      ],
+      [
+        1288,
+        "        break;"
+      ],
+      [
+        1289,
+        "#endif"
+      ],
+      [
+        1290,
+        ""
+      ],
+      [
+        1291,
+        "    case VIPDRV_INTRFACE_POWER_MANAGEMENT:"
+      ],
+      [
+        1292,
+        "        status = do_power_management(data);"
+      ],
+      [
+        1293,
+        "        break;"
+      ],
+      [
+        1294,
+        ""
+      ],
+      [
+        1295,
+        "#if vpmdENABLE_CAPTURE_MMU"
+      ],
+      [
+        1296,
+        "    case VIPDRV_INTRFACE_QUERY_MMU_INFO:"
+      ],
+      [
+        1297,
+        "        status = do_query_mmu_info(data);"
+      ],
+      [
+        1298,
+        "        break;"
+      ],
+      [
+        1299,
+        "#endif"
+      ],
+      [
+        1300,
+        "#if vpmdENABLE_CAPTURE || (vpmdENABLE_HANG_DUMP > 1)"
+      ],
+      [
+        1301,
+        "    case VIPDRV_INTRFACE_QUERY_REGISTER_DUMP:"
+      ],
+      [
+        1302,
+        "        status = do_query_register_dump(data);"
+      ],
+      [
+        1303,
+        "        break;"
+      ],
+      [
+        1304,
+        "#endif"
+      ],
+      [
+        1305,
+        "    case VIPDRV_INTRFACE_CREATE_TASK:"
+      ],
+      [
+        1306,
+        "        status = do_create_task(data);"
+      ],
+      [
+        1307,
+        "        break;"
+      ],
+      [
+        1308,
+        "    case VIPDRV_INTRFACE_SET_TASK_PROPERTY:"
+      ],
+      [
+        1309,
+        "        status = do_set_task_property(data);"
+      ],
+      [
+        1310,
+        "        break;"
+      ],
+      [
+        1311,
+        "    case VIPDRV_INTRFACE_DESTROY_TASK:"
+      ],
+      [
+        1312,
+        "        status = do_destroy_task(data);"
+      ],
+      [
+        1313,
+        "        break;"
+      ],
+      [
+        1314,
+        "    case VIPDRV_INTRFACE_QUERY_TASK:"
+      ],
+      [
+        1315,
+        "        status = do_query_task(data);"
+      ],
+      [
+        1316,
+        "        break;"
+      ],
+      [
+        1317,
+        "    case VIPDRV_INTRFACE_WRAP_VIDEO_MEMORY:"
+      ],
+      [
+        1318,
+        "        status = do_wrap_videomem(data);"
+      ],
+      [
+        1319,
+        "        break;"
+      ],
+      [
+        1320,
+        "    default:"
+      ],
+      [
+        1321,
+        "        status = VIP_ERROR_INVALID_ARGUMENTS;"
+      ],
+      [
+        1322,
+        "        PRINTK_E(\"vip-drv doesn't support this command=%s\\n\", ioctl_cmd_string[command]);"
+      ],
+      [
+        1323,
+        "        break;"
+      ],
+      [
+        1324,
+        "    };"
+      ],
+      [
+        1325,
+        "    return status;"
       ],
       [
         1326,
@@ -12237,7 +15264,19 @@ window.TAB7_FUNC_SOURCES = {
     "line": 66,
     "endLine": 80,
     "sig": "static vip_status_e query_hardware_dispatch(vipdrv_device_t* device, vip_uint32_t* flag)",
-    "params": [],
+    "params": [
+      {
+        "name": "device",
+        "type": "vipdrv_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_device_t"
+      },
+      {
+        "name": "flag",
+        "type": "vip_uint32_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:115)",
       "vipdrv_task_submit_thread_handle (vip_drv_task_parallel_async.c:115)",
@@ -12250,23 +15289,23 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:115), vipdrv_task_submit_thread_handle (vip_drv_task_parallel_async.c:115), vipdrv_task_thread_handle (vip_drv_task_serial_sync.c:96)",
+      "headerLabel": "内核 kthread\n(无App · 无.so)",
+      "summary": "kthread 入口: vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() (vip_drv_task_parallel_async.c:526) → query_hardware_dispatch()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:115)",
+          "lbl": "K1: vipdrv_task_init()",
           "depth": 0,
-          "loc": "vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:115)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:115)"
+          "loc": "vip_drv_task_parallel_async.c:526",
+          "desc": "vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() 创建内核线程"
         },
         {
-          "lbl": "K2: vipdrv_task_submit_thread_handle (vip_drv_task_parallel_async.c:115)",
+          "lbl": "K2: vipdrv_task_submit_thread_handle()",
           "depth": 1,
-          "loc": "vipdrv_task_submit_thread_handle (vip_drv_task_parallel_async.c:115)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_task_submit_thread_handle (vip_drv_task_parallel_async.c:115)"
+          "loc": "vip_drv_task_parallel_async.c:96",
+          "desc": "AST 实证调用方 vipdrv_task_submit_thread_handle() (vip_drv/src/task/vip_drv_task_parallel_async.c:96-177)"
         }
       ],
-      "targetLabel": "内部调用 → query_hardware_dispatch()"
+      "targetLabel": "kthread → query_hardware_dispatch()"
     },
     "lines": [
       [
@@ -12337,7 +15376,19 @@ window.TAB7_FUNC_SOURCES = {
     "line": 85,
     "endLine": 95,
     "sig": "static vip_status_e set_hardware_dispatch(vipdrv_task_control_block_t* tskTCB, vip_bool_e value)",
-    "params": [],
+    "params": [
+      {
+        "name": "tskTCB",
+        "type": "vipdrv_task_control_block_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_task_control_block_t"
+      },
+      {
+        "name": "value",
+        "type": "vip_bool_e",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_task_core_thread_handle (vip_drv_task_parallel_sync.c:226)",
       "vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:141)",
@@ -12348,23 +15399,23 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_task_core_thread_handle (vip_drv_task_parallel_sync.c:226), vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:141), vipdrv_task_submit_thread_handle (vip_drv_task_parallel_async.c:161)",
+      "headerLabel": "内核 kthread\n(无App · 无.so)",
+      "summary": "kthread 入口: vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() (vip_drv_task_parallel_async.c:526) → set_hardware_dispatch()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_task_core_thread_handle (vip_drv_task_parallel_sync.c:226)",
+          "lbl": "K1: vipdrv_task_init()",
           "depth": 0,
-          "loc": "vipdrv_task_core_thread_handle (vip_drv_task_parallel_sync.c:226)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_task_core_thread_handle (vip_drv_task_parallel_sync.c:226)"
+          "loc": "vip_drv_task_parallel_async.c:526",
+          "desc": "vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() 创建内核线程"
         },
         {
-          "lbl": "K2: vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:141)",
+          "lbl": "K2: vipdrv_task_submit_thread_handle()",
           "depth": 1,
-          "loc": "vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:141)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_task_daemon_thread_handle (vip_drv_task_parallel_sync.c:141)"
+          "loc": "vip_drv_task_parallel_async.c:96",
+          "desc": "AST 实证调用方 vipdrv_task_submit_thread_handle() (vip_drv/src/task/vip_drv_task_parallel_async.c:96-177)"
         }
       ],
-      "targetLabel": "内部调用 → set_hardware_dispatch()"
+      "targetLabel": "kthread → set_hardware_dispatch()"
     },
     "lines": [
       [
@@ -12421,11 +15472,9 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static vip_int32_t vipdrv_task_daemon_thread_handle(vip_ptr param)",
     "params": [
       {
-        "name": "vipdrv_task_control_block_t",
-        "type": "struct/ctx",
-        "val": "vipdrv_queue_read() 从 max_heap 按优先级取节点并唤醒 core 线程",
-        "note": "加锁 vipdrv_mutex 从 vipdrv_priority_queue_t->max_heap 取最高优先级任务，查找空闲核 mask 后发信号唤醒 core_thread。",
-        "structId": "vipdrv_task_control_block_t"
+        "name": "param",
+        "type": "vip_ptr",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [],
@@ -12449,23 +15498,17 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核异步 kthread\n(无上层App)",
-      "summary": "由 vipdrv_task_tcb_init() → vipdrv_os_create_thread 创建的内核线程，受信号量与 IRQ 唤醒，无 App 直调。",
+      "headerLabel": "内核 kthread\n(无App · 无.so)",
+      "summary": "kthread 入口: vipdrv_os_create_thread(vipdrv_task_daemon_thread_handle) @ vipdrv_task_init() (vip_drv_task_parallel_sync.c:284) → vipdrv_task_daemon_thread_handle()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_task_tcb_init()",
+          "lbl": "K1: vipdrv_task_init()",
           "depth": 0,
-          "loc": "vip_drv_task_parallel_sync.c:284,306",
-          "desc": "init 时通过内核线程启动守护与核工作线程。"
-        },
-        {
-          "lbl": "K2: wait_signal / IRQ唤醒",
-          "depth": 1,
-          "loc": "vip_drv_task_parallel_sync.c:113,176",
-          "desc": "等待内部提交信号量或 NPU 硬件中断。"
+          "loc": "vip_drv_task_parallel_sync.c:284",
+          "desc": "vipdrv_os_create_thread(vipdrv_task_daemon_thread_handle) @ vipdrv_task_init() 创建内核线程"
         }
       ],
-      "targetLabel": "kthread: vipdrv_task_daemon_thread_handle()"
+      "targetLabel": "kthread → vipdrv_task_daemon_thread_handle()"
     },
     "lines": [
       [
@@ -12738,11 +15781,9 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "static vip_int32_t vipdrv_task_core_thread_handle(vip_ptr param)",
     "params": [
       {
-        "name": "vipdrv_phy_core_t",
-        "type": "struct/ctx",
-        "val": "写 NPU 寄存器 + 休眠等待 irq_queue 中断返回",
-        "note": "下发任务指令流至 AHB 寄存器后阻塞于 irq_queue，待 HW 中断置位 IRQ_VALUE_FLAG 后唤醒 SUBMIT Waiter。",
-        "structId": "vipdrv_phy_core_t"
+        "name": "param",
+        "type": "vip_ptr",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [],
@@ -12766,23 +15807,17 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核异步 kthread\n(无上层App)",
-      "summary": "由 vipdrv_task_tcb_init() → vipdrv_os_create_thread 创建的内核线程，受信号量与 IRQ 唤醒，无 App 直调。",
+      "headerLabel": "内核 kthread\n(无App · 无.so)",
+      "summary": "kthread 入口: vipdrv_os_create_thread(vipdrv_task_core_thread_handle) @ vipdrv_task_init() (vip_drv_task_parallel_sync.c:306) → vipdrv_task_core_thread_handle()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_task_tcb_init()",
+          "lbl": "K1: vipdrv_task_init()",
           "depth": 0,
-          "loc": "vip_drv_task_parallel_sync.c:284,306",
-          "desc": "init 时通过内核线程启动守护与核工作线程。"
-        },
-        {
-          "lbl": "K2: wait_signal / IRQ唤醒",
-          "depth": 1,
-          "loc": "vip_drv_task_parallel_sync.c:113,176",
-          "desc": "等待内部提交信号量或 NPU 硬件中断。"
+          "loc": "vip_drv_task_parallel_sync.c:306",
+          "desc": "vipdrv_os_create_thread(vipdrv_task_core_thread_handle) @ vipdrv_task_init() 创建内核线程"
         }
       ],
-      "targetLabel": "kthread: vipdrv_task_core_thread_handle()"
+      "targetLabel": "kthread → vipdrv_task_core_thread_handle()"
     },
     "lines": [
       [
@@ -13047,7 +16082,103 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         228,
-        "    /* ... (91 lines total; see L163-253) ... */"
+        "            vipdrv_os_set_signal(device->tskTCB_submit_signal, vip_true_e);"
+      ],
+      [
+        229,
+        "            PRINTK_I(\"core%d-thread end submit command\\n\", hardware->core_id);"
+      ],
+      [
+        230,
+        "            continue;"
+      ],
+      [
+        231,
+        "        }"
+      ],
+      [
+        232,
+        "        tskTCB->queue_data->v2 = status;"
+      ],
+      [
+        233,
+        "        vipdrv_os_lock_mutex(tskTCB->cancel_mutex);"
+      ],
+      [
+        234,
+        "        /* wait do cancel end */"
+      ],
+      [
+        235,
+        "        tskTCB->status = VIPDRV_TASK_INFER_END;"
+      ],
+      [
+        236,
+        "        hardware->irq_local_value = 0;"
+      ],
+      [
+        237,
+        "        *hardware->irq_value &= ~IRQ_VALUE_FLAG;"
+      ],
+      [
+        238,
+        "        vipdrv_os_set_signal(device->tskTCB_recover_signal, vip_true_e);"
+      ],
+      [
+        239,
+        "        vipdrv_os_unlock_mutex(tskTCB->cancel_mutex);"
+      ],
+      [
+        240,
+        "#if vpmdENABLE_L2_SCHEDULE"
+      ],
+      [
+        241,
+        "        vipdrv_task_free_L2(device->context->l2_sram_heap, &tskTCB->l2_addr);"
+      ],
+      [
+        242,
+        "        PRINTK_D(\"[L2_SRAM]:free task_id=0x%x , l2_sram_address=0x%x\\n\", task->task_id, tskTCB->l2_addr);"
+      ],
+      [
+        243,
+        "#endif"
+      ],
+      [
+        244,
+        "        set_hardware_dispatch(tskTCB, vip_false_e);"
+      ],
+      [
+        245,
+        "        vipdrv_hashmap_unuse(tskTCB_hashmap, tskTCB->queue_data->v1, vip_true_e);"
+      ],
+      [
+        246,
+        ""
+      ],
+      [
+        247,
+        "        vipdrv_os_set_signal(device->tskTCB_submit_signal, vip_true_e);"
+      ],
+      [
+        248,
+        "        PRINTK_I(\"core%d-thread end submit command\\n\", hardware->core_id);"
+      ],
+      [
+        249,
+        "    }"
+      ],
+      [
+        250,
+        ""
+      ],
+      [
+        251,
+        "    vipdrv_os_set_signal(hardware->core_thread_exit_signal, vip_true_e);"
+      ],
+      [
+        252,
+        "    return (vip_int32_t)status;"
       ],
       [
         253,
@@ -13073,20 +16204,52 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_get_context"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_context_init (vip_drv_context.c:315)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_init() → vipdrv_context_init() → vipdrv_task_init()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_context_init (vip_drv_context.c:315)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_context_init (vip_drv_context.c:315)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_context_init (vip_drv_context.c:315)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_init()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:83",
+          "desc": "AST 实证调用方 do_init() (vip_drv/src/vip_drv_interface.c:83-254)"
+        },
+        {
+          "lbl": "K4: vipdrv_context_init()",
+          "depth": 3,
+          "loc": "vip_drv_context.c:292",
+          "desc": "AST 实证调用方 vipdrv_context_init() (vip_drv/src/vip_drv_context.c:292-356)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_task_init()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_task_init()"
     },
     "lines": [
       [
@@ -13359,20 +16522,46 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_get_context"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: do_destroy (vip_drv_interface.c:309)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_destroy() → vipdrv_task_pre_uninit()",
       "triggerSteps": [
         {
-          "lbl": "K1: do_destroy (vip_drv_interface.c:309)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "do_destroy (vip_drv_interface.c:309)",
-          "desc": "Code-Graph 实证内核调用方 do_destroy (vip_drv_interface.c:309)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_destroy()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:259",
+          "desc": "AST 实证调用方 do_destroy() (vip_drv/src/vip_drv_interface.c:259-375)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_task_pre_uninit()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_task_pre_uninit()"
     },
     "lines": [
       [
@@ -13489,20 +16678,52 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_get_context"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_context_uninit (vip_drv_context.c:362)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_destroy() → vipdrv_context_uninit() → vipdrv_task_uninit()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_context_uninit (vip_drv_context.c:362)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_context_uninit (vip_drv_context.c:362)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_context_uninit (vip_drv_context.c:362)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_destroy()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:259",
+          "desc": "AST 实证调用方 do_destroy() (vip_drv/src/vip_drv_interface.c:259-375)"
+        },
+        {
+          "lbl": "K4: vipdrv_context_uninit()",
+          "depth": 3,
+          "loc": "vip_drv_context.c:358",
+          "desc": "AST 实证调用方 vipdrv_context_uninit() (vip_drv/src/vip_drv_context.c:358-392)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_task_uninit()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_task_uninit()"
     },
     "lines": [
       [
@@ -13649,7 +16870,19 @@ window.TAB7_FUNC_SOURCES = {
     "line": 380,
     "endLine": 412,
     "sig": "vip_status_e vipdrv_task_dispatch_profile(vipdrv_device_t* device, vipdrv_task_dispatch_profile_e type)",
-    "params": [],
+    "params": [
+      {
+        "name": "device",
+        "type": "vipdrv_device_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_device_t"
+      },
+      {
+        "name": "type",
+        "type": "vipdrv_task_dispatch_profile_e",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_hang_dump (vip_drv_debug.c:894)",
       "vipdrv_task_dispatch_get (vip_drv_os_debug.c:1888)",
@@ -13660,23 +16893,29 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_hang_dump (vip_drv_debug.c:894), vipdrv_task_dispatch_get (vip_drv_os_debug.c:1888), vipdrv_task_dispatch_set (vip_drv_os_debug.c:1906)",
+      "headerLabel": "内核 kthread\n(无App · 无.so)",
+      "summary": "kthread 入口: vipdrv_os_create_thread(vipdrv_task_wait_thread_handle) @ vipdrv_task_init() (vip_drv_task_parallel_async.c:534) → vipdrv_hang_dump → vipdrv_task_dispatch_profile()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_hang_dump (vip_drv_debug.c:894)",
+          "lbl": "K1: vipdrv_task_init()",
           "depth": 0,
-          "loc": "vipdrv_hang_dump (vip_drv_debug.c:894)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_hang_dump (vip_drv_debug.c:894)"
+          "loc": "vip_drv_task_parallel_async.c:534",
+          "desc": "vipdrv_os_create_thread(vipdrv_task_wait_thread_handle) @ vipdrv_task_init() 创建内核线程"
         },
         {
-          "lbl": "K2: vipdrv_task_dispatch_get (vip_drv_os_debug.c:1888)",
+          "lbl": "K2: vipdrv_task_wait_thread_handle()",
           "depth": 1,
-          "loc": "vipdrv_task_dispatch_get (vip_drv_os_debug.c:1888)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_task_dispatch_get (vip_drv_os_debug.c:1888)"
+          "loc": "vip_drv_task_parallel_async.c:179",
+          "desc": "AST 实证调用方 vipdrv_task_wait_thread_handle() (vip_drv/src/task/vip_drv_task_parallel_async.c:179-462)"
+        },
+        {
+          "lbl": "K3: vipdrv_hang_dump()",
+          "depth": 2,
+          "loc": "vip_drv_debug.c:873",
+          "desc": "AST 实证调用方 vipdrv_hang_dump() (vip_drv/src/vip_drv_debug.c:873-907)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_task_dispatch_profile()"
+      "targetLabel": "kthread → vipdrv_task_dispatch_profile()"
     },
     "lines": [
       [
@@ -13819,7 +17058,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 88,
     "endLine": 128,
     "sig": "vip_status_e vipdrv_mmu_query_mmu_info(vipdrv_query_mmu_info_t* info)",
-    "params": [],
+    "params": [
+      {
+        "name": "info",
+        "type": "vipdrv_query_mmu_info_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "do_query_mmu_info (vip_drv_interface.c:1016)"
     ],
@@ -13832,20 +17077,46 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_mem_get_info"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: do_query_mmu_info (vip_drv_interface.c:1016)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info()",
       "triggerSteps": [
         {
-          "lbl": "K1: do_query_mmu_info (vip_drv_interface.c:1016)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "do_query_mmu_info (vip_drv_interface.c:1016)",
-          "desc": "Code-Graph 实证内核调用方 do_query_mmu_info (vip_drv_interface.c:1016)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_query_mmu_info()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_query_mmu_info()"
     },
     "lines": [
       [
@@ -14020,7 +17291,19 @@ window.TAB7_FUNC_SOURCES = {
     "line": 131,
     "endLine": 232,
     "sig": "static vip_status_e ensure_STLB_capacity(vipdrv_mmu_info_t* mmu_info, vipdrv_mmu_page_type_e type)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      },
+      {
+        "name": "type",
+        "type": "vipdrv_mmu_page_type_e",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "mmu_alloc_page_info (vip_drv_mmu.c:432)"
     ],
@@ -14034,20 +17317,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: mmu_alloc_page_info (vip_drv_mmu.c:432)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_lock_videomem() → vipdrv_mem_lock_videomemory() → vipdrv_mmu_lock_va() → mmu_alloc_page_info() → ensure_STLB_capacity()",
       "triggerSteps": [
         {
-          "lbl": "K1: mmu_alloc_page_info (vip_drv_mmu.c:432)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "mmu_alloc_page_info (vip_drv_mmu.c:432)",
-          "desc": "Code-Graph 实证内核调用方 mmu_alloc_page_info (vip_drv_mmu.c:432)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_lock_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:584",
+          "desc": "AST 实证调用方 do_lock_videomem() (vip_drv/src/vip_drv_interface.c:584-614)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_lock_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:1174",
+          "desc": "AST 实证调用方 vipdrv_mem_lock_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:1174-1248)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_lock_va()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1760",
+          "desc": "AST 实证调用方 vipdrv_mmu_lock_va() (vip_drv/src/memory/vip_drv_mmu.c:1760-1849)"
         }
       ],
-      "targetLabel": "内部调用 → ensure_STLB_capacity()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → ensure_STLB_capacity()"
     },
     "lines": [
       [
@@ -14312,7 +17633,147 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         196,
-        "    /* ... (102 lines total; see L131-232) ... */"
+        "        status = vipdrv_os_allocate_memory(sizeof(vipdrv_STLB_info_t) * STLB_INFO_CNT,"
+      ],
+      [
+        197,
+        "                                           (void**)&new_STLB_info);"
+      ],
+      [
+        198,
+        "        if (VIP_SUCCESS != status) {"
+      ],
+      [
+        199,
+        "            PRINTK_E(\"allocate memory for STLB info array\\n\");"
+      ],
+      [
+        200,
+        "            vipOnError(status);"
+      ],
+      [
+        201,
+        "        }"
+      ],
+      [
+        202,
+        "        vipdrv_os_zero_memory(new_STLB_info, sizeof(vipdrv_STLB_info_t) * STLB_INFO_CNT);"
+      ],
+      [
+        203,
+        "        if (VIP_NULL == mmu_info->STLB_info) {"
+      ],
+      [
+        204,
+        "            vipOnError(vipdrv_os_allocate_memory(sizeof(void*) * 2, (void**)&mmu_info->STLB_info));"
+      ],
+      [
+        205,
+        "            vipdrv_os_zero_memory(mmu_info->STLB_info, sizeof(void*) * 2);"
+      ],
+      [
+        206,
+        "            mmu_info->STLB_info[0] = VIPDRV_UINT64_TO_PTR(2);"
+      ],
+      [
+        207,
+        "            mmu_info->STLB_info[1] = (void*)new_STLB_info;"
+      ],
+      [
+        208,
+        "        } else {"
+      ],
+      [
+        209,
+        "            void** temp = VIP_NULL;"
+      ],
+      [
+        210,
+        "            vip_uint32_t size = VIPDRV_PTR_TO_UINT32(mmu_info->STLB_info[0]);"
+      ],
+      [
+        211,
+        "            vipOnError(vipdrv_os_allocate_memory(sizeof(void*) * (size + 1), (void**)&temp));"
+      ],
+      [
+        212,
+        "            vipdrv_os_zero_memory(temp, sizeof(void*) * (size + 1));"
+      ],
+      [
+        213,
+        "            vipdrv_os_copy_memory(temp, mmu_info->STLB_info, size * sizeof(void*));"
+      ],
+      [
+        214,
+        "            vipdrv_os_free_memory(mmu_info->STLB_info);"
+      ],
+      [
+        215,
+        "            mmu_info->STLB_info = temp;"
+      ],
+      [
+        216,
+        "            mmu_info->STLB_info[0] = VIPDRV_UINT64_TO_PTR(size + 1);"
+      ],
+      [
+        217,
+        "            mmu_info->STLB_info[size] = (void*)new_STLB_info;"
+      ],
+      [
+        218,
+        "        }"
+      ],
+      [
+        219,
+        ""
+      ],
+      [
+        220,
+        "        STLB_info = &mmu_info->free_list[type];"
+      ],
+      [
+        221,
+        "        for (i = 0; i < STLB_INFO_CNT; i++) {"
+      ],
+      [
+        222,
+        "            new_STLB_info[i].logical = logical + i * stlb_size;"
+      ],
+      [
+        223,
+        "            new_STLB_info[i].physical = physical + i * stlb_size;"
+      ],
+      [
+        224,
+        "            STLB_info->next = &new_STLB_info[i];"
+      ],
+      [
+        225,
+        "            STLB_info = &new_STLB_info[i];"
+      ],
+      [
+        226,
+        "        }"
+      ],
+      [
+        227,
+        "        STLB_info->next = VIP_NULL;"
+      ],
+      [
+        228,
+        "    }"
+      ],
+      [
+        229,
+        ""
+      ],
+      [
+        230,
+        "onError:"
+      ],
+      [
+        231,
+        "    return status;"
       ],
       [
         232,
@@ -14326,33 +17787,81 @@ window.TAB7_FUNC_SOURCES = {
     "line": 234,
     "endLine": 248,
     "sig": "static vip_uint32_t mmu_set_page(vip_uint32_t page_address, vip_uint32_t page_address_ext, vip_uint8_t writable)",
-    "params": [],
+    "params": [
+      {
+        "name": "page_address",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "page_address_ext",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "writable",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "mmu_alloc_page_info (vip_drv_mmu.c:315)",
       "mmu_fill_stlb (vip_drv_mmu.c:584)"
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: mmu_alloc_page_info (vip_drv_mmu.c:315), mmu_fill_stlb (vip_drv_mmu.c:584)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_lock_videomem() → vipdrv_mem_lock_videomemory() → vipdrv_mmu_lock_va() → mmu_alloc_page_info() → mmu_set_page()",
       "triggerSteps": [
         {
-          "lbl": "K1: mmu_alloc_page_info (vip_drv_mmu.c:315)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "mmu_alloc_page_info (vip_drv_mmu.c:315)",
-          "desc": "Code-Graph 实证内核调用方 mmu_alloc_page_info (vip_drv_mmu.c:315)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: mmu_fill_stlb (vip_drv_mmu.c:584)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "mmu_fill_stlb (vip_drv_mmu.c:584)",
-          "desc": "Code-Graph 实证内核调用方 mmu_fill_stlb (vip_drv_mmu.c:584)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_lock_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:584",
+          "desc": "AST 实证调用方 do_lock_videomem() (vip_drv/src/vip_drv_interface.c:584-614)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_lock_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:1174",
+          "desc": "AST 实证调用方 vipdrv_mem_lock_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:1174-1248)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_lock_va()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1760",
+          "desc": "AST 实证调用方 vipdrv_mmu_lock_va() (vip_drv/src/memory/vip_drv_mmu.c:1760-1849)"
         }
       ],
-      "targetLabel": "内部调用 → mmu_set_page()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → mmu_set_page()"
     },
     "lines": [
       [
@@ -14423,7 +17932,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 250,
     "endLine": 264,
     "sig": "vip_char_t* vip_drv_mmu_page_str(vipdrv_mmu_page_type_e type)",
-    "params": [],
+    "params": [
+      {
+        "name": "type",
+        "type": "vipdrv_mmu_page_type_e",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "mmu_alloc_page_info (vip_drv_mmu.c:397)",
       "mmu_alloc_page_info (vip_drv_mmu_stub.c:239)",
@@ -14435,26 +17950,58 @@ window.TAB7_FUNC_SOURCES = {
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: mmu_alloc_page_info (vip_drv_mmu.c:397), mmu_alloc_page_info (vip_drv_mmu_stub.c:239), mmu_free_page_info (vip_drv_mmu.c:527)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_allocation_videomem() → vipdrv_mem_allocate_videomemory() → vipdrv_mmu_map() → vip_drv_mmu_page_str() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: mmu_alloc_page_info (vip_drv_mmu.c:397)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "mmu_alloc_page_info (vip_drv_mmu.c:397)",
-          "desc": "Code-Graph 实证内核调用方 mmu_alloc_page_info (vip_drv_mmu.c:397)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: mmu_alloc_page_info (vip_drv_mmu_stub.c:239)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "mmu_alloc_page_info (vip_drv_mmu_stub.c:239)",
-          "desc": "Code-Graph 实证内核调用方 mmu_alloc_page_info (vip_drv_mmu_stub.c:239)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_allocation_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:494",
+          "desc": "AST 实证调用方 do_allocation_videomem() (vip_drv/src/vip_drv_interface.c:494-540)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_allocate_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:867",
+          "desc": "AST 实证调用方 vipdrv_mem_allocate_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:867-1171)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_map()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1574",
+          "desc": "AST 实证调用方 vipdrv_mmu_map() (vip_drv/src/memory/vip_drv_mmu.c:1574-1675)"
         }
       ],
-      "targetLabel": "内部调用 → vip_drv_mmu_page_str()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vip_drv_mmu_page_str()"
     },
     "lines": [
       [
@@ -14525,7 +18072,35 @@ window.TAB7_FUNC_SOURCES = {
     "line": 275,
     "endLine": 475,
     "sig": "static vip_status_e mmu_alloc_page_info(vipdrv_mmu_info_t* mmu_info, vipdrv_mmu_page_info_t* page_info, vip_uint32_t num_stlb, vip_uint8_t specified, vip_bool_e addr_over_4G)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      },
+      {
+        "name": "page_info",
+        "type": "vipdrv_mmu_page_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_page_info_t"
+      },
+      {
+        "name": "num_stlb",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "specified",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "addr_over_4G",
+        "type": "vip_bool_e",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "mmu_map_axi_sram (vip_drv_mmu.c:708)",
       "mmu_map_axi_sram (vip_drv_mmu_stub.c:390)",
@@ -14552,26 +18127,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: mmu_map_axi_sram (vip_drv_mmu.c:708), mmu_map_axi_sram (vip_drv_mmu_stub.c:390), mmu_map_memory_heap (vip_drv_mmu.c:873)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_lock_videomem() → vipdrv_mem_lock_videomemory() → vipdrv_mmu_lock_va() → mmu_alloc_page_info()",
       "triggerSteps": [
         {
-          "lbl": "K1: mmu_map_axi_sram (vip_drv_mmu.c:708)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "mmu_map_axi_sram (vip_drv_mmu.c:708)",
-          "desc": "Code-Graph 实证内核调用方 mmu_map_axi_sram (vip_drv_mmu.c:708)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: mmu_map_axi_sram (vip_drv_mmu_stub.c:390)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "mmu_map_axi_sram (vip_drv_mmu_stub.c:390)",
-          "desc": "Code-Graph 实证内核调用方 mmu_map_axi_sram (vip_drv_mmu_stub.c:390)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_lock_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:584",
+          "desc": "AST 实证调用方 do_lock_videomem() (vip_drv/src/vip_drv_interface.c:584-614)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_lock_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:1174",
+          "desc": "AST 实证调用方 vipdrv_mem_lock_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:1174-1248)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_lock_va()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1760",
+          "desc": "AST 实证调用方 vipdrv_mmu_lock_va() (vip_drv/src/memory/vip_drv_mmu.c:1760-1849)"
         }
       ],
-      "targetLabel": "内部调用 → mmu_alloc_page_info()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → mmu_alloc_page_info()"
     },
     "lines": [
       [
@@ -14836,7 +18443,543 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         340,
-        "    /* ... (201 lines total; see L275-475) ... */"
+        "                    count += stlb_entry_num;"
+      ],
+      [
+        341,
+        "                    continue;"
+      ],
+      [
+        342,
+        "                }"
+      ],
+      [
+        343,
+        "            }"
+      ],
+      [
+        344,
+        ""
+      ],
+      [
+        345,
+        "            if (page_type == MTLB_info->type) {"
+      ],
+      [
+        346,
+        "                for (j = 0; j < stlb_entry_num; j++) {"
+      ],
+      [
+        347,
+        "                    if ((1 << (j % UINT8_BIT_COUNT)) & MTLB_info->bitmap[j / UINT8_BIT_COUNT]) {"
+      ],
+      [
+        348,
+        "                        /* reset */"
+      ],
+      [
+        349,
+        "                        count = 0;"
+      ],
+      [
+        350,
+        "                    } else {"
+      ],
+      [
+        351,
+        "                        if (0 == count) {"
+      ],
+      [
+        352,
+        "                            page_info->mtlb_start = i;"
+      ],
+      [
+        353,
+        "                            page_info->stlb_start = j;"
+      ],
+      [
+        354,
+        "                        }"
+      ],
+      [
+        355,
+        "                        count++;"
+      ],
+      [
+        356,
+        "                        if (count == num_stlb) {"
+      ],
+      [
+        357,
+        "                            page_info->mtlb_end = i;"
+      ],
+      [
+        358,
+        "                            page_info->stlb_end = j;"
+      ],
+      [
+        359,
+        "                            break;"
+      ],
+      [
+        360,
+        "                        }"
+      ],
+      [
+        361,
+        "                    }"
+      ],
+      [
+        362,
+        "                }"
+      ],
+      [
+        363,
+        "            } else {"
+      ],
+      [
+        364,
+        "                count = 0;"
+      ],
+      [
+        365,
+        "            }"
+      ],
+      [
+        366,
+        ""
+      ],
+      [
+        367,
+        "            if (count == num_stlb) {"
+      ],
+      [
+        368,
+        "                break;"
+      ],
+      [
+        369,
+        "            }"
+      ],
+      [
+        370,
+        "        }"
+      ],
+      [
+        371,
+        "    } else {"
+      ],
+      [
+        372,
+        "        vip_uint32_t stlb_index = page_info->stlb_start;"
+      ],
+      [
+        373,
+        "        vip_uint32_t mtlb_index = page_info->mtlb_start;"
+      ],
+      [
+        374,
+        ""
+      ],
+      [
+        375,
+        "        while (mtlb_index < mmu_info->MTLB_cnt) {"
+      ],
+      [
+        376,
+        "            vipdrv_MTLB_info_t* MTLB_info = &mmu_info->MTLB_info[mtlb_index];"
+      ],
+      [
+        377,
+        "            if (VIPDRV_MMU_NONE_PAGE == MTLB_info->type) {"
+      ],
+      [
+        378,
+        "                vip_uint32_t temp = (num_stlb - count) < (stlb_entry_num - stlb_index)"
+      ],
+      [
+        379,
+        "                                                ? (num_stlb - count)"
+      ],
+      [
+        380,
+        "                                                : (stlb_entry_num - stlb_index);"
+      ],
+      [
+        381,
+        "                stlb_index += temp;"
+      ],
+      [
+        382,
+        "                count += temp;"
+      ],
+      [
+        383,
+        "            } else {"
+      ],
+      [
+        384,
+        "                if (page_type == MTLB_info->type) {"
+      ],
+      [
+        385,
+        "                    /* 2 use lock va to do mapping, not check bitmap */"
+      ],
+      [
+        386,
+        "                    if (2 != specified) {"
+      ],
+      [
+        387,
+        "                        if ((1 << (stlb_index % UINT8_BIT_COUNT)) &"
+      ],
+      [
+        388,
+        "                            MTLB_info->bitmap[stlb_index / UINT8_BIT_COUNT]) {"
+      ],
+      [
+        389,
+        "                            PRINTK_E(\"specify virtual address has been used\\n\");"
+      ],
+      [
+        390,
+        "                            break;"
+      ],
+      [
+        391,
+        "                        }"
+      ],
+      [
+        392,
+        "                    }"
+      ],
+      [
+        393,
+        "                    stlb_index += 1;"
+      ],
+      [
+        394,
+        "                    count += 1;"
+      ],
+      [
+        395,
+        "                } else {"
+      ],
+      [
+        396,
+        "                    PRINTK_E(\"specify virtual address need type=%s, actually type=%s\\n\","
+      ],
+      [
+        397,
+        "                             vip_drv_mmu_page_str(page_type), vip_drv_mmu_page_str(MTLB_info->type));"
+      ],
+      [
+        398,
+        "                    break;"
+      ],
+      [
+        399,
+        "                }"
+      ],
+      [
+        400,
+        "            }"
+      ],
+      [
+        401,
+        ""
+      ],
+      [
+        402,
+        "            if (count == num_stlb) {"
+      ],
+      [
+        403,
+        "                page_info->stlb_end = stlb_index - 1;"
+      ],
+      [
+        404,
+        "                page_info->mtlb_end = mtlb_index;"
+      ],
+      [
+        405,
+        "                break;"
+      ],
+      [
+        406,
+        "            }"
+      ],
+      [
+        407,
+        ""
+      ],
+      [
+        408,
+        "            if (stlb_index >= stlb_entry_num) {"
+      ],
+      [
+        409,
+        "                stlb_index = 0;"
+      ],
+      [
+        410,
+        "                mtlb_index += 1;"
+      ],
+      [
+        411,
+        "                if (0x100000000 / vipdMMU_PER_MTLB_MEMORY == mtlb_index) {"
+      ],
+      [
+        412,
+        "                    /* do not across 4G */"
+      ],
+      [
+        413,
+        "                    count = 0;"
+      ],
+      [
+        414,
+        "                    break;"
+      ],
+      [
+        415,
+        "                }"
+      ],
+      [
+        416,
+        "            }"
+      ],
+      [
+        417,
+        "        }"
+      ],
+      [
+        418,
+        "    }"
+      ],
+      [
+        419,
+        ""
+      ],
+      [
+        420,
+        "    if (count < num_stlb) {"
+      ],
+      [
+        421,
+        "        PRINTK_E(\"mmu_idx=%d, mem_prop_idx=%d get num=%u %s stlb, without enough space\\n\","
+      ],
+      [
+        422,
+        "                 mmu_info->mmu_index, mmu_info->mem_prop->index, num_stlb, vip_drv_mmu_page_str(page_type));"
+      ],
+      [
+        423,
+        "        vipGoOnError(VIP_ERROR_OUT_OF_MEMORY);"
+      ],
+      [
+        424,
+        "    }"
+      ],
+      [
+        425,
+        ""
+      ],
+      [
+        426,
+        "    for (i = page_info->mtlb_start; i <= page_info->mtlb_end; i++) {"
+      ],
+      [
+        427,
+        "        vipdrv_MTLB_info_t* MTLB_info = &mmu_info->MTLB_info[i];"
+      ],
+      [
+        428,
+        "        vip_uint32_t start = 0, end = stlb_entry_num - 1;"
+      ],
+      [
+        429,
+        "        if (VIPDRV_MMU_NONE_PAGE == MTLB_info->type) {"
+      ],
+      [
+        430,
+        "            vip_uint32_t size = stlb_entry_num * sizeof(vip_uint32_t);"
+      ],
+      [
+        431,
+        "            MTLB_info->type = page_type;"
+      ],
+      [
+        432,
+        "            status = ensure_STLB_capacity(mmu_info, MTLB_info->type);"
+      ],
+      [
+        433,
+        "            if (VIP_SUCCESS != status) {"
+      ],
+      [
+        434,
+        "                MTLB_info->type = VIPDRV_MMU_NONE_PAGE;"
+      ],
+      [
+        435,
+        "                vipOnError(status);"
+      ],
+      [
+        436,
+        "            }"
+      ],
+      [
+        437,
+        "            status = vipdrv_os_allocate_memory(stlb_entry_num / UINT8_BIT_COUNT, (void**)&MTLB_info->bitmap);"
+      ],
+      [
+        438,
+        "            if (VIP_SUCCESS != status) {"
+      ],
+      [
+        439,
+        "                PRINTK_E(\"allocate memory for bitmap of STLB\\n\");"
+      ],
+      [
+        440,
+        "                MTLB_info->type = VIPDRV_MMU_NONE_PAGE;"
+      ],
+      [
+        441,
+        "                vipOnError(status);"
+      ],
+      [
+        442,
+        "            }"
+      ],
+      [
+        443,
+        "            vipdrv_os_zero_memory(MTLB_info->bitmap, stlb_entry_num / UINT8_BIT_COUNT);"
+      ],
+      [
+        444,
+        ""
+      ],
+      [
+        445,
+        "            MTLB_info->STLB = mmu_info->free_list[MTLB_info->type].next;"
+      ],
+      [
+        446,
+        "            mmu_info->free_list[MTLB_info->type].next = MTLB_info->STLB->next;"
+      ],
+      [
+        447,
+        "            MTLB_info->STLB->next = VIP_NULL;"
+      ],
+      [
+        448,
+        "            vipdrv_os_zero_memory(MTLB_info->STLB->logical, size);"
+      ],
+      [
+        449,
+        "            ((vip_uint32_t*)mmu_info->MTLB.logical)[i] = mtlb_value | MTLB_info->STLB->physical;"
+      ],
+      [
+        450,
+        "        }"
+      ],
+      [
+        451,
+        ""
+      ],
+      [
+        452,
+        "        if (i == page_info->mtlb_start) {"
+      ],
+      [
+        453,
+        "            start = page_info->stlb_start;"
+      ],
+      [
+        454,
+        "        }"
+      ],
+      [
+        455,
+        "        if (i == page_info->mtlb_end) {"
+      ],
+      [
+        456,
+        "            end = page_info->stlb_end;"
+      ],
+      [
+        457,
+        "        }"
+      ],
+      [
+        458,
+        "        if (2 != specified) {"
+      ],
+      [
+        459,
+        "            MTLB_info->used_cnt += end - start + 1;"
+      ],
+      [
+        460,
+        "        }"
+      ],
+      [
+        461,
+        ""
+      ],
+      [
+        462,
+        "        for (j = start; j <= end; j++) {"
+      ],
+      [
+        463,
+        "            vip_uint32_t* stlb_logical = (vip_uint32_t*)MTLB_info->STLB->logical;"
+      ],
+      [
+        464,
+        "            _write_page_entry(stlb_logical + j, default_value);"
+      ],
+      [
+        465,
+        "            MTLB_info->bitmap[j / UINT8_BIT_COUNT] |= (1 << (j % UINT8_BIT_COUNT));"
+      ],
+      [
+        466,
+        "        }"
+      ],
+      [
+        467,
+        "    }"
+      ],
+      [
+        468,
+        ""
+      ],
+      [
+        469,
+        "    PRINTK_D(\"mmu_idx=%d, mem_prop_idx=%d get page type=%s, stlb_num=%d, mtlb: %d ~ %d, stlb: %d ~ %d\\n\","
+      ],
+      [
+        470,
+        "             mmu_info->mmu_index, mmu_info->mem_prop->index, vip_drv_mmu_page_str(page_type), num_stlb,"
+      ],
+      [
+        471,
+        "             page_info->mtlb_start, page_info->mtlb_end, page_info->stlb_start, page_info->stlb_end);"
+      ],
+      [
+        472,
+        ""
+      ],
+      [
+        473,
+        "onError:"
+      ],
+      [
+        474,
+        "    return status;"
       ],
       [
         475,
@@ -14850,7 +18993,20 @@ window.TAB7_FUNC_SOURCES = {
     "line": 482,
     "endLine": 531,
     "sig": "static vip_status_e mmu_free_page_info(vipdrv_mmu_info_t* mmu_info, vipdrv_mmu_page_info_t* page_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      },
+      {
+        "name": "page_info",
+        "type": "vipdrv_mmu_page_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_page_info_t"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_unmap (vip_drv_mmu.c:1704)",
       "vipdrv_mmu_unmap (vip_drv_mmu_stub.c:690)"
@@ -14865,20 +19021,20 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_unmap (vip_drv_mmu.c:1704), vipdrv_mmu_unmap (vip_drv_mmu_stub.c:690)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: free_video_memory_handle() → vipdrv_mmu_unmap() → mmu_free_page_info() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_unmap (vip_drv_mmu.c:1704)",
+          "lbl": "K1: free_video_memory_handle()",
           "depth": 0,
-          "loc": "vipdrv_mmu_unmap (vip_drv_mmu.c:1704)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_unmap (vip_drv_mmu.c:1704)"
+          "loc": "vip_drv_video_memory.c:1410",
+          "desc": "AST 实证调用方 free_video_memory_handle() (vip_drv/src/memory/vip_drv_video_memory.c:1410-1463)"
         },
         {
-          "lbl": "K2: vipdrv_mmu_unmap (vip_drv_mmu_stub.c:690)",
+          "lbl": "K2: vipdrv_mmu_unmap()",
           "depth": 1,
-          "loc": "vipdrv_mmu_unmap (vip_drv_mmu_stub.c:690)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_unmap (vip_drv_mmu_stub.c:690)"
+          "loc": "vip_drv_mmu.c:1681",
+          "desc": "AST 实证调用方 vipdrv_mmu_unmap() (vip_drv/src/memory/vip_drv_mmu.c:1681-1744)"
         }
       ],
       "targetLabel": "内部调用 → mmu_free_page_info()"
@@ -15092,7 +19248,40 @@ window.TAB7_FUNC_SOURCES = {
     "line": 542,
     "endLine": 607,
     "sig": "static vip_status_e mmu_fill_stlb(vipdrv_mmu_info_t* mmu_info, vipdrv_mmu_page_info_t* info, vip_uint32_t physical_num, vip_physical_t* physical_table, vip_size_t* size_table, vip_uint8_t writable)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      },
+      {
+        "name": "info",
+        "type": "vipdrv_mmu_page_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_page_info_t"
+      },
+      {
+        "name": "physical_num",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "physical_table",
+        "type": "vip_physical_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size_table",
+        "type": "vip_size_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "writable",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "mmu_map_axi_sram (vip_drv_mmu.c:723)",
       "mmu_map_memory_heap (vip_drv_mmu.c:913)",
@@ -15107,26 +19296,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: mmu_map_axi_sram (vip_drv_mmu.c:723), mmu_map_memory_heap (vip_drv_mmu.c:913), mmu_map_mmu_flush (vip_drv_mmu.c:972)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_allocation_videomem() → vipdrv_mem_allocate_videomemory() → vipdrv_mmu_map() → vipdrv_mmu_map_memory() → mmu_fill_stlb()",
       "triggerSteps": [
         {
-          "lbl": "K1: mmu_map_axi_sram (vip_drv_mmu.c:723)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "mmu_map_axi_sram (vip_drv_mmu.c:723)",
-          "desc": "Code-Graph 实证内核调用方 mmu_map_axi_sram (vip_drv_mmu.c:723)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: mmu_map_memory_heap (vip_drv_mmu.c:913)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "mmu_map_memory_heap (vip_drv_mmu.c:913)",
-          "desc": "Code-Graph 实证内核调用方 mmu_map_memory_heap (vip_drv_mmu.c:913)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_allocation_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:494",
+          "desc": "AST 实证调用方 do_allocation_videomem() (vip_drv/src/vip_drv_interface.c:494-540)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_allocate_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:867",
+          "desc": "AST 实证调用方 vipdrv_mem_allocate_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:867-1171)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_map()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1574",
+          "desc": "AST 实证调用方 vipdrv_mmu_map() (vip_drv/src/memory/vip_drv_mmu.c:1574-1675)"
         }
       ],
-      "targetLabel": "内部调用 → mmu_fill_stlb()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → mmu_fill_stlb()"
     },
     "lines": [
       [
@@ -15391,10 +19612,6 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         607,
-        "    /* ... (66 lines total; see L542-607) ... */"
-      ],
-      [
-        607,
         "}"
       ]
     ]
@@ -15405,7 +19622,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 612,
     "endLine": 669,
     "sig": "static vip_status_e mmu_map_vip_sram(vipdrv_mmu_info_t* mmu_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_init (vip_drv_mmu_stub.c:712)",
       "vipdrv_mmu_page_init (vip_drv_mmu.c:1926)"
@@ -15417,26 +19641,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_init (vip_drv_mmu_stub.c:712), vipdrv_mmu_page_init (vip_drv_mmu.c:1926)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info() → vipdrv_mmu_page_get() → vipdrv_mmu_page_init() → mmu_map_vip_sram() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_init (vip_drv_mmu_stub.c:712)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_init (vip_drv_mmu_stub.c:712)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_init (vip_drv_mmu_stub.c:712)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_mmu_page_init (vip_drv_mmu.c:1926)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_mmu_page_init (vip_drv_mmu.c:1926)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_page_init (vip_drv_mmu.c:1926)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:88",
+          "desc": "AST 实证调用方 vipdrv_mmu_query_mmu_info() (vip_drv/src/memory/vip_drv_mmu.c:88-128)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_page_get()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:2029",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_get() (vip_drv/src/memory/vip_drv_mmu.c:2029-2096)"
         }
       ],
-      "targetLabel": "内部调用 → mmu_map_vip_sram()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → mmu_map_vip_sram()"
     },
     "lines": [
       [
@@ -15679,7 +19935,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 674,
     "endLine": 734,
     "sig": "static vip_status_e mmu_map_axi_sram(vipdrv_mmu_info_t* mmu_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_init (vip_drv_mmu_stub.c:718)",
       "vipdrv_mmu_page_init (vip_drv_mmu.c:1932)"
@@ -15692,26 +19955,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_init (vip_drv_mmu_stub.c:718), vipdrv_mmu_page_init (vip_drv_mmu.c:1932)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info() → vipdrv_mmu_page_get() → vipdrv_mmu_page_init() → mmu_map_axi_sram() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_init (vip_drv_mmu_stub.c:718)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_init (vip_drv_mmu_stub.c:718)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_init (vip_drv_mmu_stub.c:718)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_mmu_page_init (vip_drv_mmu.c:1932)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_mmu_page_init (vip_drv_mmu.c:1932)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_page_init (vip_drv_mmu.c:1932)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:88",
+          "desc": "AST 实证调用方 vipdrv_mmu_query_mmu_info() (vip_drv/src/memory/vip_drv_mmu.c:88-128)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_page_get()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:2029",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_get() (vip_drv/src/memory/vip_drv_mmu.c:2029-2096)"
         }
       ],
-      "targetLabel": "内部调用 → mmu_map_axi_sram()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → mmu_map_axi_sram()"
     },
     "lines": [
       [
@@ -15966,7 +20261,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 737,
     "endLine": 823,
     "sig": "static vip_status_e mmu_map_reserve_physical(vipdrv_mmu_info_t* mmu_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_init (vip_drv_mmu_stub.c:725)",
       "vipdrv_mmu_page_init (vip_drv_mmu.c:1939)"
@@ -15978,26 +20280,58 @@ window.TAB7_FUNC_SOURCES = {
       "mmu_fill_stlb"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_init (vip_drv_mmu_stub.c:725), vipdrv_mmu_page_init (vip_drv_mmu.c:1939)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info() → vipdrv_mmu_page_get() → vipdrv_mmu_page_init() → mmu_map_reserve_physical() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_init (vip_drv_mmu_stub.c:725)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_init (vip_drv_mmu_stub.c:725)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_init (vip_drv_mmu_stub.c:725)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_mmu_page_init (vip_drv_mmu.c:1939)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_mmu_page_init (vip_drv_mmu.c:1939)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_page_init (vip_drv_mmu.c:1939)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:88",
+          "desc": "AST 实证调用方 vipdrv_mmu_query_mmu_info() (vip_drv/src/memory/vip_drv_mmu.c:88-128)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_page_get()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:2029",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_get() (vip_drv/src/memory/vip_drv_mmu.c:2029-2096)"
         }
       ],
-      "targetLabel": "内部调用 → mmu_map_reserve_physical()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → mmu_map_reserve_physical()"
     },
     "lines": [
       [
@@ -16262,7 +20596,87 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         802,
-        "    /* ... (87 lines total; see L737-823) ... */"
+        "        }"
+      ],
+      [
+        803,
+        ""
+      ],
+      [
+        804,
+        "        info.mtlb_start = m_start;"
+      ],
+      [
+        805,
+        "        info.mtlb_end = info.mtlb_end;"
+      ],
+      [
+        806,
+        "        info.stlb_start = s_start;"
+      ],
+      [
+        807,
+        "        info.stlb_end = info.stlb_end;"
+      ],
+      [
+        808,
+        "        info.page_type = page_type;"
+      ],
+      [
+        809,
+        "        PRINTK_D(\"mmu map reserve physical=0x%\"PRIx64\", vip virtual=0x%08x, \""
+      ],
+      [
+        810,
+        "                 \"size=0x%x, mtlb : %d ~ %d, stlb : %d ~ %d\\n\","
+      ],
+      [
+        811,
+        "                 reserve_phy_base, context->reserve_virtual, reserve_size, m_start, info.mtlb_end, s_start,"
+      ],
+      [
+        812,
+        "                 info.stlb_end);"
+      ],
+      [
+        813,
+        "        status = mmu_fill_stlb(mmu_info, &info, 1, &reserve_phy_base, &reserve_size, 1);"
+      ],
+      [
+        814,
+        "        if (status != VIP_SUCCESS) {"
+      ],
+      [
+        815,
+        "            PRINTK_E(\"fill stlb in map reserve physical, status=%d.\\n\", status);"
+      ],
+      [
+        816,
+        "        }"
+      ],
+      [
+        817,
+        "    }"
+      ],
+      [
+        818,
+        ""
+      ],
+      [
+        819,
+        "    return status;"
+      ],
+      [
+        820,
+        "onError:"
+      ],
+      [
+        821,
+        "    PRINTK_E(\"map reserve physical size=0x%x, status=%d.\\n\", reserve_size, status);"
+      ],
+      [
+        822,
+        "    return status;"
       ],
       [
         823,
@@ -16276,7 +20690,19 @@ window.TAB7_FUNC_SOURCES = {
     "line": 830,
     "endLine": 933,
     "sig": "static vip_status_e mmu_map_memory_heap(vipdrv_mmu_info_t* mmu_info, vipdrv_alloc_mgt_heap_t* heap)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      },
+      {
+        "name": "heap",
+        "type": "vipdrv_alloc_mgt_heap_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_map_heap_list (vip_drv_mmu.c:1867)"
     ],
@@ -16291,14 +20717,38 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_map_heap_list (vip_drv_mmu.c:1867)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: free_video_memory_handle() → vipdrv_mmu_unmap() → vipdrv_mmu_page_get() → vipdrv_mmu_page_init() → vipdrv_mmu_map_heap_list() → mmu_map_memory_heap() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_map_heap_list (vip_drv_mmu.c:1867)",
+          "lbl": "K1: free_video_memory_handle()",
           "depth": 0,
-          "loc": "vipdrv_mmu_map_heap_list (vip_drv_mmu.c:1867)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_map_heap_list (vip_drv_mmu.c:1867)"
+          "loc": "vip_drv_video_memory.c:1410",
+          "desc": "AST 实证调用方 free_video_memory_handle() (vip_drv/src/memory/vip_drv_video_memory.c:1410-1463)"
+        },
+        {
+          "lbl": "K2: vipdrv_mmu_unmap()",
+          "depth": 1,
+          "loc": "vip_drv_mmu.c:1681",
+          "desc": "AST 实证调用方 vipdrv_mmu_unmap() (vip_drv/src/memory/vip_drv_mmu.c:1681-1744)"
+        },
+        {
+          "lbl": "K3: vipdrv_mmu_page_get()",
+          "depth": 2,
+          "loc": "vip_drv_mmu.c:2029",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_get() (vip_drv/src/memory/vip_drv_mmu.c:2029-2096)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_page_init()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1879",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_init() (vip_drv/src/memory/vip_drv_mmu.c:1879-2012)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_map_heap_list()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1853",
+          "desc": "AST 实证调用方 vipdrv_mmu_map_heap_list() (vip_drv/src/memory/vip_drv_mmu.c:1853-1876)"
         }
       ],
       "targetLabel": "内部调用 → mmu_map_memory_heap()"
@@ -16566,7 +21016,155 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         895,
-        "    /* ... (104 lines total; see L830-933) ... */"
+        "                info.stlb_start = s_start + stlb_entry_num - RESERVED_PAGE_NUM;"
+      ],
+      [
+        896,
+        "            }"
+      ],
+      [
+        897,
+        "            vipOnError(mmu_alloc_page_info(mmu_info, &info, num_stlb, 1, vip_false_e));"
+      ],
+      [
+        898,
+        "        }"
+      ],
+      [
+        899,
+        ""
+      ],
+      [
+        900,
+        "        info.mtlb_start = m_start;"
+      ],
+      [
+        901,
+        "        info.mtlb_end = info.mtlb_end;"
+      ],
+      [
+        902,
+        "        info.stlb_start = s_start;"
+      ],
+      [
+        903,
+        "        info.stlb_end = info.stlb_end;"
+      ],
+      [
+        904,
+        "        info.page_type = page_type;"
+      ],
+      [
+        905,
+        "        PRINTK_D(\"mmu map vido mem heap %s physical=0x%\"PRIx64\", vip virtual=0x%\"PRIx64\", \""
+      ],
+      [
+        906,
+        "                 \"size=0x%\"PRIx64\", mtlb : %d ~ %d, stlb : %d ~ %d, offset = 0x%x\\n\","
+      ],
+      [
+        907,
+        "                 heap->allocator_mgt.allocator.name, heap_phy_base, heap->virtual, heap_size, m_start,"
+      ],
+      [
+        908,
+        "                 info.mtlb_end, s_start, info.stlb_end, offset);"
+      ],
+      [
+        909,
+        "#if vpmdENABLE_DEBUG_LOG > 2"
+      ],
+      [
+        910,
+        "        vipdrv_heap_dump(heap);"
+      ],
+      [
+        911,
+        "#endif"
+      ],
+      [
+        912,
+        ""
+      ],
+      [
+        913,
+        "        status = mmu_fill_stlb(mmu_info, &info, 1, &heap_phy_base, &heap_size,"
+      ],
+      [
+        914,
+        "                               (2 == heap->allocator_mgt.allocator.mmu_map));"
+      ],
+      [
+        915,
+        "        if (status != VIP_SUCCESS) {"
+      ],
+      [
+        916,
+        "            PRINTK_E(\"fill stlb in map video memory heap\\n\");"
+      ],
+      [
+        917,
+        "        }"
+      ],
+      [
+        918,
+        ""
+      ],
+      [
+        919,
+        "        if ((heap->virtual + heap->total_size) >= 0x100000000) {"
+      ],
+      [
+        920,
+        "            heap->allocator_mgt.allocator.mem_flag &= ~VIPDRV_MEM_FLAG_4GB_ADDR_VA;"
+      ],
+      [
+        921,
+        "        } else {"
+      ],
+      [
+        922,
+        "            heap->allocator_mgt.allocator.mem_flag |= VIPDRV_MEM_FLAG_4GB_ADDR_VA;"
+      ],
+      [
+        923,
+        "        }"
+      ],
+      [
+        924,
+        "    }"
+      ],
+      [
+        925,
+        ""
+      ],
+      [
+        926,
+        "    return status;"
+      ],
+      [
+        927,
+        "onError:"
+      ],
+      [
+        928,
+        "    PRINTK_E(\"mmu_idx=%d,mem_prop_idx=%d,map memory heap %s phy=0x%\"PRIx64\",size=0x%\"PRIx64\",status=%d\\n\","
+      ],
+      [
+        929,
+        "             mmu_info->mmu_index, mmu_info->mem_prop->index, heap->allocator_mgt.allocator.name,"
+      ],
+      [
+        930,
+        "             heap_phy_base, heap_size, status);"
+      ],
+      [
+        931,
+        "    vipdrv_heap_dump(heap);"
+      ],
+      [
+        932,
+        "    return status;"
       ],
       [
         933,
@@ -16580,7 +21178,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 936,
     "endLine": 982,
     "sig": "static vip_status_e mmu_map_mmu_flush(vipdrv_mmu_info_t* mmu_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_init (vip_drv_mmu_stub.c:728)",
       "vipdrv_mmu_page_init (vip_drv_mmu.c:1942)"
@@ -16592,26 +21197,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_init (vip_drv_mmu_stub.c:728), vipdrv_mmu_page_init (vip_drv_mmu.c:1942)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info() → vipdrv_mmu_page_get() → vipdrv_mmu_page_init() → mmu_map_mmu_flush() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_init (vip_drv_mmu_stub.c:728)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_init (vip_drv_mmu_stub.c:728)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_init (vip_drv_mmu_stub.c:728)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_mmu_page_init (vip_drv_mmu.c:1942)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_mmu_page_init (vip_drv_mmu.c:1942)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_page_init (vip_drv_mmu.c:1942)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:88",
+          "desc": "AST 实证调用方 vipdrv_mmu_query_mmu_info() (vip_drv/src/memory/vip_drv_mmu.c:88-128)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_page_get()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:2029",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_get() (vip_drv/src/memory/vip_drv_mmu.c:2029-2096)"
         }
       ],
-      "targetLabel": "内部调用 → mmu_map_mmu_flush()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → mmu_map_mmu_flush()"
     },
     "lines": [
       [
@@ -16810,7 +21447,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 984,
     "endLine": 1034,
     "sig": "static vip_status_e mmu_map_mmu_switch(vipdrv_mmu_info_t* mmu_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_init (vip_drv_mmu_stub.c:734)",
       "vipdrv_mmu_page_init (vip_drv_mmu.c:1948)"
@@ -16823,26 +21467,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_init (vip_drv_mmu_stub.c:734), vipdrv_mmu_page_init (vip_drv_mmu.c:1948)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info() → vipdrv_mmu_page_get() → vipdrv_mmu_page_init() → mmu_map_mmu_switch() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_init (vip_drv_mmu_stub.c:734)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_init (vip_drv_mmu_stub.c:734)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_init (vip_drv_mmu_stub.c:734)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_mmu_page_init (vip_drv_mmu.c:1948)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_mmu_page_init (vip_drv_mmu.c:1948)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_page_init (vip_drv_mmu.c:1948)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:88",
+          "desc": "AST 实证调用方 vipdrv_mmu_query_mmu_info() (vip_drv/src/memory/vip_drv_mmu.c:88-128)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_page_get()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:2029",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_get() (vip_drv/src/memory/vip_drv_mmu.c:2029-2096)"
         }
       ],
-      "targetLabel": "内部调用 → mmu_map_mmu_switch()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → mmu_map_mmu_switch()"
     },
     "lines": [
       [
@@ -17057,7 +21733,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1036,
     "endLine": 1094,
     "sig": "static vip_status_e free_mmu_info(vipdrv_mmu_info_t* mmu_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      }
+    ],
     "callers": [],
     "callees": [
       "vipdrv_mem_free_videomemory",
@@ -17068,8 +21751,8 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "free_mmu_info() 在全仓 Code-Graph 入度为 0 (独立函数 / 回调占位，绝无伪造 App 调用方)",
       "triggerSteps": [],
+      "summary": "free_mmu_info() [0 AST callers] · 以函数指针登记 @vip_drv_mmu.c:1144",
       "targetLabel": "free_mmu_info() [0 AST callers]"
     },
     "lines": [
@@ -17317,15 +22000,7 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1100,
     "endLine": 1289,
     "sig": "vip_status_e vipdrv_mmu_init(void)",
-    "params": [
-      {
-        "name": "vipdrv_mmu_info_t",
-        "type": "struct/ctx",
-        "val": "L1100 创建 vipdrv_mmu_info_t 与空白 MTLB[1024] 页目录",
-        "note": "初始化 NPU 40VA 页表总控对象并清空 MTLB_info[]；此时尚未锁定 40VA 窗口，也未映射任何物理页。",
-        "structId": "vipdrv_mmu_info_t"
-      }
-    ],
+    "params": [],
     "callers": [
       "vipdrv_video_memory_init (vip_drv_video_memory.c:1526)",
       "viphal_init (vip_hal_context_stub.c:353)"
@@ -17337,26 +22012,52 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_free_memory"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_video_memory_init (vip_drv_video_memory.c:1526), viphal_init (vip_hal_context_stub.c:353)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_init() → vipdrv_video_memory_init() → vipdrv_mmu_init()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_video_memory_init (vip_drv_video_memory.c:1526)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_video_memory_init (vip_drv_video_memory.c:1526)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_video_memory_init (vip_drv_video_memory.c:1526)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: viphal_init (vip_hal_context_stub.c:353)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "viphal_init (vip_hal_context_stub.c:353)",
-          "desc": "Code-Graph 实证内核调用方 viphal_init (vip_hal_context_stub.c:353)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_init()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:83",
+          "desc": "AST 实证调用方 do_init() (vip_drv/src/vip_drv_interface.c:83-254)"
+        },
+        {
+          "lbl": "K4: vipdrv_video_memory_init()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:1508",
+          "desc": "AST 实证调用方 vipdrv_video_memory_init() (vip_drv/src/memory/vip_drv_video_memory.c:1508-1544)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_init()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_init()"
     },
     "lines": [
       [
@@ -17390,20 +22091,14 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_video_memory_uninit (vip_drv_video_memory.c:1576), viphal_destroy (vip_hal_context_stub.c:362)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: vipdrv_video_memory_uninit() → vipdrv_mmu_uninit() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_video_memory_uninit (vip_drv_video_memory.c:1576)",
+          "lbl": "K1: vipdrv_video_memory_uninit()",
           "depth": 0,
-          "loc": "vipdrv_video_memory_uninit (vip_drv_video_memory.c:1576)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_video_memory_uninit (vip_drv_video_memory.c:1576)"
-        },
-        {
-          "lbl": "K2: viphal_destroy (vip_hal_context_stub.c:362)",
-          "depth": 1,
-          "loc": "viphal_destroy (vip_hal_context_stub.c:362)",
-          "desc": "Code-Graph 实证内核调用方 viphal_destroy (vip_hal_context_stub.c:362)"
+          "loc": "vip_drv_video_memory.c:1546",
+          "desc": "AST 实证调用方 vipdrv_video_memory_uninit() (vip_drv/src/memory/vip_drv_video_memory.c:1546-1582)"
         }
       ],
       "targetLabel": "内部调用 → vipdrv_mmu_uninit()"
@@ -17545,7 +22240,60 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1340,
     "endLine": 1481,
     "sig": "static vip_status_e vipdrv_mmu_map_memory(vipdrv_mmu_info_t* mmu_info, vipdrv_mmu_page_info_t* page_info, vip_physical_t* physical_table, vip_uint32_t physical_num, vip_size_t* size_table, vip_uint8_t page_type, vip_virtual_t* virtual_addr, vip_uint8_t writable, vip_uint8_t addr_4G, vip_uint8_t specified)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      },
+      {
+        "name": "page_info",
+        "type": "vipdrv_mmu_page_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_page_info_t"
+      },
+      {
+        "name": "physical_table",
+        "type": "vip_physical_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "physical_num",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size_table",
+        "type": "vip_size_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "page_type",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "virtual_addr",
+        "type": "vip_virtual_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "writable",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "addr_4G",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "specified",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_map (vip_drv_mmu.c:1629)",
       "vipdrv_mmu_map (vip_drv_mmu_stub.c:675)"
@@ -17557,26 +22305,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_map (vip_drv_mmu.c:1629), vipdrv_mmu_map (vip_drv_mmu_stub.c:675)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_allocation_videomem() → vipdrv_mem_allocate_videomemory() → vipdrv_mmu_map() → vipdrv_mmu_map_memory()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_map (vip_drv_mmu.c:1629)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_map (vip_drv_mmu.c:1629)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_map (vip_drv_mmu.c:1629)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_mmu_map (vip_drv_mmu_stub.c:675)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_mmu_map (vip_drv_mmu_stub.c:675)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_map (vip_drv_mmu_stub.c:675)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_allocation_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:494",
+          "desc": "AST 实证调用方 do_allocation_videomem() (vip_drv/src/vip_drv_interface.c:494-540)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_allocate_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:867",
+          "desc": "AST 实证调用方 vipdrv_mem_allocate_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:867-1171)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_map()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1574",
+          "desc": "AST 实证调用方 vipdrv_mmu_map() (vip_drv/src/memory/vip_drv_mmu.c:1574-1675)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_map_memory()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_map_memory()"
     },
     "lines": [
       [
@@ -17841,7 +22621,307 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         1405,
-        "    /* ... (142 lines total; see L1340-1481) ... */"
+        "            vipOnError(mmu_alloc_page_info(mmu_info, &info, num_stlb, 0,"
+      ],
+      [
+        1406,
+        "                                           (addr_4G ? vip_false_e : vip_true_e)));"
+      ],
+      [
+        1407,
+        "            if (info.mtlb_end >= vipdMMU_MTLB_COUNT) {"
+      ],
+      [
+        1408,
+        "                PRINTK_E(\"MMU MTLB size %d is greater than max mtlb size %d, page type=%d\\n\", info.mtlb_end,"
+      ],
+      [
+        1409,
+        "                         vipdMMU_MTLB_COUNT, page_type);"
+      ],
+      [
+        1410,
+        "                vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        1411,
+        "            }"
+      ],
+      [
+        1412,
+        ""
+      ],
+      [
+        1413,
+        "            mtlb_start = info.mtlb_start;"
+      ],
+      [
+        1414,
+        "            stlb_start = info.stlb_start;"
+      ],
+      [
+        1415,
+        ""
+      ],
+      [
+        1416,
+        "            if (head_margin < vipdMMU_PAGE_4K_SIZE) {"
+      ],
+      [
+        1417,
+        "                if ((info.stlb_start + stlb_reserved_num) >= stlb_entry_num) {"
+      ],
+      [
+        1418,
+        "                    stlb_start = info.stlb_start + stlb_reserved_num - stlb_entry_num;"
+      ],
+      [
+        1419,
+        "                    mtlb_start += 1;"
+      ],
+      [
+        1420,
+        "                } else {"
+      ],
+      [
+        1421,
+        "                    stlb_start += stlb_reserved_num;"
+      ],
+      [
+        1422,
+        "                }"
+      ],
+      [
+        1423,
+        "            }"
+      ],
+      [
+        1424,
+        ""
+      ],
+      [
+        1425,
+        "            *virtual_addr = ((vip_virtual_t)mtlb_start << vipdMMU_MTLB_SHIFT) |"
+      ],
+      [
+        1426,
+        "                            ((vip_virtual_t)stlb_start << stlb_shift) |"
+      ],
+      [
+        1427,
+        "                            ((vip_uint32_t)physical_table[0] & page_mask);"
+      ],
+      [
+        1428,
+        "        } else {"
+      ],
+      [
+        1429,
+        "            mtlb_start = (*virtual_addr & vipdMMU_MTLB_MASK) >> vipdMMU_MTLB_SHIFT;"
+      ],
+      [
+        1430,
+        "            stlb_start = (*virtual_addr & stlb_mask) >> stlb_shift;"
+      ],
+      [
+        1431,
+        "            if (head_margin < vipdMMU_PAGE_4K_SIZE) {"
+      ],
+      [
+        1432,
+        "                if (stlb_start >= stlb_reserved_num) {"
+      ],
+      [
+        1433,
+        "                    info.mtlb_start = mtlb_start;"
+      ],
+      [
+        1434,
+        "                    info.stlb_start = stlb_start - stlb_reserved_num;"
+      ],
+      [
+        1435,
+        "                } else {"
+      ],
+      [
+        1436,
+        "                    info.mtlb_start = mtlb_start - 1;"
+      ],
+      [
+        1437,
+        "                    info.stlb_start = stlb_start + stlb_entry_num - stlb_reserved_num;"
+      ],
+      [
+        1438,
+        "                }"
+      ],
+      [
+        1439,
+        "            } else {"
+      ],
+      [
+        1440,
+        "                info.mtlb_start = mtlb_start;"
+      ],
+      [
+        1441,
+        "                info.stlb_start = stlb_start;"
+      ],
+      [
+        1442,
+        "            }"
+      ],
+      [
+        1443,
+        "            vipOnError(mmu_alloc_page_info(mmu_info, &info, num_stlb, specified, vip_false_e));"
+      ],
+      [
+        1444,
+        "        }"
+      ],
+      [
+        1445,
+        ""
+      ],
+      [
+        1446,
+        "        page_info->mtlb_start = info.mtlb_start;"
+      ],
+      [
+        1447,
+        "        page_info->stlb_start = info.stlb_start;"
+      ],
+      [
+        1448,
+        "        page_info->mtlb_end = info.mtlb_end;"
+      ],
+      [
+        1449,
+        "        page_info->stlb_end = info.stlb_end;"
+      ],
+      [
+        1450,
+        "        page_info->page_type = info.page_type;"
+      ],
+      [
+        1451,
+        ""
+      ],
+      [
+        1452,
+        "#if ENABLE_MMU_MAPPING_LOG"
+      ],
+      [
+        1453,
+        "        PRINTK(\"virtual=0x%\"PRIx64\", mtlb_start=%d, stlb_start=%d, phy_start=0x%\"PRIx64\", offset=0x%x\\n\","
+      ],
+      [
+        1454,
+        "               *virtual_addr, mtlb_start, stlb_start, physical_table[0],"
+      ],
+      [
+        1455,
+        "               (vip_uint32_t)physical_table[0] & page_mask);"
+      ],
+      [
+        1456,
+        "#endif"
+      ],
+      [
+        1457,
+        ""
+      ],
+      [
+        1458,
+        "        info.mtlb_start = mtlb_start;"
+      ],
+      [
+        1459,
+        "        info.stlb_start = stlb_start;"
+      ],
+      [
+        1460,
+        "        vipOnError(mmu_fill_stlb(mmu_info, &info, physical_num, physical_table, size_table, writable));"
+      ],
+      [
+        1461,
+        "    } else {"
+      ],
+      [
+        1462,
+        "        PRINTK_E(\"map mmu dyn memory, stlb_num=%d\\n\", num_stlb);"
+      ],
+      [
+        1463,
+        "        vipGoOnError(VIP_ERROR_FAILURE);"
+      ],
+      [
+        1464,
+        "    }"
+      ],
+      [
+        1465,
+        ""
+      ],
+      [
+        1466,
+        "    PRINTK_D(\"mmu map memory, physical count =%d, mtlb: %d ~ %d, stlb: %d ~ %d, virtual=0x%\"PRIx64\"\\n\","
+      ],
+      [
+        1467,
+        "             physical_num, page_info->mtlb_start, page_info->mtlb_end, page_info->stlb_start,"
+      ],
+      [
+        1468,
+        "             page_info->stlb_end, *virtual_addr);"
+      ],
+      [
+        1469,
+        "    /* sanity check */"
+      ],
+      [
+        1470,
+        "    if ((*virtual_addr + total_size) > vipdMMU_TOTAL_SIZE) {"
+      ],
+      [
+        1471,
+        "        PRINTK_E(\"map mmu, virtual overflow, virtual_addr=0x%\"PRIx64\", total_size=0x%x\\n\", *virtual_addr,"
+      ],
+      [
+        1472,
+        "                 total_size);"
+      ],
+      [
+        1473,
+        "        vipGoOnError(VIP_ERROR_OUT_OF_MEMORY);"
+      ],
+      [
+        1474,
+        "    }"
+      ],
+      [
+        1475,
+        ""
+      ],
+      [
+        1476,
+        "    return status;"
+      ],
+      [
+        1477,
+        ""
+      ],
+      [
+        1478,
+        "onError:"
+      ],
+      [
+        1479,
+        "    PRINTK_E(\"get vip virtual in mapping dynamic memory, status=%d\\n\", status);"
+      ],
+      [
+        1480,
+        "    return status;"
       ],
       [
         1481,
@@ -17855,7 +22935,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1483,
     "endLine": 1492,
     "sig": "static vipdrv_mmu_id_t adjust_mmu_id(vipdrv_mmu_id_t mmu_id)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_id",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_map (vip_drv_mmu.c:1658)",
       "vipdrv_mmu_page_get (vip_drv_mmu.c:2035)",
@@ -17869,23 +22955,41 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_map (vip_drv_mmu.c:1658), vipdrv_mmu_page_get (vip_drv_mmu.c:2035), vipdrv_mmu_page_put (vip_drv_mmu.c:2103)",
+      "headerLabel": "内核 kthread\n(无App · 无.so)",
+      "summary": "kthread 入口: vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() (vip_drv_task_parallel_async.c:526) → vipdrv_task_submit → vipdrv_task_submit_bottom_half → vipdrv_mmu_page_switch → adjust_mmu_id() · 另有 userspace_to_kernel 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_map (vip_drv_mmu.c:1658)",
+          "lbl": "K1: vipdrv_task_init()",
           "depth": 0,
-          "loc": "vipdrv_mmu_map (vip_drv_mmu.c:1658)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_map (vip_drv_mmu.c:1658)"
+          "loc": "vip_drv_task_parallel_async.c:526",
+          "desc": "vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() 创建内核线程"
         },
         {
-          "lbl": "K2: vipdrv_mmu_page_get (vip_drv_mmu.c:2035)",
+          "lbl": "K2: vipdrv_task_submit_thread_handle()",
           "depth": 1,
-          "loc": "vipdrv_mmu_page_get (vip_drv_mmu.c:2035)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_page_get (vip_drv_mmu.c:2035)"
+          "loc": "vip_drv_task_parallel_async.c:96",
+          "desc": "AST 实证调用方 vipdrv_task_submit_thread_handle() (vip_drv/src/task/vip_drv_task_parallel_async.c:96-177)"
+        },
+        {
+          "lbl": "K3: vipdrv_task_submit()",
+          "depth": 2,
+          "loc": "vip_drv_task_common.c:873",
+          "desc": "AST 实证调用方 vipdrv_task_submit() (vip_drv/src/task/vip_drv_task_common.c:873-916)"
+        },
+        {
+          "lbl": "K4: vipdrv_task_submit_bottom_half()",
+          "depth": 3,
+          "loc": "vip_drv_task_common.c:649",
+          "desc": "AST 实证调用方 vipdrv_task_submit_bottom_half() (vip_drv/src/task/vip_drv_task_common.c:649-871)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_page_switch()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:2257",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_switch() (vip_drv/src/memory/vip_drv_mmu.c:2257-2308)"
         }
       ],
-      "targetLabel": "内部调用 → adjust_mmu_id()"
+      "targetLabel": "kthread → adjust_mmu_id()"
     },
     "lines": [
       [
@@ -17936,33 +23040,72 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1495,
     "endLine": 1502,
     "sig": "static void increase_page_generation(vipdrv_mmu_info_t* mmu_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_map (vip_drv_mmu.c:1647)",
       "vipdrv_mmu_unmap (vip_drv_mmu.c:1718)"
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_map (vip_drv_mmu.c:1647), vipdrv_mmu_unmap (vip_drv_mmu.c:1718)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_allocation_videomem() → vipdrv_mem_allocate_videomemory() → vipdrv_mmu_map() → increase_page_generation()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_map (vip_drv_mmu.c:1647)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_map (vip_drv_mmu.c:1647)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_map (vip_drv_mmu.c:1647)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_mmu_unmap (vip_drv_mmu.c:1718)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_mmu_unmap (vip_drv_mmu.c:1718)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_unmap (vip_drv_mmu.c:1718)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_allocation_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:494",
+          "desc": "AST 实证调用方 do_allocation_videomem() (vip_drv/src/vip_drv_interface.c:494-540)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_allocate_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:867",
+          "desc": "AST 实证调用方 vipdrv_mem_allocate_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:867-1171)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_map()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1574",
+          "desc": "AST 实证调用方 vipdrv_mmu_map() (vip_drv/src/memory/vip_drv_mmu.c:1574-1675)"
         }
       ],
-      "targetLabel": "内部调用 → increase_page_generation()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → increase_page_generation()"
     },
     "lines": [
       [
@@ -18005,7 +23148,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1505,
     "endLine": 1558,
     "sig": "static vipdrv_mmu_page_type_e get_page_type_by_size(vip_physical_t* physical_table, vip_uint32_t physical_num, vip_size_t* size_table)",
-    "params": [],
+    "params": [
+      {
+        "name": "physical_table",
+        "type": "vip_physical_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "physical_num",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size_table",
+        "type": "vip_size_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_map (vip_drv_mmu.c:1616)"
     ],
@@ -18014,20 +23173,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_mmu_get_page_type"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_map (vip_drv_mmu.c:1616)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_allocation_videomem() → vipdrv_mem_allocate_videomemory() → vipdrv_mmu_map() → get_page_type_by_size()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_map (vip_drv_mmu.c:1616)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_map (vip_drv_mmu.c:1616)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_map (vip_drv_mmu.c:1616)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_allocation_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:494",
+          "desc": "AST 实证调用方 do_allocation_videomem() (vip_drv/src/vip_drv_interface.c:494-540)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_allocate_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:867",
+          "desc": "AST 实证调用方 vipdrv_mem_allocate_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:867-1171)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_map()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1574",
+          "desc": "AST 实证调用方 vipdrv_mmu_map() (vip_drv/src/memory/vip_drv_mmu.c:1574-1675)"
         }
       ],
-      "targetLabel": "内部调用 → get_page_type_by_size()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → get_page_type_by_size()"
     },
     "lines": [
       [
@@ -18256,11 +23453,49 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "vip_status_e vipdrv_mmu_map(void** mmu_handle, vip_physical_t* physical_table, vip_uint32_t physical_num, vip_size_t* size_table, vip_virtual_t* virtual_addr, vipdrv_mmu_id_t mmu_id, vip_uint8_t writable, vip_uint8_t addr_4G, vip_uint8_t specified)",
     "params": [
       {
-        "name": "vipdrv_STLB_info_t",
-        "type": "struct/ctx",
-        "val": "写入 physical_table 离散 PFN → STLB PTE + page_generation++ (76ed7fe)",
-        "note": "将物理离散页表 physical_table[] PFN 填入 STLB PTE (Present|Writable) 并递增 page_generation++ (6→7)，通知硬件重刷 TLB！",
-        "structId": "vipdrv_STLB_info_t"
+        "name": "mmu_handle",
+        "type": "void**",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "physical_table",
+        "type": "vip_physical_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "physical_num",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size_table",
+        "type": "vip_size_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "virtual_addr",
+        "type": "vip_virtual_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "mmu_id",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "writable",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "addr_4G",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "specified",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [
@@ -18290,26 +23525,52 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_get_context"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mem_allocate_videomemory (vip_drv_video_memory.c:1103), vipdrv_mem_wrap_userfd (vip_drv_video_memory.c:1310), vipdrv_mem_wrap_usermemory (vip_drv_video_memory.c:614)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_allocation_videomem() → vipdrv_mem_allocate_videomemory() → vipdrv_mmu_map()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mem_allocate_videomemory (vip_drv_video_memory.c:1103)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mem_allocate_videomemory (vip_drv_video_memory.c:1103)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mem_allocate_videomemory (vip_drv_video_memory.c:1103)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_mem_wrap_userfd (vip_drv_video_memory.c:1310)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_mem_wrap_userfd (vip_drv_video_memory.c:1310)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mem_wrap_userfd (vip_drv_video_memory.c:1310)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_allocation_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:494",
+          "desc": "AST 实证调用方 do_allocation_videomem() (vip_drv/src/vip_drv_interface.c:494-540)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_allocate_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:867",
+          "desc": "AST 实证调用方 vipdrv_mem_allocate_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:867-1171)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_map()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_map()"
     },
     "lines": [
       [
@@ -18574,7 +23835,147 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         1639,
-        "    /* ... (102 lines total; see L1574-1675) ... */"
+        "        vip_uint32_t stlb_mem_cnt = mmu_info->STLB_memory[0] - 1;"
+      ],
+      [
+        1640,
+        "        for (i = 0; i < stlb_mem_cnt; i++) {"
+      ],
+      [
+        1641,
+        "            vipdrv_mem_flush_cache(mmu_info->STLB_memory[i + 1], VIPDRV_CACHE_FLUSH);"
+      ],
+      [
+        1642,
+        "        }"
+      ],
+      [
+        1643,
+        "    }"
+      ],
+      [
+        1644,
+        "#endif"
+      ],
+      [
+        1645,
+        "#if vpmdMMU_SINGLE_PAGE"
+      ],
+      [
+        1646,
+        "    /* Publish the new generation only after the PTE writes are visible. */"
+      ],
+      [
+        1647,
+        "    increase_page_generation(mmu_info);"
+      ],
+      [
+        1648,
+        "#endif"
+      ],
+      [
+        1649,
+        "#if vpmdENABLE_MULTIPLE_TASK"
+      ],
+      [
+        1650,
+        "    if (VIP_SUCCESS != vipdrv_os_unlock_mutex(mmu_info->mmu_mutex)) {"
+      ],
+      [
+        1651,
+        "        PRINTK_E(\"unlock mmu mutex\\n\");"
+      ],
+      [
+        1652,
+        "    }"
+      ],
+      [
+        1653,
+        "#endif"
+      ],
+      [
+        1654,
+        ""
+      ],
+      [
+        1655,
+        "    vipdrv_mmu_page_put(mmu_id);"
+      ],
+      [
+        1656,
+        ""
+      ],
+      [
+        1657,
+        "    VIPDRV_LOOP_HARDWARE_START"
+      ],
+      [
+        1658,
+        "    if (vip_true_e == vipdrv_mmuid_equal(adjust_mmu_id(mmu_id), adjust_mmu_id(hw->cur_mmu_id))) {"
+      ],
+      [
+        1659,
+        "        hw->flush_mmu = vip_true_e;"
+      ],
+      [
+        1660,
+        "    }"
+      ],
+      [
+        1661,
+        "    VIPDRV_LOOP_HARDWARE_END"
+      ],
+      [
+        1662,
+        ""
+      ],
+      [
+        1663,
+        "    return status;"
+      ],
+      [
+        1664,
+        "onError:"
+      ],
+      [
+        1665,
+        "#if vpmdENABLE_MULTIPLE_TASK"
+      ],
+      [
+        1666,
+        "    vipdrv_os_unlock_mutex(mmu_info->mmu_mutex);"
+      ],
+      [
+        1667,
+        "#endif"
+      ],
+      [
+        1668,
+        "    if (page_info != VIP_NULL) {"
+      ],
+      [
+        1669,
+        "        vipdrv_os_free_memory(page_info);"
+      ],
+      [
+        1670,
+        "        page_info = VIP_NULL;"
+      ],
+      [
+        1671,
+        "    }"
+      ],
+      [
+        1672,
+        "    vipdrv_mmu_page_put(mmu_id);"
+      ],
+      [
+        1673,
+        "    PRINTK_E(\"map mmu\\n\");"
+      ],
+      [
+        1674,
+        "    return status;"
       ],
       [
         1675,
@@ -18588,7 +23989,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1681,
     "endLine": 1744,
     "sig": "vip_status_e vipdrv_mmu_unmap(void* mmu_handle, vipdrv_mmu_id_t mmu_id)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_handle",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "mmu_id",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "free_video_memory_handle (vip_drv_video_memory.c:1422)"
     ],
@@ -18610,14 +24022,14 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: free_video_memory_handle (vip_drv_video_memory.c:1422)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: free_video_memory_handle() → vipdrv_mmu_unmap() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: free_video_memory_handle (vip_drv_video_memory.c:1422)",
+          "lbl": "K1: free_video_memory_handle()",
           "depth": 0,
-          "loc": "free_video_memory_handle (vip_drv_video_memory.c:1422)",
-          "desc": "Code-Graph 实证内核调用方 free_video_memory_handle (vip_drv_video_memory.c:1422)"
+          "loc": "vip_drv_video_memory.c:1410",
+          "desc": "AST 实证调用方 free_video_memory_handle() (vip_drv/src/memory/vip_drv_video_memory.c:1410-1463)"
         }
       ],
       "targetLabel": "内部调用 → vipdrv_mmu_unmap()"
@@ -18887,7 +24299,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1746,
     "endLine": 1758,
     "sig": "vip_status_e vipdrv_mmu_free_handle(void* mmu_handle)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_handle",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "free_video_memory_handle (vip_drv_video_memory.c:1434)"
     ],
@@ -18899,14 +24317,14 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: free_video_memory_handle (vip_drv_video_memory.c:1434)",
+      "headerLabel": "内核内部 AST 调用\n(无App · 无.so)",
+      "summary": "AST 调用方链: free_video_memory_handle() → vipdrv_mmu_free_handle() (≤6 层内未达 initcall/probe/fops/IRQ/kthread 根)",
       "triggerSteps": [
         {
-          "lbl": "K1: free_video_memory_handle (vip_drv_video_memory.c:1434)",
+          "lbl": "K1: free_video_memory_handle()",
           "depth": 0,
-          "loc": "free_video_memory_handle (vip_drv_video_memory.c:1434)",
-          "desc": "Code-Graph 实证内核调用方 free_video_memory_handle (vip_drv_video_memory.c:1434)"
+          "loc": "vip_drv_video_memory.c:1410",
+          "desc": "AST 实证调用方 free_video_memory_handle() (vip_drv/src/memory/vip_drv_video_memory.c:1410-1463)"
         }
       ],
       "targetLabel": "内部调用 → vipdrv_mmu_free_handle()"
@@ -18974,11 +24392,29 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "vip_status_e vipdrv_mmu_lock_va(void** mmu_handle, vip_size_t va_size, vip_virtual_t* virtual_addr, vipdrv_mmu_id_t mmu_id, vip_uint8_t addr_4G)",
     "params": [
       {
-        "name": "vipdrv_mmu_info_t",
-        "type": "struct/ctx",
-        "val": "LOCK_VA: 位图扫描预留连续 40VA 虚拟地址窗口 (非物理分配)",
-        "note": "加锁 mmu_mutex 在 MTLB/STLB 位图中预留连续 40-bit 虚拟地址窗口 (0x0000_0040_0000_0000)，此时仍不分配也不写入物理 PFN。",
-        "structId": "vipdrv_mmu_info_t"
+        "name": "mmu_handle",
+        "type": "void**",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "va_size",
+        "type": "vip_size_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "virtual_addr",
+        "type": "vip_virtual_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "mmu_id",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "addr_4G",
+        "type": "vip_uint8_t",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [
@@ -18996,20 +24432,52 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mem_lock_videomemory (vip_drv_video_memory.c:1218)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_lock_videomem() → vipdrv_mem_lock_videomemory() → vipdrv_mmu_lock_va()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mem_lock_videomemory (vip_drv_video_memory.c:1218)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mem_lock_videomemory (vip_drv_video_memory.c:1218)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mem_lock_videomemory (vip_drv_video_memory.c:1218)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_lock_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:584",
+          "desc": "AST 实证调用方 do_lock_videomem() (vip_drv/src/vip_drv_interface.c:584-614)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_lock_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:1174",
+          "desc": "AST 实证调用方 vipdrv_mem_lock_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:1174-1248)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_lock_va()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_lock_va()"
     },
     "lines": [
       [
@@ -19274,7 +24742,99 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         1825,
-        "    /* ... (90 lines total; see L1760-1849) ... */"
+        "        page_info->page_type = info.page_type;"
+      ],
+      [
+        1826,
+        "#if ENABLE_MMU_MAPPING_LOG"
+      ],
+      [
+        1827,
+        "        PRINTK(\"lock va=0x%\"PRIx64\", mtlb_start=%d, stlb_start=%d, va_size=0x%\"PRIx64\"\\n\", *virtual_addr,"
+      ],
+      [
+        1828,
+        "               mtlb_start, stlb_start, va_size);"
+      ],
+      [
+        1829,
+        "#endif"
+      ],
+      [
+        1830,
+        "    }"
+      ],
+      [
+        1831,
+        ""
+      ],
+      [
+        1832,
+        "#if vpmdENABLE_MULTIPLE_TASK"
+      ],
+      [
+        1833,
+        "    if (VIP_SUCCESS != vipdrv_os_unlock_mutex(mmu_info->mmu_mutex)) {"
+      ],
+      [
+        1834,
+        "        PRINTK_E(\"unlock mmu mutex\\n\");"
+      ],
+      [
+        1835,
+        "    }"
+      ],
+      [
+        1836,
+        "#endif"
+      ],
+      [
+        1837,
+        ""
+      ],
+      [
+        1838,
+        "    vipdrv_mmu_page_put(mmu_id);"
+      ],
+      [
+        1839,
+        ""
+      ],
+      [
+        1840,
+        "    return status;"
+      ],
+      [
+        1841,
+        ""
+      ],
+      [
+        1842,
+        "onError:"
+      ],
+      [
+        1843,
+        "#if vpmdENABLE_MULTIPLE_TASK"
+      ],
+      [
+        1844,
+        "    vipdrv_os_unlock_mutex(mmu_info->mmu_mutex);"
+      ],
+      [
+        1845,
+        "#endif"
+      ],
+      [
+        1846,
+        "    vipdrv_mmu_page_put(mmu_id);"
+      ],
+      [
+        1847,
+        "    PRINTK_E(\"map mmu\\n\");"
+      ],
+      [
+        1848,
+        "    return status;"
       ],
       [
         1849,
@@ -19288,7 +24848,20 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1853,
     "endLine": 1876,
     "sig": "static vip_status_e vipdrv_mmu_map_heap_list(vipdrv_mmu_info_t* mmu_info, vipdrv_alloc_mgt_t* alloc_mgt)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      },
+      {
+        "name": "alloc_mgt",
+        "type": "vipdrv_alloc_mgt_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_alloc_mgt_t"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_page_init (vip_drv_mmu.c:1957)"
     ],
@@ -19297,20 +24870,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_page_init (vip_drv_mmu.c:1957)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info() → vipdrv_mmu_page_get() → vipdrv_mmu_page_init() → vipdrv_mmu_map_heap_list() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_page_init (vip_drv_mmu.c:1957)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_page_init (vip_drv_mmu.c:1957)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_page_init (vip_drv_mmu.c:1957)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:88",
+          "desc": "AST 实证调用方 vipdrv_mmu_query_mmu_info() (vip_drv/src/memory/vip_drv_mmu.c:88-128)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_page_get()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:2029",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_get() (vip_drv/src/memory/vip_drv_mmu.c:2029-2096)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_map_heap_list()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_map_heap_list()"
     },
     "lines": [
       [
@@ -19417,7 +25028,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1879,
     "endLine": 2012,
     "sig": "static vip_status_e vipdrv_mmu_page_init(vipdrv_mmu_info_t* mmu_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_page_get (vip_drv_mmu.c:2066)"
     ],
@@ -19440,20 +25058,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_page_get (vip_drv_mmu.c:2066)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info() → vipdrv_mmu_page_get() → vipdrv_mmu_page_init() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_page_get (vip_drv_mmu.c:2066)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_page_get (vip_drv_mmu.c:2066)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_page_get (vip_drv_mmu.c:2066)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:88",
+          "desc": "AST 实证调用方 vipdrv_mmu_query_mmu_info() (vip_drv/src/memory/vip_drv_mmu.c:88-128)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_page_get()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:2029",
+          "desc": "AST 实证调用方 vipdrv_mmu_page_get() (vip_drv/src/memory/vip_drv_mmu.c:2029-2096)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_page_init()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_page_init()"
     },
     "lines": [
       [
@@ -19718,7 +25374,275 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         1944,
-        "    /* ... (134 lines total; see L1879-2012) ... */"
+        "        PRINTK_E(\"map mmu flush, status=%d.\\n\", status);"
+      ],
+      [
+        1945,
+        "        vipGoOnError(status);"
+      ],
+      [
+        1946,
+        "    }"
+      ],
+      [
+        1947,
+        ""
+      ],
+      [
+        1948,
+        "    status = mmu_map_mmu_switch(mmu_info);"
+      ],
+      [
+        1949,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        1950,
+        "        PRINTK_E(\"map mmu switch, status=%d.\\n\", status);"
+      ],
+      [
+        1951,
+        "        vipGoOnError(status);"
+      ],
+      [
+        1952,
+        "    }"
+      ],
+      [
+        1953,
+        ""
+      ],
+      [
+        1954,
+        "#if vpmdENABLE_VIDEO_MEMORY_HEAP"
+      ],
+      [
+        1955,
+        "    {"
+      ],
+      [
+        1956,
+        "        vipdrv_context_t* context = (vipdrv_context_t*)vipdrv_get_context(VIPDRV_CONTEXT_PROP_ALL);"
+      ],
+      [
+        1957,
+        "        vipOnError(vipdrv_mmu_map_heap_list(mmu_info, (vipdrv_alloc_mgt_t*)context->alloc_list_head));"
+      ],
+      [
+        1958,
+        "    }"
+      ],
+      [
+        1959,
+        "#endif"
+      ],
+      [
+        1960,
+        ""
+      ],
+      [
+        1961,
+        "    if (vip_false_e == vipdrv_context_query_featureDB(0, VIP_FEATURE_MMU_PDMODE)) {"
+      ],
+      [
+        1962,
+        "        vipdrv_mmu_table_entry_t* entry = VIP_NULL;"
+      ],
+      [
+        1963,
+        "        vip_uint32_t config = 0;"
+      ],
+      [
+        1964,
+        "        vip_uint32_t ext = 0;"
+      ],
+      [
+        1965,
+        "        vip_physical_t physical_tmp = 0;"
+      ],
+      [
+        1966,
+        "        config = (vip_uint32_t)(mmu_info->MTLB.physical & 0xFFFFFFFF);"
+      ],
+      [
+        1967,
+        "        /* make 32-bits system happy */"
+      ],
+      [
+        1968,
+        "        physical_tmp = mmu_info->MTLB.physical >> 16;"
+      ],
+      [
+        1969,
+        "        ext = (vip_uint32_t)((physical_tmp >> 16) & 0xFFFFFFFF);"
+      ],
+      [
+        1970,
+        ""
+      ],
+      [
+        1971,
+        "        /* more than 40bit physical address */"
+      ],
+      [
+        1972,
+        "        if (ext & 0xFFFFFF00) {"
+      ],
+      [
+        1973,
+        "            PRINTK_E(\"init mmu, more than 40bits physical address\\n\");"
+      ],
+      [
+        1974,
+        "            vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        1975,
+        "        }"
+      ],
+      [
+        1976,
+        ""
+      ],
+      [
+        1977,
+        "#if vpmdENABLE_40BITVA"
+      ],
+      [
+        1978,
+        "        config |= 0;"
+      ],
+      [
+        1979,
+        "#else"
+      ],
+      [
+        1980,
+        "        config |= 1;"
+      ],
+      [
+        1981,
+        "#endif"
+      ],
+      [
+        1982,
+        "        entry = &((vipdrv_mmu_table_entry_t*)mmu_info->mem_prop->MMU_entry.logical)[mmu_info->mmu_index];"
+      ],
+      [
+        1983,
+        "        entry->low = config;"
+      ],
+      [
+        1984,
+        "        entry->high = ext;"
+      ],
+      [
+        1985,
+        "#if vpmdENABLE_VIDEO_MEMORY_CACHE"
+      ],
+      [
+        1986,
+        "        vipdrv_mem_flush_cache(mmu_info->mem_prop->MMU_entry.mem_id, VIPDRV_CACHE_FLUSH);"
+      ],
+      [
+        1987,
+        "#endif"
+      ],
+      [
+        1988,
+        "    }"
+      ],
+      [
+        1989,
+        ""
+      ],
+      [
+        1990,
+        "#if vpmdENABLE_VIDEO_MEMORY_CACHE"
+      ],
+      [
+        1991,
+        "    vipdrv_mem_flush_cache(mmu_info->MTLB.mem_id, VIPDRV_CACHE_FLUSH);"
+      ],
+      [
+        1992,
+        "    if (VIP_NULL != mmu_info->STLB_memory) {"
+      ],
+      [
+        1993,
+        "        vip_uint32_t i = 0;"
+      ],
+      [
+        1994,
+        "        vip_uint32_t stlb_mem_cnt = mmu_info->STLB_memory[0] - 1;"
+      ],
+      [
+        1995,
+        "        for (i = 0; i < stlb_mem_cnt; i++) {"
+      ],
+      [
+        1996,
+        "            vipdrv_mem_flush_cache(mmu_info->STLB_memory[i + 1], VIPDRV_CACHE_FLUSH);"
+      ],
+      [
+        1997,
+        "        }"
+      ],
+      [
+        1998,
+        "    }"
+      ],
+      [
+        1999,
+        "#endif"
+      ],
+      [
+        2000,
+        "#if vpmdMMU_SINGLE_PAGE"
+      ],
+      [
+        2001,
+        "    /* Generation zero is reserved for hardware that has not flushed yet. */"
+      ],
+      [
+        2002,
+        "    mmu_info->page_generation = 1;"
+      ],
+      [
+        2003,
+        "#endif"
+      ],
+      [
+        2004,
+        ""
+      ],
+      [
+        2005,
+        "onError:"
+      ],
+      [
+        2006,
+        "#if vpmdENABLE_MULTIPLE_TASK"
+      ],
+      [
+        2007,
+        "    if (VIP_NULL != mmu_info->mmu_mutex) {"
+      ],
+      [
+        2008,
+        "        vipdrv_os_unlock_mutex(mmu_info->mmu_mutex);"
+      ],
+      [
+        2009,
+        "    }"
+      ],
+      [
+        2010,
+        "#endif"
+      ],
+      [
+        2011,
+        "    return status;"
       ],
       [
         2012,
@@ -19732,7 +25656,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2014,
     "endLine": 2027,
     "sig": "vip_status_e vipdrv_mmu_page_uninit(vipdrv_mmu_id_t mmu_id)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_id",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_mmu_uninit (vip_drv_mmu.c:1320)",
       "vipdrv_task_desc_destroy (vip_drv_task_descriptor.c:582)"
@@ -19745,26 +25675,52 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_hashmap_remove"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mmu_uninit (vip_drv_mmu.c:1320), vipdrv_task_desc_destroy (vip_drv_task_descriptor.c:582)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_destroy_task() → vipdrv_task_desc_destroy() → vipdrv_mmu_page_uninit()",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mmu_uninit (vip_drv_mmu.c:1320)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mmu_uninit (vip_drv_mmu.c:1320)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_uninit (vip_drv_mmu.c:1320)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_task_desc_destroy (vip_drv_task_descriptor.c:582)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_task_desc_destroy (vip_drv_task_descriptor.c:582)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_task_desc_destroy (vip_drv_task_descriptor.c:582)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_destroy_task()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1096",
+          "desc": "AST 实证调用方 do_destroy_task() (vip_drv/src/vip_drv_interface.c:1096-1106)"
+        },
+        {
+          "lbl": "K4: vipdrv_task_desc_destroy()",
+          "depth": 3,
+          "loc": "vip_drv_task_descriptor.c:575",
+          "desc": "AST 实证调用方 vipdrv_task_desc_destroy() (vip_drv/src/task/vip_drv_task_descriptor.c:575-586)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_page_uninit()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_page_uninit()"
     },
     "lines": [
       [
@@ -19831,7 +25787,19 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2029,
     "endLine": 2096,
     "sig": "vip_status_e vipdrv_mmu_page_get(vipdrv_mmu_id_t mmu_id, vipdrv_mmu_info_t** mmu_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_id",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "mmu_info",
+        "type": "vipdrv_mmu_info_t**",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_mmu_info_t"
+      }
+    ],
     "callers": [
       "mmu_commandmodel_switch (vip_drv_hardware.c:1139)",
       "mmu_pdmode_setup (vip_drv_hardware.c:951)",
@@ -19862,26 +25830,52 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_snprint"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: mmu_commandmodel_switch (vip_drv_hardware.c:1139), mmu_pdmode_setup (vip_drv_hardware.c:951), vipdrv_dump_mmu_info (vip_drv_debug.c:320)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info() → vipdrv_mmu_page_get() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: mmu_commandmodel_switch (vip_drv_hardware.c:1139)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "mmu_commandmodel_switch (vip_drv_hardware.c:1139)",
-          "desc": "Code-Graph 实证内核调用方 mmu_commandmodel_switch (vip_drv_hardware.c:1139)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: mmu_pdmode_setup (vip_drv_hardware.c:951)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "mmu_pdmode_setup (vip_drv_hardware.c:951)",
-          "desc": "Code-Graph 实证内核调用方 mmu_pdmode_setup (vip_drv_hardware.c:951)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:88",
+          "desc": "AST 实证调用方 vipdrv_mmu_query_mmu_info() (vip_drv/src/memory/vip_drv_mmu.c:88-128)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_page_get()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_page_get()"
     },
     "lines": [
       [
@@ -20146,7 +26140,11 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         2094,
-        "    /* ... (68 lines total; see L2029-2096) ... */"
+        "onError:"
+      ],
+      [
+        2095,
+        "    return status;"
       ],
       [
         2096,
@@ -20160,7 +26158,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2098,
     "endLine": 2113,
     "sig": "vip_status_e vipdrv_mmu_page_put(vipdrv_mmu_id_t mmu_id)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_id",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "mmu_commandmodel_switch (vip_drv_hardware.c:1193)",
       "mmu_pdmode_setup (vip_drv_hardware.c:977)",
@@ -20181,26 +26185,52 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_hashmap_unuse"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: mmu_commandmodel_switch (vip_drv_hardware.c:1193), mmu_pdmode_setup (vip_drv_hardware.c:977), vipdrv_dump_mmu_info (vip_drv_debug.c:429)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_query_mmu_info() → vipdrv_mmu_query_mmu_info() → vipdrv_mmu_page_put() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: mmu_commandmodel_switch (vip_drv_hardware.c:1193)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "mmu_commandmodel_switch (vip_drv_hardware.c:1193)",
-          "desc": "Code-Graph 实证内核调用方 mmu_commandmodel_switch (vip_drv_hardware.c:1193)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: mmu_pdmode_setup (vip_drv_hardware.c:977)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "mmu_pdmode_setup (vip_drv_hardware.c:977)",
-          "desc": "Code-Graph 实证内核调用方 mmu_pdmode_setup (vip_drv_hardware.c:977)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:1010",
+          "desc": "AST 实证调用方 do_query_mmu_info() (vip_drv/src/vip_drv_interface.c:1010-1022)"
+        },
+        {
+          "lbl": "K4: vipdrv_mmu_query_mmu_info()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:88",
+          "desc": "AST 实证调用方 vipdrv_mmu_query_mmu_info() (vip_drv/src/memory/vip_drv_mmu.c:88-128)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_page_put()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_page_put()"
     },
     "lines": [
       [
@@ -20275,7 +26305,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2116,
     "endLine": 2149,
     "sig": "vip_status_e vipdrv_mmu_get_page_generation(vipdrv_mmu_id_t mmu_id, vip_uint32_t* generation)",
-    "params": [],
+    "params": [
+      {
+        "name": "mmu_id",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "generation",
+        "type": "vip_uint32_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1833)",
       "vipdrv_task_submit_bottom_half (vip_drv_task_common.c:811)"
@@ -20290,23 +26331,35 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1833), vipdrv_task_submit_bottom_half (vip_drv_task_common.c:811)",
+      "headerLabel": "内核 kthread\n(无App · 无.so)",
+      "summary": "kthread 入口: vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() (vip_drv_task_parallel_async.c:526) → vipdrv_task_submit → vipdrv_task_submit_bottom_half → vipdrv_mmu_get_page_generation() · 另有 userspace_to_kernel 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1833)",
+          "lbl": "K1: vipdrv_task_init()",
           "depth": 0,
-          "loc": "vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1833)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1833)"
+          "loc": "vip_drv_task_parallel_async.c:526",
+          "desc": "vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() 创建内核线程"
         },
         {
-          "lbl": "K2: vipdrv_task_submit_bottom_half (vip_drv_task_common.c:811)",
+          "lbl": "K2: vipdrv_task_submit_thread_handle()",
           "depth": 1,
-          "loc": "vipdrv_task_submit_bottom_half (vip_drv_task_common.c:811)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_task_submit_bottom_half (vip_drv_task_common.c:811)"
+          "loc": "vip_drv_task_parallel_async.c:96",
+          "desc": "AST 实证调用方 vipdrv_task_submit_thread_handle() (vip_drv/src/task/vip_drv_task_parallel_async.c:96-177)"
+        },
+        {
+          "lbl": "K3: vipdrv_task_submit()",
+          "depth": 2,
+          "loc": "vip_drv_task_common.c:873",
+          "desc": "AST 实证调用方 vipdrv_task_submit() (vip_drv/src/task/vip_drv_task_common.c:873-916)"
+        },
+        {
+          "lbl": "K4: vipdrv_task_submit_bottom_half()",
+          "depth": 3,
+          "loc": "vip_drv_task_common.c:649",
+          "desc": "AST 实证调用方 vipdrv_task_submit_bottom_half() (vip_drv/src/task/vip_drv_task_common.c:649-871)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_get_page_generation()"
+      "targetLabel": "kthread → vipdrv_mmu_get_page_generation()"
     },
     "lines": [
       [
@@ -20453,7 +26506,43 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2152,
     "endLine": 2229,
     "sig": "vip_status_e vipdrv_mmu_page_macro(vipdrv_mmu_page_type_e type, vip_uint32_t* mtlb_value, vip_uint32_t* stlb_entry_num, vip_uint32_t* stlb_shift, vip_uint32_t* stlb_mask, vip_uint32_t* page_mask, vip_uint32_t* page_size)",
-    "params": [],
+    "params": [
+      {
+        "name": "type",
+        "type": "vipdrv_mmu_page_type_e",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "mtlb_value",
+        "type": "vip_uint32_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "stlb_entry_num",
+        "type": "vip_uint32_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "stlb_shift",
+        "type": "vip_uint32_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "stlb_mask",
+        "type": "vip_uint32_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "page_mask",
+        "type": "vip_uint32_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "page_size",
+        "type": "vip_uint32_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "ensure_STLB_capacity (vip_drv_mmu.c:136)",
       "get_page_type_by_size (vip_drv_mmu.c:1522)",
@@ -20483,26 +26572,58 @@ window.TAB7_FUNC_SOURCES = {
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: ensure_STLB_capacity (vip_drv_mmu.c:136), get_page_type_by_size (vip_drv_mmu.c:1522), mmu_alloc_page_info (vip_drv_mmu.c:296)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_lock_videomem() → vipdrv_mem_lock_videomemory() → vipdrv_mmu_lock_va() → vipdrv_mmu_page_macro() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: ensure_STLB_capacity (vip_drv_mmu.c:136)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "ensure_STLB_capacity (vip_drv_mmu.c:136)",
-          "desc": "Code-Graph 实证内核调用方 ensure_STLB_capacity (vip_drv_mmu.c:136)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: get_page_type_by_size (vip_drv_mmu.c:1522)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "get_page_type_by_size (vip_drv_mmu.c:1522)",
-          "desc": "Code-Graph 实证内核调用方 get_page_type_by_size (vip_drv_mmu.c:1522)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_lock_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:584",
+          "desc": "AST 实证调用方 do_lock_videomem() (vip_drv/src/vip_drv_interface.c:584-614)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_lock_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:1174",
+          "desc": "AST 实证调用方 vipdrv_mem_lock_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:1174-1248)"
+        },
+        {
+          "lbl": "K5: vipdrv_mmu_lock_va()",
+          "depth": 3,
+          "loc": "vip_drv_mmu.c:1760",
+          "desc": "AST 实证调用方 vipdrv_mmu_lock_va() (vip_drv/src/memory/vip_drv_mmu.c:1760-1849)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_page_macro()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_page_macro()"
     },
     "lines": [
       [
@@ -20767,7 +26888,51 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         2217,
-        "    /* ... (78 lines total; see L2152-2229) ... */"
+        "        *stlb_shift = _stlb_shift;"
+      ],
+      [
+        2218,
+        "    }"
+      ],
+      [
+        2219,
+        ""
+      ],
+      [
+        2220,
+        "    if (VIP_NULL != page_mask) {"
+      ],
+      [
+        2221,
+        "        *page_mask = _page_mask;"
+      ],
+      [
+        2222,
+        "    }"
+      ],
+      [
+        2223,
+        ""
+      ],
+      [
+        2224,
+        "    if (VIP_NULL != stlb_mask) {"
+      ],
+      [
+        2225,
+        "        *stlb_mask = _stlb_mask;"
+      ],
+      [
+        2226,
+        "    }"
+      ],
+      [
+        2227,
+        ""
+      ],
+      [
+        2228,
+        "    return VIP_SUCCESS;"
       ],
       [
         2229,
@@ -20789,20 +26954,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_print"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: allocator_heap_init (vip_drv_mem_allocator.c:439)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_init() → vipdrv_video_memory_init() → vipdrv_allocator_init() → allocator_heap_init() → vipdrv_mmu_get_page_table_size()",
       "triggerSteps": [
         {
-          "lbl": "K1: allocator_heap_init (vip_drv_mem_allocator.c:439)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "allocator_heap_init (vip_drv_mem_allocator.c:439)",
-          "desc": "Code-Graph 实证内核调用方 allocator_heap_init (vip_drv_mem_allocator.c:439)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_init()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:83",
+          "desc": "AST 实证调用方 do_init() (vip_drv/src/vip_drv_interface.c:83-254)"
+        },
+        {
+          "lbl": "K4: vipdrv_video_memory_init()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:1508",
+          "desc": "AST 实证调用方 vipdrv_video_memory_init() (vip_drv/src/memory/vip_drv_video_memory.c:1508-1544)"
+        },
+        {
+          "lbl": "K5: vipdrv_allocator_init()",
+          "depth": 3,
+          "loc": "vip_drv_mem_allocator.c:599",
+          "desc": "AST 实证调用方 vipdrv_allocator_init() (vip_drv/src/memory/vip_drv_mem_allocator.c:599-626)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_get_page_table_size()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_get_page_table_size()"
     },
     "lines": [
       [
@@ -20845,7 +27048,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2240,
     "endLine": 2255,
     "sig": "vipdrv_mmu_page_type_e vipdrv_mmu_get_page_type(vip_size_t size)",
-    "params": [],
+    "params": [
+      {
+        "name": "size",
+        "type": "vip_size_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "get_page_type_by_size (vip_drv_mmu.c:1526)",
       "vipdrv_alloc_mgt_heap_alloc (vip_drv_mem_heap.c:326)",
@@ -20855,26 +27064,58 @@ window.TAB7_FUNC_SOURCES = {
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: get_page_type_by_size (vip_drv_mmu.c:1526), vipdrv_alloc_mgt_heap_alloc (vip_drv_mem_heap.c:326), vipdrv_alloc_mgt_heap_alloc (vip_drv_mem_heap_v2.c:471)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_allocation_videomem() → vipdrv_mem_allocate_videomemory() → vipdrv_flag_convert() → vipdrv_mmu_get_page_type()",
       "triggerSteps": [
         {
-          "lbl": "K1: get_page_type_by_size (vip_drv_mmu.c:1526)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "get_page_type_by_size (vip_drv_mmu.c:1526)",
-          "desc": "Code-Graph 实证内核调用方 get_page_type_by_size (vip_drv_mmu.c:1526)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_alloc_mgt_heap_alloc (vip_drv_mem_heap.c:326)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_alloc_mgt_heap_alloc (vip_drv_mem_heap.c:326)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_alloc_mgt_heap_alloc (vip_drv_mem_heap.c:326)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_allocation_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:494",
+          "desc": "AST 实证调用方 do_allocation_videomem() (vip_drv/src/vip_drv_interface.c:494-540)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_allocate_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:867",
+          "desc": "AST 实证调用方 vipdrv_mem_allocate_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:867-1171)"
+        },
+        {
+          "lbl": "K5: vipdrv_flag_convert()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:209",
+          "desc": "AST 实证调用方 vipdrv_flag_convert() (vip_drv/src/memory/vip_drv_video_memory.c:209-263)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_get_page_type()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_get_page_type()"
     },
     "lines": [
       [
@@ -20949,7 +27190,19 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2257,
     "endLine": 2308,
     "sig": "vip_status_e vipdrv_mmu_page_switch(vipdrv_hardware_t* hardware, vipdrv_mmu_id_t mmu_id)",
-    "params": [],
+    "params": [
+      {
+        "name": "hardware",
+        "type": "vipdrv_hardware_t*",
+        "val": "(实参见调用方)",
+        "structId": "vipdrv_hardware_t"
+      },
+      {
+        "name": "mmu_id",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1831)",
       "vipdrv_task_submit_bottom_half (vip_drv_task_common.c:710)"
@@ -20968,23 +27221,35 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "kernel_internal",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1831), vipdrv_task_submit_bottom_half (vip_drv_task_common.c:710)",
+      "headerLabel": "内核 kthread\n(无App · 无.so)",
+      "summary": "kthread 入口: vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() (vip_drv_task_parallel_async.c:526) → vipdrv_task_submit → vipdrv_task_submit_bottom_half → vipdrv_mmu_page_switch() · 另有 userspace_to_kernel 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1831)",
+          "lbl": "K1: vipdrv_task_init()",
           "depth": 0,
-          "loc": "vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1831)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_hw_submit_initcmd (vip_drv_hardware.c:1831)"
+          "loc": "vip_drv_task_parallel_async.c:526",
+          "desc": "vipdrv_os_create_thread(vipdrv_task_submit_thread_handle) @ vipdrv_task_init() 创建内核线程"
         },
         {
-          "lbl": "K2: vipdrv_task_submit_bottom_half (vip_drv_task_common.c:710)",
+          "lbl": "K2: vipdrv_task_submit_thread_handle()",
           "depth": 1,
-          "loc": "vipdrv_task_submit_bottom_half (vip_drv_task_common.c:710)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_task_submit_bottom_half (vip_drv_task_common.c:710)"
+          "loc": "vip_drv_task_parallel_async.c:96",
+          "desc": "AST 实证调用方 vipdrv_task_submit_thread_handle() (vip_drv/src/task/vip_drv_task_parallel_async.c:96-177)"
+        },
+        {
+          "lbl": "K3: vipdrv_task_submit()",
+          "depth": 2,
+          "loc": "vip_drv_task_common.c:873",
+          "desc": "AST 实证调用方 vipdrv_task_submit() (vip_drv/src/task/vip_drv_task_common.c:873-916)"
+        },
+        {
+          "lbl": "K4: vipdrv_task_submit_bottom_half()",
+          "depth": 3,
+          "loc": "vip_drv_task_common.c:649",
+          "desc": "AST 实证调用方 vipdrv_task_submit_bottom_half() (vip_drv/src/task/vip_drv_task_common.c:649-871)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_page_switch()"
+      "targetLabel": "kthread → vipdrv_mmu_page_switch()"
     },
     "lines": [
       [
@@ -21203,7 +27468,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2310,
     "endLine": 2333,
     "sig": "vip_status_e vipdrv_mmu_split_heap(vipdrv_videomem_heap_info_t* heap_info, vip_uint32_t splite_size, vipdrv_videomem_heap_info_t* split_info)",
-    "params": [],
+    "params": [
+      {
+        "name": "heap_info",
+        "type": "vipdrv_videomem_heap_info_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "splite_size",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "split_info",
+        "type": "vipdrv_videomem_heap_info_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "allocator_heap_init (vip_drv_mem_allocator.c:501)"
     ],
@@ -21212,20 +27493,58 @@ window.TAB7_FUNC_SOURCES = {
       "vipdrv_os_copy_memory"
     ],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: allocator_heap_init (vip_drv_mem_allocator.c:501)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_init() → vipdrv_video_memory_init() → vipdrv_allocator_init() → allocator_heap_init() → vipdrv_mmu_split_heap()",
       "triggerSteps": [
         {
-          "lbl": "K1: allocator_heap_init (vip_drv_mem_allocator.c:501)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "allocator_heap_init (vip_drv_mem_allocator.c:501)",
-          "desc": "Code-Graph 实证内核调用方 allocator_heap_init (vip_drv_mem_allocator.c:501)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
+        },
+        {
+          "lbl": "K1: drv_ioctl()",
+          "depth": 1,
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_init()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:83",
+          "desc": "AST 实证调用方 do_init() (vip_drv/src/vip_drv_interface.c:83-254)"
+        },
+        {
+          "lbl": "K4: vipdrv_video_memory_init()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:1508",
+          "desc": "AST 实证调用方 vipdrv_video_memory_init() (vip_drv/src/memory/vip_drv_video_memory.c:1508-1544)"
+        },
+        {
+          "lbl": "K5: vipdrv_allocator_init()",
+          "depth": 3,
+          "loc": "vip_drv_mem_allocator.c:599",
+          "desc": "AST 实证调用方 vipdrv_allocator_init() (vip_drv/src/memory/vip_drv_mem_allocator.c:599-626)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmu_split_heap()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmu_split_heap()"
     },
     "lines": [
       [
@@ -21248,7 +27567,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2336,
     "endLine": 2343,
     "sig": "vipdrv_mmu_id_t gen_mmu_id(vip_uint32_t pid, vip_uint32_t task_id, vip_uint32_t prop_index)",
-    "params": [],
+    "params": [
+      {
+        "name": "pid",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "task_id",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "prop_index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "do_allocation_videomem (vip_drv_interface.c:510)",
       "do_lock_videomem (vip_drv_interface.c:596)",
@@ -21266,26 +27601,46 @@ window.TAB7_FUNC_SOURCES = {
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: do_allocation_videomem (vip_drv_interface.c:510), do_lock_videomem (vip_drv_interface.c:596), do_wrap_user_fd (vip_drv_interface.c:963)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_allocation_videomem() → gen_mmu_id() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: do_allocation_videomem (vip_drv_interface.c:510)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "do_allocation_videomem (vip_drv_interface.c:510)",
-          "desc": "Code-Graph 实证内核调用方 do_allocation_videomem (vip_drv_interface.c:510)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: do_lock_videomem (vip_drv_interface.c:596)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "do_lock_videomem (vip_drv_interface.c:596)",
-          "desc": "Code-Graph 实证内核调用方 do_lock_videomem (vip_drv_interface.c:596)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_allocation_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:494",
+          "desc": "AST 实证调用方 do_allocation_videomem() (vip_drv/src/vip_drv_interface.c:494-540)"
         }
       ],
-      "targetLabel": "内部调用 → gen_mmu_id()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → gen_mmu_id()"
     },
     "lines": [
       [
@@ -21328,7 +27683,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 2345,
     "endLine": 2360,
     "sig": "vip_bool_e vipdrv_mmuid_equal(vipdrv_mmu_id_t x, vipdrv_mmu_id_t y)",
-    "params": [],
+    "params": [
+      {
+        "name": "x",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "y",
+        "type": "vipdrv_mmu_id_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vipdrv_mem_wrap_videomemory (vip_drv_video_memory.c:782)",
       "vipdrv_mmu_map (vip_drv_mmu.c:1658)",
@@ -21338,26 +27704,52 @@ window.TAB7_FUNC_SOURCES = {
     ],
     "callees": [],
     "origin": {
-      "kind": "kernel_internal",
-      "hasUserspaceApp": false,
-      "hasSoChain": false,
-      "headerLabel": "内核内部 AST 调用\n(Kernel Internal)",
-      "summary": "源码 Code-Graph 实证仅由内核内部调用: vipdrv_mem_wrap_videomemory (vip_drv_video_memory.c:782), vipdrv_mmu_map (vip_drv_mmu.c:1658), vipdrv_mmu_page_switch (vip_drv_mmu.c:2268)",
+      "kind": "userspace_to_kernel",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:libVIPhal.so",
+      "summary": "viphal_os_call_drv() ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) → file_operations.unlocked_ioctl (vip_drv_vipcore_device.c:350) → drv_ioctl() → vipdrv_interface_call() → do_wrap_videomem() → vipdrv_mem_wrap_videomemory() → vipdrv_mmuid_equal() · 另有 kthread 路径",
       "triggerSteps": [
         {
-          "lbl": "K1: vipdrv_mem_wrap_videomemory (vip_drv_video_memory.c:782)",
+          "lbl": "U1: viphal_os_call_drv()",
           "depth": 0,
-          "loc": "vipdrv_mem_wrap_videomemory (vip_drv_video_memory.c:782)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mem_wrap_videomemory (vip_drv_video_memory.c:782)"
+          "loc": "vip_hal_os.c:286",
+          "desc": "libVIPhal.so 实发 ioctl(private->device_fd, VIPDRV_IOCTL, &ioctl_data) 陷入 /dev/vipcore"
         },
         {
-          "lbl": "K2: vipdrv_mmu_map (vip_drv_mmu.c:1658)",
+          "lbl": "K1: drv_ioctl()",
           "depth": 1,
-          "loc": "vipdrv_mmu_map (vip_drv_mmu.c:1658)",
-          "desc": "Code-Graph 实证内核调用方 vipdrv_mmu_map (vip_drv_mmu.c:1658)"
+          "loc": "vip_drv_vipcore_device.c:240",
+          "desc": "file_operations.unlocked_ioctl @ vip_drv_vipcore_device.c:350"
+        },
+        {
+          "lbl": "K2: vipdrv_interface_call()",
+          "depth": 2,
+          "loc": "vip_drv_interface.c:1194",
+          "desc": "AST 实证调用方 vipdrv_interface_call() (vip_drv/src/vip_drv_interface.c:1194-1326)"
+        },
+        {
+          "lbl": "K3: do_wrap_videomem()",
+          "depth": 3,
+          "loc": "vip_drv_interface.c:542",
+          "desc": "AST 实证调用方 do_wrap_videomem() (vip_drv/src/vip_drv_interface.c:542-581)"
+        },
+        {
+          "lbl": "K4: vipdrv_mem_wrap_videomemory()",
+          "depth": 3,
+          "loc": "vip_drv_video_memory.c:747",
+          "desc": "AST 实证调用方 vipdrv_mem_wrap_videomemory() (vip_drv/src/memory/vip_drv_video_memory.c:747-842)"
         }
       ],
-      "targetLabel": "内部调用 → vipdrv_mmuid_equal()"
+      "soLibs": [
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
+          "kind": "bridge",
+          "loc": "vip_hal_os.c:286",
+          "desc": "viphal_os_call_drv() 发起 ioctl() 系统调用"
+        }
+      ],
+      "targetLabel": "syscall → file_operations.unlocked_ioctl → vipdrv_mmuid_equal()"
     },
     "lines": [
       [
@@ -21444,37 +27836,49 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_capture_init (nbg_lk_capture.c:1570), nbglk_npd_save_file (nbg_lk_npd.c:288), nbglkllm_capture_init (nbg_llm_task.c:74)",
+      "headLabel": "H:ta_runtime_dup_net",
+      "summary": "Userspace AST 调用链: ta_runtime_dup_network() → vip_prepare_network() → nbglk_capture_init() → viphal_os_get_pid()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_capture_init (nbg_lk_capture.c:1570)",
+          "lbl": "U1: ta_runtime_dup_network()",
           "depth": 0,
-          "loc": "nbglk_capture_init (nbg_lk_capture.c:1570)",
-          "desc": "Code-Graph 实证上层调用: nbglk_capture_init (nbg_lk_capture.c:1570)"
+          "loc": "ta-runtime-api.c:1099",
+          "desc": "AST 实证调用方 ta_runtime_dup_network() (ta-runtime/src/ta-runtime-api.c:1099-1206)"
         },
         {
-          "lbl": "Caller: nbglk_npd_save_file (nbg_lk_npd.c:288)",
+          "lbl": "U2: vip_prepare_network()",
           "depth": 1,
-          "loc": "nbglk_npd_save_file (nbg_lk_npd.c:288)",
-          "desc": "Code-Graph 实证上层调用: nbglk_npd_save_file (nbg_lk_npd.c:288)"
+          "loc": "nbg_lk.c:736",
+          "desc": "AST 实证调用方 vip_prepare_network() (nbg_linker/nbg_lk.c:736-780)"
+        },
+        {
+          "lbl": "U3: nbglk_capture_init()",
+          "depth": 2,
+          "loc": "nbg_lk_capture.c:1564",
+          "desc": "AST 实证调用方 nbglk_capture_init() (nbg_linker/nbg_lk_capture.c:1564-1616)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "ta-runtime/src/ta-runtime-api.c:1099",
+          "desc": "AST 路径节点 ta_runtime_dup_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
+          "kind": "so",
+          "loc": "nbg_linker/nbg_lk.c:736",
+          "desc": "AST 路径节点 vip_prepare_network() 所在库"
+        },
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:55",
+          "desc": "AST 路径节点 viphal_os_get_pid() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_get_pid()"
+      "targetLabel": "SDK → viphal_os_get_pid()"
     },
     "lines": [
       [
@@ -21530,37 +27934,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_capture_init (nbg_lk_capture.c:1571), nbglk_dump_nbg (nbg_lk_debug.c:202), nbglk_exe_generate_nbgfile (nbg_lk_executable.c:242)",
+      "headLabel": "H:nbglk_lock_recursi",
+      "summary": "Userspace AST 调用链: nbglk_lock_recursive_mutex() → viphal_os_get_tid()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_capture_init (nbg_lk_capture.c:1571)",
+          "lbl": "U1: nbglk_lock_recursive_mutex()",
           "depth": 0,
-          "loc": "nbglk_capture_init (nbg_lk_capture.c:1571)",
-          "desc": "Code-Graph 实证上层调用: nbglk_capture_init (nbg_lk_capture.c:1571)"
-        },
-        {
-          "lbl": "Caller: nbglk_dump_nbg (nbg_lk_debug.c:202)",
-          "depth": 1,
-          "loc": "nbglk_dump_nbg (nbg_lk_debug.c:202)",
-          "desc": "Code-Graph 实证上层调用: nbglk_dump_nbg (nbg_lk_debug.c:202)"
+          "loc": "nbg_lk_util.c:15",
+          "desc": "AST 实证调用方 nbglk_lock_recursive_mutex() (nbg_linker/nbg_lk_util.c:15-28)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_util.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_util.c:15",
+          "desc": "AST 路径节点 nbglk_lock_recursive_mutex() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:66",
+          "desc": "AST 路径节点 viphal_os_get_tid() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_get_tid()"
+      "targetLabel": "SDK → viphal_os_get_tid()"
     },
     "lines": [
       [
@@ -21601,11 +27999,9 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "vip_status_e viphal_os_init(void** os)",
     "params": [
       {
-        "name": "file",
-        "type": "struct/ctx",
-        "val": "L91: O_RDWR 打开 /dev/vipcore",
-        "note": "获取 device_fd=3，存入 viphal_os_t 私有结构。",
-        "structId": "file"
+        "name": "os",
+        "type": "void**",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [
@@ -21621,31 +28017,55 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: viphal_init (vip_hal.c:385)",
+      "headLabel": "H:ta_runtime_init",
+      "summary": "Userspace AST 调用链: ta_runtime_init() → vip_init() → nbglk_init() → viphal_init() → viphal_os_init()",
       "triggerSteps": [
         {
-          "lbl": "Caller: viphal_init (vip_hal.c:385)",
+          "lbl": "U1: ta_runtime_init()",
           "depth": 0,
-          "loc": "viphal_init (vip_hal.c:385)",
-          "desc": "Code-Graph 实证上层调用: viphal_init (vip_hal.c:385)"
+          "loc": "ta-runtime-api.c:992",
+          "desc": "AST 实证调用方 ta_runtime_init() (ta-runtime/src/ta-runtime-api.c:992-1027)"
+        },
+        {
+          "lbl": "U2: vip_init()",
+          "depth": 1,
+          "loc": "nbg_lk.c:36",
+          "desc": "AST 实证调用方 vip_init() (nbg_linker/nbg_lk.c:36-49)"
+        },
+        {
+          "lbl": "U3: nbglk_init()",
+          "depth": 2,
+          "loc": "nbg_lk_context.c:143",
+          "desc": "AST 实证调用方 nbglk_init() (nbg_linker/nbg_lk_context.c:143-218)"
+        },
+        {
+          "lbl": "U4: viphal_init()",
+          "depth": 3,
+          "loc": "vip_hal.c:354",
+          "desc": "AST 实证调用方 viphal_init() (vip_hal/src/vip_hal.c:354-470)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "ta-runtime/src/ta-runtime-api.c:992",
+          "desc": "AST 路径节点 ta_runtime_init() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
+          "kind": "so",
+          "loc": "nbg_linker/nbg_lk.c:36",
+          "desc": "AST 路径节点 vip_init() 所在库"
+        },
+        {
+          "shortName": "libVIPhal.so\nvip_hal.c",
+          "kind": "so",
+          "loc": "vip_hal/src/vip_hal.c:354",
+          "desc": "AST 路径节点 viphal_init() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_init()"
+      "targetLabel": "SDK → viphal_os_init()"
     },
     "lines": [
       [
@@ -21810,11 +28230,9 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "vip_status_e viphal_os_uninit(void** os)",
     "params": [
       {
-        "name": "file",
-        "type": "struct/ctx",
-        "val": "close(device_fd) 并释放 viphal_os_t",
-        "note": "退出时关闭 /dev/vipcore fd 并释放用户态 HAL 上下文对象。",
-        "structId": "file"
+        "name": "os",
+        "type": "void**",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [
@@ -21827,32 +28245,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: viphal_destroy (vip_hal.c:485)",
+      "hasSoChain": false,
+      "headLabel": "H:viphal_destroy",
+      "summary": "Userspace AST 调用链: viphal_destroy() → viphal_os_uninit()",
       "triggerSteps": [
         {
-          "lbl": "Caller: viphal_destroy (vip_hal.c:485)",
+          "lbl": "U1: viphal_destroy()",
           "depth": 0,
-          "loc": "viphal_destroy (vip_hal.c:485)",
-          "desc": "Code-Graph 实证上层调用: viphal_destroy (vip_hal.c:485)"
+          "loc": "vip_hal.c:475",
+          "desc": "AST 实证调用方 viphal_destroy() (vip_hal/src/vip_hal.c:475-514)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
-        }
-      ],
-      "targetLabel": "viphal_os_uninit()"
+      "soLibs": [],
+      "targetLabel": "SDK → viphal_os_uninit()"
     },
     "lines": [
       [
@@ -21947,7 +28352,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 148,
     "endLine": 164,
     "sig": "vip_status_e viphal_os_allocate_memory(IN vip_size_t size, OUT void** memory)",
-    "params": [],
+    "params": [
+      {
+        "name": "size",
+        "type": "vip_size_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "memory",
+        "type": "void**",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "heap_alloc_memory (vip_hal.c:319)",
       "profile_add_node (vip_hal.c:115)",
@@ -21959,37 +28375,37 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: heap_alloc_memory (vip_hal.c:319), profile_add_node (vip_hal.c:115), viphal_allocate_memory (vip_hal.c:904)",
+      "headLabel": "H:vip_dup_network",
+      "summary": "Userspace AST 调用链: vip_dup_network() → viphal_allocate_memory() → viphal_os_allocate_memory()",
       "triggerSteps": [
         {
-          "lbl": "Caller: heap_alloc_memory (vip_hal.c:319)",
+          "lbl": "U1: vip_dup_network()",
           "depth": 0,
-          "loc": "heap_alloc_memory (vip_hal.c:319)",
-          "desc": "Code-Graph 实证上层调用: heap_alloc_memory (vip_hal.c:319)"
+          "loc": "nbg_lk.c:314",
+          "desc": "AST 实证调用方 vip_dup_network() (nbg_linker/nbg_lk.c:314-435)"
         },
         {
-          "lbl": "Caller: profile_add_node (vip_hal.c:115)",
+          "lbl": "U2: viphal_allocate_memory()",
           "depth": 1,
-          "loc": "profile_add_node (vip_hal.c:115)",
-          "desc": "Code-Graph 实证上层调用: profile_add_node (vip_hal.c:115)"
+          "loc": "vip_hal.c:886",
+          "desc": "AST 实证调用方 viphal_allocate_memory() (vip_hal/src/vip_hal.c:886-920)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk.c:314",
+          "desc": "AST 路径节点 vip_dup_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "shortName": "libVIPhal.so\nvip_hal.c",
+          "kind": "so",
+          "loc": "vip_hal/src/vip_hal.c:886",
+          "desc": "AST 路径节点 viphal_allocate_memory() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_allocate_memory()"
+      "targetLabel": "SDK → viphal_os_allocate_memory()"
     },
     "lines": [
       [
@@ -22068,7 +28484,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 170,
     "endLine": 179,
     "sig": "vip_status_e viphal_os_free_memory(IN void* memory)",
-    "params": [],
+    "params": [
+      {
+        "name": "memory",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "profile_remove_node (vip_hal.c:147)",
       "viphal_destroy (vip_hal.c:503)",
@@ -22078,38 +28500,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: profile_remove_node (vip_hal.c:147), viphal_destroy (vip_hal.c:503), viphal_free_memory (vip_hal.c:944)",
+      "hasSoChain": false,
+      "headLabel": "H:viphal_destroy",
+      "summary": "Userspace AST 调用链: viphal_destroy() → viphal_os_free_memory()",
       "triggerSteps": [
         {
-          "lbl": "Caller: profile_remove_node (vip_hal.c:147)",
+          "lbl": "U1: viphal_destroy()",
           "depth": 0,
-          "loc": "profile_remove_node (vip_hal.c:147)",
-          "desc": "Code-Graph 实证上层调用: profile_remove_node (vip_hal.c:147)"
-        },
-        {
-          "lbl": "Caller: viphal_destroy (vip_hal.c:503)",
-          "depth": 1,
-          "loc": "viphal_destroy (vip_hal.c:503)",
-          "desc": "Code-Graph 实证上层调用: viphal_destroy (vip_hal.c:503)"
+          "loc": "vip_hal.c:475",
+          "desc": "AST 实证调用方 viphal_destroy() (vip_hal/src/vip_hal.c:475-514)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
-        }
-      ],
-      "targetLabel": "viphal_os_free_memory()"
+      "soLibs": [],
+      "targetLabel": "SDK → viphal_os_free_memory()"
     },
     "lines": [
       [
@@ -22160,7 +28563,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 185,
     "endLine": 194,
     "sig": "vip_status_e viphal_os_copy_memory(IN void* dst, IN const void* src, IN vip_size_t size)",
-    "params": [],
+    "params": [
+      {
+        "name": "dst",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "src",
+        "type": "const void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size",
+        "type": "vip_size_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "viphal_copy_memory (vip_hal.c:972)"
     ],
@@ -22169,31 +28588,37 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: viphal_copy_memory (vip_hal.c:972)",
+      "headLabel": "H:vip_set_flexa_dma",
+      "summary": "Userspace AST 调用链: vip_set_flexa_dma() → viphal_copy_memory() → viphal_os_copy_memory()",
       "triggerSteps": [
         {
-          "lbl": "Caller: viphal_copy_memory (vip_hal.c:972)",
+          "lbl": "U1: vip_set_flexa_dma()",
           "depth": 0,
-          "loc": "viphal_copy_memory (vip_hal.c:972)",
-          "desc": "Code-Graph 实证上层调用: viphal_copy_memory (vip_hal.c:972)"
+          "loc": "nbg_lk_flexa.c:8317",
+          "desc": "AST 实证调用方 vip_set_flexa_dma() (nbg_linker/nbg_lk_flexa.c:8317-8641)"
+        },
+        {
+          "lbl": "U2: viphal_copy_memory()",
+          "depth": 1,
+          "loc": "vip_hal.c:963",
+          "desc": "AST 实证调用方 viphal_copy_memory() (vip_hal/src/vip_hal.c:963-976)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_flexa.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_flexa.c:8317",
+          "desc": "AST 路径节点 vip_set_flexa_dma() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "shortName": "libVIPhal.so\nvip_hal.c",
+          "kind": "so",
+          "loc": "vip_hal/src/vip_hal.c:963",
+          "desc": "AST 路径节点 viphal_copy_memory() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_copy_memory()"
+      "targetLabel": "SDK → viphal_os_copy_memory()"
     },
     "lines": [
       [
@@ -22244,7 +28669,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 200,
     "endLine": 221,
     "sig": "vip_status_e viphal_os_zero_memory(IN void* memory, IN vip_size_t size)",
-    "params": [],
+    "params": [
+      {
+        "name": "memory",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size",
+        "type": "vip_size_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_coeff_property_init (nbg_lk_coeff.c:791)",
       "nbglk_hashmap_expand (nbg_lk_util.c:173)",
@@ -22266,37 +28702,43 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_coeff_property_init (nbg_lk_coeff.c:791), nbglk_hashmap_expand (nbg_lk_util.c:173), nbglk_hashmap_init (nbg_lk_util.c:109)",
+      "headLabel": "H:ta_runtime_create_",
+      "summary": "Userspace AST 调用链: ta_runtime_create_buffer() → vip_destroy_buffer() → viphal_os_zero_memory()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_coeff_property_init (nbg_lk_coeff.c:791)",
+          "lbl": "U1: ta_runtime_create_buffer()",
           "depth": 0,
-          "loc": "nbglk_coeff_property_init (nbg_lk_coeff.c:791)",
-          "desc": "Code-Graph 实证上层调用: nbglk_coeff_property_init (nbg_lk_coeff.c:791)"
+          "loc": "ta-runtime-api.c:799",
+          "desc": "AST 实证调用方 ta_runtime_create_buffer() (ta-runtime/src/ta-runtime-api.c:799-844)"
         },
         {
-          "lbl": "Caller: nbglk_hashmap_expand (nbg_lk_util.c:173)",
+          "lbl": "U2: vip_destroy_buffer()",
           "depth": 1,
-          "loc": "nbglk_hashmap_expand (nbg_lk_util.c:173)",
-          "desc": "Code-Graph 实证上层调用: nbglk_hashmap_expand (nbg_lk_util.c:173)"
+          "loc": "nbg_lk_buffer.c:935",
+          "desc": "AST 实证调用方 vip_destroy_buffer() (nbg_linker/nbg_lk_buffer.c:935-969)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "ta-runtime/src/ta-runtime-api.c:799",
+          "desc": "AST 路径节点 ta_runtime_create_buffer() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk_buffer.c",
+          "kind": "so",
+          "loc": "nbg_linker/nbg_lk_buffer.c:935",
+          "desc": "AST 路径节点 vip_destroy_buffer() 所在库"
+        },
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:200",
+          "desc": "AST 路径节点 viphal_os_zero_memory() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_zero_memory()"
+      "targetLabel": "SDK → viphal_os_zero_memory()"
     },
     "lines": [
       [
@@ -22397,11 +28839,19 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "vip_status_e viphal_os_call_drv(IN void* os, IN OUT vipdrv_intrface_e command, IN OUT void* data)",
     "params": [
       {
-        "name": "ioctl_data",
-        "type": "struct/ctx",
-        "val": "打包 ioctl_data {cmd,err,bytes,buf} 陷入 drv_ioctl",
-        "note": "按 cmd_bytes[command] 组装 struct ioctl_data 发起 ioctl(device_fd, VIPDRV_IOCTL=30000, &data)。",
-        "structId": "ioctl_data"
+        "name": "os",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "command",
+        "type": "vipdrv_intrface_e",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
       }
     ],
     "callers": [
@@ -22446,38 +28896,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: viphal_allocate_videomemory (vip_hal.c:560), viphal_destroy (vip_hal.c:480), viphal_flush_cache (vip_hal.c:1232)",
+      "hasSoChain": false,
+      "headLabel": "H:viphal_destroy",
+      "summary": "Userspace AST 调用链: viphal_destroy() → viphal_os_call_drv()",
       "triggerSteps": [
         {
-          "lbl": "Caller: viphal_allocate_videomemory (vip_hal.c:560)",
+          "lbl": "U1: viphal_destroy()",
           "depth": 0,
-          "loc": "viphal_allocate_videomemory (vip_hal.c:560)",
-          "desc": "Code-Graph 实证上层调用: viphal_allocate_videomemory (vip_hal.c:560)"
-        },
-        {
-          "lbl": "Caller: viphal_destroy (vip_hal.c:480)",
-          "depth": 1,
-          "loc": "viphal_destroy (vip_hal.c:480)",
-          "desc": "Code-Graph 实证上层调用: viphal_destroy (vip_hal.c:480)"
+          "loc": "vip_hal.c:475",
+          "desc": "AST 实证调用方 viphal_destroy() (vip_hal/src/vip_hal.c:475-514)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
-        }
-      ],
-      "targetLabel": "viphal_os_call_drv()"
+      "soLibs": [],
+      "targetLabel": "SDK → viphal_os_call_drv()"
     },
     "lines": [
       [
@@ -22742,7 +29173,19 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         294,
-        "    /* ... (70 lines total; see L229-298) ... */"
+        "        return status;"
+      ],
+      [
+        295,
+        "    }"
+      ],
+      [
+        296,
+        ""
+      ],
+      [
+        297,
+        "    return status;"
       ],
       [
         298,
@@ -22756,7 +29199,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 304,
     "endLine": 376,
     "sig": "vip_status_e viphal_os_print(vip_log_level level, IN const vip_char_t* message, ...)",
-    "params": [],
+    "params": [
+      {
+        "name": "level",
+        "type": "vip_log_level",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "message",
+        "type": "const vip_char_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "del_node (vip_hal_heap.c:52)",
       "generate_trsp2_instr_info (vip_hal_hardware.c:122)",
@@ -22928,38 +29382,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: del_node (vip_hal_heap.c:52), generate_trsp2_instr_info (vip_hal_hardware.c:122), heap_alloc_memory (vip_hal.c:313)",
+      "hasSoChain": false,
+      "headLabel": "H:viphal_destroy",
+      "summary": "Userspace AST 调用链: viphal_destroy() → viphal_os_print()",
       "triggerSteps": [
         {
-          "lbl": "Caller: del_node (vip_hal_heap.c:52)",
+          "lbl": "U1: viphal_destroy()",
           "depth": 0,
-          "loc": "del_node (vip_hal_heap.c:52)",
-          "desc": "Code-Graph 实证上层调用: del_node (vip_hal_heap.c:52)"
-        },
-        {
-          "lbl": "Caller: generate_trsp2_instr_info (vip_hal_hardware.c:122)",
-          "depth": 1,
-          "loc": "generate_trsp2_instr_info (vip_hal_hardware.c:122)",
-          "desc": "Code-Graph 实证上层调用: generate_trsp2_instr_info (vip_hal_hardware.c:122)"
+          "loc": "vip_hal.c:475",
+          "desc": "AST 实证调用方 viphal_destroy() (vip_hal/src/vip_hal.c:475-514)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
-        }
-      ],
-      "targetLabel": "viphal_os_print()"
+      "soLibs": [],
+      "targetLabel": "SDK → viphal_os_print()"
     },
     "lines": [
       [
@@ -23224,7 +29659,31 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         369,
-        "    /* ... (73 lines total; see L304-376) ... */"
+        "    va_end(arg);"
+      ],
+      [
+        370,
+        ""
+      ],
+      [
+        371,
+        "    printf(\"%s\", strbuf);"
+      ],
+      [
+        372,
+        ""
+      ],
+      [
+        373,
+        "#endif"
+      ],
+      [
+        374,
+        ""
+      ],
+      [
+        375,
+        "    return status;"
       ],
       [
         376,
@@ -23238,7 +29697,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 383,
     "endLine": 394,
     "sig": "vip_status_e viphal_os_snprint(OUT vip_char_t* buffer, IN vip_uint32_t size, IN const vip_char_t* message, ...)",
-    "params": [],
+    "params": [
+      {
+        "name": "buffer",
+        "type": "vip_char_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "message",
+        "type": "const vip_char_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "capture_dump_buffer (nbg_lk_capture.c:465)",
       "nbg_create_network_from_network (nbg_lk_network.c:1803)",
@@ -23272,37 +29747,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: capture_dump_buffer (nbg_lk_capture.c:465), nbg_create_network_from_network (nbg_lk_network.c:1803), nbglk_capture_buffer (nbg_lk_capture.c:109)",
+      "headLabel": "H:vip_create_group",
+      "summary": "Userspace AST 调用链: vip_create_group() → viphal_os_snprint()",
       "triggerSteps": [
         {
-          "lbl": "Caller: capture_dump_buffer (nbg_lk_capture.c:465)",
+          "lbl": "U1: vip_create_group()",
           "depth": 0,
-          "loc": "capture_dump_buffer (nbg_lk_capture.c:465)",
-          "desc": "Code-Graph 实证上层调用: capture_dump_buffer (nbg_lk_capture.c:465)"
-        },
-        {
-          "lbl": "Caller: nbg_create_network_from_network (nbg_lk_network.c:1803)",
-          "depth": 1,
-          "loc": "nbg_create_network_from_network (nbg_lk_network.c:1803)",
-          "desc": "Code-Graph 实证上层调用: nbg_create_network_from_network (nbg_lk_network.c:1803)"
+          "loc": "nbg_lk_group.c:443",
+          "desc": "AST 实证调用方 vip_create_group() (nbg_linker/nbg_lk_group.c:443-517)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_group.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_group.c:443",
+          "desc": "AST 路径节点 vip_create_group() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:383",
+          "desc": "AST 路径节点 viphal_os_snprint() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_snprint()"
+      "targetLabel": "SDK → viphal_os_snprint()"
     },
     "lines": [
       [
@@ -23361,7 +29830,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 401,
     "endLine": 410,
     "sig": "viphal_file_t viphal_os_open_file(const vip_char_t* name, viphal_file_mode_e mode)",
-    "params": [],
+    "params": [
+      {
+        "name": "name",
+        "type": "const vip_char_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "mode",
+        "type": "viphal_file_mode_e",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_capture_init (nbg_lk_capture.c:1588)",
       "nbglk_capture_network_output (nbg_lk_capture.c:1894)",
@@ -23379,37 +29859,49 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_capture_init (nbg_lk_capture.c:1588), nbglk_capture_network_output (nbg_lk_capture.c:1894), nbglk_dump_nbg (nbg_lk_debug.c:208)",
+      "headLabel": "H:ta_runtime_dup_net",
+      "summary": "Userspace AST 调用链: ta_runtime_dup_network() → vip_prepare_network() → nbglk_capture_init() → viphal_os_open_file()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_capture_init (nbg_lk_capture.c:1588)",
+          "lbl": "U1: ta_runtime_dup_network()",
           "depth": 0,
-          "loc": "nbglk_capture_init (nbg_lk_capture.c:1588)",
-          "desc": "Code-Graph 实证上层调用: nbglk_capture_init (nbg_lk_capture.c:1588)"
+          "loc": "ta-runtime-api.c:1099",
+          "desc": "AST 实证调用方 ta_runtime_dup_network() (ta-runtime/src/ta-runtime-api.c:1099-1206)"
         },
         {
-          "lbl": "Caller: nbglk_capture_network_output (nbg_lk_capture.c:1894)",
+          "lbl": "U2: vip_prepare_network()",
           "depth": 1,
-          "loc": "nbglk_capture_network_output (nbg_lk_capture.c:1894)",
-          "desc": "Code-Graph 实证上层调用: nbglk_capture_network_output (nbg_lk_capture.c:1894)"
+          "loc": "nbg_lk.c:736",
+          "desc": "AST 实证调用方 vip_prepare_network() (nbg_linker/nbg_lk.c:736-780)"
+        },
+        {
+          "lbl": "U3: nbglk_capture_init()",
+          "depth": 2,
+          "loc": "nbg_lk_capture.c:1564",
+          "desc": "AST 实证调用方 nbglk_capture_init() (nbg_linker/nbg_lk_capture.c:1564-1616)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "ta-runtime/src/ta-runtime-api.c:1099",
+          "desc": "AST 路径节点 ta_runtime_dup_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
+          "kind": "so",
+          "loc": "nbg_linker/nbg_lk.c:736",
+          "desc": "AST 路径节点 vip_prepare_network() 所在库"
+        },
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:401",
+          "desc": "AST 路径节点 viphal_os_open_file() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_open_file()"
+      "targetLabel": "SDK → viphal_os_open_file()"
     },
     "lines": [
       [
@@ -23460,7 +29952,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 412,
     "endLine": 427,
     "sig": "vip_status_e viphal_os_read_file(void* dst, vip_size_t size, viphal_file_t file)",
-    "params": [],
+    "params": [
+      {
+        "name": "dst",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size",
+        "type": "vip_size_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "file",
+        "type": "viphal_file_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_capture_network_output (nbg_lk_capture.c:1899)",
       "nbglk_dump_nbg (nbg_lk_debug.c:214)",
@@ -23473,37 +29981,43 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_capture_network_output (nbg_lk_capture.c:1899), nbglk_dump_nbg (nbg_lk_debug.c:214), nbglk_nbg_file_checksum (nbg_lk_debug.c:901)",
+      "headLabel": "H:vip_run_group",
+      "summary": "Userspace AST 调用链: vip_run_group() → nbglk_capture_group() → nbglk_capture_network_output() → viphal_os_read_file()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_capture_network_output (nbg_lk_capture.c:1899)",
+          "lbl": "U1: vip_run_group()",
           "depth": 0,
-          "loc": "nbglk_capture_network_output (nbg_lk_capture.c:1899)",
-          "desc": "Code-Graph 实证上层调用: nbglk_capture_network_output (nbg_lk_capture.c:1899)"
+          "loc": "nbg_lk_group.c:767",
+          "desc": "AST 实证调用方 vip_run_group() (nbg_linker/nbg_lk_group.c:767-817)"
         },
         {
-          "lbl": "Caller: nbglk_dump_nbg (nbg_lk_debug.c:214)",
+          "lbl": "U2: nbglk_capture_group()",
           "depth": 1,
-          "loc": "nbglk_dump_nbg (nbg_lk_debug.c:214)",
-          "desc": "Code-Graph 实证上层调用: nbglk_dump_nbg (nbg_lk_debug.c:214)"
+          "loc": "nbg_lk_capture.c:1694",
+          "desc": "AST 实证调用方 nbglk_capture_group() (nbg_linker/nbg_lk_capture.c:1694-1854)"
+        },
+        {
+          "lbl": "U3: nbglk_capture_network_output()",
+          "depth": 2,
+          "loc": "nbg_lk_capture.c:1858",
+          "desc": "AST 实证调用方 nbglk_capture_network_output() (nbg_linker/nbg_lk_capture.c:1858-1937)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_group.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_group.c:767",
+          "desc": "AST 路径节点 vip_run_group() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:412",
+          "desc": "AST 路径节点 viphal_os_read_file() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_read_file()"
+      "targetLabel": "SDK → viphal_os_read_file()"
     },
     "lines": [
       [
@@ -23578,7 +30092,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 429,
     "endLine": 442,
     "sig": "vip_status_e viphal_os_write_file(void* data, vip_size_t size, viphal_file_t file)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size",
+        "type": "vip_size_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "file",
+        "type": "viphal_file_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_dump_network_inputs (nbg_lk_debug.c:186)",
       "nbglk_dump_network_outputs (nbg_lk_debug.c:159)",
@@ -23593,37 +30123,43 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_dump_network_inputs (nbg_lk_debug.c:186), nbglk_dump_network_outputs (nbg_lk_debug.c:159), nbglk_network_dump_data (nbg_lk_debug.c:55)",
+      "headLabel": "H:vip_wait_network",
+      "summary": "Userspace AST 调用链: vip_wait_network() → nbglk_wait_network() → nbglk_dump_network_outputs() → viphal_os_write_file()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_dump_network_inputs (nbg_lk_debug.c:186)",
+          "lbl": "U1: vip_wait_network()",
           "depth": 0,
-          "loc": "nbglk_dump_network_inputs (nbg_lk_debug.c:186)",
-          "desc": "Code-Graph 实证上层调用: nbglk_dump_network_inputs (nbg_lk_debug.c:186)"
+          "loc": "nbg_lk.c:889",
+          "desc": "AST 实证调用方 vip_wait_network() (nbg_linker/nbg_lk.c:889-905)"
         },
         {
-          "lbl": "Caller: nbglk_dump_network_outputs (nbg_lk_debug.c:159)",
+          "lbl": "U2: nbglk_wait_network()",
           "depth": 1,
-          "loc": "nbglk_dump_network_outputs (nbg_lk_debug.c:159)",
-          "desc": "Code-Graph 实证上层调用: nbglk_dump_network_outputs (nbg_lk_debug.c:159)"
+          "loc": "nbg_lk_network.c:3015",
+          "desc": "AST 实证调用方 nbglk_wait_network() (nbg_linker/nbg_lk_network.c:3015-3078)"
+        },
+        {
+          "lbl": "U3: nbglk_dump_network_outputs()",
+          "depth": 2,
+          "loc": "nbg_lk_debug.c:140",
+          "desc": "AST 实证调用方 nbglk_dump_network_outputs() (nbg_linker/nbg_lk_debug.c:140-167)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk.c:889",
+          "desc": "AST 路径节点 vip_wait_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:429",
+          "desc": "AST 路径节点 viphal_os_write_file() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_write_file()"
+      "targetLabel": "SDK → viphal_os_write_file()"
     },
     "lines": [
       [
@@ -23690,7 +30226,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 444,
     "endLine": 448,
     "sig": "void viphal_os_close_file(viphal_file_t file)",
-    "params": [],
+    "params": [
+      {
+        "name": "file",
+        "type": "viphal_file_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_capture_network_output (nbg_lk_capture.c:1903)",
       "nbglk_capture_uninit (nbg_lk_capture.c:1628)",
@@ -23707,37 +30249,43 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_capture_network_output (nbg_lk_capture.c:1903), nbglk_capture_uninit (nbg_lk_capture.c:1628), nbglk_dump_nbg (nbg_lk_debug.c:217)",
+      "headLabel": "H:vip_run_group",
+      "summary": "Userspace AST 调用链: vip_run_group() → nbglk_capture_group() → nbglk_capture_network_output() → viphal_os_close_file()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_capture_network_output (nbg_lk_capture.c:1903)",
+          "lbl": "U1: vip_run_group()",
           "depth": 0,
-          "loc": "nbglk_capture_network_output (nbg_lk_capture.c:1903)",
-          "desc": "Code-Graph 实证上层调用: nbglk_capture_network_output (nbg_lk_capture.c:1903)"
+          "loc": "nbg_lk_group.c:767",
+          "desc": "AST 实证调用方 vip_run_group() (nbg_linker/nbg_lk_group.c:767-817)"
         },
         {
-          "lbl": "Caller: nbglk_capture_uninit (nbg_lk_capture.c:1628)",
+          "lbl": "U2: nbglk_capture_group()",
           "depth": 1,
-          "loc": "nbglk_capture_uninit (nbg_lk_capture.c:1628)",
-          "desc": "Code-Graph 实证上层调用: nbglk_capture_uninit (nbg_lk_capture.c:1628)"
+          "loc": "nbg_lk_capture.c:1694",
+          "desc": "AST 实证调用方 nbglk_capture_group() (nbg_linker/nbg_lk_capture.c:1694-1854)"
+        },
+        {
+          "lbl": "U3: nbglk_capture_network_output()",
+          "depth": 2,
+          "loc": "nbg_lk_capture.c:1858",
+          "desc": "AST 实证调用方 nbglk_capture_network_output() (nbg_linker/nbg_lk_capture.c:1858-1937)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_group.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_group.c:767",
+          "desc": "AST 路径节点 vip_run_group() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:444",
+          "desc": "AST 路径节点 viphal_os_close_file() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_close_file()"
+      "targetLabel": "SDK → viphal_os_close_file()"
     },
     "lines": [
       [
@@ -23768,7 +30316,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 453,
     "endLine": 470,
     "sig": "vip_status_e viphal_os_seek_file(vip_size_t offset, viphal_file_seek_e pos, viphal_file_t file)",
-    "params": [],
+    "params": [
+      {
+        "name": "offset",
+        "type": "vip_size_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "pos",
+        "type": "viphal_file_seek_e",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "file",
+        "type": "viphal_file_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_dump_nbg (nbg_lk_debug.c:213)",
       "nbglk_nbg_file_checksum (nbg_lk_debug.c:899)"
@@ -23780,37 +30344,43 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_dump_nbg (nbg_lk_debug.c:213), nbglk_nbg_file_checksum (nbg_lk_debug.c:899)",
+      "headLabel": "H:vip_dup_network",
+      "summary": "Userspace AST 调用链: vip_dup_network() → nbg_create_network_from_file() → nbglk_dump_nbg() → viphal_os_seek_file()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_dump_nbg (nbg_lk_debug.c:213)",
+          "lbl": "U1: vip_dup_network()",
           "depth": 0,
-          "loc": "nbglk_dump_nbg (nbg_lk_debug.c:213)",
-          "desc": "Code-Graph 实证上层调用: nbglk_dump_nbg (nbg_lk_debug.c:213)"
+          "loc": "nbg_lk.c:314",
+          "desc": "AST 实证调用方 vip_dup_network() (nbg_linker/nbg_lk.c:314-435)"
         },
         {
-          "lbl": "Caller: nbglk_nbg_file_checksum (nbg_lk_debug.c:899)",
+          "lbl": "U2: nbg_create_network_from_file()",
           "depth": 1,
-          "loc": "nbglk_nbg_file_checksum (nbg_lk_debug.c:899)",
-          "desc": "Code-Graph 实证上层调用: nbglk_nbg_file_checksum (nbg_lk_debug.c:899)"
+          "loc": "nbg_lk_network.c:1635",
+          "desc": "AST 实证调用方 nbg_create_network_from_file() (nbg_linker/nbg_lk_network.c:1635-1671)"
+        },
+        {
+          "lbl": "U3: nbglk_dump_nbg()",
+          "depth": 2,
+          "loc": "nbg_lk_debug.c:195",
+          "desc": "AST 实证调用方 nbglk_dump_nbg() (nbg_linker/nbg_lk_debug.c:195-222)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk.c:314",
+          "desc": "AST 路径节点 vip_dup_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:453",
+          "desc": "AST 路径节点 viphal_os_seek_file() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_seek_file()"
+      "targetLabel": "SDK → viphal_os_seek_file()"
     },
     "lines": [
       [
@@ -23893,7 +30463,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 477,
     "endLine": 491,
     "sig": "vip_status_e viphal_os_print_string(IN void* os, IN void* stream, IN vip_char_t* buffer)",
-    "params": [],
+    "params": [
+      {
+        "name": "os",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "stream",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "buffer",
+        "type": "vip_char_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "viphal_print_string (vip_hal.c:1063)",
       "viphal_print_string (vip_hal_context_stub.c:443)"
@@ -23905,37 +30491,49 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: viphal_print_string (vip_hal.c:1063), viphal_print_string (vip_hal_context_stub.c:443)",
+      "headLabel": "H:vip_run_group",
+      "summary": "Userspace AST 调用链: vip_run_group() → nbglk_capture_group() → nbglk_capture_buffer() → viphal_print_string() → viphal_os_print_string()",
       "triggerSteps": [
         {
-          "lbl": "Caller: viphal_print_string (vip_hal.c:1063)",
+          "lbl": "U1: vip_run_group()",
           "depth": 0,
-          "loc": "viphal_print_string (vip_hal.c:1063)",
-          "desc": "Code-Graph 实证上层调用: viphal_print_string (vip_hal.c:1063)"
+          "loc": "nbg_lk_group.c:767",
+          "desc": "AST 实证调用方 vip_run_group() (nbg_linker/nbg_lk_group.c:767-817)"
         },
         {
-          "lbl": "Caller: viphal_print_string (vip_hal_context_stub.c:443)",
+          "lbl": "U2: nbglk_capture_group()",
           "depth": 1,
-          "loc": "viphal_print_string (vip_hal_context_stub.c:443)",
-          "desc": "Code-Graph 实证上层调用: viphal_print_string (vip_hal_context_stub.c:443)"
+          "loc": "nbg_lk_capture.c:1694",
+          "desc": "AST 实证调用方 nbglk_capture_group() (nbg_linker/nbg_lk_capture.c:1694-1854)"
+        },
+        {
+          "lbl": "U3: nbglk_capture_buffer()",
+          "depth": 2,
+          "loc": "nbg_lk_capture.c:95",
+          "desc": "AST 实证调用方 nbglk_capture_buffer() (nbg_linker/nbg_lk_capture.c:95-168)"
+        },
+        {
+          "lbl": "U4: viphal_print_string()",
+          "depth": 3,
+          "loc": "vip_hal.c:1058",
+          "desc": "AST 实证调用方 viphal_print_string() (vip_hal/src/vip_hal.c:1058-1066)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_group.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_group.c:767",
+          "desc": "AST 路径节点 vip_run_group() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "shortName": "libVIPhal.so\nvip_hal.c",
+          "kind": "so",
+          "loc": "vip_hal/src/vip_hal.c:1058",
+          "desc": "AST 路径节点 viphal_print_string() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_print_string()"
+      "targetLabel": "SDK → viphal_os_print_string()"
     },
     "lines": [
       [
@@ -24006,7 +30604,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 498,
     "endLine": 519,
     "sig": "vip_status_e viphal_os_create_mutex(vip_ptr* mutex)",
-    "params": [],
+    "params": [
+      {
+        "name": "mutex",
+        "type": "vip_ptr*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_hashmap_init (nbg_lk_util.c:101)",
       "nbglk_init (nbg_lk_context.c:168)",
@@ -24024,37 +30628,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_hashmap_init (nbg_lk_util.c:101), nbglk_init (nbg_lk_context.c:168), vip_create_group (nbg_lk_group.c:485)",
+      "headLabel": "H:vip_dup_network",
+      "summary": "Userspace AST 调用链: vip_dup_network() → viphal_os_create_mutex()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_hashmap_init (nbg_lk_util.c:101)",
+          "lbl": "U1: vip_dup_network()",
           "depth": 0,
-          "loc": "nbglk_hashmap_init (nbg_lk_util.c:101)",
-          "desc": "Code-Graph 实证上层调用: nbglk_hashmap_init (nbg_lk_util.c:101)"
-        },
-        {
-          "lbl": "Caller: nbglk_init (nbg_lk_context.c:168)",
-          "depth": 1,
-          "loc": "nbglk_init (nbg_lk_context.c:168)",
-          "desc": "Code-Graph 实证上层调用: nbglk_init (nbg_lk_context.c:168)"
+          "loc": "nbg_lk.c:314",
+          "desc": "AST 实证调用方 vip_dup_network() (nbg_linker/nbg_lk.c:314-435)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk.c:314",
+          "desc": "AST 路径节点 vip_dup_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:498",
+          "desc": "AST 路径节点 viphal_os_create_mutex() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_create_mutex()"
+      "targetLabel": "SDK → viphal_os_create_mutex()"
     },
     "lines": [
       [
@@ -24153,7 +30751,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 525,
     "endLine": 542,
     "sig": "vip_status_e viphal_os_lock_mutex(vip_ptr mutex)",
-    "params": [],
+    "params": [
+      {
+        "name": "mutex",
+        "type": "vip_ptr",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "heap_alloc_memory (vip_hal.c:307)",
       "heap_free_memory (vip_hal.c:335)",
@@ -24189,37 +30793,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: heap_alloc_memory (vip_hal.c:307), heap_free_memory (vip_hal.c:335), nbglk_commit_network (nbg_lk_network.c:2882)",
+      "headLabel": "H:vip_add_network",
+      "summary": "Userspace AST 调用链: vip_add_network() → viphal_os_lock_mutex()",
       "triggerSteps": [
         {
-          "lbl": "Caller: heap_alloc_memory (vip_hal.c:307)",
+          "lbl": "U1: vip_add_network()",
           "depth": 0,
-          "loc": "heap_alloc_memory (vip_hal.c:307)",
-          "desc": "Code-Graph 实证上层调用: heap_alloc_memory (vip_hal.c:307)"
-        },
-        {
-          "lbl": "Caller: heap_free_memory (vip_hal.c:335)",
-          "depth": 1,
-          "loc": "heap_free_memory (vip_hal.c:335)",
-          "desc": "Code-Graph 实证上层调用: heap_free_memory (vip_hal.c:335)"
+          "loc": "nbg_lk_group.c:598",
+          "desc": "AST 实证调用方 vip_add_network() (nbg_linker/nbg_lk_group.c:598-760)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_group.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_group.c:598",
+          "desc": "AST 路径节点 vip_add_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:525",
+          "desc": "AST 路径节点 viphal_os_lock_mutex() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_lock_mutex()"
+      "targetLabel": "SDK → viphal_os_lock_mutex()"
     },
     "lines": [
       [
@@ -24302,7 +30900,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 548,
     "endLine": 565,
     "sig": "vip_status_e viphal_os_unlock_mutex(vip_ptr mutex)",
-    "params": [],
+    "params": [
+      {
+        "name": "mutex",
+        "type": "vip_ptr",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "heap_alloc_memory (vip_hal.c:324)",
       "heap_free_memory (vip_hal.c:341)",
@@ -24338,37 +30942,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: heap_alloc_memory (vip_hal.c:324), heap_free_memory (vip_hal.c:341), nbglk_commit_network (nbg_lk_network.c:2886)",
+      "headLabel": "H:vip_add_network",
+      "summary": "Userspace AST 调用链: vip_add_network() → viphal_os_unlock_mutex()",
       "triggerSteps": [
         {
-          "lbl": "Caller: heap_alloc_memory (vip_hal.c:324)",
+          "lbl": "U1: vip_add_network()",
           "depth": 0,
-          "loc": "heap_alloc_memory (vip_hal.c:324)",
-          "desc": "Code-Graph 实证上层调用: heap_alloc_memory (vip_hal.c:324)"
-        },
-        {
-          "lbl": "Caller: heap_free_memory (vip_hal.c:341)",
-          "depth": 1,
-          "loc": "heap_free_memory (vip_hal.c:341)",
-          "desc": "Code-Graph 实证上层调用: heap_free_memory (vip_hal.c:341)"
+          "loc": "nbg_lk_group.c:598",
+          "desc": "AST 实证调用方 vip_add_network() (nbg_linker/nbg_lk_group.c:598-760)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_group.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_group.c:598",
+          "desc": "AST 路径节点 vip_add_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:548",
+          "desc": "AST 路径节点 viphal_os_unlock_mutex() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_unlock_mutex()"
+      "targetLabel": "SDK → viphal_os_unlock_mutex()"
     },
     "lines": [
       [
@@ -24451,7 +31049,13 @@ window.TAB7_FUNC_SOURCES = {
     "line": 571,
     "endLine": 582,
     "sig": "vip_status_e viphal_os_destroy_mutex(vip_ptr mutex)",
-    "params": [],
+    "params": [
+      {
+        "name": "mutex",
+        "type": "vip_ptr",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_destroy (nbg_lk_context.c:293)",
       "nbglk_destroy_network (nbg_lk_network.c:1861)",
@@ -24470,37 +31074,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_destroy (nbg_lk_context.c:293), nbglk_destroy_network (nbg_lk_network.c:1861), nbglk_hashmap_destroy (nbg_lk_util.c:216)",
+      "headLabel": "H:vip_create_group",
+      "summary": "Userspace AST 调用链: vip_create_group() → viphal_os_destroy_mutex()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_destroy (nbg_lk_context.c:293)",
+          "lbl": "U1: vip_create_group()",
           "depth": 0,
-          "loc": "nbglk_destroy (nbg_lk_context.c:293)",
-          "desc": "Code-Graph 实证上层调用: nbglk_destroy (nbg_lk_context.c:293)"
-        },
-        {
-          "lbl": "Caller: nbglk_destroy_network (nbg_lk_network.c:1861)",
-          "depth": 1,
-          "loc": "nbglk_destroy_network (nbg_lk_network.c:1861)",
-          "desc": "Code-Graph 实证上层调用: nbglk_destroy_network (nbg_lk_network.c:1861)"
+          "loc": "nbg_lk_group.c:443",
+          "desc": "AST 实证调用方 vip_create_group() (nbg_linker/nbg_lk_group.c:443-517)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_group.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_group.c:443",
+          "desc": "AST 路径节点 vip_create_group() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:571",
+          "desc": "AST 路径节点 viphal_os_destroy_mutex() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_destroy_mutex()"
+      "targetLabel": "SDK → viphal_os_destroy_mutex()"
     },
     "lines": [
       [
@@ -24574,37 +31172,49 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_capture_init (nbg_lk_capture.c:1572), nbglk_end_cnn_profile (nbg_lk_debug.c:456), nbglk_exe_generate_nbgfile (nbg_lk_executable.c:243)",
+      "headLabel": "H:ta_runtime_dup_net",
+      "summary": "Userspace AST 调用链: ta_runtime_dup_network() → vip_prepare_network() → nbglk_capture_init() → viphal_os_get_time()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_capture_init (nbg_lk_capture.c:1572)",
+          "lbl": "U1: ta_runtime_dup_network()",
           "depth": 0,
-          "loc": "nbglk_capture_init (nbg_lk_capture.c:1572)",
-          "desc": "Code-Graph 实证上层调用: nbglk_capture_init (nbg_lk_capture.c:1572)"
+          "loc": "ta-runtime-api.c:1099",
+          "desc": "AST 实证调用方 ta_runtime_dup_network() (ta-runtime/src/ta-runtime-api.c:1099-1206)"
         },
         {
-          "lbl": "Caller: nbglk_end_cnn_profile (nbg_lk_debug.c:456)",
+          "lbl": "U2: vip_prepare_network()",
           "depth": 1,
-          "loc": "nbglk_end_cnn_profile (nbg_lk_debug.c:456)",
-          "desc": "Code-Graph 实证上层调用: nbglk_end_cnn_profile (nbg_lk_debug.c:456)"
+          "loc": "nbg_lk.c:736",
+          "desc": "AST 实证调用方 vip_prepare_network() (nbg_linker/nbg_lk.c:736-780)"
+        },
+        {
+          "lbl": "U3: nbglk_capture_init()",
+          "depth": 2,
+          "loc": "nbg_lk_capture.c:1564",
+          "desc": "AST 实证调用方 nbglk_capture_init() (nbg_linker/nbg_lk_capture.c:1564-1616)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "ta-runtime/src/ta-runtime-api.c:1099",
+          "desc": "AST 路径节点 ta_runtime_dup_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
+          "kind": "so",
+          "loc": "nbg_linker/nbg_lk.c:736",
+          "desc": "AST 路径节点 vip_prepare_network() 所在库"
+        },
+        {
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:589",
+          "desc": "AST 路径节点 viphal_os_get_time() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_get_time()"
+      "targetLabel": "SDK → viphal_os_get_time()"
     },
     "lines": [
       [
@@ -24655,7 +31265,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 605,
     "endLine": 608,
     "sig": "vip_int32_t viphal_os_strcmp(const vip_char_t* s1, const vip_char_t* s2)",
-    "params": [],
+    "params": [
+      {
+        "name": "s1",
+        "type": "const vip_char_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "s2",
+        "type": "const vip_char_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_do_user_layer (nbg_lk_user_cpu.c:76)",
       "nbglk_sw_repatch_command (nbg_lk_cpu.c:1504)",
@@ -24669,37 +31290,55 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_do_user_layer (nbg_lk_user_cpu.c:76), nbglk_sw_repatch_command (nbg_lk_cpu.c:1504), nbgllm_query_fc_first_coef (nbg_llm.c:121)",
+      "headLabel": "H:vip_trigger_networ",
+      "summary": "Userspace AST 调用链: vip_trigger_network() → nbglk_trigger_network() → nbglk_commit_network() → nbglk_sw_do_layer() → nbglk_do_user_layer() → viphal_os_strcmp()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_do_user_layer (nbg_lk_user_cpu.c:76)",
+          "lbl": "U1: vip_trigger_network()",
           "depth": 0,
-          "loc": "nbglk_do_user_layer (nbg_lk_user_cpu.c:76)",
-          "desc": "Code-Graph 实证上层调用: nbglk_do_user_layer (nbg_lk_user_cpu.c:76)"
+          "loc": "nbg_lk.c:874",
+          "desc": "AST 实证调用方 vip_trigger_network() (nbg_linker/nbg_lk.c:874-883)"
         },
         {
-          "lbl": "Caller: nbglk_sw_repatch_command (nbg_lk_cpu.c:1504)",
+          "lbl": "U2: nbglk_trigger_network()",
           "depth": 1,
-          "loc": "nbglk_sw_repatch_command (nbg_lk_cpu.c:1504)",
-          "desc": "Code-Graph 实证上层调用: nbglk_sw_repatch_command (nbg_lk_cpu.c:1504)"
+          "loc": "nbg_lk_network.c:2998",
+          "desc": "AST 实证调用方 nbglk_trigger_network() (nbg_linker/nbg_lk_network.c:2998-3011)"
+        },
+        {
+          "lbl": "U3: nbglk_commit_network()",
+          "depth": 2,
+          "loc": "nbg_lk_network.c:2848",
+          "desc": "AST 实证调用方 nbglk_commit_network() (nbg_linker/nbg_lk_network.c:2848-2996)"
+        },
+        {
+          "lbl": "U4: nbglk_sw_do_layer()",
+          "depth": 3,
+          "loc": "nbg_lk_cpu.c:1423",
+          "desc": "AST 实证调用方 nbglk_sw_do_layer() (nbg_linker/nbg_lk_cpu.c:1423-1495)"
+        },
+        {
+          "lbl": "U5: nbglk_do_user_layer()",
+          "depth": 3,
+          "loc": "nbg_lk_user_cpu.c:57",
+          "desc": "AST 实证调用方 nbglk_do_user_layer() (nbg_linker/nbg_lk_user_cpu.c:57-86)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk.c:874",
+          "desc": "AST 路径节点 vip_trigger_network() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:605",
+          "desc": "AST 路径节点 viphal_os_strcmp() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_strcmp()"
+      "targetLabel": "SDK → viphal_os_strcmp()"
     },
     "lines": [
       [
@@ -24726,7 +31365,18 @@ window.TAB7_FUNC_SOURCES = {
     "line": 615,
     "endLine": 618,
     "sig": "vip_char_t* viphal_os_strcpy(vip_char_t* dest, vip_char_t* src)",
-    "params": [],
+    "params": [
+      {
+        "name": "dest",
+        "type": "vip_char_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "src",
+        "type": "vip_char_t*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "nbglk_network_get_io_param (nbg_lk_network_util.c:648)"
     ],
@@ -24735,31 +31385,55 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: nbglk_network_get_io_param (nbg_lk_network_util.c:648)",
+      "headLabel": "H:vip_set_flexa_dma",
+      "summary": "Userspace AST 调用链: vip_set_flexa_dma() → nbglk_set_flexa_dma_denoise_postprocess() → vip_query_input() → nbglk_query_input() → nbglk_network_get_io_param() → viphal_os_strcpy()",
       "triggerSteps": [
         {
-          "lbl": "Caller: nbglk_network_get_io_param (nbg_lk_network_util.c:648)",
+          "lbl": "U1: vip_set_flexa_dma()",
           "depth": 0,
-          "loc": "nbglk_network_get_io_param (nbg_lk_network_util.c:648)",
-          "desc": "Code-Graph 实证上层调用: nbglk_network_get_io_param (nbg_lk_network_util.c:648)"
+          "loc": "nbg_lk_flexa.c:8317",
+          "desc": "AST 实证调用方 vip_set_flexa_dma() (nbg_linker/nbg_lk_flexa.c:8317-8641)"
+        },
+        {
+          "lbl": "U2: nbglk_set_flexa_dma_denoise_postprocess()",
+          "depth": 1,
+          "loc": "nbg_lk_flexa.c:8189",
+          "desc": "AST 实证调用方 nbglk_set_flexa_dma_denoise_postprocess() (nbg_linker/nbg_lk_flexa.c:8189-8309)"
+        },
+        {
+          "lbl": "U3: vip_query_input()",
+          "depth": 2,
+          "loc": "nbg_lk.c:788",
+          "desc": "AST 实证调用方 vip_query_input() (nbg_linker/nbg_lk.c:788-799)"
+        },
+        {
+          "lbl": "U4: nbglk_query_input()",
+          "depth": 3,
+          "loc": "nbg_lk_network.c:3285",
+          "desc": "AST 实证调用方 nbglk_query_input() (nbg_linker/nbg_lk_network.c:3285-3307)"
+        },
+        {
+          "lbl": "U5: nbglk_network_get_io_param()",
+          "depth": 3,
+          "loc": "nbg_lk_network_util.c:584",
+          "desc": "AST 实证调用方 nbglk_network_get_io_param() (nbg_linker/nbg_lk_network_util.c:584-661)"
         }
       ],
       "soLibs": [
         {
-          "shortName": "libNBGlinker.so\nnbg_linker API",
+          "shortName": "libNBGlinker.so\nnbg_lk_flexa.c",
           "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "解析 NBG 模型并调用 libVIPhal 接口"
+          "loc": "nbg_linker/nbg_lk_flexa.c:8317",
+          "desc": "AST 路径节点 vip_set_flexa_dma() 所在库"
         },
         {
-          "shortName": "libVIPhal.so\nvip_hal_os.c (本库)",
+          "shortName": "libVIPhal.so\nvip_hal_os.c",
           "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "通过 open/ioctl 接入 /dev/vipcore"
+          "loc": "vip_hal/src/os/linux/vip_hal_os.c:615",
+          "desc": "AST 路径节点 viphal_os_strcpy() 所在库"
         }
       ],
-      "targetLabel": "viphal_os_strcpy()"
+      "targetLabel": "SDK → viphal_os_strcpy()"
     },
     "lines": [
       [
@@ -24797,37 +31471,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: main (vpm_run.c:3099), query_hardware_info (vpm_run.c:1395), ta_runtime_query (ta-runtime-api.c:534)",
+      "headLabel": "H:ta_runtime_query",
+      "summary": "Userspace AST 调用链: ta_runtime_query() → vip_get_version()",
       "triggerSteps": [
         {
-          "lbl": "Caller: main (vpm_run.c:3099)",
+          "lbl": "U1: ta_runtime_query()",
           "depth": 0,
-          "loc": "main (vpm_run.c:3099)",
-          "desc": "Code-Graph 实证上层调用: main (vpm_run.c:3099)"
-        },
-        {
-          "lbl": "Caller: query_hardware_info (vpm_run.c:1395)",
-          "depth": 1,
-          "loc": "query_hardware_info (vpm_run.c:1395)",
-          "desc": "Code-Graph 实证上层调用: query_hardware_info (vpm_run.c:1395)"
+          "loc": "ta-runtime-api.c:513",
+          "desc": "AST 实证调用方 ta_runtime_query() (ta-runtime/src/ta-runtime-api.c:513-624)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:513",
+          "desc": "AST 路径节点 ta_runtime_query() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:26",
+          "desc": "AST 路径节点 vip_get_version() 所在库"
         }
       ],
-      "targetLabel": "vip_get_version()"
+      "targetLabel": "SDK → vip_get_version()"
     },
     "lines": [
       [
@@ -24875,37 +31543,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: main (vpm_run.c:3102), ta_runtime_init (ta-runtime-api.c:1006), vip_llm_create_engine (vip_llm.cc:526)",
+      "headLabel": "H:ta_runtime_init",
+      "summary": "Userspace AST 调用链: ta_runtime_init() → vip_init()",
       "triggerSteps": [
         {
-          "lbl": "Caller: main (vpm_run.c:3102)",
+          "lbl": "U1: ta_runtime_init()",
           "depth": 0,
-          "loc": "main (vpm_run.c:3102)",
-          "desc": "Code-Graph 实证上层调用: main (vpm_run.c:3102)"
-        },
-        {
-          "lbl": "Caller: ta_runtime_init (ta-runtime-api.c:1006)",
-          "depth": 1,
-          "loc": "ta_runtime_init (ta-runtime-api.c:1006)",
-          "desc": "Code-Graph 实证上层调用: ta_runtime_init (ta-runtime-api.c:1006)"
+          "loc": "ta-runtime-api.c:992",
+          "desc": "AST 实证调用方 ta_runtime_init() (ta-runtime/src/ta-runtime-api.c:992-1027)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:992",
+          "desc": "AST 路径节点 ta_runtime_init() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:36",
+          "desc": "AST 路径节点 vip_init() 所在库"
         }
       ],
-      "targetLabel": "vip_init()"
+      "targetLabel": "SDK → vip_init()"
     },
     "lines": [
       [
@@ -24986,37 +31648,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: main (vpm_run.c:3323), ta_runtime_deinit (ta-runtime-api.c:1057), ta_runtime_init (ta-runtime-api.c:1015)",
+      "headLabel": "H:ta_runtime_deinit",
+      "summary": "Userspace AST 调用链: ta_runtime_deinit() → vip_destroy()",
       "triggerSteps": [
         {
-          "lbl": "Caller: main (vpm_run.c:3323)",
+          "lbl": "U1: ta_runtime_deinit()",
           "depth": 0,
-          "loc": "main (vpm_run.c:3323)",
-          "desc": "Code-Graph 实证上层调用: main (vpm_run.c:3323)"
-        },
-        {
-          "lbl": "Caller: ta_runtime_deinit (ta-runtime-api.c:1057)",
-          "depth": 1,
-          "loc": "ta_runtime_deinit (ta-runtime-api.c:1057)",
-          "desc": "Code-Graph 实证上层调用: ta_runtime_deinit (ta-runtime-api.c:1057)"
+          "loc": "ta-runtime-api.c:1029",
+          "desc": "AST 实证调用方 ta_runtime_deinit() (ta-runtime/src/ta-runtime-api.c:1029-1066)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:1029",
+          "desc": "AST 路径节点 ta_runtime_deinit() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:54",
+          "desc": "AST 路径节点 vip_destroy() 所在库"
         }
       ],
-      "targetLabel": "vip_destroy()"
+      "targetLabel": "SDK → vip_destroy()"
     },
     "lines": [
       [
@@ -25063,7 +31719,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 70,
     "endLine": 137,
     "sig": "VIP_API vip_status_e vip_query_hardware(IN vip_query_hardware_property_e property, IN vip_uint32_t size, OUT void* value)",
-    "params": [],
+    "params": [
+      {
+        "name": "property",
+        "type": "vip_query_hardware_property_e",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "value",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "llm_engine_create_tensors (vip_llm_tensor.cc:262)",
       "llm_preload_nbg_init (vip_llm.cc:349)",
@@ -25078,38 +31750,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: llm_engine_create_tensors (vip_llm_tensor.cc:262), llm_preload_nbg_init (vip_llm.cc:349), llm_preload_nbg_uninit (vip_llm.cc:408)",
+      "hasSoChain": false,
+      "headLabel": "H:main",
+      "summary": "Userspace AST 调用链: main() → query_hardware_info() → vip_query_hardware()",
       "triggerSteps": [
         {
-          "lbl": "Caller: llm_engine_create_tensors (vip_llm_tensor.cc:262)",
+          "lbl": "U1: main()",
           "depth": 0,
-          "loc": "llm_engine_create_tensors (vip_llm_tensor.cc:262)",
-          "desc": "Code-Graph 实证上层调用: llm_engine_create_tensors (vip_llm_tensor.cc:262)"
+          "loc": "vpm_run.c:2989",
+          "desc": "AST 实证调用方 main() (vpm_run/vpm_run.c:2989-3330)"
         },
         {
-          "lbl": "Caller: llm_preload_nbg_init (vip_llm.cc:349)",
+          "lbl": "U2: query_hardware_info()",
           "depth": 1,
-          "loc": "llm_preload_nbg_init (vip_llm.cc:349)",
-          "desc": "Code-Graph 实证上层调用: llm_preload_nbg_init (vip_llm.cc:349)"
+          "loc": "vpm_run.c:1393",
+          "desc": "AST 实证调用方 query_hardware_info() (vpm_run/vpm_run.c:1393-1414)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libta_runtime.so\nta-runtime-api.c",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
-        },
-        {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
-          "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
-        }
-      ],
-      "targetLabel": "vip_query_hardware()"
+      "soLibs": [],
+      "targetLabel": "SDK → vip_query_hardware()"
     },
     "lines": [
       [
@@ -25374,7 +32033,11 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         135,
-        "    /* ... (68 lines total; see L70-137) ... */"
+        "    VIP_FUNC_EXIT"
+      ],
+      [
+        136,
+        "    return status;"
       ],
       [
         137,
@@ -25388,7 +32051,24 @@ window.TAB7_FUNC_SOURCES = {
     "line": 144,
     "endLine": 207,
     "sig": "static vip_status_e nbglk_map_flash_address(vip_network_t* network, void* data, vip_size_t size)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network_t*",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "data",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size",
+        "type": "vip_size_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "vip_dup_network (nbg_lk.c:379)"
     ],
@@ -25399,32 +32079,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: vip_dup_network (nbg_lk.c:379)",
+      "hasSoChain": false,
+      "headLabel": "H:vip_dup_network",
+      "summary": "Userspace AST 调用链: vip_dup_network() → nbglk_map_flash_address()",
       "triggerSteps": [
         {
-          "lbl": "Caller: vip_dup_network (nbg_lk.c:379)",
+          "lbl": "U1: vip_dup_network()",
           "depth": 0,
-          "loc": "vip_dup_network (nbg_lk.c:379)",
-          "desc": "Code-Graph 实证上层调用: vip_dup_network (nbg_lk.c:379)"
+          "loc": "nbg_lk.c:314",
+          "desc": "AST 实证调用方 vip_dup_network() (nbg_linker/nbg_lk.c:314-435)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libta_runtime.so\nta-runtime-api.c",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
-        },
-        {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
-          "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
-        }
-      ],
-      "targetLabel": "nbglk_map_flash_address()"
+      "soLibs": [],
+      "targetLabel": "SDK → nbglk_map_flash_address()"
     },
     "lines": [
       [
@@ -25685,362 +32352,41 @@ window.TAB7_FUNC_SOURCES = {
       ]
     ]
   },
-  "nbg_lk_c:vip_create_network": {
-    "fn": "vip_create_network",
-    "file": "nbg_linker/nbg_lk.c",
-    "line": 513,
-    "endLine": 673,
-    "sig": "VIP_API vip_status_e vip_create_network(IN vip_create_network_param_t* param, IN vip_uint32_t param_size, OUT vip_network* network)",
-    "params": [
-      {
-        "name": "vip_network_t",
-        "type": "struct/ctx",
-        "val": "L514 RAM 解析 \"VPMN\" 64B 与 16 段 (零 ioctl / 0 显存池)",
-        "note": "在用户态内存中构造 _vip_network，验证 magic=\"VPMN\" 并解析 nbg_fmt_descriptor_t 节区（尚不触发 ioctl 或申请 NPU 显存池）。",
-        "structId": "vip_network_t"
-      }
-    ],
-    "callers": [
-      "llm_network_create (vip_llm_network.cc:370)",
-      "llm_network_create_need_loop (vip_llm_network.cc:287)",
-      "ta_runtime_dup_network (ta-runtime-api.c:1122)",
-      "ta_runtime_load_model_at_ddr (ta-runtime-api.c:325)",
-      "ta_runtime_load_model_from_file (ta-runtime-api.c:437)",
-      "vpm_create_network (vpm_run.c:1674)"
-    ],
-    "callees": [
-      "nbglk_get_context",
-      "viphal_allocate_memory",
-      "viphal_zero_memory",
-      "nbglk_network_init_debug",
-      "nbglk_network_create_debug",
-      "nbglk_flexa_init_property",
-      "nbg_create_network_from_file",
-      "nbg_create_network_from_memory",
-      "nbglk_map_flash_videomemory",
-      "nbglk_coeff_shared_update_coeff_pd",
-      "nbg_create_network_from_network",
-      "nbglk_hashmap_full",
-      "nbglk_hashmap_expand",
-      "nbglk_hashmap_insert",
-      "viphal_os_create_mutex",
-      "nbglk_destroy_network",
-      "viphal_free_memory"
-    ],
-    "origin": {
-      "kind": "userspace_sdk_chain",
-      "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: llm_network_create (vip_llm_network.cc:370), llm_network_create_need_loop (vip_llm_network.cc:287), ta_runtime_dup_network (ta-runtime-api.c:1122)",
-      "triggerSteps": [
-        {
-          "lbl": "Caller: llm_network_create (vip_llm_network.cc:370)",
-          "depth": 0,
-          "loc": "llm_network_create (vip_llm_network.cc:370)",
-          "desc": "Code-Graph 实证上层调用: llm_network_create (vip_llm_network.cc:370)"
-        },
-        {
-          "lbl": "Caller: llm_network_create_need_loop (vip_llm_network.cc:287)",
-          "depth": 1,
-          "loc": "llm_network_create_need_loop (vip_llm_network.cc:287)",
-          "desc": "Code-Graph 实证上层调用: llm_network_create_need_loop (vip_llm_network.cc:287)"
-        }
-      ],
-      "soLibs": [
-        {
-          "shortName": "libta_runtime.so\nta-runtime-api.c",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
-        },
-        {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
-          "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
-        }
-      ],
-      "targetLabel": "vip_create_network()"
-    },
-    "lines": [
-      [
-        513,
-        "VIP_API"
-      ],
-      [
-        514,
-        "vip_status_e vip_create_network(IN vip_create_network_param_t* param, IN vip_uint32_t param_size,"
-      ],
-      [
-        515,
-        "                                OUT vip_network* network)"
-      ],
-      [
-        516,
-        "{"
-      ],
-      [
-        517,
-        "    vip_network nw = VIP_NULL;"
-      ],
-      [
-        518,
-        "    vip_status_e status = VIP_SUCCESS;"
-      ],
-      [
-        519,
-        "    NBGLK_CHECK_NETWORK();"
-      ],
-      [
-        520,
-        "    VIP_FUNC_ENTER"
-      ],
-      [
-        521,
-        ""
-      ],
-      [
-        522,
-        "    if (VIP_NULL == param) {"
-      ],
-      [
-        523,
-        "        vip_error(\"create param is NULL\\n\");"
-      ],
-      [
-        524,
-        "        VIP_FUNC_EXIT"
-      ],
-      [
-        525,
-        "        return VIP_ERROR_INVALID_ARGUMENTS;"
-      ],
-      [
-        526,
-        "    }"
-      ],
-      [
-        527,
-        "    if (sizeof(vip_create_network_param_t) != param_size) {"
-      ],
-      [
-        528,
-        "        vip_error(\"wrong param size=%d\\n\", param_size);"
-      ],
-      [
-        529,
-        "        VIP_FUNC_EXIT"
-      ],
-      [
-        530,
-        "        return VIP_ERROR_INVALID_ARGUMENTS;"
-      ],
-      [
-        531,
-        "    }"
-      ],
-      [
-        532,
-        "    if (!((VIP_NET_CREATE_PROP_FROM_NBG | VIP_NET_CREATE_PROP_FROM_NETWORK) & param->prop)) {"
-      ],
-      [
-        533,
-        "        vip_error(\"no source prop=0x%x\\n\", param->prop);"
-      ],
-      [
-        534,
-        "        VIP_FUNC_EXIT"
-      ],
-      [
-        535,
-        "        return VIP_ERROR_INVALID_ARGUMENTS;"
-      ],
-      [
-        536,
-        "    }"
-      ],
-      [
-        537,
-        "    if (param->device_index >= nbglk_get_context()->device_count) {"
-      ],
-      [
-        538,
-        "        vip_error(\"wrong device index=%d\\n\", param->device_index);"
-      ],
-      [
-        539,
-        "        VIP_FUNC_EXIT"
-      ],
-      [
-        540,
-        "        return VIP_ERROR_INVALID_ARGUMENTS;"
-      ],
-      [
-        541,
-        "    }"
-      ],
-      [
-        542,
-        ""
-      ],
-      [
-        543,
-        "    status = viphal_allocate_memory(sizeof(vip_network_t), (void**)&nw);"
-      ],
-      [
-        544,
-        "    if (status != VIP_SUCCESS) {"
-      ],
-      [
-        545,
-        "        vip_error(\"allocate memory for network object\\n\");"
-      ],
-      [
-        546,
-        "        VIP_FUNC_EXIT"
-      ],
-      [
-        547,
-        "        return status;"
-      ],
-      [
-        548,
-        "    }"
-      ],
-      [
-        549,
-        "    viphal_zero_memory(nw, sizeof(vip_network_t));"
-      ],
-      [
-        550,
-        "    nw->context = nbglk_get_context();"
-      ],
-      [
-        551,
-        "    nbglk_network_init_debug(nw);"
-      ],
-      [
-        552,
-        "    nbglk_network_create_debug(nw, (vip_uint32_t)param->prop);"
-      ],
-      [
-        553,
-        "#if vpmdFLEXA_DMA"
-      ],
-      [
-        554,
-        "    nbglk_flexa_init_property(nw);"
-      ],
-      [
-        555,
-        "#endif"
-      ],
-      [
-        556,
-        ""
-      ],
-      [
-        557,
-        "    /* initialize the network */"
-      ],
-      [
-        558,
-        "    nw->object.type = NBGLK_OBJ_NETWORK;"
-      ],
-      [
-        559,
-        "    nw->create_type = NBG_CREATE_NETWORK_FROM_NONE;"
-      ],
-      [
-        560,
-        "    nw->dup_type = NBGLK_DUP_NONE;"
-      ],
-      [
-        561,
-        "    nw->device = &nw->context->devices[param->device_index];"
-      ],
-      [
-        562,
-        "    if (VIP_NET_CREATE_PROP_LAZY_ALLOC & param->prop) {"
-      ],
-      [
-        563,
-        "        nw->lazy_alloc = 1;"
-      ],
-      [
-        564,
-        "    }"
-      ],
-      [
-        565,
-        ""
-      ],
-      [
-        566,
-        "    if (VIP_NET_CREATE_PROP_FROM_NETWORK & param->prop) {"
-      ],
-      [
-        567,
-        "        vip_network_t* src_net = param->net.src_network;"
-      ],
-      [
-        568,
-        "        if (VIP_NULL == src_net) {"
-      ],
-      [
-        569,
-        "            vip_error(\"src_network is NULL then crte network from NETWORK prop=0x%x setting\\n\", param->prop);"
-      ],
-      [
-        570,
-        "            vipGoOnError(VIP_ERROR_INVALID_NETWORK);"
-      ],
-      [
-        571,
-        "        }"
-      ],
-      [
-        572,
-        "        NBGLK_INITIALIZE_CHECK(src_net);"
-      ],
-      [
-        573,
-        "        if (param->net.type != VIP_NET_CREATE_NET_SHARE_COEFF) {"
-      ],
-      [
-        574,
-        "            vip_error(\"not support create network net type=0x%x\\n\", param->nbg.type);"
-      ],
-      [
-        575,
-        "            vipGoOnError(VIP_ERROR_INVALID_NETWORK);"
-      ],
-      [
-        576,
-        "        }"
-      ],
-      [
-        577,
-        "        /* share coeff not support dup network repeatedly */"
-      ],
-      [
-        578,
-        "    /* ... (161 lines total; see L513-673) ... */"
-      ],
-      [
-        673,
-        "}"
-      ]
-    ]
-  },
   "nbg_lk_c:vip_dup_network": {
     "fn": "vip_dup_network",
     "file": "nbg_linker/nbg_lk.c",
     "line": 314,
     "endLine": 435,
     "sig": "VIP_API vip_status_e vip_dup_network(IN const void* data, IN vip_uint32_t size_of_data, IN vip_dup_network_type_e type, IN vip_network network, OUT vip_network* dup_network)",
-    "params": [],
+    "params": [
+      {
+        "name": "data",
+        "type": "const void*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "size_of_data",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "type",
+        "type": "vip_dup_network_type_e",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "dup_network",
+        "type": "vip_network*",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      }
+    ],
     "callers": [],
     "callees": [
       "viphal_allocate_memory",
@@ -26061,9 +32407,9 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vip_dup_network() 在当前仓 Code-Graph 上层入度为 0 (独立/导出或静态辅助函数)",
       "triggerSteps": [],
-      "targetLabel": "vip_dup_network()"
+      "summary": "vip_dup_network() [0 AST callers] (导出 API / 静态辅助，仓内无调用方)",
+      "targetLabel": "vip_dup_network() [0 AST callers]"
     },
     "lines": [
       [
@@ -26328,7 +32674,227 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         379,
-        "    /* ... (122 lines total; see L314-435) ... */"
+        "            status = nbglk_map_flash_address(nw, (void*)data, size_of_data);"
+      ],
+      [
+        380,
+        "            if (status != VIP_SUCCESS) {"
+      ],
+      [
+        381,
+        "                vip_error(\"map flash address\\n\");"
+      ],
+      [
+        382,
+        "                vipGoOnError(VIP_ERROR_FAILURE);"
+      ],
+      [
+        383,
+        "            }"
+      ],
+      [
+        384,
+        "            vip_debug(\"create network from flash logical=%p, physical=0x%08x, size=%u\\n\", nw->flash.logical,"
+      ],
+      [
+        385,
+        "                      nw->flash.physical, size_of_data);"
+      ],
+      [
+        386,
+        "            status = nbg_create_network_from_memory(nw, (void*)nw->flash.logical, size_of_data);"
+      ],
+      [
+        387,
+        "        } else {"
+      ],
+      [
+        388,
+        "            vip_error(\"not support this type=0x%x duplicate network\\n\", type);"
+      ],
+      [
+        389,
+        "            vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        390,
+        "        }"
+      ],
+      [
+        391,
+        "        /* update coeff patch data entry for operation of share_wb = 1 */"
+      ],
+      [
+        392,
+        "        if (status == VIP_SUCCESS) {"
+      ],
+      [
+        393,
+        "            vipOnError(nbglk_coeff_shared_update_coeff_pd(nw));"
+      ],
+      [
+        394,
+        "        }"
+      ],
+      [
+        395,
+        "    } else if (type & VIP_DUP_FOR_CMD_BY_NETWORK) {"
+      ],
+      [
+        396,
+        "        nw->dup_type = NBGLK_FROM_NETWORK_DUP_COMMAND;"
+      ],
+      [
+        397,
+        "        if (type & VIP_DUP_FROM_NETWORK) {"
+      ],
+      [
+        398,
+        "            status = nbg_create_network_from_network(network, nw);"
+      ],
+      [
+        399,
+        "        } else {"
+      ],
+      [
+        400,
+        "            vip_error(\"not support this type=0x%x duplicate network\\n\", type);"
+      ],
+      [
+        401,
+        "            vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        402,
+        "        }"
+      ],
+      [
+        403,
+        "    } else {"
+      ],
+      [
+        404,
+        "        vip_error(\"this feature TBD type=0x%x\\n\", type);"
+      ],
+      [
+        405,
+        "        vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        406,
+        "    }"
+      ],
+      [
+        407,
+        ""
+      ],
+      [
+        408,
+        "    vip_info(\"dup create network=%p\\n\", nw);"
+      ],
+      [
+        409,
+        "    if (VIP_SUCCESS == status) {"
+      ],
+      [
+        410,
+        "        *dup_network = nw;"
+      ],
+      [
+        411,
+        "    } else {"
+      ],
+      [
+        412,
+        "        vip_error(\"dup network type=0x%x status=%d\\n\", type, status);"
+      ],
+      [
+        413,
+        "        vipGoOnError(status);"
+      ],
+      [
+        414,
+        "    }"
+      ],
+      [
+        415,
+        ""
+      ],
+      [
+        416,
+        "#if vpmdENABLE_MULTIPLE_TASK"
+      ],
+      [
+        417,
+        "    status = viphal_os_create_mutex(&nw->repatch_mutex);"
+      ],
+      [
+        418,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        419,
+        "        vip_error(\"create network repatch_mutex\\n\");"
+      ],
+      [
+        420,
+        "        vipGoOnError(status);"
+      ],
+      [
+        421,
+        "    }"
+      ],
+      [
+        422,
+        "#endif"
+      ],
+      [
+        423,
+        "    VIP_FUNC_EXIT"
+      ],
+      [
+        424,
+        "    return status;"
+      ],
+      [
+        425,
+        ""
+      ],
+      [
+        426,
+        "onError:"
+      ],
+      [
+        427,
+        "    *dup_network = VIP_NULL;"
+      ],
+      [
+        428,
+        "    if (nw != VIP_NULL) {"
+      ],
+      [
+        429,
+        "        nbglk_destroy_network(nw);"
+      ],
+      [
+        430,
+        "        viphal_free_memory(nw);"
+      ],
+      [
+        431,
+        "    }"
+      ],
+      [
+        432,
+        "    VIP_FUNC_EXIT"
+      ],
+      [
+        433,
+        "    vip_error(\"dup network type=0x%x, status=%d\\n\", type, status);"
+      ],
+      [
+        434,
+        "    return status;"
       ],
       [
         435,
@@ -26342,7 +32908,20 @@ window.TAB7_FUNC_SOURCES = {
     "line": 450,
     "endLine": 505,
     "sig": "VIP_API vip_status_e vip_weak_dup_network(IN vip_network network, OUT vip_network* dup_network)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "dup_network",
+        "type": "vip_network*",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      }
+    ],
     "callers": [],
     "callees": [
       "viphal_allocate_memory",
@@ -26356,9 +32935,9 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vip_weak_dup_network() 在当前仓 Code-Graph 上层入度为 0 (独立/导出或静态辅助函数)",
       "triggerSteps": [],
-      "targetLabel": "vip_weak_dup_network()"
+      "summary": "vip_weak_dup_network() [0 AST callers] (导出 API / 静态辅助，仓内无调用方)",
+      "targetLabel": "vip_weak_dup_network() [0 AST callers]"
     },
     "lines": [
       [
@@ -26587,13 +33166,748 @@ window.TAB7_FUNC_SOURCES = {
       ]
     ]
   },
+  "nbg_lk_c:vip_create_network": {
+    "fn": "vip_create_network",
+    "file": "nbg_linker/nbg_lk.c",
+    "line": 513,
+    "endLine": 673,
+    "sig": "VIP_API vip_status_e vip_create_network(IN vip_create_network_param_t* param, IN vip_uint32_t param_size, OUT vip_network* network)",
+    "params": [
+      {
+        "name": "param",
+        "type": "vip_create_network_param_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "param_size",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "network",
+        "type": "vip_network*",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      }
+    ],
+    "callers": [
+      "llm_network_create (vip_llm_network.cc:370)",
+      "llm_network_create_need_loop (vip_llm_network.cc:287)",
+      "ta_runtime_dup_network (ta-runtime-api.c:1122)",
+      "ta_runtime_load_model_at_ddr (ta-runtime-api.c:325)",
+      "ta_runtime_load_model_from_file (ta-runtime-api.c:437)",
+      "vpm_create_network (vpm_run.c:1674)"
+    ],
+    "callees": [
+      "nbglk_get_context",
+      "viphal_allocate_memory",
+      "viphal_zero_memory",
+      "nbglk_network_init_debug",
+      "nbglk_network_create_debug",
+      "nbglk_flexa_init_property",
+      "nbg_create_network_from_file",
+      "nbg_create_network_from_memory",
+      "nbglk_map_flash_videomemory",
+      "nbglk_coeff_shared_update_coeff_pd",
+      "nbg_create_network_from_network",
+      "nbglk_hashmap_full",
+      "nbglk_hashmap_expand",
+      "nbglk_hashmap_insert",
+      "viphal_os_create_mutex",
+      "nbglk_destroy_network",
+      "viphal_free_memory"
+    ],
+    "origin": {
+      "kind": "userspace_sdk_chain",
+      "hasUserspaceApp": true,
+      "hasSoChain": true,
+      "headLabel": "H:ta_runtime_dup_net",
+      "summary": "Userspace AST 调用链: ta_runtime_dup_network() → vip_create_network()",
+      "triggerSteps": [
+        {
+          "lbl": "U1: ta_runtime_dup_network()",
+          "depth": 0,
+          "loc": "ta-runtime-api.c:1099",
+          "desc": "AST 实证调用方 ta_runtime_dup_network() (ta-runtime/src/ta-runtime-api.c:1099-1206)"
+        }
+      ],
+      "soLibs": [
+        {
+          "shortName": "libta_runtime.so\nta-runtime-api.c",
+          "kind": "so",
+          "loc": "ta-runtime/src/ta-runtime-api.c:1099",
+          "desc": "AST 路径节点 ta_runtime_dup_network() 所在库"
+        },
+        {
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
+          "kind": "bridge",
+          "loc": "nbg_linker/nbg_lk.c:513",
+          "desc": "AST 路径节点 vip_create_network() 所在库"
+        }
+      ],
+      "targetLabel": "SDK → vip_create_network()"
+    },
+    "lines": [
+      [
+        513,
+        "VIP_API"
+      ],
+      [
+        514,
+        "vip_status_e vip_create_network(IN vip_create_network_param_t* param, IN vip_uint32_t param_size,"
+      ],
+      [
+        515,
+        "                                OUT vip_network* network)"
+      ],
+      [
+        516,
+        "{"
+      ],
+      [
+        517,
+        "    vip_network nw = VIP_NULL;"
+      ],
+      [
+        518,
+        "    vip_status_e status = VIP_SUCCESS;"
+      ],
+      [
+        519,
+        "    NBGLK_CHECK_NETWORK();"
+      ],
+      [
+        520,
+        "    VIP_FUNC_ENTER"
+      ],
+      [
+        521,
+        ""
+      ],
+      [
+        522,
+        "    if (VIP_NULL == param) {"
+      ],
+      [
+        523,
+        "        vip_error(\"create param is NULL\\n\");"
+      ],
+      [
+        524,
+        "        VIP_FUNC_EXIT"
+      ],
+      [
+        525,
+        "        return VIP_ERROR_INVALID_ARGUMENTS;"
+      ],
+      [
+        526,
+        "    }"
+      ],
+      [
+        527,
+        "    if (sizeof(vip_create_network_param_t) != param_size) {"
+      ],
+      [
+        528,
+        "        vip_error(\"wrong param size=%d\\n\", param_size);"
+      ],
+      [
+        529,
+        "        VIP_FUNC_EXIT"
+      ],
+      [
+        530,
+        "        return VIP_ERROR_INVALID_ARGUMENTS;"
+      ],
+      [
+        531,
+        "    }"
+      ],
+      [
+        532,
+        "    if (!((VIP_NET_CREATE_PROP_FROM_NBG | VIP_NET_CREATE_PROP_FROM_NETWORK) & param->prop)) {"
+      ],
+      [
+        533,
+        "        vip_error(\"no source prop=0x%x\\n\", param->prop);"
+      ],
+      [
+        534,
+        "        VIP_FUNC_EXIT"
+      ],
+      [
+        535,
+        "        return VIP_ERROR_INVALID_ARGUMENTS;"
+      ],
+      [
+        536,
+        "    }"
+      ],
+      [
+        537,
+        "    if (param->device_index >= nbglk_get_context()->device_count) {"
+      ],
+      [
+        538,
+        "        vip_error(\"wrong device index=%d\\n\", param->device_index);"
+      ],
+      [
+        539,
+        "        VIP_FUNC_EXIT"
+      ],
+      [
+        540,
+        "        return VIP_ERROR_INVALID_ARGUMENTS;"
+      ],
+      [
+        541,
+        "    }"
+      ],
+      [
+        542,
+        ""
+      ],
+      [
+        543,
+        "    status = viphal_allocate_memory(sizeof(vip_network_t), (void**)&nw);"
+      ],
+      [
+        544,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        545,
+        "        vip_error(\"allocate memory for network object\\n\");"
+      ],
+      [
+        546,
+        "        VIP_FUNC_EXIT"
+      ],
+      [
+        547,
+        "        return status;"
+      ],
+      [
+        548,
+        "    }"
+      ],
+      [
+        549,
+        "    viphal_zero_memory(nw, sizeof(vip_network_t));"
+      ],
+      [
+        550,
+        "    nw->context = nbglk_get_context();"
+      ],
+      [
+        551,
+        "    nbglk_network_init_debug(nw);"
+      ],
+      [
+        552,
+        "    nbglk_network_create_debug(nw, (vip_uint32_t)param->prop);"
+      ],
+      [
+        553,
+        "#if vpmdFLEXA_DMA"
+      ],
+      [
+        554,
+        "    nbglk_flexa_init_property(nw);"
+      ],
+      [
+        555,
+        "#endif"
+      ],
+      [
+        556,
+        ""
+      ],
+      [
+        557,
+        "    /* initialize the network */"
+      ],
+      [
+        558,
+        "    nw->object.type = NBGLK_OBJ_NETWORK;"
+      ],
+      [
+        559,
+        "    nw->create_type = NBG_CREATE_NETWORK_FROM_NONE;"
+      ],
+      [
+        560,
+        "    nw->dup_type = NBGLK_DUP_NONE;"
+      ],
+      [
+        561,
+        "    nw->device = &nw->context->devices[param->device_index];"
+      ],
+      [
+        562,
+        "    if (VIP_NET_CREATE_PROP_LAZY_ALLOC & param->prop) {"
+      ],
+      [
+        563,
+        "        nw->lazy_alloc = 1;"
+      ],
+      [
+        564,
+        "    }"
+      ],
+      [
+        565,
+        ""
+      ],
+      [
+        566,
+        "    if (VIP_NET_CREATE_PROP_FROM_NETWORK & param->prop) {"
+      ],
+      [
+        567,
+        "        vip_network_t* src_net = param->net.src_network;"
+      ],
+      [
+        568,
+        "        if (VIP_NULL == src_net) {"
+      ],
+      [
+        569,
+        "            vip_error(\"src_network is NULL then crte network from NETWORK prop=0x%x setting\\n\", param->prop);"
+      ],
+      [
+        570,
+        "            vipGoOnError(VIP_ERROR_INVALID_NETWORK);"
+      ],
+      [
+        571,
+        "        }"
+      ],
+      [
+        572,
+        "        NBGLK_INITIALIZE_CHECK(src_net);"
+      ],
+      [
+        573,
+        "        if (param->net.type != VIP_NET_CREATE_NET_SHARE_COEFF) {"
+      ],
+      [
+        574,
+        "            vip_error(\"not support create network net type=0x%x\\n\", param->nbg.type);"
+      ],
+      [
+        575,
+        "            vipGoOnError(VIP_ERROR_INVALID_NETWORK);"
+      ],
+      [
+        576,
+        "        }"
+      ],
+      [
+        577,
+        "        /* share coeff not support dup network repeatedly */"
+      ],
+      [
+        578,
+        "        if (NBGLK_FROM_NETWORK_DUP_COMMAND == src_net->dup_type) {"
+      ],
+      [
+        579,
+        "            vip_error(\"share cmd network can't be dup network.it must be created by vip_create_network\\n\");"
+      ],
+      [
+        580,
+        "            vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        581,
+        "        }"
+      ],
+      [
+        582,
+        "        if (VIP_NET_CREATED == src_net->network_state && src_net->lazy_alloc) {"
+      ],
+      [
+        583,
+        "            vip_error(\"dup network, original network is lazy alloc, pls prepare firstly\\n\");"
+      ],
+      [
+        584,
+        "            vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        585,
+        "        }"
+      ],
+      [
+        586,
+        "        if (VIP_NET_CREATE_PROP_FROM_NBG & param->prop) {"
+      ],
+      [
+        587,
+        "            if (src_net->nbg_desc.fixed.header.version < 0x00010018) {"
+      ],
+      [
+        588,
+        "                vip_error(\"nbg version is 0x%08x, not support dup cmd\\n\","
+      ],
+      [
+        589,
+        "                          src_net->nbg_desc.fixed.header.version);"
+      ],
+      [
+        590,
+        "                vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        591,
+        "            }"
+      ],
+      [
+        592,
+        "            nw->dup_type = NBGLK_FROM_NBG_DUP_COMMAND;"
+      ],
+      [
+        593,
+        "        } else {"
+      ],
+      [
+        594,
+        "            if (VIP_NET_CREATED == src_net->network_state) {"
+      ],
+      [
+        595,
+        "                vip_error(\"dup network, please prepare original network first\\n\");"
+      ],
+      [
+        596,
+        "                vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        597,
+        "            }"
+      ],
+      [
+        598,
+        "            nw->dup_type = NBGLK_FROM_NETWORK_DUP_COMMAND;"
+      ],
+      [
+        599,
+        "        }"
+      ],
+      [
+        600,
+        "        nw->parent_network = src_net;"
+      ],
+      [
+        601,
+        "    }"
+      ],
+      [
+        602,
+        ""
+      ],
+      [
+        603,
+        "    /* load nbg file */"
+      ],
+      [
+        604,
+        "    if (VIP_NET_CREATE_PROP_FROM_NBG & param->prop) {"
+      ],
+      [
+        605,
+        "        if (VIP_NET_CREATE_NBG_FROM_FILE == param->nbg.type) {"
+      ],
+      [
+        606,
+        "            vip_info(\"create network from nbg file path=%s\\n\", param->nbg.file.nbg_path);"
+      ],
+      [
+        607,
+        "            nw->create_type = NBG_CREATE_NETWORK_FROM_FILE;"
+      ],
+      [
+        608,
+        "            vipOnError(nbg_create_network_from_file(nw, (vip_char_t_ptr)param->nbg.file.nbg_path,"
+      ],
+      [
+        609,
+        "                                                    param->nbg.file.offset));"
+      ],
+      [
+        610,
+        "        } else if (VIP_NET_CREATE_NBG_FROM_MEMORY == param->nbg.type) {"
+      ],
+      [
+        611,
+        "            nw->create_type = NBG_CREATE_NETWORK_FROM_MEMORY;"
+      ],
+      [
+        612,
+        "            vipOnError(nbg_create_network_from_memory(nw, param->nbg.memory.nbg_memory,"
+      ],
+      [
+        613,
+        "                                                      param->nbg.memory.nbg_size));"
+      ],
+      [
+        614,
+        "        } else if (VIP_NET_CREATE_NBG_FROM_FLASH & param->nbg.type) {"
+      ],
+      [
+        615,
+        "            nw->create_type = NBG_CREATE_NETWORK_FROM_FLASH;"
+      ],
+      [
+        616,
+        "            /* convert flash memory to video memory */"
+      ],
+      [
+        617,
+        "            vipOnError(nbglk_map_flash_videomemory(nw, param, &nw->flash));"
+      ],
+      [
+        618,
+        "            /* create network*/"
+      ],
+      [
+        619,
+        "            vipOnError(nbg_create_network_from_memory(nw, (void*)nw->flash.logical,"
+      ],
+      [
+        620,
+        "                                                      param->nbg.flash.nbg_size));"
+      ],
+      [
+        621,
+        "        } else {"
+      ],
+      [
+        622,
+        "            vip_error(\"not support create network nbg type=0x%x\\n\", param->nbg.type);"
+      ],
+      [
+        623,
+        "            vipGoOnError(VIP_ERROR_INVALID_NETWORK);"
+      ],
+      [
+        624,
+        "        }"
+      ],
+      [
+        625,
+        "    }"
+      ],
+      [
+        626,
+        ""
+      ],
+      [
+        627,
+        "    /* postprocess */"
+      ],
+      [
+        628,
+        "    if (VIP_NET_CREATE_PROP_FROM_NETWORK & param->prop) {"
+      ],
+      [
+        629,
+        "        vip_network_t* src_net = param->net.src_network;"
+      ],
+      [
+        630,
+        "        vip_uint32_t hm_idx = 0;"
+      ],
+      [
+        631,
+        "        if (NBGLK_FROM_NBG_DUP_COMMAND == nw->dup_type) {"
+      ],
+      [
+        632,
+        "            vipOnError(nbglk_coeff_shared_update_coeff_pd(nw));"
+      ],
+      [
+        633,
+        "        } else if (NBGLK_FROM_NETWORK_DUP_COMMAND == nw->dup_type) {"
+      ],
+      [
+        634,
+        "            vipOnError(nbg_create_network_from_network(src_net, nw));"
+      ],
+      [
+        635,
+        "        } else {"
+      ],
+      [
+        636,
+        "            vip_error(\"this feature TBD dup type=0x%x\\n\", nw->dup_type);"
+      ],
+      [
+        637,
+        "            vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        638,
+        "        }"
+      ],
+      [
+        639,
+        "        /* Current network as child-network insert into src_network.child_network hashmap */"
+      ],
+      [
+        640,
+        "        if (vip_true_e == nbglk_hashmap_full(&src_net->child_network)) {"
+      ],
+      [
+        641,
+        "            nbglk_hashmap_expand(&src_net->child_network);"
+      ],
+      [
+        642,
+        "        }"
+      ],
+      [
+        643,
+        "        status = nbglk_hashmap_insert(&src_net->child_network, VIPPTR_TO_UINT64(nw), &hm_idx);"
+      ],
+      [
+        644,
+        "        vip_debug(\"src net=%s insrt child=%s hashmap idx=%u\\n\", src_net->nbg_desc.net_info.name,"
+      ],
+      [
+        645,
+        "                  nw->nbg_desc.net_info.name, hm_idx);"
+      ],
+      [
+        646,
+        "        if (status != VIP_SUCCESS) {"
+      ],
+      [
+        647,
+        "            vip_error(\"insert %s as child network to %s status=%d\\n\", nw->nbg_desc.net_info.name,"
+      ],
+      [
+        648,
+        "                      src_net->nbg_desc.net_info.name, status);"
+      ],
+      [
+        649,
+        "            vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        650,
+        "        }"
+      ],
+      [
+        651,
+        "    }"
+      ],
+      [
+        652,
+        ""
+      ],
+      [
+        653,
+        "#if vpmdENABLE_MULTIPLE_TASK"
+      ],
+      [
+        654,
+        "    status = viphal_os_create_mutex(&nw->repatch_mutex);"
+      ],
+      [
+        655,
+        "    if (status != VIP_SUCCESS) {"
+      ],
+      [
+        656,
+        "        vip_error(\"create network repatch_mutex\\n\");"
+      ],
+      [
+        657,
+        "        vipGoOnError(status);"
+      ],
+      [
+        658,
+        "    }"
+      ],
+      [
+        659,
+        "#endif"
+      ],
+      [
+        660,
+        ""
+      ],
+      [
+        661,
+        "    vip_info(\"create network=%p, dev_idx=%d, prop=0x%x\\n\", nw, param->device_index, param->prop);"
+      ],
+      [
+        662,
+        "    *network = nw;"
+      ],
+      [
+        663,
+        ""
+      ],
+      [
+        664,
+        "    VIP_FUNC_EXIT"
+      ],
+      [
+        665,
+        "    return status;"
+      ],
+      [
+        666,
+        "onError:"
+      ],
+      [
+        667,
+        "    *network = VIP_NULL;"
+      ],
+      [
+        668,
+        "    nbglk_destroy_network(nw);"
+      ],
+      [
+        669,
+        "    viphal_free_memory(nw);"
+      ],
+      [
+        670,
+        "    vip_error(\"create network device_idx=%d, prop=0x%x\\n\", param->device_index, param->prop);"
+      ],
+      [
+        671,
+        "    VIP_FUNC_EXIT"
+      ],
+      [
+        672,
+        "    return status;"
+      ],
+      [
+        673,
+        "}"
+      ]
+    ]
+  },
   "nbg_lk_c:vip_destroy_network": {
     "fn": "vip_destroy_network",
     "file": "nbg_linker/nbg_lk.c",
     "line": 679,
     "endLine": 693,
     "sig": "VIP_API vip_status_e vip_destroy_network(IN vip_network network)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      }
+    ],
     "callers": [
       "destroy_network (vpm_run.c:1054)",
       "llm_network_destroy (vip_llm_network.cc:228)",
@@ -26611,37 +33925,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: destroy_network (vpm_run.c:1054), llm_network_destroy (vip_llm_network.cc:228), llm_task_run (vip_llm_task.cc:384)",
+      "headLabel": "H:ta_runtime_destroy",
+      "summary": "Userspace AST 调用链: ta_runtime_destroy_context() → vip_destroy_network()",
       "triggerSteps": [
         {
-          "lbl": "Caller: destroy_network (vpm_run.c:1054)",
+          "lbl": "U1: ta_runtime_destroy_context()",
           "depth": 0,
-          "loc": "destroy_network (vpm_run.c:1054)",
-          "desc": "Code-Graph 实证上层调用: destroy_network (vpm_run.c:1054)"
-        },
-        {
-          "lbl": "Caller: llm_network_destroy (vip_llm_network.cc:228)",
-          "depth": 1,
-          "loc": "llm_network_destroy (vip_llm_network.cc:228)",
-          "desc": "Code-Graph 实证上层调用: llm_network_destroy (vip_llm_network.cc:228)"
+          "loc": "ta-runtime-api.c:739",
+          "desc": "AST 实证调用方 ta_runtime_destroy_context() (ta-runtime/src/ta-runtime-api.c:739-796)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:739",
+          "desc": "AST 路径节点 ta_runtime_destroy_context() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:679",
+          "desc": "AST 路径节点 vip_destroy_network() 所在库"
         }
       ],
-      "targetLabel": "vip_destroy_network()"
+      "targetLabel": "SDK → vip_destroy_network()"
     },
     "lines": [
       [
@@ -26712,7 +34020,24 @@ window.TAB7_FUNC_SOURCES = {
     "line": 701,
     "endLine": 711,
     "sig": "VIP_API vip_status_e vip_query_network(IN vip_network network, IN vip_enum property, OUT void* value)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "property",
+        "type": "vip_enum",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "value",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "inference_profile (vpm_run.c:2483)",
       "llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:66)",
@@ -26738,37 +34063,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: inference_profile (vpm_run.c:2483), llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:66), llm_mem_io_update_nbg_dup_networks_set_offset (vip_llm_memory.cc:465)",
+      "headLabel": "H:ta_runtime_dup_net",
+      "summary": "Userspace AST 调用链: ta_runtime_dup_network() → vip_query_network()",
       "triggerSteps": [
         {
-          "lbl": "Caller: inference_profile (vpm_run.c:2483)",
+          "lbl": "U1: ta_runtime_dup_network()",
           "depth": 0,
-          "loc": "inference_profile (vpm_run.c:2483)",
-          "desc": "Code-Graph 实证上层调用: inference_profile (vpm_run.c:2483)"
-        },
-        {
-          "lbl": "Caller: llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:66)",
-          "depth": 1,
-          "loc": "llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:66)",
-          "desc": "Code-Graph 实证上层调用: llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:66)"
+          "loc": "ta-runtime-api.c:1099",
+          "desc": "AST 实证调用方 ta_runtime_dup_network() (ta-runtime/src/ta-runtime-api.c:1099-1206)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:1099",
+          "desc": "AST 路径节点 ta_runtime_dup_network() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:701",
+          "desc": "AST 路径节点 vip_query_network() 所在库"
         }
       ],
-      "targetLabel": "vip_query_network()"
+      "targetLabel": "SDK → vip_query_network()"
     },
     "lines": [
       [
@@ -26823,7 +34142,24 @@ window.TAB7_FUNC_SOURCES = {
     "line": 719,
     "endLine": 729,
     "sig": "VIP_API vip_status_e vip_set_network(IN vip_network network, IN vip_enum property, IN void* value)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "property",
+        "type": "vip_enum",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "value",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:107)",
       "llm_mem_set_nbg_memory_pool (vip_llm_memory.cc:195)",
@@ -26842,37 +34178,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:107), llm_mem_set_nbg_memory_pool (vip_llm_memory.cc:195), llm_network_set (vip_llm_network.cc:479)",
+      "headLabel": "H:ta_runtime_dup_net",
+      "summary": "Userspace AST 调用链: ta_runtime_dup_network() → vip_set_network()",
       "triggerSteps": [
         {
-          "lbl": "Caller: llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:107)",
+          "lbl": "U1: ta_runtime_dup_network()",
           "depth": 0,
-          "loc": "llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:107)",
-          "desc": "Code-Graph 实证上层调用: llm_mem_init_nbg_memory_pool (vip_llm_memory.cc:107)"
-        },
-        {
-          "lbl": "Caller: llm_mem_set_nbg_memory_pool (vip_llm_memory.cc:195)",
-          "depth": 1,
-          "loc": "llm_mem_set_nbg_memory_pool (vip_llm_memory.cc:195)",
-          "desc": "Code-Graph 实证上层调用: llm_mem_set_nbg_memory_pool (vip_llm_memory.cc:195)"
+          "loc": "ta-runtime-api.c:1099",
+          "desc": "AST 实证调用方 ta_runtime_dup_network() (ta-runtime/src/ta-runtime-api.c:1099-1206)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:1099",
+          "desc": "AST 路径节点 ta_runtime_dup_network() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:719",
+          "desc": "AST 路径节点 vip_set_network() 所在库"
         }
       ],
-      "targetLabel": "vip_set_network()"
+      "targetLabel": "SDK → vip_set_network()"
     },
     "lines": [
       [
@@ -26929,11 +34259,10 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "VIP_API vip_status_e vip_prepare_network(IN vip_network network)",
     "params": [
       {
-        "name": "nbg_fmt_descriptor_t",
-        "type": "struct/ctx",
-        "val": "L736 nbglk_prepare_network: 分配显存池 + 40VA Patch + 分段",
-        "note": "通过 libVIPhal ALLOC_VIDEOMEMORY 申请 Coeff 与 memory_pool，执行 40-bit VA 补丁重定位，切分 NPU/CPU Y型段。",
-        "structId": "nbg_fmt_descriptor_t"
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
       }
     ],
     "callers": [
@@ -26959,37 +34288,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: llm_network_create_need_loop (vip_llm_network.cc:297), llm_network_prepare (vip_llm_network.cc:431), llm_phase_dup_network (vip_llm_phase_info.cc:1409)",
+      "headLabel": "H:ta_runtime_dup_net",
+      "summary": "Userspace AST 调用链: ta_runtime_dup_network() → vip_prepare_network()",
       "triggerSteps": [
         {
-          "lbl": "Caller: llm_network_create_need_loop (vip_llm_network.cc:297)",
+          "lbl": "U1: ta_runtime_dup_network()",
           "depth": 0,
-          "loc": "llm_network_create_need_loop (vip_llm_network.cc:297)",
-          "desc": "Code-Graph 实证上层调用: llm_network_create_need_loop (vip_llm_network.cc:297)"
-        },
-        {
-          "lbl": "Caller: llm_network_prepare (vip_llm_network.cc:431)",
-          "depth": 1,
-          "loc": "llm_network_prepare (vip_llm_network.cc:431)",
-          "desc": "Code-Graph 实证上层调用: llm_network_prepare (vip_llm_network.cc:431)"
+          "loc": "ta-runtime-api.c:1099",
+          "desc": "AST 实证调用方 ta_runtime_dup_network() (ta-runtime/src/ta-runtime-api.c:1099-1206)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:1099",
+          "desc": "AST 路径节点 ta_runtime_dup_network() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:736",
+          "desc": "AST 路径节点 vip_prepare_network() 所在库"
         }
       ],
-      "targetLabel": "vip_prepare_network()"
+      "targetLabel": "SDK → vip_prepare_network()"
     },
     "lines": [
       [
@@ -27180,7 +34503,29 @@ window.TAB7_FUNC_SOURCES = {
     "line": 788,
     "endLine": 799,
     "sig": "VIP_API vip_status_e vip_query_input(IN vip_network network, IN vip_uint32_t index, IN vip_enum property, OUT void* value)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "property",
+        "type": "vip_enum",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "value",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "get_input_size (vip_llm_network.cc:83)",
       "get_tensor_data (vip_llm_util.cc:320)",
@@ -27195,38 +34540,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: get_input_size (vip_llm_network.cc:83), get_tensor_data (vip_llm_util.cc:320), get_tensor_data (vpm_run.c:1001)",
+      "hasSoChain": false,
+      "headLabel": "H:vip_set_flexa_dma",
+      "summary": "Userspace AST 调用链: vip_set_flexa_dma() → nbglk_set_flexa_dma_denoise_postprocess() → vip_query_input()",
       "triggerSteps": [
         {
-          "lbl": "Caller: get_input_size (vip_llm_network.cc:83)",
+          "lbl": "U1: vip_set_flexa_dma()",
           "depth": 0,
-          "loc": "get_input_size (vip_llm_network.cc:83)",
-          "desc": "Code-Graph 实证上层调用: get_input_size (vip_llm_network.cc:83)"
+          "loc": "nbg_lk_flexa.c:8317",
+          "desc": "AST 实证调用方 vip_set_flexa_dma() (nbg_linker/nbg_lk_flexa.c:8317-8641)"
         },
         {
-          "lbl": "Caller: get_tensor_data (vip_llm_util.cc:320)",
+          "lbl": "U2: nbglk_set_flexa_dma_denoise_postprocess()",
           "depth": 1,
-          "loc": "get_tensor_data (vip_llm_util.cc:320)",
-          "desc": "Code-Graph 实证上层调用: get_tensor_data (vip_llm_util.cc:320)"
+          "loc": "nbg_lk_flexa.c:8189",
+          "desc": "AST 实证调用方 nbglk_set_flexa_dma_denoise_postprocess() (nbg_linker/nbg_lk_flexa.c:8189-8309)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libta_runtime.so\nta-runtime-api.c",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
-        },
-        {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
-          "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
-        }
-      ],
-      "targetLabel": "vip_query_input()"
+      "soLibs": [],
+      "targetLabel": "SDK → vip_query_input()"
     },
     "lines": [
       [
@@ -27285,7 +34617,29 @@ window.TAB7_FUNC_SOURCES = {
     "line": 807,
     "endLine": 818,
     "sig": "VIP_API vip_status_e vip_query_output(IN vip_network network, IN vip_uint32_t index, IN vip_enum property, OUT void* value)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "property",
+        "type": "vip_enum",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "value",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "get_output_element (vip_llm_network.cc:27)",
       "get_output_size (vip_llm_network.cc:55)",
@@ -27301,38 +34655,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: get_output_element (vip_llm_network.cc:27), get_output_size (vip_llm_network.cc:55), llm_network_check_result (vip_llm_network.cc:854)",
+      "hasSoChain": false,
+      "headLabel": "H:vip_set_flexa_dma",
+      "summary": "Userspace AST 调用链: vip_set_flexa_dma() → nbglk_set_flexa_dma_denoise_postprocess() → vip_query_output()",
       "triggerSteps": [
         {
-          "lbl": "Caller: get_output_element (vip_llm_network.cc:27)",
+          "lbl": "U1: vip_set_flexa_dma()",
           "depth": 0,
-          "loc": "get_output_element (vip_llm_network.cc:27)",
-          "desc": "Code-Graph 实证上层调用: get_output_element (vip_llm_network.cc:27)"
+          "loc": "nbg_lk_flexa.c:8317",
+          "desc": "AST 实证调用方 vip_set_flexa_dma() (nbg_linker/nbg_lk_flexa.c:8317-8641)"
         },
         {
-          "lbl": "Caller: get_output_size (vip_llm_network.cc:55)",
+          "lbl": "U2: nbglk_set_flexa_dma_denoise_postprocess()",
           "depth": 1,
-          "loc": "get_output_size (vip_llm_network.cc:55)",
-          "desc": "Code-Graph 实证上层调用: get_output_size (vip_llm_network.cc:55)"
+          "loc": "nbg_lk_flexa.c:8189",
+          "desc": "AST 实证调用方 nbglk_set_flexa_dma_denoise_postprocess() (nbg_linker/nbg_lk_flexa.c:8189-8309)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libta_runtime.so\nta-runtime-api.c",
-          "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
-        },
-        {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
-          "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
-        }
-      ],
-      "targetLabel": "vip_query_output()"
+      "soLibs": [],
+      "targetLabel": "SDK → vip_query_output()"
     },
     "lines": [
       [
@@ -27391,7 +34732,24 @@ window.TAB7_FUNC_SOURCES = {
     "line": 825,
     "endLine": 835,
     "sig": "VIP_API vip_status_e vip_set_input(IN vip_network network, IN vip_uint32_t index, IN vip_buffer input)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "input",
+        "type": "vip_buffer",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "set_network_input_output (vpm_run.c:2100)",
       "ta_runtime_set_input_cva (ta-runtime-api.c:670)",
@@ -27404,37 +34762,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: set_network_input_output (vpm_run.c:2100), ta_runtime_set_input_cva (ta-runtime-api.c:670), ta_runtime_set_input_pha (ta-runtime-api.c:725)",
+      "headLabel": "H:ta_runtime_set_inp",
+      "summary": "Userspace AST 调用链: ta_runtime_set_input_cva() → vip_set_input()",
       "triggerSteps": [
         {
-          "lbl": "Caller: set_network_input_output (vpm_run.c:2100)",
+          "lbl": "U1: ta_runtime_set_input_cva()",
           "depth": 0,
-          "loc": "set_network_input_output (vpm_run.c:2100)",
-          "desc": "Code-Graph 实证上层调用: set_network_input_output (vpm_run.c:2100)"
-        },
-        {
-          "lbl": "Caller: ta_runtime_set_input_cva (ta-runtime-api.c:670)",
-          "depth": 1,
-          "loc": "ta_runtime_set_input_cva (ta-runtime-api.c:670)",
-          "desc": "Code-Graph 实证上层调用: ta_runtime_set_input_cva (ta-runtime-api.c:670)"
+          "loc": "ta-runtime-api.c:626",
+          "desc": "AST 实证调用方 ta_runtime_set_input_cva() (ta-runtime/src/ta-runtime-api.c:626-683)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:626",
+          "desc": "AST 路径节点 ta_runtime_set_input_cva() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:825",
+          "desc": "AST 路径节点 vip_set_input() 所在库"
         }
       ],
-      "targetLabel": "vip_set_input()"
+      "targetLabel": "SDK → vip_set_input()"
     },
     "lines": [
       [
@@ -27489,7 +34841,24 @@ window.TAB7_FUNC_SOURCES = {
     "line": 842,
     "endLine": 852,
     "sig": "VIP_API vip_status_e vip_set_output(IN vip_network network, IN vip_uint32_t index, IN vip_buffer output)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "output",
+        "type": "vip_buffer",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "set_network_input_output (vpm_run.c:2109)",
       "ta_runtime_set_output (ta-runtime-api.c:895)"
@@ -27501,37 +34870,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: set_network_input_output (vpm_run.c:2109), ta_runtime_set_output (ta-runtime-api.c:895)",
+      "headLabel": "H:ta_runtime_set_out",
+      "summary": "Userspace AST 调用链: ta_runtime_set_output() → vip_set_output()",
       "triggerSteps": [
         {
-          "lbl": "Caller: set_network_input_output (vpm_run.c:2109)",
+          "lbl": "U1: ta_runtime_set_output()",
           "depth": 0,
-          "loc": "set_network_input_output (vpm_run.c:2109)",
-          "desc": "Code-Graph 实证上层调用: set_network_input_output (vpm_run.c:2109)"
-        },
-        {
-          "lbl": "Caller: ta_runtime_set_output (ta-runtime-api.c:895)",
-          "depth": 1,
-          "loc": "ta_runtime_set_output (ta-runtime-api.c:895)",
-          "desc": "Code-Graph 实证上层调用: ta_runtime_set_output (ta-runtime-api.c:895)"
+          "loc": "ta-runtime-api.c:846",
+          "desc": "AST 实证调用方 ta_runtime_set_output() (ta-runtime/src/ta-runtime-api.c:846-906)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:846",
+          "desc": "AST 路径节点 ta_runtime_set_output() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:842",
+          "desc": "AST 路径节点 vip_set_output() 所在库"
         }
       ],
-      "targetLabel": "vip_set_output()"
+      "targetLabel": "SDK → vip_set_output()"
     },
     "lines": [
       [
@@ -27588,11 +34951,10 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "VIP_API vip_status_e vip_run_network(IN vip_network network)",
     "params": [
       {
-        "name": "nbg_desc_operation_t",
-        "type": "struct/ctx",
-        "val": "L858 nbglk_run_network: Y型分段提交 SUBMIT_TASK + CPU Hook",
-        "note": "遍历 network->segments 链：硬件段经 libVIPhal SUBMIT_TASK 提交内核，CPU Hook 段在用户态执行。",
-        "structId": "nbg_desc_operation_t"
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
       }
     ],
     "callers": [
@@ -27606,37 +34968,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: main (vpm_run.c:3233), ta_runtime_run_network (ta-runtime-api.c:969)",
+      "headLabel": "H:ta_runtime_run_net",
+      "summary": "Userspace AST 调用链: ta_runtime_run_network() → vip_run_network()",
       "triggerSteps": [
         {
-          "lbl": "Caller: main (vpm_run.c:3233)",
+          "lbl": "U1: ta_runtime_run_network()",
           "depth": 0,
-          "loc": "main (vpm_run.c:3233)",
-          "desc": "Code-Graph 实证上层调用: main (vpm_run.c:3233)"
-        },
-        {
-          "lbl": "Caller: ta_runtime_run_network (ta-runtime-api.c:969)",
-          "depth": 1,
-          "loc": "ta_runtime_run_network (ta-runtime-api.c:969)",
-          "desc": "Code-Graph 实证上层调用: ta_runtime_run_network (ta-runtime-api.c:969)"
+          "loc": "ta-runtime-api.c:942",
+          "desc": "AST 实证调用方 ta_runtime_run_network() (ta-runtime/src/ta-runtime-api.c:942-990)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:942",
+          "desc": "AST 路径节点 ta_runtime_run_network() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:858",
+          "desc": "AST 路径节点 vip_run_network() 所在库"
         }
       ],
-      "targetLabel": "vip_run_network()"
+      "targetLabel": "SDK → vip_run_network()"
     },
     "lines": [
       [
@@ -27687,7 +35043,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 874,
     "endLine": 883,
     "sig": "VIP_API vip_status_e vip_trigger_network(IN vip_network network)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      }
+    ],
     "callers": [],
     "callees": [
       "nbglk_trigger_network"
@@ -27696,9 +35059,9 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vip_trigger_network() 在当前仓 Code-Graph 上层入度为 0 (独立/导出或静态辅助函数)",
       "triggerSteps": [],
-      "targetLabel": "vip_trigger_network()"
+      "summary": "vip_trigger_network() [0 AST callers] (导出 API / 静态辅助，仓内无调用方)",
+      "targetLabel": "vip_trigger_network() [0 AST callers]"
     },
     "lines": [
       [
@@ -27749,7 +35112,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 889,
     "endLine": 905,
     "sig": "VIP_API vip_status_e vip_wait_network(IN vip_network network)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      }
+    ],
     "callers": [],
     "callees": [
       "nbglk_wait_network"
@@ -27758,9 +35128,9 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vip_wait_network() 在当前仓 Code-Graph 上层入度为 0 (独立/导出或静态辅助函数)",
       "triggerSteps": [],
-      "targetLabel": "vip_wait_network()"
+      "summary": "vip_wait_network() [0 AST callers] (导出 API / 静态辅助，仓内无调用方)",
+      "targetLabel": "vip_wait_network() [0 AST callers]"
     },
     "lines": [
       [
@@ -27839,7 +35209,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 910,
     "endLine": 933,
     "sig": "VIP_API vip_status_e vip_cancel_network(IN vip_network network)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      }
+    ],
     "callers": [],
     "callees": [
       "nbglk_cancel_network"
@@ -27848,9 +35225,9 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vip_cancel_network() 在当前仓 Code-Graph 上层入度为 0 (独立/导出或静态辅助函数)",
       "triggerSteps": [],
-      "targetLabel": "vip_cancel_network()"
+      "summary": "vip_cancel_network() [0 AST callers] (导出 API / 静态辅助，仓内无调用方)",
+      "targetLabel": "vip_cancel_network() [0 AST callers]"
     },
     "lines": [
       [
@@ -27957,7 +35334,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 939,
     "endLine": 951,
     "sig": "VIP_API vip_status_e vip_finish_network(IN vip_network network)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      }
+    ],
     "callers": [
       "llm_network_unprepare (vip_llm_network.cc:392)",
       "llm_task_run (vip_llm_task.cc:381)",
@@ -27973,37 +35357,31 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
       "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: llm_network_unprepare (vip_llm_network.cc:392), llm_task_run (vip_llm_task.cc:381), main (vpm_run.c:3299)",
+      "headLabel": "H:ta_runtime_destroy",
+      "summary": "Userspace AST 调用链: ta_runtime_destroy_context() → vip_finish_network()",
       "triggerSteps": [
         {
-          "lbl": "Caller: llm_network_unprepare (vip_llm_network.cc:392)",
+          "lbl": "U1: ta_runtime_destroy_context()",
           "depth": 0,
-          "loc": "llm_network_unprepare (vip_llm_network.cc:392)",
-          "desc": "Code-Graph 实证上层调用: llm_network_unprepare (vip_llm_network.cc:392)"
-        },
-        {
-          "lbl": "Caller: llm_task_run (vip_llm_task.cc:381)",
-          "depth": 1,
-          "loc": "llm_task_run (vip_llm_task.cc:381)",
-          "desc": "Code-Graph 实证上层调用: llm_task_run (vip_llm_task.cc:381)"
+          "loc": "ta-runtime-api.c:739",
+          "desc": "AST 实证调用方 ta_runtime_destroy_context() (ta-runtime/src/ta-runtime-api.c:739-796)"
         }
       ],
       "soLibs": [
         {
           "shortName": "libta_runtime.so\nta-runtime-api.c",
           "kind": "so",
-          "loc": "ta-runtime/src/ta-runtime-api.c",
-          "desc": "model-hub CV 推理直接调用 vip_create/prepare/run_network"
+          "loc": "ta-runtime/src/ta-runtime-api.c:739",
+          "desc": "AST 路径节点 ta_runtime_destroy_context() 所在库"
         },
         {
-          "shortName": "libNBGlinker.so\nnbg_lk.c (本库)",
+          "shortName": "libNBGlinker.so\nnbg_lk.c",
           "kind": "bridge",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "向下调 libVIPhal.so 提交硬件任务"
+          "loc": "nbg_linker/nbg_lk.c:939",
+          "desc": "AST 路径节点 vip_finish_network() 所在库"
         }
       ],
-      "targetLabel": "vip_finish_network()"
+      "targetLabel": "SDK → vip_finish_network()"
     },
     "lines": [
       [
@@ -28066,7 +35444,23 @@ window.TAB7_FUNC_SOURCES = {
     "line": 960,
     "endLine": 1012,
     "sig": "VIP_API vip_status_e vip_power_management(IN vip_uint32_t device_index, IN vip_power_property_e property, IN void* value)",
-    "params": [],
+    "params": [
+      {
+        "name": "device_index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "property",
+        "type": "vip_power_property_e",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "value",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [],
     "callees": [
       "nbglk_get_context",
@@ -28076,9 +35470,9 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vip_power_management() 在当前仓 Code-Graph 上层入度为 0 (独立/导出或静态辅助函数)",
       "triggerSteps": [],
-      "targetLabel": "vip_power_management()"
+      "summary": "vip_power_management() [0 AST callers] (导出 API / 静态辅助，仓内无调用方)",
+      "targetLabel": "vip_power_management() [0 AST callers]"
     },
     "lines": [
       [
@@ -28301,7 +35695,24 @@ window.TAB7_FUNC_SOURCES = {
     "line": 1020,
     "endLine": 1118,
     "sig": "VIP_API vip_status_e vip_set_ppu_param(IN vip_network network, IN vip_ppu_param_t* param, IN vip_uint32_t index)",
-    "params": [],
+    "params": [
+      {
+        "name": "network",
+        "type": "vip_network",
+        "val": "(实参见调用方)",
+        "structId": "vip_network_t"
+      },
+      {
+        "name": "param",
+        "type": "vip_ppu_param_t*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "index",
+        "type": "vip_uint32_t",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [],
     "callees": [
       "viphal_flush_cache"
@@ -28310,9 +35721,9 @@ window.TAB7_FUNC_SOURCES = {
       "kind": "standalone",
       "hasUserspaceApp": false,
       "hasSoChain": false,
-      "summary": "vip_set_ppu_param() 在当前仓 Code-Graph 上层入度为 0 (独立/导出或静态辅助函数)",
       "triggerSteps": [],
-      "targetLabel": "vip_set_ppu_param()"
+      "summary": "vip_set_ppu_param() [0 AST callers] (导出 API / 静态辅助，仓内无调用方)",
+      "targetLabel": "vip_set_ppu_param() [0 AST callers]"
     },
     "lines": [
       [
@@ -28577,7 +35988,135 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         1085,
-        "    /* ... (99 lines total; see L1020-1118) ... */"
+        "    NBGLK_SET_VALUE(ppu_param_i->glooffset_z_logic, global_offset[2]);"
+      ],
+      [
+        1086,
+        ""
+      ],
+      [
+        1087,
+        "    NBGLK_SET_VALUE(ppu_param_i->gloscale_x_logic, global_scale[0] & 0xFF);"
+      ],
+      [
+        1088,
+        "    NBGLK_SET_VALUE(ppu_param_i->gloscale_y_logic, global_scale[1] & 0xFF);"
+      ],
+      [
+        1089,
+        "    NBGLK_SET_VALUE(ppu_param_i->gloscale_z_logic, global_scale[2] & 0xFF);"
+      ],
+      [
+        1090,
+        ""
+      ],
+      [
+        1091,
+        "    NBGLK_SET_VALUE(ppu_param_i->grocount_x_logic, group_count[0] - 1);"
+      ],
+      [
+        1092,
+        "    NBGLK_SET_VALUE(ppu_param_i->grocount_y_logic, group_count[1] - 1);"
+      ],
+      [
+        1093,
+        "    NBGLK_SET_VALUE(ppu_param_i->grocount_z_logic, group_count[2] - 1);"
+      ],
+      [
+        1094,
+        ""
+      ],
+      [
+        1095,
+        "    NBGLK_SET_VALUE(ppu_param_i->grosize_x_logic, (work_size[0] - 1) & 0x3FF);"
+      ],
+      [
+        1096,
+        "    NBGLK_SET_VALUE(ppu_param_i->grosize_y_logic, (work_size[1] - 1) & 0x3FF);"
+      ],
+      [
+        1097,
+        "    NBGLK_SET_VALUE(ppu_param_i->grosize_z_logic, (work_size[2] - 1) & 0x3FF);"
+      ],
+      [
+        1098,
+        ""
+      ],
+      [
+        1099,
+        "#if vpmdENABLE_VIDEO_MEMORY_CACHE"
+      ],
+      [
+        1100,
+        "    {"
+      ],
+      [
+        1101,
+        "        vip_uint32_t i = 0;"
+      ],
+      [
+        1102,
+        "        for (i = 0; i < network->segment_num; i++) {"
+      ],
+      [
+        1103,
+        "            nbglk_segment_t* segment = &network->segments[i];"
+      ],
+      [
+        1104,
+        "            if (vip_false_e == segment->is_sw_segm) {"
+      ],
+      [
+        1105,
+        "                vipOnError(viphal_flush_cache(segment->states_buffer.mem_id, VIPDRV_CACHE_FLUSH));"
+      ],
+      [
+        1106,
+        "            }"
+      ],
+      [
+        1107,
+        "        }"
+      ],
+      [
+        1108,
+        "    }"
+      ],
+      [
+        1109,
+        "#endif"
+      ],
+      [
+        1110,
+        "    VIP_FUNC_EXIT"
+      ],
+      [
+        1111,
+        "#else"
+      ],
+      [
+        1112,
+        "    vip_error(\"not support set ppu parameters\\n\");"
+      ],
+      [
+        1113,
+        "    vipGoOnError(VIP_ERROR_NOT_SUPPORTED);"
+      ],
+      [
+        1114,
+        "#endif"
+      ],
+      [
+        1115,
+        ""
+      ],
+      [
+        1116,
+        "onError:"
+      ],
+      [
+        1117,
+        "    return status;"
       ],
       [
         1118,
@@ -28591,7 +36130,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 29,
     "endLine": 51,
     "sig": "static llm_status_e llm_dump_engine_param(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "vip_llm_create_engine (vip_llm.cc:553)",
       "vip_llm_prepare_engine (vip_llm.cc:587)",
@@ -28603,50 +36149,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: vip_llm_create_engine (vip_llm.cc:553), vip_llm_prepare_engine (vip_llm.cc:587), vip_llm_run_engine (vip_llm.cc:755)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_create() → vip_llm_create_engine() → llm_dump_engine_param()",
       "triggerSteps": [
         {
-          "lbl": "Caller: vip_llm_create_engine (vip_llm.cc:553)",
+          "lbl": "U1: viplite_llm_backend_create()",
           "depth": 0,
-          "loc": "vip_llm_create_engine (vip_llm.cc:553)",
-          "desc": "Code-Graph 实证上层调用: vip_llm_create_engine (vip_llm.cc:553)"
+          "loc": "backend_viplite_llm.cc:28",
+          "desc": "AST 实证调用方 viplite_llm_backend_create() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:28-39)"
         },
         {
-          "lbl": "Caller: vip_llm_prepare_engine (vip_llm.cc:587)",
+          "lbl": "U2: vip_llm_create_engine()",
           "depth": 1,
-          "loc": "vip_llm_prepare_engine (vip_llm.cc:587)",
-          "desc": "Code-Graph 实证上层调用: vip_llm_prepare_engine (vip_llm.cc:587)"
+          "loc": "vip_llm.cc:505",
+          "desc": "AST 实证调用方 vip_llm_create_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:505-557)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_dump_engine_param()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_dump_engine_param()"
     },
     "lines": [
       [
@@ -28749,7 +36270,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 53,
     "endLine": 106,
     "sig": "static llm_status_e llm_init_encode_real_len(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "llm_reset_model_param (vip_llm.cc:229)"
     ],
@@ -28764,44 +36292,31 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: llm_reset_model_param (vip_llm.cc:229)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_generate() → vip_llm_run_engine() → llm_reset_model_param() → llm_init_encode_real_len()",
       "triggerSteps": [
         {
-          "lbl": "Caller: llm_reset_model_param (vip_llm.cc:229)",
+          "lbl": "U1: viplite_llm_backend_generate()",
           "depth": 0,
-          "loc": "llm_reset_model_param (vip_llm.cc:229)",
-          "desc": "Code-Graph 实证上层调用: llm_reset_model_param (vip_llm.cc:229)"
+          "loc": "backend_viplite_llm.cc:97",
+          "desc": "AST 实证调用方 viplite_llm_backend_generate() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:97-110)"
+        },
+        {
+          "lbl": "U2: vip_llm_run_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:716",
+          "desc": "AST 实证调用方 vip_llm_run_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:716-758)"
+        },
+        {
+          "lbl": "U3: llm_reset_model_param()",
+          "depth": 2,
+          "loc": "vip_llm.cc:203",
+          "desc": "AST 实证调用方 llm_reset_model_param() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:203-299)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_init_encode_real_len()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_init_encode_real_len()"
     },
     "lines": [
       [
@@ -29028,7 +36543,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 108,
     "endLine": 178,
     "sig": "static llm_status_e llm_init_real_len(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "llm_reset_model_param (vip_llm.cc:235)"
     ],
@@ -29043,44 +36565,31 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: llm_reset_model_param (vip_llm.cc:235)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_generate() → vip_llm_run_engine() → llm_reset_model_param() → llm_init_real_len()",
       "triggerSteps": [
         {
-          "lbl": "Caller: llm_reset_model_param (vip_llm.cc:235)",
+          "lbl": "U1: viplite_llm_backend_generate()",
           "depth": 0,
-          "loc": "llm_reset_model_param (vip_llm.cc:235)",
-          "desc": "Code-Graph 实证上层调用: llm_reset_model_param (vip_llm.cc:235)"
+          "loc": "backend_viplite_llm.cc:97",
+          "desc": "AST 实证调用方 viplite_llm_backend_generate() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:97-110)"
+        },
+        {
+          "lbl": "U2: vip_llm_run_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:716",
+          "desc": "AST 实证调用方 vip_llm_run_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:716-758)"
+        },
+        {
+          "lbl": "U3: llm_reset_model_param()",
+          "depth": 2,
+          "loc": "vip_llm.cc:203",
+          "desc": "AST 实证调用方 llm_reset_model_param() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:203-299)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_init_real_len()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_init_real_len()"
     },
     "lines": [
       [
@@ -29345,7 +36854,23 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         173,
-        "    /* ... (71 lines total; see L108-178) ... */"
+        "onError:"
+      ],
+      [
+        174,
+        "    if (real_len_data) {"
+      ],
+      [
+        175,
+        "        llm_os_mem_free(real_len_data);"
+      ],
+      [
+        176,
+        "    }"
+      ],
+      [
+        177,
+        "    return status;"
       ],
       [
         178,
@@ -29359,7 +36884,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 180,
     "endLine": 189,
     "sig": "static llm_status_e llm_uninit_tokens_output(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "vip_llm_destroy_engine (vip_llm.cc:492)"
     ],
@@ -29369,44 +36901,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: vip_llm_destroy_engine (vip_llm.cc:492)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_destroy() → vip_llm_destroy_engine() → llm_uninit_tokens_output()",
       "triggerSteps": [
         {
-          "lbl": "Caller: vip_llm_destroy_engine (vip_llm.cc:492)",
+          "lbl": "U1: viplite_llm_backend_destroy()",
           "depth": 0,
-          "loc": "vip_llm_destroy_engine (vip_llm.cc:492)",
-          "desc": "Code-Graph 实证上层调用: vip_llm_destroy_engine (vip_llm.cc:492)"
+          "loc": "backend_viplite_llm.cc:88",
+          "desc": "AST 实证调用方 viplite_llm_backend_destroy() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:88-94)"
+        },
+        {
+          "lbl": "U2: vip_llm_destroy_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:485",
+          "desc": "AST 实证调用方 vip_llm_destroy_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:485-503)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_uninit_tokens_output()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_uninit_tokens_output()"
     },
     "lines": [
       [
@@ -29457,7 +36970,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 191,
     "endLine": 201,
     "sig": "static llm_status_e llm_init_tokens_output(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "vip_llm_prepare_engine (vip_llm.cc:573)"
     ],
@@ -29467,44 +36987,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: vip_llm_prepare_engine (vip_llm.cc:573)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_prepare() → vip_llm_prepare_engine() → llm_init_tokens_output()",
       "triggerSteps": [
         {
-          "lbl": "Caller: vip_llm_prepare_engine (vip_llm.cc:573)",
+          "lbl": "U1: viplite_llm_backend_prepare()",
           "depth": 0,
-          "loc": "vip_llm_prepare_engine (vip_llm.cc:573)",
-          "desc": "Code-Graph 实证上层调用: vip_llm_prepare_engine (vip_llm.cc:573)"
+          "loc": "backend_viplite_llm.cc:41",
+          "desc": "AST 实证调用方 viplite_llm_backend_prepare() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:41-56)"
+        },
+        {
+          "lbl": "U2: vip_llm_prepare_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:559",
+          "desc": "AST 实证调用方 vip_llm_prepare_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:559-591)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_init_tokens_output()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_init_tokens_output()"
     },
     "lines": [
       [
@@ -29559,7 +37060,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 203,
     "endLine": 299,
     "sig": "static llm_status_e llm_reset_model_param(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "vip_llm_run_engine (vip_llm.cc:719)"
     ],
@@ -29579,44 +37087,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: vip_llm_run_engine (vip_llm.cc:719)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_generate() → vip_llm_run_engine() → llm_reset_model_param()",
       "triggerSteps": [
         {
-          "lbl": "Caller: vip_llm_run_engine (vip_llm.cc:719)",
+          "lbl": "U1: viplite_llm_backend_generate()",
           "depth": 0,
-          "loc": "vip_llm_run_engine (vip_llm.cc:719)",
-          "desc": "Code-Graph 实证上层调用: vip_llm_run_engine (vip_llm.cc:719)"
+          "loc": "backend_viplite_llm.cc:97",
+          "desc": "AST 实证调用方 viplite_llm_backend_generate() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:97-110)"
+        },
+        {
+          "lbl": "U2: vip_llm_run_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:716",
+          "desc": "AST 实证调用方 vip_llm_run_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:716-758)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_reset_model_param()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_reset_model_param()"
     },
     "lines": [
       [
@@ -29881,7 +37370,127 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         268,
-        "    /* ... (97 lines total; see L203-299) ... */"
+        "            block->nbg_io_mem_pool.next_alloc_left = true;"
+      ],
+      [
+        269,
+        "            block->nbg_io_mem_pool.right_offset = block->nbg_io_mem_pool.nbg_io_pool_size;"
+      ],
+      [
+        270,
+        "            block->nbg_io_mem_pool.left_offset = 0;"
+      ],
+      [
+        271,
+        "            llm_debug(\"reset nbg_io_mem_pool_size=%u disable_flag=%d\\n\", block->nbg_io_mem_pool.nbg_io_pool_size,"
+      ],
+      [
+        272,
+        "                      llm->debug_param.disable_nbg_io_pool);"
+      ],
+      [
+        273,
+        "        }"
+      ],
+      [
+        274,
+        "        phase_info->current_iter = 0;"
+      ],
+      [
+        275,
+        "    }"
+      ],
+      [
+        276,
+        ""
+      ],
+      [
+        277,
+        "    /* Clear PA buffer of dynamic kv cache */"
+      ],
+      [
+        278,
+        "    if (0 == llm->debug_param.disable_kv_dynamic_alloc_pa) {"
+      ],
+      [
+        279,
+        "        for (i = 0; i < llm->tensor_count; i++) {"
+      ],
+      [
+        280,
+        "            llm_tensor_t* tensor = &llm->tensors[i];"
+      ],
+      [
+        281,
+        "            if (llm_tensor_is_va(tensor)) {"
+      ],
+      [
+        282,
+        "                if (LLM_NULL != tensor->kv_expand_pa_tensors) {"
+      ],
+      [
+        283,
+        "                    for (llm_tensor_t* pa_tensor : tensor->kv_expand_pa_tensors->kv_expand) {"
+      ],
+      [
+        284,
+        "                        llm_tensor_destroy_buffer(pa_tensor);"
+      ],
+      [
+        285,
+        "                        delete pa_tensor;"
+      ],
+      [
+        286,
+        "                    }"
+      ],
+      [
+        287,
+        "                    tensor->kv_expand_pa_tensors->kv_expand.clear();"
+      ],
+      [
+        288,
+        "                    tensor->kv_expand_pa_tensors->supplement_offset.clear();"
+      ],
+      [
+        289,
+        "                    tensor->kv_expand_pa_tensors->cur_context_lenth = 0;"
+      ],
+      [
+        290,
+        "                }"
+      ],
+      [
+        291,
+        "            }"
+      ],
+      [
+        292,
+        "        }"
+      ],
+      [
+        293,
+        "    }"
+      ],
+      [
+        294,
+        ""
+      ],
+      [
+        295,
+        "    return status;"
+      ],
+      [
+        296,
+        "onError:"
+      ],
+      [
+        297,
+        "    llm_error(\"reset model param\\n\");"
+      ],
+      [
+        298,
+        "    return status;"
       ],
       [
         299,
@@ -29895,7 +37504,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 301,
     "endLine": 322,
     "sig": "static llm_status_e llm_load_alm(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "llm_preload_nbg_init (vip_llm.cc:354)"
     ],
@@ -29906,44 +37522,31 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: llm_preload_nbg_init (vip_llm.cc:354)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_prepare() → vip_llm_prepare_engine() → llm_preload_nbg_init() → llm_load_alm()",
       "triggerSteps": [
         {
-          "lbl": "Caller: llm_preload_nbg_init (vip_llm.cc:354)",
+          "lbl": "U1: viplite_llm_backend_prepare()",
           "depth": 0,
-          "loc": "llm_preload_nbg_init (vip_llm.cc:354)",
-          "desc": "Code-Graph 实证上层调用: llm_preload_nbg_init (vip_llm.cc:354)"
+          "loc": "backend_viplite_llm.cc:41",
+          "desc": "AST 实证调用方 viplite_llm_backend_prepare() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:41-56)"
+        },
+        {
+          "lbl": "U2: vip_llm_prepare_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:559",
+          "desc": "AST 实证调用方 vip_llm_prepare_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:559-591)"
+        },
+        {
+          "lbl": "U3: llm_preload_nbg_init()",
+          "depth": 2,
+          "loc": "vip_llm.cc:341",
+          "desc": "AST 实证调用方 llm_preload_nbg_init() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:341-398)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_load_alm()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_load_alm()"
     },
     "lines": [
       [
@@ -30042,7 +37645,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 324,
     "endLine": 336,
     "sig": "static llm_status_e llm_unload_alm(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "llm_preload_nbg_uninit (vip_llm.cc:427)"
     ],
@@ -30052,44 +37662,31 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: llm_preload_nbg_uninit (vip_llm.cc:427)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_destroy() → vip_llm_destroy_engine() → llm_preload_nbg_uninit() → llm_unload_alm()",
       "triggerSteps": [
         {
-          "lbl": "Caller: llm_preload_nbg_uninit (vip_llm.cc:427)",
+          "lbl": "U1: viplite_llm_backend_destroy()",
           "depth": 0,
-          "loc": "llm_preload_nbg_uninit (vip_llm.cc:427)",
-          "desc": "Code-Graph 实证上层调用: llm_preload_nbg_uninit (vip_llm.cc:427)"
+          "loc": "backend_viplite_llm.cc:88",
+          "desc": "AST 实证调用方 viplite_llm_backend_destroy() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:88-94)"
+        },
+        {
+          "lbl": "U2: vip_llm_destroy_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:485",
+          "desc": "AST 实证调用方 vip_llm_destroy_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:485-503)"
+        },
+        {
+          "lbl": "U3: llm_preload_nbg_uninit()",
+          "depth": 2,
+          "loc": "vip_llm.cc:400",
+          "desc": "AST 实证调用方 llm_preload_nbg_uninit() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:400-431)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_unload_alm()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_unload_alm()"
     },
     "lines": [
       [
@@ -30152,7 +37749,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 341,
     "endLine": 398,
     "sig": "static llm_status_e llm_preload_nbg_init(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "vip_llm_prepare_engine (vip_llm.cc:575)"
     ],
@@ -30167,44 +37771,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: vip_llm_prepare_engine (vip_llm.cc:575)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_prepare() → vip_llm_prepare_engine() → llm_preload_nbg_init()",
       "triggerSteps": [
         {
-          "lbl": "Caller: vip_llm_prepare_engine (vip_llm.cc:575)",
+          "lbl": "U1: viplite_llm_backend_prepare()",
           "depth": 0,
-          "loc": "vip_llm_prepare_engine (vip_llm.cc:575)",
-          "desc": "Code-Graph 实证上层调用: vip_llm_prepare_engine (vip_llm.cc:575)"
+          "loc": "backend_viplite_llm.cc:41",
+          "desc": "AST 实证调用方 viplite_llm_backend_prepare() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:41-56)"
+        },
+        {
+          "lbl": "U2: vip_llm_prepare_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:559",
+          "desc": "AST 实证调用方 vip_llm_prepare_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:559-591)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_preload_nbg_init()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_preload_nbg_init()"
     },
     "lines": [
       [
@@ -30447,7 +38032,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 400,
     "endLine": 431,
     "sig": "static llm_status_e llm_preload_nbg_uninit(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "vip_llm_destroy_engine (vip_llm.cc:490)"
     ],
@@ -30459,44 +38051,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: vip_llm_destroy_engine (vip_llm.cc:490)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_destroy() → vip_llm_destroy_engine() → llm_preload_nbg_uninit()",
       "triggerSteps": [
         {
-          "lbl": "Caller: vip_llm_destroy_engine (vip_llm.cc:490)",
+          "lbl": "U1: viplite_llm_backend_destroy()",
           "depth": 0,
-          "loc": "vip_llm_destroy_engine (vip_llm.cc:490)",
-          "desc": "Code-Graph 实证上层调用: vip_llm_destroy_engine (vip_llm.cc:490)"
+          "loc": "backend_viplite_llm.cc:88",
+          "desc": "AST 实证调用方 viplite_llm_backend_destroy() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:88-94)"
+        },
+        {
+          "lbl": "U2: vip_llm_destroy_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:485",
+          "desc": "AST 实证调用方 vip_llm_destroy_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:485-503)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_preload_nbg_uninit()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_preload_nbg_uninit()"
     },
     "lines": [
       [
@@ -30635,7 +38208,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 433,
     "endLine": 467,
     "sig": "static llm_status_e llm_prepare_engine(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "vip_llm_prepare_engine (vip_llm.cc:577)"
     ],
@@ -30646,44 +38226,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: vip_llm_prepare_engine (vip_llm.cc:577)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_prepare() → vip_llm_prepare_engine() → llm_prepare_engine()",
       "triggerSteps": [
         {
-          "lbl": "Caller: vip_llm_prepare_engine (vip_llm.cc:577)",
+          "lbl": "U1: viplite_llm_backend_prepare()",
           "depth": 0,
-          "loc": "vip_llm_prepare_engine (vip_llm.cc:577)",
-          "desc": "Code-Graph 实证上层调用: vip_llm_prepare_engine (vip_llm.cc:577)"
+          "loc": "backend_viplite_llm.cc:41",
+          "desc": "AST 实证调用方 viplite_llm_backend_prepare() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:41-56)"
+        },
+        {
+          "lbl": "U2: vip_llm_prepare_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:559",
+          "desc": "AST 实证调用方 vip_llm_prepare_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:559-591)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_prepare_engine()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_prepare_engine()"
     },
     "lines": [
       [
@@ -30834,7 +38395,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 469,
     "endLine": 483,
     "sig": "static llm_status_e llm_unprepare_engine(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "vip_llm_destroy_engine (vip_llm.cc:488)"
     ],
@@ -30844,44 +38412,25 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: vip_llm_destroy_engine (vip_llm.cc:488)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_destroy() → vip_llm_destroy_engine() → llm_unprepare_engine()",
       "triggerSteps": [
         {
-          "lbl": "Caller: vip_llm_destroy_engine (vip_llm.cc:488)",
+          "lbl": "U1: viplite_llm_backend_destroy()",
           "depth": 0,
-          "loc": "vip_llm_destroy_engine (vip_llm.cc:488)",
-          "desc": "Code-Graph 实证上层调用: vip_llm_destroy_engine (vip_llm.cc:488)"
+          "loc": "backend_viplite_llm.cc:88",
+          "desc": "AST 实证调用方 viplite_llm_backend_destroy() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:88-94)"
+        },
+        {
+          "lbl": "U2: vip_llm_destroy_engine()",
+          "depth": 1,
+          "loc": "vip_llm.cc:485",
+          "desc": "AST 实证调用方 vip_llm_destroy_engine() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:485-503)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "llm_unprepare_engine()"
+      "soLibs": [],
+      "targetLabel": "SDK → llm_unprepare_engine()"
     },
     "lines": [
       [
@@ -30952,7 +38501,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 485,
     "endLine": 503,
     "sig": "llm_status_e vip_llm_destroy_engine(llm_engine_t* llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "main (vpm_llm_run.cc:90)",
       "viplite_llm_backend_destroy (backend_viplite_llm.cc:91)"
@@ -30968,50 +38524,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: main (vpm_llm_run.cc:90), viplite_llm_backend_destroy (backend_viplite_llm.cc:91)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_destroy() → vip_llm_destroy_engine()",
       "triggerSteps": [
         {
-          "lbl": "Caller: main (vpm_llm_run.cc:90)",
+          "lbl": "U1: viplite_llm_backend_destroy()",
           "depth": 0,
-          "loc": "main (vpm_llm_run.cc:90)",
-          "desc": "Code-Graph 实证上层调用: main (vpm_llm_run.cc:90)"
-        },
-        {
-          "lbl": "Caller: viplite_llm_backend_destroy (backend_viplite_llm.cc:91)",
-          "depth": 1,
-          "loc": "viplite_llm_backend_destroy (backend_viplite_llm.cc:91)",
-          "desc": "Code-Graph 实证上层调用: viplite_llm_backend_destroy (backend_viplite_llm.cc:91)"
+          "loc": "backend_viplite_llm.cc:88",
+          "desc": "AST 实证调用方 viplite_llm_backend_destroy() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:88-94)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "vip_llm_destroy_engine()"
+      "soLibs": [],
+      "targetLabel": "SDK → vip_llm_destroy_engine()"
     },
     "lines": [
       [
@@ -31100,10 +38625,14 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "llm_status_e vip_llm_create_engine(const char* engine_file, llm_engine_t** llm)",
     "params": [
       {
-        "name": "llm_engine_t",
-        "type": "struct/ctx",
-        "val": "L505 调 vip_init() 与 llm_init_engine() 构造 PhaseBase 向量",
-        "note": "初始化 Viplite SDK，解析 model_config.json，构建 Encode / Prefill / Decode PhaseBase 与共享权重/KV-Cache 张量池。",
+        "name": "engine_file",
+        "type": "const char*",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "llm",
+        "type": "llm_engine_t**",
+        "val": "(实参见调用方)",
         "structId": "llm_engine_t"
       }
     ],
@@ -31121,50 +38650,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: main (vpm_llm_run.cc:67), viplite_llm_backend_create (backend_viplite_llm.cc:32)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_create() → vip_llm_create_engine()",
       "triggerSteps": [
         {
-          "lbl": "Caller: main (vpm_llm_run.cc:67)",
+          "lbl": "U1: viplite_llm_backend_create()",
           "depth": 0,
-          "loc": "main (vpm_llm_run.cc:67)",
-          "desc": "Code-Graph 实证上层调用: main (vpm_llm_run.cc:67)"
-        },
-        {
-          "lbl": "Caller: viplite_llm_backend_create (backend_viplite_llm.cc:32)",
-          "depth": 1,
-          "loc": "viplite_llm_backend_create (backend_viplite_llm.cc:32)",
-          "desc": "Code-Graph 实证上层调用: viplite_llm_backend_create (backend_viplite_llm.cc:32)"
+          "loc": "backend_viplite_llm.cc:28",
+          "desc": "AST 实证调用方 viplite_llm_backend_create() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:28-39)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "vip_llm_create_engine()"
+      "soLibs": [],
+      "targetLabel": "SDK → vip_llm_create_engine()"
     },
     "lines": [
       [
@@ -31387,7 +38885,14 @@ window.TAB7_FUNC_SOURCES = {
     "line": 559,
     "endLine": 591,
     "sig": "llm_status_e vip_llm_prepare_engine(llm_engine llm)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      }
+    ],
     "callers": [
       "main (vpm_llm_run.cc:73)",
       "viplite_llm_backend_prepare (backend_viplite_llm.cc:50)"
@@ -31404,50 +38909,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: main (vpm_llm_run.cc:73), viplite_llm_backend_prepare (backend_viplite_llm.cc:50)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_prepare() → vip_llm_prepare_engine()",
       "triggerSteps": [
         {
-          "lbl": "Caller: main (vpm_llm_run.cc:73)",
+          "lbl": "U1: viplite_llm_backend_prepare()",
           "depth": 0,
-          "loc": "main (vpm_llm_run.cc:73)",
-          "desc": "Code-Graph 实证上层调用: main (vpm_llm_run.cc:73)"
-        },
-        {
-          "lbl": "Caller: viplite_llm_backend_prepare (backend_viplite_llm.cc:50)",
-          "depth": 1,
-          "loc": "viplite_llm_backend_prepare (backend_viplite_llm.cc:50)",
-          "desc": "Code-Graph 实证上层调用: viplite_llm_backend_prepare (backend_viplite_llm.cc:50)"
+          "loc": "backend_viplite_llm.cc:41",
+          "desc": "AST 实证调用方 viplite_llm_backend_prepare() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:41-56)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "vip_llm_prepare_engine()"
+      "soLibs": [],
+      "targetLabel": "SDK → vip_llm_prepare_engine()"
     },
     "lines": [
       [
@@ -31590,7 +39064,24 @@ window.TAB7_FUNC_SOURCES = {
     "line": 593,
     "endLine": 621,
     "sig": "llm_status_e vip_llm_query_engine(llm_engine_t* llm, llm_query_type_e type, void* val_ptr)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      },
+      {
+        "name": "type",
+        "type": "llm_query_type_e",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "val_ptr",
+        "type": "void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "viplite_llm_backend_query (backend_viplite_llm.cc:67)"
     ],
@@ -31600,44 +39091,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: viplite_llm_backend_query (backend_viplite_llm.cc:67)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_query() → vip_llm_query_engine()",
       "triggerSteps": [
         {
-          "lbl": "Caller: viplite_llm_backend_query (backend_viplite_llm.cc:67)",
+          "lbl": "U1: viplite_llm_backend_query()",
           "depth": 0,
-          "loc": "viplite_llm_backend_query (backend_viplite_llm.cc:67)",
-          "desc": "Code-Graph 实证上层调用: viplite_llm_backend_query (backend_viplite_llm.cc:67)"
+          "loc": "backend_viplite_llm.cc:58",
+          "desc": "AST 实证调用方 viplite_llm_backend_query() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:58-71)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "vip_llm_query_engine()"
+      "soLibs": [],
+      "targetLabel": "SDK → vip_llm_query_engine()"
     },
     "lines": [
       [
@@ -31764,7 +39230,24 @@ window.TAB7_FUNC_SOURCES = {
     "line": 623,
     "endLine": 714,
     "sig": "llm_status_e vip_llm_set_engine(llm_engine_t* llm, llm_set_type_e type, const void* val_ptr)",
-    "params": [],
+    "params": [
+      {
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
+      },
+      {
+        "name": "type",
+        "type": "llm_set_type_e",
+        "val": "(实参见调用方)"
+      },
+      {
+        "name": "val_ptr",
+        "type": "const void*",
+        "val": "(实参见调用方)"
+      }
+    ],
     "callers": [
       "viplite_llm_backend_set (backend_viplite_llm.cc:82)"
     ],
@@ -31772,44 +39255,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: viplite_llm_backend_set (backend_viplite_llm.cc:82)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_set() → vip_llm_set_engine()",
       "triggerSteps": [
         {
-          "lbl": "Caller: viplite_llm_backend_set (backend_viplite_llm.cc:82)",
+          "lbl": "U1: viplite_llm_backend_set()",
           "depth": 0,
-          "loc": "viplite_llm_backend_set (backend_viplite_llm.cc:82)",
-          "desc": "Code-Graph 实证上层调用: viplite_llm_backend_set (backend_viplite_llm.cc:82)"
+          "loc": "backend_viplite_llm.cc:73",
+          "desc": "AST 实证调用方 viplite_llm_backend_set() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:73-86)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "vip_llm_set_engine()"
+      "soLibs": [],
+      "targetLabel": "SDK → vip_llm_set_engine()"
     },
     "lines": [
       [
@@ -32074,7 +39532,107 @@ window.TAB7_FUNC_SOURCES = {
       ],
       [
         688,
-        "    /* ... (92 lines total; see L623-714) ... */"
+        "        llm->llm_decode_token_postprocess.param.temperature = temperature;"
+      ],
+      [
+        689,
+        "        llm->llm_prefill_token_postprocess.algo = static_cast<llm_postprocess_algorithm_e>(temp_algo);"
+      ],
+      [
+        690,
+        "        llm->llm_decode_token_postprocess.algo = static_cast<llm_postprocess_algorithm_e>(temp_algo);"
+      ],
+      [
+        691,
+        "        llm_debug(\"set engine temperature=%f\\n\", temperature);"
+      ],
+      [
+        692,
+        "    } else if (type == LLM_SET_POSTPROCESS_REPETITION_PENALTY) {"
+      ],
+      [
+        693,
+        "        llm_int32_t temp_algo = (llm_int32_t)llm->llm_prefill_token_postprocess.algo;"
+      ],
+      [
+        694,
+        "        llm_float_t repetition_penalty = *(llm_float_t*)val_ptr;"
+      ],
+      [
+        695,
+        "        if (repetition_penalty != 1.0) {"
+      ],
+      [
+        696,
+        "            temp_algo |= LLM_POSTPROCESS_ALGO_REPETITION_PENALTY;"
+      ],
+      [
+        697,
+        "        } else {"
+      ],
+      [
+        698,
+        "            temp_algo &= (~LLM_POSTPROCESS_ALGO_REPETITION_PENALTY);"
+      ],
+      [
+        699,
+        "        }"
+      ],
+      [
+        700,
+        "        llm->llm_prefill_token_postprocess.param.repetition_penalty = repetition_penalty;"
+      ],
+      [
+        701,
+        "        llm->llm_decode_token_postprocess.param.repetition_penalty = repetition_penalty;"
+      ],
+      [
+        702,
+        "        llm->llm_prefill_token_postprocess.algo = static_cast<llm_postprocess_algorithm_e>(temp_algo);"
+      ],
+      [
+        703,
+        "        llm->llm_decode_token_postprocess.algo = static_cast<llm_postprocess_algorithm_e>(temp_algo);"
+      ],
+      [
+        704,
+        "        llm_debug(\"set engine repetition_penalty=%f\\n\", repetition_penalty);"
+      ],
+      [
+        705,
+        "    } else if (type == LLM_SET_ENCODE_SIZE) {"
+      ],
+      [
+        706,
+        "        llm->model_param.encode_size = *(llm_uint32_t*)val_ptr;"
+      ],
+      [
+        707,
+        "        llm_debug(\"set engine model_param.encode_size=%u\\n\", llm->model_param.encode_size);"
+      ],
+      [
+        708,
+        "    } else {"
+      ],
+      [
+        709,
+        "        llm_error(\"vip_llm_set_engine: invalid query type\\n\");"
+      ],
+      [
+        710,
+        "        llmGoOnError(LLM_ERROR_FAILURE);"
+      ],
+      [
+        711,
+        "    }"
+      ],
+      [
+        712,
+        "onError:"
+      ],
+      [
+        713,
+        "    return status;"
       ],
       [
         714,
@@ -32090,11 +39648,10 @@ window.TAB7_FUNC_SOURCES = {
     "sig": "llm_status_e vip_llm_run_engine(llm_engine_t* llm)",
     "params": [
       {
-        "name": "PhaseBase",
-        "type": "struct/ctx",
-        "val": "L716 RoPE + Mask 准备与 PhaseBase::run() 自回归循环",
-        "note": "计算 RoPE cos/sin 与 Attention Mask，推进 PhaseBase::run()（KV 偏移更新 + LOCK_VA/SUBMIT_TASK），输出 logits 与 token。",
-        "structId": "PhaseBase"
+        "name": "llm",
+        "type": "llm_engine_t*",
+        "val": "(实参见调用方)",
+        "structId": "llm_engine_t"
       }
     ],
     "callers": [
@@ -32114,50 +39671,19 @@ window.TAB7_FUNC_SOURCES = {
     "origin": {
       "kind": "userspace_sdk_chain",
       "hasUserspaceApp": true,
-      "hasSoChain": true,
-      "headLabel": "H:用户态上层",
-      "summary": "Userspace SDK 实证调用方: main (vpm_llm_run.cc:82), viplite_llm_backend_generate (backend_viplite_llm.cc:106)",
+      "hasSoChain": false,
+      "headLabel": "H:viplite_llm_backen",
+      "summary": "Userspace AST 调用链: viplite_llm_backend_generate() → vip_llm_run_engine()",
       "triggerSteps": [
         {
-          "lbl": "Caller: main (vpm_llm_run.cc:82)",
+          "lbl": "U1: viplite_llm_backend_generate()",
           "depth": 0,
-          "loc": "main (vpm_llm_run.cc:82)",
-          "desc": "Code-Graph 实证上层调用: main (vpm_llm_run.cc:82)"
-        },
-        {
-          "lbl": "Caller: viplite_llm_backend_generate (backend_viplite_llm.cc:106)",
-          "depth": 1,
-          "loc": "viplite_llm_backend_generate (backend_viplite_llm.cc:106)",
-          "desc": "Code-Graph 实证上层调用: viplite_llm_backend_generate (backend_viplite_llm.cc:106)"
+          "loc": "backend_viplite_llm.cc:97",
+          "desc": "AST 实证调用方 viplite_llm_backend_generate() (AcuityLLM_Runtime/src/backend/builtin/viplite_llm/backend_viplite_llm.cc:97-110)"
         }
       ],
-      "soLibs": [
-        {
-          "shortName": "libacuityllm_rt.so\nmultimodal rt",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/acuityllm_runtime.cc",
-          "desc": "上层多模态运行时调用 builtin backend"
-        },
-        {
-          "shortName": "libviplite_llm.so\n(+libvipllm.a 本库)",
-          "kind": "so",
-          "loc": "AcuityLLM_Runtime/src/backend/builtin/viplite_llm/CMakeLists.txt:52",
-          "desc": "backend_viplite_llm + vip_llm.cc 多阶段引擎"
-        },
-        {
-          "shortName": "libNBGlinker.so\nvip_llm_network.cc",
-          "kind": "so",
-          "loc": "nbg_linker/nbg_lk.c",
-          "desc": "加载各 Phase .nb 子网络"
-        },
-        {
-          "shortName": "libVIPhal.so\nvip_hal_os.c",
-          "kind": "bridge",
-          "loc": "vip_hal/src/os/linux/vip_hal_os.c",
-          "desc": "最终 open/ioctl(/dev/vipcore)"
-        }
-      ],
-      "targetLabel": "vip_llm_run_engine()"
+      "soLibs": [],
+      "targetLabel": "SDK → vip_llm_run_engine()"
     },
     "lines": [
       [
@@ -32335,3 +39861,7 @@ window.TAB7_FUNC_SOURCES = {
     ]
   }
 };
+
+/* __TAB7_SYMBOL_VALUES_START__ */
+window.TAB7_SYMBOL_VALUES = {"_global":{"n":{"type":"struct work_struct","val":"__WORK_INITIALIZER(n, f) struct delayed_work n = __DELAYED_WORK_INITIALIZER(n, f, 0) struct delayed_work n = __DELAYED_WORK_INITIALIZER(n, f, TIMER_DE","kind":"global","loc":"workqueue.h:246"},"device":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"consumer.h:37"},"resource":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"io.h:17"},"user":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"kernel.h:97"},"clk":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"clk-provider.h:36"},"device_node":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"pci.h:2518"},"class":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"device.h:41"},"compat_ptr_ioctl":{"type":"#define","val":"NULL","kind":"macro","loc":"fs.h:1773"},"page":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"fs.h:307"},"page_address":{"type":"#define page_address(page)","val":"lowmem_page_address(page)","kind":"macro","loc":"mm.h:2198"},"inode":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"mm.h:1041"},"name":{"type":"struct tasklet_struct","val":"{ \\ .count = ATOMIC_INIT(1), \\ .func = _func, \\ }","kind":"global","loc":"interrupt.h:679"},"work":{"type":"struct kthread_work","val":"KTHREAD_WORK_INIT(work, fn) struct kthread_delayed_work dwork = \\ KTHREAD_DELAYED_WORK_INIT(dwork, fn) extern void __kthread_init_worker(struct kthrea","kind":"global","loc":"kthread.h:156"},"for_each_child_of_node":{"type":"#define for_each_child_of_node(parent, child)","val":"for (child = of_get_next_child(parent, NULL); child != NULL; child = of_get_next_child(parent, child))","kind":"macro","loc":"of.h:1428"},"of_device_id":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"of_device.h:11"},"va_start":{"type":"#define va_start(v, l)","val":"__builtin_va_start(v, l)","kind":"macro","loc":"stdarg.h:6"},"va_end":{"type":"#define va_end(v)","val":"__builtin_va_end(v)","kind":"macro","loc":"stdarg.h:7"},"file_operations":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"debugfs.h:22"},"map":{"type":"static inline struct msi_map pci_msix_alloc_irq_at(struct pci_de","val":"{ .index = -ENOSYS, }; return map; }","kind":"global","loc":"pci.h:1695"},"VIPDRV_IOCTL":{"type":"#define","val":"30000","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_os.h:59"},"DEVICE_NAME":{"type":"#define","val":"\"vipcore\"","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.h:70"},"CLASS_NAME":{"type":"#define","val":"\"vipcore_class\"","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.h:74"},"regulator":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"consumer.h:169"},"VIPDRV_LOOP_DEVICE_START":{"type":"#define","val":"{ vip_uint32_t dev_index = 0; vipdrv_context_t* vipdrv_cntxt = (vipdrv_context_t*)vipdrv_get_context(VIPDRV_CONTEXT_PROP_ALL); for (dev_inde","kind":"macro","loc":"vip_drv/src/vip_drv_context.h:122"},"VIPDRV_LOOP_DEVICE_END":{"type":"#define","val":"} }","kind":"macro","loc":"vip_drv/src/vip_drv_context.h:129"},"VIPDRV_LOOP_HARDWARE_START":{"type":"#define","val":"{ vip_uint32_t dev_index = 0, hw_index = 0; vipdrv_context_t* vipdrv_cntxt = (vipdrv_context_t*)vipdrv_get_context(VIPDRV_CONTEXT_PROP_ALL);","kind":"macro","loc":"vip_drv/src/vip_drv_context.h:136"},"VIPDRV_LOOP_HARDWARE_END":{"type":"#define","val":"} } } }","kind":"macro","loc":"vip_drv/src/vip_drv_context.h:145"},"VIPDRV_CONTEXT_PROP_ALL":{"type":"enum","val":"0","kind":"enum","loc":"vip_drv/src/vip_drv_context.h:170"},"VIPDRV_DUMP_STACK":{"type":"#define VIPDRV_DUMP_STACK()","val":"dump_stack();","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:66"},"WAIT_SIGNAL_TIMEOUT":{"type":"#define","val":"(100 * 1000)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:100"},"VIPDRV_PTR_TO_UINT32":{"type":"#define VIPDRV_PTR_TO_UINT32(p)","val":"((vip_uint32_t)(vipdrv_uintptr_t)(p))","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:102"},"VIPDRV_PTR_TO_UINT64":{"type":"#define VIPDRV_PTR_TO_UINT64(p)","val":"((vip_uint64_t)(vipdrv_uintptr_t)(p))","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:104"},"VIPDRV_UINT64_TO_PTR":{"type":"#define VIPDRV_UINT64_TO_PTR(u)","val":"((vip_ptr)(vipdrv_uintptr_t)(u))","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:106"},"vipAssert":{"type":"#define vipAssert(cond, ...)","val":"if (unlikely(!(cond))) { vip_char_t str[256] = {0}; vipdrv_os_snprint(str, 255, __VA_ARGS__); PRINTK_F(\"[ASSERT]%s\\n\", str); vipGoOnError(VI","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:109"},"PRINTK":{"type":"#define PRINTK(fmt, ...)","val":"vipdrv_os_print(VIP_LOG_PRINT, fmt, ##__VA_ARGS__)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:151"},"PRINTK_F":{"type":"#define PRINTK_F(fmt, ...)","val":"PRINTK_IMPL(VIP_LOG_PRINT, VIPDRV_LOG_PRINT_TAG, fmt, ##__VA_ARGS__)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:153"},"PRINTK_D":{"type":"#define PRINTK_D(fmt, ...)","val":"PRINTK_IMPL(VIP_LOG_DEBUG, VIPDRV_LOG_DEBUG_TAG, fmt, ##__VA_ARGS__)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:157"},"PRINTK_I":{"type":"#define PRINTK_I(fmt, ...)","val":"PRINTK_IMPL(VIP_LOG_INFO, VIPDRV_LOG_INFO_TAG, fmt, ##__VA_ARGS__)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:158"},"PRINTK_E":{"type":"#define PRINTK_E(fmt, ...)","val":"PRINTK_IMPL(VIP_LOG_ERROR, VIPDRV_LOG_ERROR_TAG, fmt, ##__VA_ARGS__)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:164"},"TASK_COUNTER_HOOK":{"type":"#define TASK_COUNTER_HOOK(object, counter)","val":"object->counter##_cnt++;","kind":"macro","loc":"vip_drv/src/task/vip_drv_task_common.h:90"},"VIPDRV_TASK_READY":{"type":"enum","val":"2","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:99"},"VIPDRV_TASK_INFER_START":{"type":"enum","val":"3","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:101"},"VIPDRV_TASK_INFER_END":{"type":"enum","val":"4","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:103"},"VIPDRV_TASK_DIS_PROFILE_SHOW":{"type":"enum","val":"1","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:189"},"VIPDRV_TASK_DIS_PROFILE_RESET":{"type":"enum","val":"2","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:190"},"ENABLE_MMU_MAPPING_LOG":{"type":"#define","val":"0","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:61"},"vipdMMU_TOTAL_VIDEO_MEMORY":{"type":"#define","val":"0xF00000000","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:74"},"vipdMMU_MTLB_SHIFT":{"type":"#define","val":"30","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:78"},"vipdMMU_PER_MTLB_MEMORY":{"type":"#define","val":"0x40000000","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:79"},"vipdMMU_MTLB_COUNT":{"type":"#define","val":"(0x10000000000 < (vipdMMU_TOTAL_VIDEO_MEMORY + vipdMMU_PER_MTLB_MEMORY - 1) ? 0x10000000000 : (vipdMMU_TOTAL_VIDEO_MEMORY + vipdMMU_PER_MTLB","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:80"},"vipdMMU_STLB_4K_SHIFT":{"type":"#define","val":"12","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:100"},"vipdMMU_STLB_64K_SHIFT":{"type":"#define","val":"16","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:101"},"vipdMMU_STLB_1M_SHIFT":{"type":"#define","val":"20","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:102"},"vipdMMU_STLB_16M_SHIFT":{"type":"#define","val":"24","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:103"},"vipdMMU_STLB_4K_ENTRY_NUM":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_4K_BITS)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:117"},"vipdMMU_PAGE_4K_SIZE":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_4K_SHIFT)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:119"},"vipdMMU_STLB_64K_ENTRY_NUM":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_64K_BITS)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:120"},"vipdMMU_PAGE_64K_SIZE":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_64K_SHIFT)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:122"},"vipdMMU_STLB_1M_ENTRY_NUM":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_1M_BITS)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:123"},"vipdMMU_PAGE_1M_SIZE":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_1M_SHIFT)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:125"},"vipdMMU_STLB_16M_ENTRY_NUM":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_16M_BITS)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:126"},"vipdMMU_PAGE_16M_SIZE":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_16M_SHIFT)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:128"},"vipdMMU_MTLB_MASK":{"type":"#define","val":"(~(((vip_virtual_t)1 << vipdMMU_MTLB_SHIFT) - 1))","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:130"},"vipdMMU_STLB_4K_MASK":{"type":"#define","val":"((~(((vip_virtual_t)1 << vipdMMU_STLB_4K_SHIFT) - 1)) ^ vipdMMU_MTLB_MASK)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:131"},"vipdMMU_PAGE_4K_MASK":{"type":"#define","val":"(vipdMMU_PAGE_4K_SIZE - 1)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:132"},"vipdMMU_STLB_64K_MASK":{"type":"#define","val":"((~(((vip_virtual_t)1 << vipdMMU_STLB_64K_SHIFT) - 1)) ^ vipdMMU_MTLB_MASK)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:133"},"vipdMMU_PAGE_64K_MASK":{"type":"#define","val":"(vipdMMU_PAGE_64K_SIZE - 1)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:134"},"vipdMMU_STLB_1M_MASK":{"type":"#define","val":"((~(((vip_virtual_t)1 << vipdMMU_STLB_1M_SHIFT) - 1)) ^ vipdMMU_MTLB_MASK)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:135"},"vipdMMU_PAGE_1M_MASK":{"type":"#define","val":"(vipdMMU_PAGE_1M_SIZE - 1)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:136"},"vipdMMU_STLB_16M_MASK":{"type":"#define","val":"((~(((vip_virtual_t)1 << vipdMMU_STLB_16M_SHIFT) - 1)) ^ vipdMMU_MTLB_MASK)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:137"},"vipdMMU_PAGE_16M_MASK":{"type":"#define","val":"(vipdMMU_PAGE_16M_SIZE - 1)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:138"},"vipdMMU_TOTAL_SIZE":{"type":"#define","val":"vipdMMU_MTLB_COUNT* vipdMMU_PER_MTLB_MEMORY","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:154"},"VIPDRV_MMU_NONE_PAGE":{"type":"enum","val":"0","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:64"},"VIPDRV_MMU_16M_PAGE":{"type":"enum","val":"1","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:65"},"VIPDRV_MMU_1M_PAGE":{"type":"enum","val":"2","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:66"},"VIPDRV_MMU_64K_PAGE":{"type":"enum","val":"3","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:67"},"VIPDRV_MMU_4K_PAGE":{"type":"enum","val":"4","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:68"}},"vip_drv/src/os/linux/vip_drv_vipcore_device.c":{"MIN_VIDEO_MEMORY_SIZE":{"type":"#define","val":"(4 * 1024)","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:135"},"gcdVIP_IRQ_FLAG":{"type":"#define","val":"(IRQF_SHARED | IRQF_TRIGGER_HIGH)","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:140"},"DEFAULT_DISABLE_INTERNEL_CLOCK":{"type":"#define","val":"0","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:153"},"LOOP_PHY_DEV_START":{"type":"#define","val":"{ vip_uint32_t phy_dev_index = 0; for (phy_dev_index = 0; phy_dev_index < vipcore_dev->phy_dev_cnt; phy_dev_index++) {","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:155"},"LOOP_PHY_DEV_END":{"type":"#define","val":"} }","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:159"},"LOOP_PHY_DEV_CORE_START":{"type":"#define","val":"{ vip_uint32_t core = 0; for (core = 0; core < phy_dev->vendor->core_count; core++) {","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:166"},"LOOP_PHY_DEV_CORE_END":{"type":"#define","val":"} }","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:170"},"NAME_HEADER_SIZE":{"type":"#define","val":"20","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:1020"},"verbose":{"type":"static vip_int32_t","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:123"},"drvType":{"type":"static vip_int32_t","val":"0","kind":"global","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:127"},"major":{"type":"static vip_uint32_t","val":"199","kind":"global","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:131"},"default_dev":{"type":"static struct platform_device*","val":"VIP_NULL","kind":"global","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:174"},"open_mutex":{"type":"static struct mutex","val":"DEFINE_MUTEX(open_mutex) (文件全局静态实例)","kind":"global","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:176"},"vipmisc_device":{"type":"static struct miscdevice","val":"{ .minor = MISC_DYNAMIC_MINOR, .name = DEVICE_NAME, .fops = &file_operations, .mode = S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH, }","kind":"global","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.c:360"},"n":{"type":"struct work_struct","val":"__WORK_INITIALIZER(n, f) struct delayed_work n = __DELAYED_WORK_INITIALIZER(n, f, 0) struct delayed_work n = __DELAYED_WORK_INITIALIZER(n, f, TIMER_DE","kind":"global","loc":"workqueue.h:246"},"device":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"debugfs.h:21"},"resource":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"io.h:17"},"user":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"kernel.h:97"},"class":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"device.h:41"},"compat_ptr_ioctl":{"type":"#define","val":"NULL","kind":"macro","loc":"fs.h:1773"},"page":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"fs.h:307"},"inode":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"mm.h:1041"},"name":{"type":"struct tasklet_struct","val":"{ \\ .count = ATOMIC_INIT(1), \\ .func = _func, \\ }","kind":"global","loc":"interrupt.h:679"},"file_operations":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"debugfs.h:22"},"map":{"type":"static inline struct msi_map pci_msix_alloc_irq_at(struct pci_de","val":"{ .index = -ENOSYS, }; return map; }","kind":"global","loc":"pci.h:1695"},"VIPDRV_IOCTL":{"type":"#define","val":"30000","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_os.h:59"},"DEVICE_NAME":{"type":"#define","val":"\"vipcore\"","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.h:70"},"CLASS_NAME":{"type":"#define","val":"\"vipcore_class\"","kind":"macro","loc":"vip_drv/src/os/linux/vip_drv_vipcore_device.h:74"}},"vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c":{"tps_platform":{"type":"vip_platform_vendor_t","val":"{ .base = { .device = VIP_NULL, }, }","kind":"global","loc":"vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:94"},"vipcore_dev_match":{"type":"static const struct of_device_id","val":"{ { .compatible = \"tps,npu\" }, { } }","kind":"global","loc":"vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:264"},"supply_name":{"type":"static vip_int32_t vendor_adjust_param( vipdrv_vendor_device_t *","val":"{ \"cluster0\", \"cluster1\" }; if (VIP_NULL == pdev) { PRINTK(\"platform device is NULL \\n\"); return -1; } npu_node = pdev->dev.of_node; if (!npu_node) { pr_err(\"NPU node not found\\n\")","kind":"global","loc":"vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:278"},"vendor_operations":{"type":"static vipdrv_vendor_operations_t","val":"{ .param_adjust = vendor_adjust_param, .param_unadjust = vendor_unadjust_param, .phy_vip2cpu = vendor_get_cpuphysical, .phy_cpu2vip = vendor_get_vipphysical, .power_on = vendor_pow","kind":"global","loc":"vip_drv/src/os/linux/vendor/tps/vip_drv_device_platform.c:548"},"device":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"consumer.h:37"},"clk":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"clk.h:17"},"device_node":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"clk.h:18"},"regulator":{"type":"struct","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"consumer.h:169"}},"vip_drv/src/vip_drv_interface.c":{"VIPDRV_CHECK_INIT":{"type":"#define VIPDRV_CHECK_INIT()","val":"{ if (*(vip_uint32_t*)vipdrv_get_context(VIPDRV_CONTEXT_PROP_INITED) <= 0) { PRINTK_E(\"driver not initialize.\\n\"); return VIP_ERROR_FAILURE;","kind":"macro","loc":"vip_drv/src/vip_drv_interface.c:66"},"kinit_mutex":{"type":"static struct mutex","val":"DEFINE_MUTEX(kinit_mutex) (文件全局静态实例)","kind":"global","loc":"vip_drv/src/vip_drv_interface.c:76"},"VIPDRV_LOOP_DEVICE_START":{"type":"#define","val":"{ vip_uint32_t dev_index = 0; vipdrv_context_t* vipdrv_cntxt = (vipdrv_context_t*)vipdrv_get_context(VIPDRV_CONTEXT_PROP_ALL); for (dev_inde","kind":"macro","loc":"vip_drv/src/vip_drv_context.h:122"},"VIPDRV_LOOP_DEVICE_END":{"type":"#define","val":"} }","kind":"macro","loc":"vip_drv/src/vip_drv_context.h:129"},"VIPDRV_CONTEXT_PROP_ALL":{"type":"enum","val":"0","kind":"enum","loc":"vip_drv/src/vip_drv_context.h:170"},"VIPDRV_PTR_TO_UINT64":{"type":"#define VIPDRV_PTR_TO_UINT64(p)","val":"((vip_uint64_t)(vipdrv_uintptr_t)(p))","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:104"},"VIPDRV_UINT64_TO_PTR":{"type":"#define VIPDRV_UINT64_TO_PTR(u)","val":"((vip_ptr)(vipdrv_uintptr_t)(u))","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:106"},"vipAssert":{"type":"#define vipAssert(cond, ...)","val":"if (unlikely(!(cond))) { vip_char_t str[256] = {0}; vipdrv_os_snprint(str, 255, __VA_ARGS__); PRINTK_F(\"[ASSERT]%s\\n\", str); vipGoOnError(VI","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:109"},"PRINTK":{"type":"#define PRINTK(fmt, ...)","val":"vipdrv_os_print(VIP_LOG_PRINT, fmt, ##__VA_ARGS__)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:151"},"PRINTK_D":{"type":"#define PRINTK_D(fmt, ...)","val":"PRINTK_IMPL(VIP_LOG_DEBUG, VIPDRV_LOG_DEBUG_TAG, fmt, ##__VA_ARGS__)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:157"},"PRINTK_I":{"type":"#define PRINTK_I(fmt, ...)","val":"PRINTK_IMPL(VIP_LOG_INFO, VIPDRV_LOG_INFO_TAG, fmt, ##__VA_ARGS__)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:158"},"PRINTK_E":{"type":"#define PRINTK_E(fmt, ...)","val":"PRINTK_IMPL(VIP_LOG_ERROR, VIPDRV_LOG_ERROR_TAG, fmt, ##__VA_ARGS__)","kind":"macro","loc":"vip_drv/src/vip_drv_os_port.h:164"}},"vip_drv/src/task/vip_drv_task_parallel_sync.c":{"wait_param":{"type":"static vip_int32_t vipdrv_task_core_thread_handle(vip_ptr param)","val":"{0}; vipdrv_task_control_block_t* tskTCB = VIP_NULL; vipdrv_task_t* task = VIP_NULL; vipdrv_hardware_t* hardware = (vipdrv_hardware_t*)param; vipdrv_device_t* device = hardware->de","kind":"global","loc":"vip_drv/src/task/vip_drv_task_parallel_sync.c:163"},"name":{"type":"vip_status_e vipdrv_task_init(void) { vip_status_e status = VIP_","val":"{0}; VIPDRV_LOOP_DEVICE_START status = vipdrv_os_create_signal(&dev->tskTCB_submit_signal); if (status != VIP_SUCCESS) { PRINTK_E(\"create tskTCB submit signal\\n\"); vipGoOnError(VIP","kind":"global","loc":"vip_drv/src/task/vip_drv_task_parallel_sync.c:255"},"TASK_COUNTER_HOOK":{"type":"#define TASK_COUNTER_HOOK(object, counter)","val":"object->counter##_cnt++;","kind":"macro","loc":"vip_drv/src/task/vip_drv_task_common.h:90"},"VIPDRV_TASK_READY":{"type":"enum","val":"2","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:99"},"VIPDRV_TASK_INFER_START":{"type":"enum","val":"3","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:101"},"VIPDRV_TASK_INFER_END":{"type":"enum","val":"4","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:103"},"VIPDRV_TASK_DIS_PROFILE_SHOW":{"type":"enum","val":"1","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:189"},"VIPDRV_TASK_DIS_PROFILE_RESET":{"type":"enum","val":"2","kind":"enum","loc":"vip_drv/src/task/vip_drv_task_common.h:190"}},"vip_drv/src/memory/vip_drv_mmu.c":{"MMU_PAGE_COUNT":{"type":"#define","val":"1024","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.c:62"},"MMU_PAGE_ALWAYS_WRITABLE":{"type":"#define","val":"0","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.c:63"},"FREE_STLB_ENTRY_VALUE":{"type":"#define","val":"0x2","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.c:64"},"DEFAULT_STLB_ENTRY_VALUE":{"type":"#define","val":"0x5","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.c:65"},"RESERVED_PAGE_NUM":{"type":"#define","val":"1","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.c:66"},"UINT8_BIT_COUNT":{"type":"#define","val":"(8 * sizeof(vip_uint8_t))","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.c:67"},"STLB_INFO_CNT":{"type":"#define","val":"16","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.c:68"},"_write_page_entry":{"type":"#define _write_page_entry(page_entry, entry_value)","val":"*(vip_uint32_t*)(page_entry) = (vip_uint32_t)(entry_value)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.c:70"},"MAP_OFFSET_M":{"type":"#define","val":"4","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.c:643"},"mmu_id":{"type":"static vip_status_e ensure_STLB_capacity(vipdrv_mmu_info_t* mmu_","val":"{0}; vipdrv_video_memory_t STLB_memory = {0}; vip_uint32_t flag = VIPDRV_VIDEO_MEM_ALLOC_CONTIGUOUS | VIPDRV_VIDEO_MEM_ALLOC_MAP_KERNEL | VIPDRV_VIDEO_MEM_ALLOC_NO_MMU_PAGE | VIPDR","kind":"global","loc":"vip_drv/src/memory/vip_drv_mmu.c:131"},"info":{"type":"static vip_status_e mmu_map_mmu_switch(vipdrv_mmu_info_t* mmu_in","val":"{0}; vip_int32_t num_stlb = 0; vip_physical_t switch_address = mmu_info->mem_prop->mmu_switch_mem.physical; vip_uint32_t offset = 0; vip_size_t size = mmu_info->mem_prop->mmu_switc","kind":"global","loc":"vip_drv/src/memory/vip_drv_mmu.c:984"},"ENABLE_MMU_MAPPING_LOG":{"type":"#define","val":"0","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:61"},"vipdMMU_TOTAL_VIDEO_MEMORY":{"type":"#define","val":"0xF00000000","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:74"},"vipdMMU_MTLB_SHIFT":{"type":"#define","val":"30","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:78"},"vipdMMU_PER_MTLB_MEMORY":{"type":"#define","val":"0x40000000","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:79"},"vipdMMU_MTLB_COUNT":{"type":"#define","val":"(0x10000000000 < (vipdMMU_TOTAL_VIDEO_MEMORY + vipdMMU_PER_MTLB_MEMORY - 1) ? 0x10000000000 : (vipdMMU_TOTAL_VIDEO_MEMORY + vipdMMU_PER_MTLB","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:80"},"vipdMMU_STLB_4K_SHIFT":{"type":"#define","val":"12","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:100"},"vipdMMU_STLB_64K_SHIFT":{"type":"#define","val":"16","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:101"},"vipdMMU_STLB_1M_SHIFT":{"type":"#define","val":"20","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:102"},"vipdMMU_STLB_16M_SHIFT":{"type":"#define","val":"24","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:103"},"vipdMMU_STLB_4K_ENTRY_NUM":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_4K_BITS)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:117"},"vipdMMU_PAGE_4K_SIZE":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_4K_SHIFT)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:119"},"vipdMMU_STLB_64K_ENTRY_NUM":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_64K_BITS)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:120"},"vipdMMU_PAGE_64K_SIZE":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_64K_SHIFT)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:122"},"vipdMMU_STLB_1M_ENTRY_NUM":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_1M_BITS)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:123"},"vipdMMU_PAGE_1M_SIZE":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_1M_SHIFT)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:125"},"vipdMMU_STLB_16M_ENTRY_NUM":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_16M_BITS)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:126"},"vipdMMU_PAGE_16M_SIZE":{"type":"#define","val":"((vip_virtual_t)1 << vipdMMU_STLB_16M_SHIFT)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:128"},"vipdMMU_MTLB_MASK":{"type":"#define","val":"(~(((vip_virtual_t)1 << vipdMMU_MTLB_SHIFT) - 1))","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:130"},"vipdMMU_STLB_4K_MASK":{"type":"#define","val":"((~(((vip_virtual_t)1 << vipdMMU_STLB_4K_SHIFT) - 1)) ^ vipdMMU_MTLB_MASK)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:131"},"vipdMMU_PAGE_4K_MASK":{"type":"#define","val":"(vipdMMU_PAGE_4K_SIZE - 1)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:132"},"vipdMMU_STLB_64K_MASK":{"type":"#define","val":"((~(((vip_virtual_t)1 << vipdMMU_STLB_64K_SHIFT) - 1)) ^ vipdMMU_MTLB_MASK)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:133"},"vipdMMU_PAGE_64K_MASK":{"type":"#define","val":"(vipdMMU_PAGE_64K_SIZE - 1)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:134"},"vipdMMU_STLB_1M_MASK":{"type":"#define","val":"((~(((vip_virtual_t)1 << vipdMMU_STLB_1M_SHIFT) - 1)) ^ vipdMMU_MTLB_MASK)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:135"},"vipdMMU_PAGE_1M_MASK":{"type":"#define","val":"(vipdMMU_PAGE_1M_SIZE - 1)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:136"},"vipdMMU_STLB_16M_MASK":{"type":"#define","val":"((~(((vip_virtual_t)1 << vipdMMU_STLB_16M_SHIFT) - 1)) ^ vipdMMU_MTLB_MASK)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:137"},"vipdMMU_PAGE_16M_MASK":{"type":"#define","val":"(vipdMMU_PAGE_16M_SIZE - 1)","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:138"},"vipdMMU_TOTAL_SIZE":{"type":"#define","val":"vipdMMU_MTLB_COUNT* vipdMMU_PER_MTLB_MEMORY","kind":"macro","loc":"vip_drv/src/memory/vip_drv_mmu.h:154"},"VIPDRV_MMU_NONE_PAGE":{"type":"enum","val":"0","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:64"},"VIPDRV_MMU_16M_PAGE":{"type":"enum","val":"1","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:65"},"VIPDRV_MMU_1M_PAGE":{"type":"enum","val":"2","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:66"},"VIPDRV_MMU_64K_PAGE":{"type":"enum","val":"3","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:67"},"VIPDRV_MMU_4K_PAGE":{"type":"enum","val":"4","kind":"enum","loc":"vip_drv/src/memory/vip_drv_mmu.h:68"}},"vip_hal/src/os/linux/vip_hal_os.c":{"MAX_MSG_LENGTH":{"type":"#define","val":"1024","kind":"macro","loc":"vip_hal/src/os/linux/vip_hal_os.c:339"},"ORIGIN":{"type":"#define ORIGIN(pos)","val":"((pos) & VIPHAL_FILE_SET) ? SEEK_SET : ((pos) & VIPHAL_FILE_END) ? SEEK_END : SEEK_CUR","kind":"macro","loc":"vip_hal/src/os/linux/vip_hal_os.c:455"},"g_hal_log_level":{"type":"extern vip_uint8_t","val":"(静态全局 · 初始 0/NULL，运行期赋值)","kind":"global","loc":"vip_hal/src/os/linux/vip_hal_os.c:35"},"cmd_bytes":{"type":"vip_status_e viphal_os_call_drv(IN void* os, IN OUT vipdrv_intrf","val":"{ sizeof(vipdrv_initialize_t), 0, sizeof(vipdrv_reg_t), sizeof(vipdrv_reg_t), sizeof(vipdrv_wait_task_param_t), sizeof(vipdrv_submit_task_param_t), sizeof(vipdrv_allocation_t), siz","kind":"global","loc":"vip_hal/src/os/linux/vip_hal_os.c:229"},"arg_buffer":{"type":"vip_status_e viphal_os_print(vip_log_level level, IN const vip_c","val":"{0}; va_list arg; va_start(arg, message); vsnprintf(arg_buffer, MAX_MSG_LENGTH, message, arg); va_end(arg); __android_log_print(ANDROID_LOG_INFO, \"NPU\", \"%s\", arg_buffer); if (leve","kind":"global","loc":"vip_hal/src/os/linux/vip_hal_os.c:304"},"mode_string":{"type":"viphal_file_t viphal_os_open_file(const vip_char_t* name, viphal","val":"{ \"wb\", \"ab+\", \"rb\", \"w\", \"a\", \"r\", }; FILE* file = fopen(name, mode_string[mode]); return (viphal_file_t*)file; }","kind":"global","loc":"vip_hal/src/os/linux/vip_hal_os.c:401"}},"nbg_linker/nbg_lk.c":{"VIP_QUERY_HW_PROP_MMU_BITS":{"type":"#define","val":"0x1000","kind":"macro","loc":"nbg_linker/nbg_lk.c:20"},"ELSE_SIZE_NOT_MATCH":{"type":"#define ELSE_SIZE_NOT_MATCH()","val":"else { vip_error(\"query hw property=%d, value pointer size=%d no match\\n\", prop_type, size); }","kind":"macro","loc":"nbg_linker/nbg_lk.c:74"},"param":{"type":"static vip_status_e nbglk_map_flash_address(vip_network_t* netwo","val":"{0}; vip_info(\"nbg flash address=%p, size=0x%x\\n\", data, size); if (VIPPTR_TO_UINT64(data) % 4096) { vip_error(\"flash base address should align 4096, address=%p\\n\", data); return V","kind":"global","loc":"nbg_linker/nbg_lk.c:144"},"feature":{"type":"VIP_API vip_status_e vip_prepare_network(IN vip_network network)","val":"{0}; NBGLK_CHECK_NETWORK(); NBGLK_INITIALIZE_CHECK(network); VIP_FUNC_ENTER vip_info(\"start prepare network=%p\\n\", network); feature.cnn_profile = (network->ft_debug.cnn_profile > ","kind":"global","loc":"nbg_linker/nbg_lk.c:736"},"global_offset":{"type":"VIP_API vip_status_e vip_set_ppu_param(IN vip_network network, I","val":"{0, 0, 0}; vip_uint32_t global_scale[3] = {0, 0, 0}; vip_uint32_t work_size[3] = {0, 0, 0}; vip_uint32_t group_count[3] = {0, 0, 0}; vip_ppu_param_patch_info_t* ppu_param_i = VIP_N","kind":"global","loc":"nbg_linker/nbg_lk.c:1020"}},"AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc":{"len_filename":{"type":"static llm_status_e llm_init_real_len(llm_engine_t* llm) { llm_s","val":"{'\\0'}; llmOnError(llm_os_zeromem_alloc((void**)&real_len_data, sizeof(llm_uint32_t))); sprintf(len_filename, \"%s/%s/%s.bin\", llm->debug_param.golden_file_path.c_str(), phase_info-","kind":"global","loc":"AcuityLLM_Runtime/src/backend/builtin/viplite_llm/vip_llm/vip_llm.cc:108"}}};
+/* __TAB7_SYMBOL_VALUES_END__ */

@@ -9,6 +9,17 @@
   const CATS = window.PROJECT_STRUCT_CATEGORIES || [];
   const bridge = window.DMA_HEAP_3D_BRIDGE || {};
   const escHtml = bridge.escHtml || (s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  function fieldDeclHtml(f) {
+    // 优先使用与源码逐字一致的 decl；type/name 仅在缺 decl 时拼接
+    if (f && f.decl) return escHtml(String(f.decl));
+    const t = String(f && f.type || '');
+    const n = String(f && f.name || '');
+    if (/\(\*[A-Za-z_]/.test(t) && t.indexOf(n) >= 0) return escHtml(t);
+    if (/\[[^\]]*\]$/.test(n)) return escHtml(t + ' ' + n);
+    const star = /[*\s]$/.test(t) ? '' : ' ';
+    return escHtml(t + star + n);
+  }
+  const declOf = f => String(f && f.decl || ((f && f.type || '') + ' ' + (f && f.name || ''))).trim();
   const inspectMeta = bridge.inspectMeta || (() => {});
 
   const t5Host = document.getElementById('t5-canvas-host');
@@ -24,7 +35,6 @@
   let t5Chain = [];
   let t5ActiveCat = 'all';
   let t5SearchQuery = '';
-  let t5UserCameraDirty = false;
   const t5Raycaster = new THREE.Raycaster();
   const t5Mouse = new THREE.Vector2();
 
@@ -74,10 +84,8 @@
     }
   }
 
-  function frameT5Camera(focusColIdx = -1, force = false) {
+  function frameT5Camera(focusColIdx = -1) {
     if (!t5Camera || !t5Controls || !t5Towers.length) return;
-    if (t5UserCameraDirty && !force) return;
-    if (force) t5UserCameraDirty = false;
     const n = t5Towers.length;
     if (focusColIdx === -1) {
       const midX = (t5Towers[0].worldX + t5Towers[n - 1].worldX) * 0.5;
@@ -105,7 +113,7 @@
       `<button class="tl-btn subtle" data-t5focus="${i}" style="padding:1px 6px;font-size:9.8px;border-color:${i === 0 ? '#38bdf8' : '#fbbf24'};color:${i === 0 ? '#bae6fd' : '#fef08a'};">[${i}] ${escHtml(n.structId)} (${(DB[n.structId]?.fields || []).length})</button>`
     ).join(' <span style="color:#64748b;">▸</span> ');
     bc.querySelectorAll('[data-t5focus]').forEach(btn => {
-      btn.onclick = () => frameT5Camera(parseInt(btn.dataset.t5focus, 10), true);
+      btn.onclick = () => frameT5Camera(parseInt(btn.dataset.t5focus, 10));
     });
   }
 
@@ -121,12 +129,12 @@
       structId: f.sub && DB[f.sub] ? f.sub : node.structId,
       desc: `${f.val || ''}\n\n所属结构体说明：${def.role}`,
       kv: {
-        '成员声明': `${f.type} ${f.name};`,
+        '成员声明': declOf(f) + ';',
         '总成员数': `${def.fields.length} 个`,
         '源码定义': def.loc
       },
       loc: def.loc,
-      code: `${f.type} ${f.name}; /* ${f.val || ''} */`,
+      code: `${declOf(f)}; /* ${f.val || ''} */`,
       triggers: f.sub && DB[f.sub] ? `单击已向右展开 struct ${f.sub} 全部成员！` : '该成员非嵌套结构体'
     }, null);
 
@@ -205,7 +213,7 @@
         const yOff = (towerH * 0.42) - (mappedSlot + 0.5) * sliceStep;
         const hasSub = Boolean(f.sub && DB[f.sub]);
         const isExp = Boolean(activeNext && activeNext.parentCol === colIdx && activeNext.parentFieldIdx === fi);
-        const isOps = String(f.type).includes('(*)') || String(f.name).includes('ops');
+        const isOps = String(f.type).includes('(*') || String(f.name).includes('ops');
         const col = isExp ? 0xfde047 : (hasSub ? 0xfbbf24 : (isOps ? 0xa78bfa : (f.key ? 0x34d399 : 0x38bdf8)));
         const bw = hasSub ? 0.62 : 0.38;
         const brick = new THREE.Mesh(
@@ -223,7 +231,7 @@
           _t5FieldIdx: fi,
           _t5Meta: {
             title: `${node.structId}.${f.name}`,
-            pills: [['blue', f.type], [hasSub ? 'amber' : 'green', hasSub ? `可 3D 展开 struct ${f.sub}` : '成员字段']],
+            pills: [['blue', declOf(f)], [hasSub ? 'amber' : 'green', hasSub ? `可 3D 展开 struct ${f.sub}` : '成员字段']],
             desc: `${f.val || ''}`,
             loc: def.loc
           }
@@ -244,7 +252,7 @@
         const isExp = Boolean(activeNext && activeNext.parentCol === colIdx && activeNext.parentFieldIdx === fi);
         return `<div class="t4-sf-row${hasSub ? ' has-sub' : ''}${f.key ? ' is-key' : ''}${isExp ? ' is-expanded' : ''}" data-col="${colIdx}" data-fi="${fi}" data-sub="${f.sub || ''}" title="${escHtml(f.val || '')}">
           <div class="t4-sf-col1">
-            <span class="t4-sf-decl"><span style="color:#64748b;">${fi + 1}.</span> <span class="t4-sf-type">${escHtml(f.type)}</span> <span class="t4-sf-fname">${escHtml(f.name)}</span>${hasSub ? `<span class="t4-sf-subarrow" title="点击展开 struct ${escHtml(f.sub)}">▸</span>` : ''}</span>
+            <span class="t4-sf-decl"><span style="color:#64748b;">${fi + 1}.</span> ${fieldDeclHtml(f)}${hasSub ? `<span class="t4-sf-subarrow" title="点击展开 struct ${escHtml(f.sub)}">▸</span>` : ''}</span>
           </div>
           <div class="t4-sf-val">${escHtml(f.val || '')}</div>
         </div>`;
@@ -314,6 +322,9 @@
 
     rebuildT5Pipes();
     if (reframe) frameT5Camera(focusCol);
+    if (t5Scene) t5Scene.updateMatrixWorld(true);
+    projectT5Cards();
+    if (t5Renderer && t5Scene && t5Camera) t5Renderer.render(t5Scene, t5Camera);
     updateT5Breadcrumb();
     renderT5SidebarList();
   }
@@ -392,8 +403,7 @@
 
   function setT5ChainIds(ids) {
     if (!t5Booted) initTab5IfNeeded();
-    t5UserCameraDirty = false;
-    t5Chain = (ids || ['TaVencContext']).filter(sid => DB[sid]).map((sid, i, arr) => {
+    t5Chain = (ids || ['dma_heap']).filter(sid => DB[sid]).map((sid, i, arr) => {
       if (i === 0) return { structId: sid, parentCol: -1, parentFieldIdx: -1, parentFieldFrac: 0.5 };
       const prev = DB[arr[i - 1]];
       const fi = prev ? Math.max(0, prev.fields.findIndex(f => f.sub === sid)) : 0;
@@ -422,8 +432,6 @@
     t5Controls = new THREE.OrbitControls(t5Camera, t5Renderer.domElement);
     t5Controls.enableDamping = true;
     t5Controls.dampingFactor = 0.06;
-    t5Controls.addEventListener('start', () => { t5UserCameraDirty = true; });
-    t5Renderer.domElement.addEventListener('wheel', () => { t5UserCameraDirty = true; }, { passive: true });
 
     t5Scene.add(new THREE.AmbientLight(0xf1f5f9, 1.15));
     const dl = new THREE.DirectionalLight(0xffffff, 1.25);
@@ -475,15 +483,15 @@
       b.onclick = () => setT5ChainIds(b.dataset.t5chain.split(','));
     });
     const btnOv = document.getElementById('btn-t5-overview');
-    if (btnOv) btnOv.onclick = () => frameT5Camera(-1, true);
+    if (btnOv) btnOv.onclick = () => frameT5Camera(-1);
     const btnRes = document.getElementById('btn-t5-reset-cam');
-    if (btnRes) btnRes.onclick = () => frameT5Camera(-1, true);
+    if (btnRes) btnRes.onclick = () => frameT5Camera(-1);
     const btnTrim = document.getElementById('btn-t5-trim-root');
     if (btnTrim) btnTrim.onclick = () => {
       if (t5Chain.length) { t5Chain = [t5Chain[0]]; renderT5StructScene(true, -1); }
     };
 
-    setT5ChainIds(['TaVencContext', 'channel_t', 'h264Instance_s', 'asicData_s']);
+    setT5ChainIds(['dma_heap', 'cdev', 'kobject']);
   }
 
   window._initTab5IfNeeded = initTab5IfNeeded;

@@ -464,13 +464,21 @@
     mScene.background = new THREE.Color(0x030712);
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
     mCam = new THREE.PerspectiveCamera(42, w / h, 0.1, 160);
-    mCam.position.set(0, 5.2, 16.5);
+    mCam.position.set(0, 5.4, 19.2);
     mRen = new THREE.WebGLRenderer({ antialias: true });
     mRen.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     mRen.setSize(w, h);
     host.insertBefore(mRen.domElement, lblLayer);
     mCtrl = new THREE.OrbitControls(mCam, mRen.domElement);
     mCtrl.enableDamping = true;
+    lblLayer.addEventListener('wheel', ev => {
+      ev.preventDefault();
+      mRen.domElement.dispatchEvent(new WheelEvent('wheel', {
+        deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+        clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey,
+        altKey: ev.altKey, metaKey: ev.metaKey, bubbles: false, cancelable: true
+      }));
+    }, { passive: false });
 
     mScene.add(new THREE.AmbientLight(0xf1f5f9, 1.15));
     const dl = new THREE.DirectionalLight(0xffffff, 1.25);
@@ -481,7 +489,7 @@
     mScene.add(mGroup);
 
     const xs = [-5.4, -1.8, 1.8, 5.4];
-    const titles = ['Station 1:\n分配 dev_t (10:dyn)', 'Station 2:\n绑定 &hantrodec_fops', 'Station 3:\n挂 probes[10] cdev_map', 'Station 4:\ndevtmpfs 建 /dev 节点'];
+    const titles = ['Station 1:\n分配 dev_t (10:dyn)', 'Station 2:\n绑定 &hantrodec_fops', 'Station 3:\n挂 probes[10] cdev_map', 'Station 4:\ndevtmpfs 建 /dev'];
     const cols = [0x38bdf8, 0xa78bfa, 0x10b981, 0xf59e0b];
     const P = window.CodeExplainer3DPrefabs;
     xs.forEach((x, idx) => {
@@ -623,9 +631,31 @@
   window.addEventListener('resize', syncAllSizes);
 
   // Project 3D label + leader line + Shell card helper shared by Tabs 1-4
-  function createStageProjector(hostEl, labelLayerEl, leaderSvgEl, camera) {
+  function createStageProjector(hostEl, labelLayerEl, leaderSvgEl, camera, opts = {}) {
     const entries = [];
     const pv = new THREE.Vector3(), ap = new THREE.Vector3();
+    const targetVec = opts.target || new THREE.Vector3();
+    let refDist = opts.refDist || Math.max(8, camera.position.distanceTo(targetVec));
+
+    if (labelLayerEl && hostEl) {
+      labelLayerEl.addEventListener('wheel', ev => {
+        const scBody = ev.target && ev.target.closest ? ev.target.closest('.t4-sc-fields, .t4-sh-body') : null;
+        if (scBody && scBody.scrollHeight > scBody.clientHeight + 2) return;
+        const canvas = hostEl.querySelector('canvas');
+        if (!canvas) return;
+        ev.preventDefault();
+        if (typeof opts.onWheel === 'function') opts.onWheel(ev);
+        canvas.dispatchEvent(new WheelEvent('wheel', {
+          deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+          clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey,
+          altKey: ev.altKey, metaKey: ev.metaKey, bubbles: false, cancelable: true
+        }));
+      }, { passive: false });
+    }
+
+    function setRefDist(d) {
+      if (isFinite(d) && d > 4) refDist = d;
+    }
     function clear() {
       entries.length = 0;
       if (labelLayerEl) labelLayerEl.innerHTML = '';
@@ -670,6 +700,12 @@
     function tick() {
       const w = hostEl.clientWidth, h = hostEl.clientHeight;
       if (w <= 0 || h <= 0) return;
+      if (labelLayerEl) {
+        const curDist = Math.max(4, camera.position.distanceTo(targetVec));
+        const zoomRatio = Math.pow(refDist / curDist, 0.74);
+        const clampedZoom = Math.max(0.84, Math.min(2.25, zoomRatio));
+        labelLayerEl.style.setProperty('--lbl-zoom', clampedZoom.toFixed(3));
+      }
       for (const l of entries) {
         if (!isObjVisible(l.mesh)) {
           l.el.style.display = 'none';
@@ -710,7 +746,7 @@
         }
       }
     }
-    return { entries, clear, addLabel, tick };
+    return { entries, clear, addLabel, tick, setRefDist };
   }
 
   function projectShellCardRect(hostEl, shellCardEl, overlayEl, shellMesh, camera, shellDims) {
@@ -740,7 +776,7 @@
       ? P.computeSafeShellBounds(hostEl, shellCardEl, overlayEl)
       : { minTop: 158, maxBot: h - 14 };
     const maxAvailH = Math.max(140, bounds.maxBot - bounds.minTop);
-    const cardH = Math.max(140, Math.min(maxAvailH, Math.round(projH)));
+    const cardH = Math.max(150, Math.min(maxAvailH, Math.round(projH * 1.15)));
     const cy = Math.round(Math.max(bounds.minTop + cardH * 0.5, Math.min(bounds.maxBot - cardH * 0.5, sy)));
     const cx = Math.round(Math.max(cardW * 0.5 + 6, Math.min(w - cardW * 0.5 - 6, sx)));
 

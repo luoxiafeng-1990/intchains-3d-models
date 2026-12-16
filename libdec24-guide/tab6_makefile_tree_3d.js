@@ -18,6 +18,7 @@
 
   let t6Booted = false;
   let t6Scene = null, t6Camera = null, t6Renderer = null, t6Controls = null;
+  let t6RefDist = 56.0;
   let t6Group = null;
   let t6Labels = [];
   let t6Interactables = [];
@@ -111,6 +112,7 @@
     t6Camera.position.set(0.0, 1.8, zDist);
     t6Controls.target.set(0.0, 1.4, 0.0);
     t6Controls.update();
+    t6RefDist = Math.max(8, t6Camera.position.distanceTo(t6Controls.target));
   }
 
   function computeStats() {
@@ -305,9 +307,9 @@
       // Archive merge tubes -> vmlinux
       leftCollectors.forEach(c => {
         if (!c.parent || !colAnchor[c.parent]) return;
-        const pFrom = colAnchor[c.id].clone().add(new THREE.Vector3(1.6, 0, 0));
-        const pTo = c.parent === 'vmlinux' ? colAnchor.vmlinux : colAnchor[c.parent].clone().add(new THREE.Vector3(0, -0.58, 0));
-        const pMid = new THREE.Vector3((pFrom.x + pTo.x) * 0.5, (pFrom.y + pTo.y) * 0.5, 0.8);
+        const pFrom = colAnchor[c.id].clone().add(new THREE.Vector3(1.6, 0, -0.25));
+        const pTo = (c.parent === 'vmlinux' ? colAnchor.vmlinux : colAnchor[c.parent].clone().add(new THREE.Vector3(0, -0.58, 0))).clone().add(new THREE.Vector3(0, 0, -0.25));
+        const pMid = new THREE.Vector3((pFrom.x + pTo.x) * 0.5, (pFrom.y + pTo.y) * 0.5, -1.25);
         const tube = new THREE.Mesh(
           new THREE.TubeGeometry(new THREE.CatmullRomCurve3([pFrom, pMid, pTo]), 16, 0.055, 7, false),
           new THREE.MeshStandardMaterial({ color: c.color, emissive: c.color, emissiveIntensity: 0.72, transparent: true, opacity: 0.88 })
@@ -357,9 +359,9 @@
 
         // When collapsed & not filtering strictly to gray, show dashed/thin conduit to collector
         if (!r.exp && t6Filter !== 'gray' && colAnchor[d.collector]) {
-          const p0 = new THREE.Vector3(treeX + 1.6, y, 0);
-          const p2 = colAnchor[d.collector].clone().add(new THREE.Vector3(-1.6, 0, 0));
-          const p1 = new THREE.Vector3((p0.x + p2.x) * 0.5, (p0.y + p2.y) * 0.5, 0.65);
+          const p0 = new THREE.Vector3(treeX + 1.6, y, -0.25);
+          const p2 = colAnchor[d.collector].clone().add(new THREE.Vector3(-1.6, 0, -0.25));
+          const p1 = new THREE.Vector3((p0.x + p2.x) * 0.5, (p0.y + p2.y) * 0.5, -1.25);
           t6Group.add(new THREE.Mesh(
             new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, p1, p2]), 18, 0.036, 6, false),
             new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.45, transparent: true, opacity: 0.55 })
@@ -398,8 +400,14 @@
         const fGeom = new THREE.BoxGeometry(f.compiled ? (provKey === 'added' ? 0.96 : provKey === 'modified' ? 0.86 : 0.76) : 0.72, f.compiled ? 0.36 : 0.28, f.compiled ? 0.46 : 0.34);
         const fMat = f.compiled
           ? new THREE.MeshStandardMaterial({ color: fCol, emissive: fCol, emissiveIntensity: provKey === 'added' ? 0.62 : 0.45, roughness: 0.26 })
-          : new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.42, wireframe: true });
+          : new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x1e293b, emissiveIntensity: 0.14, transparent: true, opacity: 0.38, roughness: 0.48 });
         const fMesh = new THREE.Mesh(fGeom, fMat);
+        if (!f.compiled) {
+          fMesh.add(new THREE.LineSegments(
+            new THREE.EdgesGeometry(fGeom),
+            new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.78 })
+          ));
+        }
         fMesh.position.set(fx, y, 0);
         t6Group.add(fMesh);
 
@@ -442,9 +450,9 @@
 
         // Link tube from compiled .o -> owning built-in.a / .ko / .so collector (NEVER for uncompiled gray!)
         if (f.compiled && f.collector && colAnchor[f.collector]) {
-          const p0 = new THREE.Vector3(fx + 0.4, y, 0);
-          const p2 = colAnchor[f.collector].clone().add(new THREE.Vector3(-1.6, 0, 0));
-          const p1 = new THREE.Vector3((p0.x + p2.x) * 0.5, (p0.y + p2.y) * 0.5, 0.55);
+          const p0 = new THREE.Vector3(fx + 0.4, y, -0.25);
+          const p2 = colAnchor[f.collector].clone().add(new THREE.Vector3(-1.6, 0, -0.25));
+          const p1 = new THREE.Vector3((p0.x + p2.x) * 0.5, (p0.y + p2.y) * 0.5, -1.20);
           t6Group.add(new THREE.Mesh(
             new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, p1, p2]), 18, 0.032, 6, false),
             new THREE.MeshStandardMaterial({ color: fCol, emissive: fCol, emissiveIntensity: 0.52, transparent: true, opacity: 0.72 })
@@ -476,6 +484,16 @@
     t6Controls = new THREE.OrbitControls(t6Camera, t6Renderer.domElement);
     t6Controls.enableDamping = true;
     t6Controls.dampingFactor = 0.06;
+    if (t6Layer) {
+      t6Layer.addEventListener('wheel', ev => {
+        ev.preventDefault();
+        t6Renderer.domElement.dispatchEvent(new WheelEvent('wheel', {
+          deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+          clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey,
+          altKey: ev.altKey, metaKey: ev.metaKey, bubbles: false, cancelable: true
+        }));
+      }, { passive: false });
+    }
 
     t6Scene.add(new THREE.AmbientLight(0xf1f5f9, 1.15));
     const dl = new THREE.DirectionalLight(0xffffff, 1.25);
@@ -565,6 +583,11 @@
   window._t6TickFrame = () => {
     if (!t6Booted || !t6Renderer) return;
     t6Controls.update();
+    if (t6Layer && t6Camera && t6Controls) {
+      const curDist = Math.max(6, t6Camera.position.distanceTo(t6Controls.target));
+      const zScale = Math.max(0.84, Math.min(2.25, Math.pow((t6RefDist || 56.0) / curDist, 0.74)));
+      t6Layer.style.setProperty('--lbl-zoom', zScale.toFixed(3));
+    }
     const w6 = t6Host.clientWidth, h6 = t6Host.clientHeight;
     const pv = new THREE.Vector3(), ap = new THREE.Vector3();
     for (const l of t6Labels) {

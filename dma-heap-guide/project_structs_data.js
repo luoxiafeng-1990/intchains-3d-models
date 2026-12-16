@@ -4441,5 +4441,146 @@ window.PROJECT_STRUCT_DB = {
         "decl": "struct list_head head"
       }
     ]
+  },
+  "fdtable": {
+    "cat": "vfs",
+    "name": "struct fdtable (进程 fd[] 打开文件数组表 · 全6成员)",
+    "loc": "linux/include/linux/fdtable.h:27-34",
+    "role": "进程 files_struct->fdt 指向的描述符表，fd_install(fd, file) 把匿名 dmabuf->file 或字符设备 file 写入 fdt->fd[fd]。",
+    "fields": [
+      {
+        "type": "unsigned int",
+        "name": "max_fds",
+        "key": false,
+        "val": "当前 fd[] 数组容量上限 (默认 NR_OPEN_DEFAULT=64)",
+        "decl": "unsigned int max_fds"
+      },
+      {
+        "type": "struct file __rcu **",
+        "name": "fd",
+        "key": true,
+        "sub": "file",
+        "subLbl": "▸ 展开 struct file *",
+        "val": "指针数组基址，fd_install(fd, file) 写入 fdt->fd[fd] = file",
+        "decl": "struct file __rcu **fd"
+      },
+      {
+        "type": "unsigned long *",
+        "name": "close_on_exec",
+        "key": false,
+        "val": "O_CLOEXEC 位图 (execve 时自动关闭标志)",
+        "decl": "unsigned long *close_on_exec"
+      },
+      {
+        "type": "unsigned long *",
+        "name": "open_fds",
+        "key": true,
+        "val": "已分配 fd 位图 (get_unused_fd_flags 置位、close_fd 清零)",
+        "decl": "unsigned long *open_fds"
+      },
+      {
+        "type": "unsigned long *",
+        "name": "full_fds_bits",
+        "key": false,
+        "val": "二级满位图加速空闲 fd 查找",
+        "decl": "unsigned long *full_fds_bits"
+      },
+      {
+        "type": "struct rcu_head",
+        "name": "rcu",
+        "key": false,
+        "val": "扩容替换旧 fdtable 时的 RCU 延迟释放回调头",
+        "decl": "struct rcu_head rcu"
+      }
+    ]
+  },
+  "xarray": {
+    "name": "struct xarray (Linux 内核 XArray 根结构体 · 3成员)",
+    "loc": "include/linux/xarray.h:296-301",
+    "role": "XArray 不是固定业务类型的连续数组！它只有 xa_lock / xa_flags / void __rcu *xa_head 3 个字段；槽位统统是 void * 指针",
+    "fields": [
+      {
+        "type": "spinlock_t",
+        "name": "xa_lock",
+        "key": false,
+        "val": "保护整棵基数树并发增删改的自旋锁",
+        "decl": "spinlock_t xa_lock"
+      },
+      {
+        "type": "gfp_t",
+        "name": "xa_flags",
+        "key": false,
+        "val": "XA_FLAGS_ALLOC (dma_heap_minors 由 DEFINE_XARRAY_ALLOC 设置)",
+        "decl": "gfp_t xa_flags"
+      },
+      {
+        "type": "void __rcu *",
+        "name": "xa_head",
+        "key": true,
+        "sub": "xa_node",
+        "subLbl": "▸ 展开 struct xa_node",
+        "val": "仅 index=0 一项时直指条目 void *；多项时指向 struct xa_node 根节点",
+        "decl": "void __rcu *xa_head"
+      }
+    ]
+  },
+  "xa_node": {
+    "name": "struct xa_node (XArray 内部节点 · 含 void *slots[64])",
+    "loc": "include/linux/xarray.h:1158-1174",
+    "role": "XArray 的真正数组实体：64 槽位的 void __rcu *slots[XA_CHUNK_SIZE]，存放调用者传入的 void * 指针 (如 struct dma_heap *)",
+    "fields": [
+      {
+        "type": "unsigned char",
+        "name": "shift",
+        "key": false,
+        "val": "当前层节点每个槽位跨越的索引比特位移 (每层 6 bit = 64 路)",
+        "decl": "unsigned char shift"
+      },
+      {
+        "type": "unsigned char",
+        "name": "offset",
+        "key": false,
+        "val": "本节点在父节点 slots[] 中的下标",
+        "decl": "unsigned char offset"
+      },
+      {
+        "type": "unsigned char",
+        "name": "count",
+        "key": false,
+        "val": "当前节点非空槽位总数 (指针或标记)",
+        "decl": "unsigned char count"
+      },
+      {
+        "type": "unsigned char",
+        "name": "nr_values",
+        "key": false,
+        "val": "数值型条目的计数",
+        "decl": "unsigned char nr_values"
+      },
+      {
+        "type": "struct xa_node __rcu *",
+        "name": "parent",
+        "key": false,
+        "val": "指向父级 xa_node (根节点为 NULL)",
+        "decl": "struct xa_node __rcu *parent"
+      },
+      {
+        "type": "struct xarray *",
+        "name": "array",
+        "key": false,
+        "sub": "xarray",
+        "val": "回指所属的 struct xarray 对象 (如 &dma_heap_minors)",
+        "decl": "struct xarray *array"
+      },
+      {
+        "type": "void __rcu *",
+        "name": "slots[XA_CHUNK_SIZE]",
+        "key": true,
+        "sub": "dma_heap",
+        "subLbl": "▸ 查看实存条目 struct dma_heap *",
+        "val": "64 个通用 void * 槽位；dma_heap_add() 把 struct dma_heap * 强转存进 slots[minor]",
+        "decl": "void __rcu *slots[XA_CHUNK_SIZE]"
+      }
+    ]
   }
 };

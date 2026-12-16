@@ -19,7 +19,28 @@
   let t6Booted = false;
   let t6Scene = null, t6Camera = null, t6Renderer = null, t6Controls = null;
   let t6Group = null;
+  let t6RefCamZ = 60.0;
   let t6Labels = [];
+  function installZoomToCursor(cam, ctl, dom) {
+    ctl.enableZoom = false;
+    const rc = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3();
+    dom.addEventListener('wheel', ev => {
+      ev.preventDefault();
+      const r = dom.getBoundingClientRect();
+      ndc.set(((ev.clientX - r.left) / Math.max(1, r.width)) * 2 - 1, -((ev.clientY - r.top) / Math.max(1, r.height)) * 2 + 1);
+      rc.setFromCamera(ndc, cam);
+      if (!rc.ray.intersectPlane(plane, hit)) hit.copy(ctl.target);
+      const dist = cam.position.distanceTo(ctl.target);
+      const step = Math.min(3, Math.abs(ev.deltaY) / 100 || 1);
+      const k = ev.deltaY > 0 ? Math.pow(1.12, step) : Math.pow(1 / 1.12, step);
+      const newDist = Math.max(ctl.minDistance || 6, Math.min(ctl.maxDistance || 400, dist * k));
+      const s = newDist / Math.max(1e-6, dist);
+      const off = cam.position.clone().sub(ctl.target);
+      ctl.target.copy(hit).add(ctl.target.clone().sub(hit).multiplyScalar(s));
+      cam.position.copy(ctl.target).add(off.multiplyScalar(s));
+      ctl.update();
+    }, { passive: false });
+  }
   let t6Interactables = [];
   let t6Expanded = {};
   let t6Filter = 'all'; // 'all' | 'compiled' | 'gray'
@@ -64,6 +85,7 @@
     el.className = 'label-3d ' + (cls || '');
     el.textContent = text;
     el.style.cursor = 'pointer';
+    el.style.pointerEvents = 'auto';
     el.addEventListener('pointerenter', e => {
       const tt = bridge.tooltipEl;
       if (!tt || !meta) return;
@@ -108,6 +130,7 @@
   function frameT6Camera(rowCount) {
     if (!t6Camera || !t6Controls) return;
     const zDist = Math.max(60.0, 20 + rowCount * 1.18);
+    t6RefCamZ = zDist;
     t6Camera.position.set(0.0, 1.8, zDist);
     t6Controls.target.set(0.0, 1.4, 0.0);
     t6Controls.update();
@@ -398,8 +421,14 @@
         const fGeom = new THREE.BoxGeometry(f.compiled ? (provKey === 'added' ? 0.96 : provKey === 'modified' ? 0.86 : 0.76) : 0.72, f.compiled ? 0.36 : 0.28, f.compiled ? 0.46 : 0.34);
         const fMat = f.compiled
           ? new THREE.MeshStandardMaterial({ color: fCol, emissive: fCol, emissiveIntensity: provKey === 'added' ? 0.62 : 0.45, roughness: 0.26 })
-          : new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.42, wireframe: true });
+          : new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x1e293b, emissiveIntensity: 0.14, transparent: true, opacity: 0.38, roughness: 0.48 });
         const fMesh = new THREE.Mesh(fGeom, fMat);
+        if (!f.compiled) {
+          fMesh.add(new THREE.LineSegments(
+            new THREE.EdgesGeometry(fGeom),
+            new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.78 })
+          ));
+        }
         fMesh.position.set(fx, y, 0);
         t6Group.add(fMesh);
 
@@ -476,6 +505,17 @@
     t6Controls = new THREE.OrbitControls(t6Camera, t6Renderer.domElement);
     t6Controls.enableDamping = true;
     t6Controls.dampingFactor = 0.06;
+    installZoomToCursor(t6Camera, t6Controls, t6Renderer.domElement);
+    t6Layer.addEventListener('wheel', e => {
+      if (!t6Renderer || !t6Renderer.domElement) return;
+      e.preventDefault();
+      e.stopPropagation();
+      t6Renderer.domElement.dispatchEvent(new WheelEvent('wheel', {
+        deltaX: e.deltaX, deltaY: e.deltaY, deltaZ: e.deltaZ, deltaMode: e.deltaMode,
+        clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey,
+        altKey: e.altKey, metaKey: e.metaKey, bubbles: true, cancelable: true
+      }));
+    }, { passive: false });
 
     t6Scene.add(new THREE.AmbientLight(0xf1f5f9, 1.15));
     const dl = new THREE.DirectionalLight(0xffffff, 1.25);
@@ -565,6 +605,11 @@
   window._t6TickFrame = () => {
     if (!t6Booted || !t6Renderer) return;
     t6Controls.update();
+    const zoomRatio = (t6Camera && t6Controls)
+      ? (t6RefCamZ / Math.max(6, t6Camera.position.distanceTo(t6Controls.target)))
+      : 1.0;
+    const t6Zoom = Math.max(0.62, Math.min(2.6, Math.pow(zoomRatio, 0.76)));
+    t6Layer.style.setProperty('--lbl-zoom', t6Zoom.toFixed(3));
     const w6 = t6Host.clientWidth, h6 = t6Host.clientHeight;
     const pv = new THREE.Vector3(), ap = new THREE.Vector3();
     for (const l of t6Labels) {

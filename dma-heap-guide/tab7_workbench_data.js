@@ -116,14 +116,14 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "dma_heap_get_dev",
         "line": 364,
         "chainId": "ch_helpers",
-        "beatIdx": 0,
+        "beatIdx": 1,
         "kind": "single"
       },
       {
         "fn": "dma_heap_get_name",
         "line": 377,
         "chainId": "ch_helpers",
-        "beatIdx": 0,
+        "beatIdx": 2,
         "kind": "single"
       }
     ],
@@ -157,8 +157,8 @@ window.TAB7_WORKBENCH_FILES = [
                 "structId": "file",
                 "members": [
                   [
-                    "f_path.dentry",
-                    "struct dentry *",
+                    "f_path",
+                    "struct path { mnt; dentry; }",
                     "\"/dev/dma_heap/carveout-heap\""
                   ],
                   [
@@ -174,7 +174,7 @@ window.TAB7_WORKBENCH_FILES = [
                   [
                     "private_data",
                     "void *",
-                    "&carveout_heap (XA[0])"
+                    "&carveout_heap (slots[0])"
                   ],
                   [
                     "f_flags",
@@ -208,8 +208,8 @@ window.TAB7_WORKBENCH_FILES = [
                 "structId": "file",
                 "members": [
                   [
-                    "f_path.dentry",
-                    "struct dentry *",
+                    "f_path",
+                    "struct path { mnt; dentry; }",
                     "\"/dev/dma_heap/carveout-heap\""
                   ],
                   [
@@ -225,7 +225,7 @@ window.TAB7_WORKBENCH_FILES = [
                   [
                     "private_data",
                     "void *",
-                    "&carveout_heap (XA[0])"
+                    "&carveout_heap (slots[0])"
                   ],
                   [
                     "f_flags",
@@ -273,7 +273,7 @@ window.TAB7_WORKBENCH_FILES = [
               {
                 "name": "heap",
                 "type": "struct dma_heap *",
-                "val": "&carveout_heap (XA[0])",
+                "val": "&carveout_heap (slots[0])",
                 "structId": "dma_heap",
                 "members": [
                   [
@@ -302,7 +302,7 @@ window.TAB7_WORKBENCH_FILES = [
                     "{ .ops=&dma_heap_fops, .dev=250:0 }"
                   ],
                   [
-                    "refcount.refs",
+                    "refcount",
                     "struct kref",
                     "1"
                   ]
@@ -420,7 +420,7 @@ window.TAB7_WORKBENCH_FILES = [
               "vfs": {
                 "stage": "fops_swapped",
                 "minor": "250:0",
-                "priv": "XA[0]",
+                "priv": "slots[0]→&carveout",
                 "litFile": true
               },
               "xarray": {
@@ -441,8 +441,34 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/self/fd/3 → &dma_heap_fops"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_heap_fops"
+                  }
+                },
+                {
+                  "structId": "dma_heap_allocation_data",
+                  "highlightFields": [
+                    "len",
+                    "fd_flags",
+                    "heap_flags"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/4 B:ioctl_allocate",
@@ -458,7 +484,7 @@ window.TAB7_WORKBENCH_FILES = [
               "vfs": {
                 "stage": "fops_swapped",
                 "minor": "250:0",
-                "priv": "XA[0]",
+                "priv": "slots[0]→&carveout",
                 "litFile": true
               },
               "xarray": {
@@ -479,8 +505,33 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/self/fd/3 (file#1)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "private_data": "(struct dma_heap *)heap"
+                  }
+                },
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "ops",
+                    "name",
+                    "priv"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/4 C:alloc_internal",
@@ -496,7 +547,7 @@ window.TAB7_WORKBENCH_FILES = [
               "vfs": {
                 "stage": "fops_swapped",
                 "minor": "250:0",
-                "priv": "XA[0]"
+                "priv": "slots[0]→&carveout"
               },
               "xarray": {
                 "slots": 4,
@@ -516,8 +567,33 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/self/fd/3 (file#1)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "ops",
+                    "name"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "size",
+                    "ops",
+                    "exp_name"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "xarray",
+              "anon",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "4/4 D:fd_install(4)",
@@ -533,7 +609,7 @@ window.TAB7_WORKBENCH_FILES = [
               "vfs": {
                 "stage": "fops_swapped",
                 "minor": "250:0",
-                "priv": "XA[0]"
+                "priv": "slots[0]→&carveout"
               },
               "xarray": {
                 "slots": 4,
@@ -555,8 +631,89 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/self/fd/3 (file#1)",
                   "+ /proc/self/fd/4 → anon:dmabuf [&dma_buf_fops]"
                 ]
-              }
-            }
+              },
+              "arrayTable": {
+                "id": "fdtable",
+                "accent": "violet",
+                "hdrLabel": "struct fdtable *fdt\nstruct file __rcu **fd[]",
+                "metaTitle": "struct fdtable->fd[] —— 进程打开文件指针数组 (fdtable.h:27)",
+                "colHeader": "下标 [fd] → struct file *",
+                "structId": "fdtable",
+                "desc": "进程 files_struct->fdt->fd[] 是标准的1列多行指针数组：get_unused_fd_flags() 占空闲位，fd_install(fd, file) 将新 struct file* 写入 fd[fd]。",
+                "loc": "include/linux/fdtable.h:27-34 · drivers/dma-buf/dma-buf.c:860-874",
+                "rows": [
+                  {
+                    "key": "fd0",
+                    "idxLbl": "[0]",
+                    "label": "fd[0] → stdin\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd1",
+                    "idxLbl": "[1]",
+                    "label": "fd[1] → stdout\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd2",
+                    "idxLbl": "[2]",
+                    "label": "fd[2] → stderr\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd3",
+                    "idxLbl": "[3]",
+                    "label": "fd[3] → /dev/dma_heap\n&dma_heap_fops",
+                    "state": "used",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd4",
+                    "idxLbl": "[4]",
+                    "label": "+ fd[4] → anon_inode:dmabuf\n&dma_buf_fops",
+                    "state": "add",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd_next",
+                    "idxLbl": "[5]",
+                    "label": "fd[5] → NULL\n(open_fds bit=0)",
+                    "state": "empty",
+                    "structId": "fdtable"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "file",
+                    "size",
+                    "ops"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "fdtable",
+                  "highlightFields": [
+                    "fd",
+                    "open_fds",
+                    "close_on_exec"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "anon",
+              "array_table",
+              "struct",
+              "shell"
+            ],
+            "focusBay": "array_table"
           }
         ]
       },
@@ -564,15 +721,17 @@ window.TAB7_WORKBENCH_FILES = [
         "id": "ch_init",
         "title": "dma_heap_init(L478) + 回调配方 dma_heap_devnode(L473)",
         "mounts": [
+          "chrdevs",
           "cdev_map",
           "vfs",
-          "procfs_sys",
+          "struct",
           "shell"
         ],
         "mountNames": [
+          "ArrayTableStack3D(chrdevs[255])",
           "CdevMapProbesRack3D",
           "VfsTripleMatrix3D",
-          "ProcSysFsTree3D(/sys/class/dma_heap)",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -681,28 +840,79 @@ window.TAB7_WORKBENCH_FILES = [
                   "+ /proc/devices: 250 dma_heap（probes[250] 空桶，0 个 struct probe）"
                 ]
               },
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D (/sys/class/dma_heap/)",
-                "loc": "drivers/dma-buf/dma-heap.c:482-491",
-                "nodes": [
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "emerald",
+                "hdrLabel": "① static struct char_device_struct\n*chrdevs[255]",
+                "metaTitle": "chrdevs[255] —— 字符设备主号占号哈希数组 (fs/char_dev.c:30)",
+                "colHeader": "下标 [major%255] → struct char_device_struct *",
+                "structId": "char_device_struct",
+                "desc": "static struct char_device_struct *chrdevs[255]：以1列多行数组表表征。alloc_chrdev_region/unregister_chrdev_region 只读写此表；cdev_map->probes[255] 是另一张独立路由表。",
+                "loc": "fs/char_dev.c:30-37,96-145,171-189,236,311",
+                "rows": [
                   {
-                    "kind": "dev",
-                    "label": "chrdevs[250]\n(\"dma_heap\")",
-                    "lit": true
+                    "key": "m1",
+                    "idxLbl": "[1]",
+                    "label": "[1] mem\n0..255 (固定主号)",
+                    "state": "used",
+                    "structId": "char_device_struct"
                   },
                   {
-                    "kind": "pending",
-                    "label": "/sys/class/\ndma_heap/(未建)"
+                    "key": "m10",
+                    "idxLbl": "[10]",
+                    "label": "[10] misc\n0..255 (杂项框架)",
+                    "state": "used",
+                    "structId": "char_device_struct"
                   },
                   {
-                    "kind": "pending",
-                    "label": "class->devnode\n(未绑定回调)"
+                    "key": "gap",
+                    "idxLbl": "...",
+                    "label": "… chrdevs[11..249] …\n空槽或其它驱动",
+                    "state": "ellipsis"
+                  },
+                  {
+                    "key": "m250",
+                    "idxLbl": "[250]",
+                    "label": "+ [250] \"dma_heap\"\nminor 0..127 (cdev=NULL)",
+                    "state": "add",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m254",
+                    "idxLbl": "[254]",
+                    "label": "[254] (空闲槽位)\nNULL",
+                    "state": "empty",
+                    "structId": "char_device_struct"
                   }
-                ],
-                "links": []
-              }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "char_device_struct",
+                  "highlightFields": [
+                    "major",
+                    "baseminor",
+                    "minorct",
+                    "name",
+                    "cdev"
+                  ],
+                  "overrides": {
+                    "major": "250",
+                    "baseminor": "0",
+                    "minorct": "128",
+                    "name": "\"dma_heap\"",
+                    "cdev": "NULL"
+                  }
+                }
+              ]
             },
-            "focusBay": ""
+            "focusBay": "chrdevs",
+            "mounts": [
+              "chrdevs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/3 L486 class_create",
@@ -723,7 +933,7 @@ window.TAB7_WORKBENCH_FILES = [
               },
               "shell": {
                 "badge": "+ /sys/class/dma_heap/",
-                "badgeCls": "",
+                "badgeCls": "diff-add",
                 "dev": [
                   "/dev/mem [1:1]",
                   "/dev/null [1:3]"
@@ -735,35 +945,73 @@ window.TAB7_WORKBENCH_FILES = [
                   "250 dma_heap（probes[250] 空桶，0 个 struct probe）"
                 ]
               },
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D (/sys/class/dma_heap/)",
-                "loc": "drivers/dma-buf/dma-heap.c:486",
-                "nodes": [
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "emerald",
+                "hdrLabel": "① static struct char_device_struct\n*chrdevs[255]",
+                "metaTitle": "chrdevs[255] —— 字符设备主号占号哈希数组 (fs/char_dev.c:30)",
+                "colHeader": "下标 [major%255] → struct char_device_struct *",
+                "structId": "char_device_struct",
+                "desc": "static struct char_device_struct *chrdevs[255]：以1列多行数组表表征。alloc_chrdev_region/unregister_chrdev_region 只读写此表；cdev_map->probes[255] 是另一张独立路由表。",
+                "loc": "fs/char_dev.c:30-37,96-145,171-189,236,311",
+                "rows": [
                   {
-                    "kind": "dir",
-                    "label": "📁 /sys/class/",
-                    "lit": false
+                    "key": "m1",
+                    "idxLbl": "[1]",
+                    "label": "[1] mem\n0..255 (固定主号)",
+                    "state": "used",
+                    "structId": "char_device_struct"
                   },
                   {
-                    "kind": "dir",
-                    "label": "📁 .../dma_heap/\n(struct class)",
-                    "lit": true
+                    "key": "m10",
+                    "idxLbl": "[10]",
+                    "label": "[10] misc\n0..255 (杂项框架)",
+                    "state": "used",
+                    "structId": "char_device_struct"
                   },
                   {
-                    "kind": "pending",
-                    "label": "class->devnode\n(L491 待赋值)"
+                    "key": "gap",
+                    "idxLbl": "...",
+                    "label": "… chrdevs[11..249] …\n空槽或其它驱动",
+                    "state": "ellipsis"
+                  },
+                  {
+                    "key": "m250",
+                    "idxLbl": "[250]",
+                    "label": "[250] \"dma_heap\"\nminor 0..127 (cdev=NULL; // 未cdev_add)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m254",
+                    "idxLbl": "[254]",
+                    "label": "[254] (空闲槽位)\nNULL",
+                    "state": "empty",
+                    "structId": "char_device_struct"
                   }
-                ],
-                "links": [
-                  [
-                    0,
-                    1,
-                    "dir"
-                  ]
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "class",
+                  "highlightFields": [
+                    "name",
+                    "devnode"
+                  ],
+                  "overrides": {
+                    "name": "\"dma_heap\"",
+                    "devnode": "NULL (下一行 L491 赋值)"
+                  }
+                }
+              ]
             },
-            "focusBay": "procfs"
+            "focusBay": "shell",
+            "mounts": [
+              "chrdevs",
+              "vfs",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/3 L491 挂devnode回调",
@@ -783,50 +1031,38 @@ window.TAB7_WORKBENCH_FILES = [
                 "stage": "class_only"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "~ class->devnode 就绪",
+                "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/ (仍无 dma_heap/，等后续 device_create 才调用 devnode)"
                 ],
-                "sys": [],
+                "sys": [
+                  "~ /sys/class/dma_heap/ (已挂 devnode=\"dma_heap/%s\")"
+                ],
                 "proc": [
-                  "250 dma_heap"
+                  "/proc/devices: 250 dma_heap"
                 ]
               },
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D (class->devnode 已就绪)",
-                "loc": "drivers/dma-buf/dma-heap.c:473-491",
-                "nodes": [
-                  {
-                    "kind": "dir",
-                    "label": "📁 /sys/class/\ndma_heap/"
-                  },
-                  {
-                    "kind": "cb",
-                    "label": ".devnode =\ndma_heap_devnode",
-                    "lit": true
-                  },
-                  {
-                    "kind": "dev",
-                    "label": "kasprintf配方\n\"dma_heap/%s\""
-                  }
-                ],
-                "links": [
-                  [
-                    0,
-                    1,
-                    "cb"
+              "structs": [
+                {
+                  "structId": "class",
+                  "highlightFields": [
+                    "name",
+                    "devnode"
                   ],
-                  [
-                    1,
-                    2,
-                    "symlink"
-                  ]
-                ]
-              }
+                  "overrides": {
+                    "name": "\"dma_heap\"",
+                    "devnode": "dma_heap_devnode (L491 挂载)"
+                  }
+                }
+              ]
             },
-            "focusBay": "procfs"
+            "focusBay": "shell",
+            "mounts": [
+              "vfs",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -922,9 +1158,28 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "heap_devt",
+                    "name",
+                    "ops",
+                    "refcount"
+                  ],
+                  "overrides": {
+                    "heap_devt": "MKDEV(250, 0)"
+                  }
+                }
+              ]
             },
-            "focusBay": "xarray"
+            "focusBay": "xarray",
+            "mounts": [
+              "xarray",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/4 L420 cdev_add",
@@ -964,9 +1219,90 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
+              },
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "emerald",
+                "hdrLabel": "① static struct char_device_struct\n*chrdevs[255]",
+                "metaTitle": "chrdevs[255] —— 字符设备主号占号哈希数组 (fs/char_dev.c:30)",
+                "colHeader": "下标 [major%255] → struct char_device_struct *",
+                "structId": "char_device_struct",
+                "desc": "static struct char_device_struct *chrdevs[255]：以1列多行数组表表征。alloc_chrdev_region/unregister_chrdev_region 只读写此表；cdev_map->probes[255] 是另一张独立路由表。",
+                "loc": "fs/char_dev.c:30-37,96-145,171-189,236,311",
+                "rows": [
+                  {
+                    "key": "m1",
+                    "idxLbl": "[1]",
+                    "label": "[1] mem\n0..255 (固定主号)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m10",
+                    "idxLbl": "[10]",
+                    "label": "[10] misc\n0..255 (杂项框架)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "gap",
+                    "idxLbl": "...",
+                    "label": "… chrdevs[11..249] …\n空槽或其它驱动",
+                    "state": "ellipsis"
+                  },
+                  {
+                    "key": "m250",
+                    "idxLbl": "[250]",
+                    "label": "[250] \"dma_heap\"\nminor 0..127 (cdev→&heap_cdev)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m254",
+                    "idxLbl": "[254]",
+                    "label": "[254] (空闲槽位)\nNULL",
+                    "state": "empty",
+                    "structId": "char_device_struct"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "cdev",
+                  "highlightFields": [
+                    "ops",
+                    "dev",
+                    "count"
+                  ],
+                  "overrides": {
+                    "ops": "&dma_heap_fops",
+                    "dev": "250:0",
+                    "count": "1"
+                  }
+                },
+                {
+                  "structId": "probe",
+                  "highlightFields": [
+                    "dev",
+                    "range",
+                    "data",
+                    "get"
+                  ],
+                  "overrides": {
+                    "dev": "250:0",
+                    "range": "1",
+                    "data": "&heap->heap_cdev"
+                  }
+                }
+              ]
             },
-            "focusBay": "cdev_map"
+            "focusBay": "cdev_map",
+            "mounts": [
+              "chrdevs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/4 L428 device_create",
@@ -997,20 +1333,44 @@ window.TAB7_WORKBENCH_FILES = [
                 "litIdx": -1
               },
               "shell": {
-                "badge": "3/4 + /dev/dma_heap/*",
-                "badgeCls": "",
+                "badge": "+ /dev/dma_heap/carveout-heap",
+                "badgeCls": "diff-add",
                 "dev": [
-                  "+ └── dma_heap/"
+                  "+ /dev/dma_heap/",
+                  "+ /dev/dma_heap/carveout-heap [250:0]"
                 ],
                 "sys": [
-                  "+ /sys/class/dma_heap/carveout-heap"
+                  "+ /sys/class/dma_heap/carveout-heap -> ../../devices/virtual/dma_heap/carveout-heap"
                 ],
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
-              }
+              },
+              "wood": {
+                "stage": "dev_ready",
+                "desc": "device_create() 唤醒 devtmpfsd，调用 class->devnode 生成 dma_heap/carveout-heap"
+              },
+              "structs": [
+                {
+                  "structId": "device",
+                  "highlightFields": [
+                    "devt",
+                    "class",
+                    "kobj"
+                  ],
+                  "overrides": {
+                    "devt": "MKDEV(250, 0)"
+                  }
+                }
+              ]
             },
-            "focusBay": "vfs"
+            "focusBay": "vfs",
+            "mounts": [
+              "vfs",
+              "devtmpfs_tree",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "4/4 L456 list_add",
@@ -1057,9 +1417,33 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "list",
+                    "refcount",
+                    "name"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "list_head",
+                  "highlightFields": [
+                    "next",
+                    "prev"
+                  ],
+                  "overrides": {}
+                }
+              ]
             },
-            "focusBay": "list"
+            "focusBay": "list",
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -1649,8 +2033,82 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/devices: 250 dma_heap",
                   "~ fd=3 file{ f_op=NULL, private_data=NULL }"
                 ]
-              }
-            }
+              },
+              "arrayTable": {
+                "id": "fdtable",
+                "accent": "violet",
+                "hdrLabel": "struct fdtable *fdt\nstruct file __rcu **fd[]",
+                "metaTitle": "struct fdtable->fd[] —— 进程打开文件指针数组 (fdtable.h:27)",
+                "colHeader": "下标 [fd] → struct file *",
+                "structId": "fdtable",
+                "desc": "进程 files_struct->fdt->fd[] 是标准的1列多行指针数组：get_unused_fd_flags() 占空闲位，fd_install(fd, file) 将新 struct file* 写入 fd[fd]。",
+                "loc": "include/linux/fdtable.h:27-34 · drivers/dma-buf/dma-buf.c:860-874",
+                "rows": [
+                  {
+                    "key": "fd0",
+                    "idxLbl": "[0]",
+                    "label": "fd[0] → stdin\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd1",
+                    "idxLbl": "[1]",
+                    "label": "fd[1] → stdout\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd2",
+                    "idxLbl": "[2]",
+                    "label": "fd[2] → stderr\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd3",
+                    "idxLbl": "[3]",
+                    "label": "fd[3] → /dev/dma_heap\n&dma_heap_fops",
+                    "state": "used",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd_next",
+                    "idxLbl": "[4]",
+                    "label": "fd[4] → NULL\n(open_fds bit=0)",
+                    "state": "empty",
+                    "structId": "fdtable"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "fdtable",
+                  "highlightFields": [
+                    "fd",
+                    "open_fds"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "NULL",
+                    "private_data": "NULL"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "array_table",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/8 L938 继承 &def_chr_fops 调 chrdev_open",
@@ -1694,8 +2152,34 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/devices: 250 dma_heap",
                   "~ fd=3 f_op=&def_chr_fops (i_fop 继承)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_rdev",
+                    "i_fop"
+                  ],
+                  "overrides": {
+                    "i_fop": "&def_chr_fops"
+                  }
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op"
+                  ],
+                  "overrides": {
+                    "f_op": "&def_chr_fops"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/8 chrdev_open：i_cdev=NULL 走慢路径",
@@ -1737,8 +2221,35 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/devices: 250 dma_heap",
                   "~ fd=3 i_cdev=NULL → 查 cdev_map"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_rdev",
+                    "i_cdev"
+                  ],
+                  "overrides": {
+                    "i_cdev": "NULL"
+                  }
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op"
+                  ],
+                  "overrides": {
+                    "f_op": "&def_chr_fops"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "4/8 kobj_lookup：probes[MAJOR(250:0)%255]=probes[250]",
@@ -1784,8 +2295,35 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/devices: 250 dma_heap",
                   "~ fd=3 kobj_lookup(cdev_map,250:0) 命中 M250 第0柱"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_rdev",
+                    "i_cdev"
+                  ],
+                  "overrides": {
+                    "i_cdev": "NULL"
+                  }
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op"
+                  ],
+                  "overrides": {
+                    "f_op": "&def_chr_fops"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "5/8 缓存 i_cdev 并 replace_fops=&dma_heap_fops",
@@ -1830,8 +2368,35 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/devices: 250 dma_heap",
                   "+ fd=3 f_op=&dma_heap_fops · inode->i_cdev=&cdev(250:0)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_rdev",
+                    "i_cdev"
+                  ],
+                  "overrides": {
+                    "i_cdev": "&heap->heap_cdev"
+                  }
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_heap_fops"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "6/8 L414→dma_heap_open L201 xa_load(&dma_heap_minors,0)",
@@ -1873,8 +2438,35 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/devices: 250 dma_heap",
                   "~ fd=3 xa_load(m=0) 查私有 XArray ..."
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "ops",
+                    "name"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_heap_fops",
+                    "private_data": "NULL"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "xarray",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "7/8 异常：xa_load 返回 NULL → -ENODEV",
@@ -1919,8 +2511,35 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/devices: 250 dma_heap",
                   "- fd=3 未安装 (dma_heap_open 返回 -ENODEV)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "ops",
+                    "name"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_heap_fops",
+                    "private_data": "NULL"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "xarray",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "8/8 L208 file->private_data=&carveout_heap",
@@ -1938,7 +2557,7 @@ window.TAB7_WORKBENCH_FILES = [
                 "minor": "250:0",
                 "allRows": false,
                 "stage": "fops_swapped",
-                "priv": "XA[0]",
+                "priv": "slots[0]→&carveout",
                 "litFile": true
               },
               "cdev": {
@@ -1963,8 +2582,35 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/devices: 250 dma_heap",
                   "+ fd=3 { f_op=&dma_heap_fops, private_data=&carveout_heap }"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "ops",
+                    "name"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_heap_fops",
+                    "private_data": "heap"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "xarray",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -2020,7 +2666,7 @@ window.TAB7_WORKBENCH_FILES = [
                     "{ .ops=&dma_heap_fops, .dev=250:0 }"
                   ],
                   [
-                    "refcount.refs",
+                    "refcount",
                     "struct kref",
                     "1"
                   ]
@@ -2081,7 +2727,7 @@ window.TAB7_WORKBENCH_FILES = [
                     "{ .ops=&dma_heap_fops, .dev=250:0 }"
                   ],
                   [
-                    "refcount.refs",
+                    "refcount",
                     "struct kref",
                     "1"
                   ]
@@ -2134,18 +2780,95 @@ window.TAB7_WORKBENCH_FILES = [
                 "state": "allocating"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "+ fd=4 (dma_buf_fd)",
+                "badgeCls": "diff-add",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/carveout-heap [250:0]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "+ /proc/self/fd/4 → anon_inode:dmabuf [&dma_buf_fops]"
                 ]
-              }
-            }
+              },
+              "arrayTable": {
+                "id": "fdtable",
+                "accent": "violet",
+                "hdrLabel": "struct fdtable *fdt\nstruct file __rcu **fd[]",
+                "metaTitle": "struct fdtable->fd[] —— 进程打开文件指针数组 (fdtable.h:27)",
+                "colHeader": "下标 [fd] → struct file *",
+                "structId": "fdtable",
+                "desc": "进程 files_struct->fdt->fd[] 是标准的1列多行指针数组：get_unused_fd_flags() 占空闲位，fd_install(fd, file) 将新 struct file* 写入 fd[fd]。",
+                "loc": "include/linux/fdtable.h:27-34 · drivers/dma-buf/dma-buf.c:860-874",
+                "rows": [
+                  {
+                    "key": "fd0",
+                    "idxLbl": "[0]",
+                    "label": "fd[0] → stdin\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd1",
+                    "idxLbl": "[1]",
+                    "label": "fd[1] → stdout\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd2",
+                    "idxLbl": "[2]",
+                    "label": "fd[2] → stderr\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd3",
+                    "idxLbl": "[3]",
+                    "label": "fd[3] → /dev/dma_heap\n&dma_heap_fops",
+                    "state": "used",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd4",
+                    "idxLbl": "[4]",
+                    "label": "+ fd[4] → anon_inode:dmabuf\n&dma_buf_fops",
+                    "state": "add",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd_next",
+                    "idxLbl": "[5]",
+                    "label": "fd[5] → NULL\n(open_fds bit=0)",
+                    "state": "empty",
+                    "structId": "fdtable"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "file",
+                    "size"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "fdtable",
+                  "highlightFields": [
+                    "fd",
+                    "open_fds"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "anon",
+              "array_table",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/2 B:buffer_alloc",
@@ -2177,8 +2900,32 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "ops",
+                    "name"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "ops",
+                    "size"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "xarray",
+              "anon",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -2258,18 +3005,87 @@ window.TAB7_WORKBENCH_FILES = [
                 "state": "released"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "- dma_buf_put → 释放",
+                "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/carveout-heap [250:0]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "- /proc/self/fd/4 → anon_inode:dmabuf (fput 触发 release)"
                 ]
-              }
-            }
+              },
+              "arrayTable": {
+                "id": "fdtable",
+                "accent": "violet",
+                "hdrLabel": "struct fdtable *fdt\nstruct file __rcu **fd[]",
+                "metaTitle": "struct fdtable->fd[] —— 进程打开文件指针数组 (fdtable.h:27)",
+                "colHeader": "下标 [fd] → struct file *",
+                "structId": "fdtable",
+                "desc": "进程 files_struct->fdt->fd[] 是标准的1列多行指针数组：get_unused_fd_flags() 占空闲位，fd_install(fd, file) 将新 struct file* 写入 fd[fd]。",
+                "loc": "include/linux/fdtable.h:27-34 · drivers/dma-buf/dma-buf.c:860-874",
+                "rows": [
+                  {
+                    "key": "fd0",
+                    "idxLbl": "[0]",
+                    "label": "fd[0] → stdin\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd1",
+                    "idxLbl": "[1]",
+                    "label": "fd[1] → stdout\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd2",
+                    "idxLbl": "[2]",
+                    "label": "fd[2] → stderr\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd3",
+                    "idxLbl": "[3]",
+                    "label": "fd[3] → /dev/dma_heap\n&dma_heap_fops",
+                    "state": "used",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd4",
+                    "idxLbl": "[4]",
+                    "label": "- fd[4] → anon_inode:dmabuf (已关闭)",
+                    "state": "del",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd_next",
+                    "idxLbl": "[5]",
+                    "label": "fd[5] → NULL\n(open_fds bit=0)",
+                    "state": "empty",
+                    "structId": "fdtable"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "file",
+                    "ops"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "anon",
+              "array_table",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -2337,8 +3153,32 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "list",
+                    "name",
+                    "refcount"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "list_head",
+                  "highlightFields": [
+                    "next",
+                    "prev"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/2 L75 kref_get(+1)返回",
@@ -2365,18 +3205,43 @@ window.TAB7_WORKBENCH_FILES = [
                 "locked": false
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "~ h->refcount +1",
+                "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/carveout-heap [250:0]"
                 ],
-                "sys": [],
+                "sys": [
+                  "~ /sys/class/dma_heap/carveout-heap (refcount+1)"
+                ],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "~ /proc/dma_buf/heapinfo (引用已锁定)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "refcount",
+                    "name"
+                  ],
+                  "overrides": {
+                    "refcount": "kref_get(+1) ★"
+                  }
+                },
+                {
+                  "structId": "kref",
+                  "highlightFields": [
+                    "refcount"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -2430,7 +3295,7 @@ window.TAB7_WORKBENCH_FILES = [
                     "{ .ops=&dma_heap_fops, .dev=250:0 }"
                   ],
                   [
-                    "refcount.refs",
+                    "refcount",
                     "struct kref",
                     "2 (procfs持有中)"
                   ]
@@ -2458,18 +3323,40 @@ window.TAB7_WORKBENCH_FILES = [
                 "prefix": "XA"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "~ total_size()",
+                "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/carveout-heap [250:0]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "~ /proc/dma_buf/heapinfo (读取 total_size)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "ops",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_heap_ops",
+                  "highlightFields": [
+                    "total_size",
+                    "allocate"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "xarray",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -2478,14 +3365,18 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "dma_heap_put(L345) → kref==0 触发 dma_heap_release(L326) 全链路回收",
         "mounts": [
           "list",
-          "cdev_map",
           "vfs",
+          "cdev_map",
+          "xarray",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "LinkedList1DStrip3D",
-          "CdevMapProbesRack3D",
           "VfsTripleMatrix3D",
+          "CdevMapProbesRack3D",
+          "XArrayDispatchRack3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -2527,7 +3418,7 @@ window.TAB7_WORKBENCH_FILES = [
                     "{ .ops=&dma_heap_fops, .dev=250:0 }"
                   ],
                   [
-                    "refcount.refs",
+                    "refcount",
                     "struct kref",
                     "1 → 0"
                   ]
@@ -2548,7 +3439,7 @@ window.TAB7_WORKBENCH_FILES = [
                 "structId": "kref",
                 "members": [
                   [
-                    "refcount.refs",
+                    "refcount",
                     "atomic_t",
                     "0 (触发析构!)"
                   ]
@@ -2608,24 +3499,67 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "refcount",
+                    "list"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "kref",
+                  "highlightFields": [
+                    "refcount"
+                  ],
+                  "overrides": {}
+                }
+              ]
             },
-            "focusBay": "list"
+            "focusBay": "list",
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           },
           {
-            "label": "2/2 B:release 摘除回收",
+            "label": "2/3 L332 list_del + device_destroy",
             "activeNodeIdx": 1,
-            "activeEdgeIdx": -1,
+            "activeEdgeIdx": 0,
             "funcKey": "dma_heap_c:dma_heap_release",
             "hl": [
               332,
-              334,
-              335,
-              336,
-              338
+              334
             ],
-            "note": "L332-338 按严格逆序销毁：list_del 移出链表 → device_destroy 删 /dev & /sys → cdev_del 摘 cdev_map 柱 → xa_erase 清 XArray → kfree(heap)！",
+            "note": "refcount 归零触发 dma_heap_release()：① list_del(&heap->list) 从链表摘除；② device_destroy() 删除 /dev/dma_heap/* 与 /sys/class/dma_heap/* 节点。",
+            "mounts": [
+              "list",
+              "vfs",
+              "struct",
+              "shell"
+            ],
             "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "list",
+                    "heap_devt",
+                    "heap_dev"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "device",
+                  "highlightFields": [
+                    "devt"
+                  ],
+                  "overrides": {}
+                }
+              ],
               "list": {
                 "nodes": [],
                 "litIdx": -1,
@@ -2633,27 +3567,87 @@ window.TAB7_WORKBENCH_FILES = [
                 "listName": "heap_list",
                 "locked": true
               },
-              "cdev": {
-                "mode": "deleted"
-              },
               "vfs": {
-                "stage": "none"
+                "stage": "deleted"
               },
               "shell": {
-                "badge": "- dma_heap_release 回收",
+                "badge": "- /dev & /sys 节点销毁",
                 "badgeCls": "diff-del",
                 "dev": [
-                  "- /dev/dma_heap/carveout-heap 已删"
+                  "- /dev/dma_heap/carveout-heap [250:0] (device_destroy)"
                 ],
                 "sys": [
-                  "- /sys/class/dma_heap/carveout-heap 已删"
+                  "- /sys/class/dma_heap/carveout-heap (已移除)"
                 ],
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
               }
-            },
-            "focusBay": "cdev_map"
+            }
+          },
+          {
+            "label": "3/3 L335 cdev_del + xa_erase + kfree",
+            "activeNodeIdx": 1,
+            "activeEdgeIdx": 0,
+            "funcKey": "dma_heap_c:dma_heap_release",
+            "hl": [
+              335,
+              336,
+              338
+            ],
+            "note": "逆序继续回收：③ cdev_del() 从 cdev_map->probes[250] 摘除；④ xa_erase(&dma_heap_minors, minor) 清空 XArray 槽位；⑤ kfree(heap) 释放对象。",
+            "mounts": [
+              "cdev_map",
+              "xarray",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "heap_cdev",
+                    "heap_devt",
+                    "name"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "cdev",
+                  "highlightFields": [
+                    "dev",
+                    "ops"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "cdev": {
+                "mode": "deleted"
+              },
+              "xarray": {
+                "slots": 4,
+                "litIdx": 0,
+                "prefix": "XA",
+                "opsNames": [
+                  "- slots[0]: 已 xa_erase!",
+                  "slots[1]: &cacheable_heap",
+                  "slots[2]: &system_heap",
+                  "slots[3]: &cma_heap"
+                ]
+              },
+              "shell": {
+                "badge": "- cdev_del + xa_erase",
+                "badgeCls": "diff-del",
+                "dev": [
+                  "/dev/ (carveout-heap 已删)"
+                ],
+                "sys": [],
+                "proc": [
+                  "/proc/devices: 250 dma_heap (probes[250] 第0柱已摘)"
+                ]
+              }
+            }
           }
         ]
       },
@@ -2662,64 +3656,81 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "Accessor Helpers: dma_heap_get_drvdata(L320) · get_dev(L364) · get_name(L377)",
         "mounts": [
           "xarray",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "XArrayDispatchRack3D",
+          "StructTower3D(dma_heap)",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
           {
-            "fn": "dma_heap_get_* Helpers",
+            "fn": "dma_heap_get_drvdata",
+            "treeLbl": "1. dma_heap_get_drvdata",
             "funcKey": "dma_heap_c:dma_heap_get_drvdata",
-            "line": "dma-heap.c:320 / 364 / 377",
-            "sub": "heap->priv / heap_dev / name",
+            "line": "dma-heap.c:320",
+            "sub": "返回 heap->priv",
+            "depth": 0,
             "params": [
               {
                 "name": "heap",
                 "type": "struct dma_heap *",
-                "val": "&carveout_heap",
-                "structId": "dma_heap",
-                "members": [
-                  [
-                    "name",
-                    "const char *",
-                    "\"carveout-heap\""
-                  ],
-                  [
-                    "ops",
-                    "const struct dma_heap_ops *",
-                    "&carveout_heap_ops (.allocate, .total_size)"
-                  ],
-                  [
-                    "priv",
-                    "void *",
-                    "&carveout_priv"
-                  ],
-                  [
-                    "heap_devt",
-                    "dev_t",
-                    "MKDEV(250, 0)"
-                  ],
-                  [
-                    "heap_cdev",
-                    "struct cdev",
-                    "{ .ops=&dma_heap_fops, .dev=250:0 }"
-                  ],
-                  [
-                    "refcount.refs",
-                    "struct kref",
-                    "1"
-                  ]
-                ]
+                "val": "carveout-heap",
+                "structId": "dma_heap"
+              }
+            ]
+          },
+          {
+            "fn": "dma_heap_get_dev",
+            "treeLbl": "2. dma_heap_get_dev",
+            "funcKey": "dma_heap_c:dma_heap_get_dev",
+            "line": "dma-heap.c:364",
+            "sub": "返回 heap->heap_dev",
+            "depth": 0,
+            "params": [
+              {
+                "name": "heap",
+                "type": "struct dma_heap *",
+                "val": "carveout-heap",
+                "structId": "dma_heap"
+              }
+            ]
+          },
+          {
+            "fn": "dma_heap_get_name",
+            "treeLbl": "3. dma_heap_get_name",
+            "funcKey": "dma_heap_c:dma_heap_get_name",
+            "line": "dma-heap.c:377",
+            "sub": "返回 heap->name",
+            "depth": 0,
+            "params": [
+              {
+                "name": "heap",
+                "type": "struct dma_heap *",
+                "val": "carveout-heap",
+                "structId": "dma_heap"
               }
             ]
           }
         ],
-        "arrows": [],
+        "arrows": [
+          {
+            "from": 0,
+            "to": 1,
+            "kind": "dispatch",
+            "label": "同结构体导出辅助"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "kind": "dispatch",
+            "label": "同结构体导出辅助"
+          }
+        ],
         "beats": [
           {
-            "label": "1/1 读取字段封装",
+            "label": "1/3 dma_heap_get_drvdata",
             "activeNodeIdx": 0,
             "activeEdgeIdx": -1,
             "funcKey": "dma_heap_c:dma_heap_get_drvdata",
@@ -2727,28 +3738,145 @@ window.TAB7_WORKBENCH_FILES = [
               320,
               322
             ],
-            "note": "点击左栏任意一个 helper 行即切换显示该函数自身完整源码：get_drvdata→priv，get_dev→heap_dev，get_name→name。",
+            "note": "返回 heap->priv（如 carveout_heap_priv *），供各具体堆驱动在 allocate 回调取回私有内存池。",
+            "mounts": [
+              "xarray",
+              "struct",
+              "shell"
+            ],
             "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "carveout_heap_priv",
+                  "highlightFields": [
+                    "pool",
+                    "heap"
+                  ],
+                  "overrides": {}
+                }
+              ],
               "xarray": {
                 "slots": 4,
                 "litIdx": 0,
                 "prefix": "XA"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "priv → carveout_heap_priv",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/carveout-heap [250:0]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/devices: 250 dma_heap"
+                ]
+              }
+            }
+          },
+          {
+            "label": "2/3 dma_heap_get_dev",
+            "activeNodeIdx": 1,
+            "activeEdgeIdx": -1,
+            "funcKey": "dma_heap_c:dma_heap_get_dev",
+            "hl": [
+              364,
+              366
+            ],
+            "note": "返回 heap->heap_dev（device_create 建出的 struct device *），供 DMA/devres 归属使用。",
+            "mounts": [
+              "vfs",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "heap_dev",
+                    "heap_devt"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "device",
+                  "highlightFields": [
+                    "devt",
+                    "class"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "vfs": {
+                "stage": "dev_ready",
+                "focusRow": "carveout-heap"
+              },
+              "shell": {
+                "badge": "heap_dev → /sys/class/dma_heap/*",
+                "dev": [
+                  "/dev/dma_heap/carveout-heap [250:0]"
+                ],
+                "sys": [
+                  "/sys/class/dma_heap/carveout-heap"
+                ],
+                "proc": [
+                  "/proc/devices: 250 dma_heap"
+                ]
+              }
+            }
+          },
+          {
+            "label": "3/3 dma_heap_get_name",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": -1,
+            "funcKey": "dma_heap_c:dma_heap_get_name",
+            "hl": [
+              377,
+              379
+            ],
+            "note": "返回 heap->name（如 \"carveout-heap\"），供 export_info->exp_name 或调试打印复用。",
+            "mounts": [
+              "xarray",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "name"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "xarray": {
+                "slots": 4,
+                "litIdx": 0,
+                "prefix": "XA"
+              },
+              "shell": {
+                "badge": "name=\"carveout-heap\"",
+                "dev": [
+                  "/dev/dma_heap/carveout-heap [250:0]"
+                ],
+                "sys": [
+                  "/sys/class/dma_heap/carveout-heap"
+                ],
+                "proc": [
+                  "/proc/devices: 250 dma_heap"
                 ]
               }
             }
           }
-        ]
+        ],
+        "isCallbackSet": true
       }
     }
   },
@@ -2876,7 +4004,7 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "dma_buf_uninit_procfs",
         "line": 886,
         "chainId": "ch_proc_init",
-        "beatIdx": 0,
+        "beatIdx": 2,
         "kind": "single"
       }
     ],
@@ -3001,7 +4129,7 @@ window.TAB7_WORKBENCH_FILES = [
                     "{ .ops=&dma_heap_fops, .dev=250:0 }"
                   ],
                   [
-                    "refcount.refs",
+                    "refcount",
                     "struct kref",
                     "2 (持锁保护)"
                   ]
@@ -3048,7 +4176,7 @@ window.TAB7_WORKBENCH_FILES = [
                     "{ .ops=&dma_heap_fops, .dev=250:0 }"
                   ],
                   [
-                    "refcount.refs",
+                    "refcount",
                     "struct kref",
                     "2 → 1"
                   ]
@@ -3109,8 +4237,32 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "~ /proc/dma_buf/heapinfo 采集 dmabuf used_bytes 快照"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "list_node",
+                    "size",
+                    "exp_name"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "list_head",
+                  "highlightFields": [
+                    "next",
+                    "prev"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/4 L740 dma_heap_find",
@@ -3140,18 +4292,41 @@ window.TAB7_WORKBENCH_FILES = [
                 "state": "dmabuf_ready"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "~ heapinfo → dma_heap_find",
+                "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/carveout-heap [250:0]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "~ /proc/dma_buf/heapinfo (按名查 heap_list + kref_get)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "name",
+                    "list",
+                    "refcount"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "list_head",
+                  "highlightFields": [
+                    "next",
+                    "prev"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/4 L743 dma_heap_total_size",
@@ -3179,18 +4354,44 @@ window.TAB7_WORKBENCH_FILES = [
                 "state": "dmabuf_ready"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "~ total_size()",
+                "badgeCls": "diff-mod",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/carveout-heap [250:0]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "~ /proc/dma_buf/heapinfo (total_size = 64MiB)"
                 ]
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "ops",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_heap_ops",
+                  "highlightFields": [
+                    "total_size"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "xarray": {
+                "slots": 4,
+                "litIdx": 0,
+                "prefix": "XA"
               }
-            }
+            },
+            "mounts": [
+              "xarray",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "4/4 L744 dma_heap_put",
@@ -3229,8 +4430,22 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "+ /proc/dma_buf/heapinfo: carveout 4096/64MiB (1 objs)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "refcount",
+                    "name"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -3369,8 +4584,33 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "~ /proc/dma_buf/umap snapshot 采集中..."
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "list_node",
+                    "attachments",
+                    "size",
+                    "file"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_attachment",
+                  "highlightFields": [
+                    "dev",
+                    "node"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/4 B:collect_holders",
@@ -3395,18 +4635,44 @@ window.TAB7_WORKBENCH_FILES = [
                 "state": "dmabuf_ready"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "~ /proc/dma_buf/umap",
+                "badgeCls": "diff-mod",
                 "dev": [
                   "/dev/mem [1:1]",
                   "/dev/null [1:3]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/devices: 1 mem · 10 misc",
+                  "~ /proc/dma_buf/umap (扫描 fdtable holders)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "list_node",
+                    "attachments",
+                    "size",
+                    "file"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_attachment",
+                  "highlightFields": [
+                    "dev",
+                    "node"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/4 C:proc_emit",
@@ -3442,8 +4708,33 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "+ /proc/dma_buf/umap:"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "list_node",
+                    "attachments",
+                    "size",
+                    "file"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_attachment",
+                  "highlightFields": [
+                    "dev",
+                    "node"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "4/4 D:snapshot_put",
@@ -3469,18 +4760,44 @@ window.TAB7_WORKBENCH_FILES = [
                 "state": "dmabuf_ready"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "~ /proc/dma_buf/umap",
+                "badgeCls": "diff-mod",
                 "dev": [
                   "/dev/mem [1:1]",
                   "/dev/null [1:3]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/devices: 1 mem · 10 misc",
+                  "~ /proc/dma_buf/umap (释放 snapshot)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "list_node",
+                    "attachments",
+                    "size",
+                    "file"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_attachment",
+                  "highlightFields": [
+                    "dev",
+                    "node"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -3488,12 +4805,10 @@ window.TAB7_WORKBENCH_FILES = [
         "id": "ch_proc_init",
         "title": "procfs 注册: dma_buf_init_procfs(L841) → umap_init + 2× umap_entry_register",
         "mounts": [
-          "procfs_sys",
           "cdev_map",
           "shell"
         ],
         "mountNames": [
-          "ProcSysFsTree3D(/proc/umap)",
           "CdevMapProbesRack3D(M10:/dev/umap)",
           "LiveKernelStateShell3D"
         ],
@@ -3563,6 +4878,13 @@ window.TAB7_WORKBENCH_FILES = [
                 ]
               }
             ]
+          },
+          {
+            "fn": "dma_buf_uninit_procfs",
+            "funcKey": "dma_buf_proc_c:dma_buf_uninit_procfs",
+            "line": "dma-buf-proc.c:886",
+            "sub": "注销 /proc/umap/dma_buf/*",
+            "params": []
           }
         ],
         "arrows": [
@@ -3571,6 +4893,12 @@ window.TAB7_WORKBENCH_FILES = [
             "to": 1,
             "kind": "dispatch",
             "label": "L845-872 umap框架建目录/文件/misc"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "kind": "dispatch",
+            "label": "模块卸载逆序注销"
           }
         ],
         "beats": [
@@ -3578,7 +4906,7 @@ window.TAB7_WORKBENCH_FILES = [
             "label": "1/2 L845 umap_init",
             "activeNodeIdx": 0,
             "activeEdgeIdx": 0,
-            "focusBay": "procfs",
+            "focusBay": "shell",
             "funcKey": "dma_buf_proc_c:dma_buf_init_procfs",
             "hl": [
               845,
@@ -3595,45 +4923,6 @@ window.TAB7_WORKBENCH_FILES = [
                 "miscDesc": "umap_core.c:1287 首次初始化模块时调用 misc_register(&umap_miscdev)，在 M10 共享条分配次号 m125。",
                 "miscLoc": "lib/umap/umap_core.c:1287"
               },
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D (/proc/umap + /dev/umap)",
-                "loc": "drivers/dma-buf/dma-buf-proc.c:845 · lib/umap/umap_core.c:1260",
-                "nodes": [
-                  {
-                    "kind": "dir",
-                    "label": "📁 umap_ctx\n(\"dma_buf\")",
-                    "lit": true
-                  },
-                  {
-                    "kind": "dev",
-                    "label": "🔌 /dev/umap\n[10:125 misc]",
-                    "lit": true
-                  },
-                  {
-                    "kind": "pending",
-                    "label": "/proc/umap/\n(懒建·尚未reg)"
-                  },
-                  {
-                    "kind": "pending",
-                    "label": "/proc/umap/dma_buf/\n(尚未创建)"
-                  },
-                  {
-                    "kind": "pending",
-                    "label": "bufinfo (0444)\n(L851 未执行)"
-                  },
-                  {
-                    "kind": "pending",
-                    "label": "heapinfo (0444)\n(L866 未执行)"
-                  }
-                ],
-                "links": [
-                  [
-                    0,
-                    1,
-                    "dev"
-                  ]
-                ]
-              },
               "shell": {
                 "badge": "+ /dev/umap (ctx就绪)",
                 "badgeCls": "diff-mod",
@@ -3646,14 +4935,33 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/umap/ (L1283 懒延迟到 entry_register 创建)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "miscdevice",
+                  "highlightFields": [
+                    "minor",
+                    "name",
+                    "fops"
+                  ],
+                  "overrides": {
+                    "minor": "255 (动态分配→125)",
+                    "name": "\"umap\""
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/2 L851+866 建/proc节点",
             "activeNodeIdx": 1,
             "activeEdgeIdx": 0,
-            "focusBay": "procfs",
+            "focusBay": "shell",
             "funcKey": "dma_buf_proc_c:dma_buf_init_procfs",
             "hl": [
               851,
@@ -3672,90 +4980,6 @@ window.TAB7_WORKBENCH_FILES = [
                 "miscDesc": "lib/umap/umap_core.c:1287 注册 /dev/umap [10:125]",
                 "miscLoc": "lib/umap/umap_core.c:1287"
               },
-              "procfs": {
-                "hdrLabel": "ProcSysFsTree3D (/proc/umap/dma_buf/*)",
-                "loc": "drivers/dma-buf/dma-buf-proc.c:851-872 · lib/umap/umap_core.c:952",
-                "nodes": [
-                  {
-                    "kind": "dir",
-                    "label": "📁 /proc/umap/\n(umap_root_dir)",
-                    "pos": [
-                      -3.6,
-                      2.9
-                    ]
-                  },
-                  {
-                    "kind": "dir",
-                    "label": "📁 .../dma_buf/\n(module_dir)",
-                    "lit": true,
-                    "pos": [
-                      3.6,
-                      2.9
-                    ]
-                  },
-                  {
-                    "kind": "file",
-                    "label": "📄 bufinfo\n(0444 &umap_ops)",
-                    "lit": true,
-                    "pos": [
-                      -3.6,
-                      0.2
-                    ]
-                  },
-                  {
-                    "kind": "file",
-                    "label": "📄 heapinfo\n(0444 &umap_ops)",
-                    "lit": true,
-                    "pos": [
-                      3.6,
-                      0.2
-                    ]
-                  },
-                  {
-                    "kind": "cb",
-                    "label": ".show=dmabuf_\nproc_umap_show",
-                    "pos": [
-                      -3.6,
-                      -2.5
-                    ]
-                  },
-                  {
-                    "kind": "cb",
-                    "label": ".show=dmabuf_\nheapinfo_show",
-                    "pos": [
-                      3.6,
-                      -2.5
-                    ]
-                  }
-                ],
-                "links": [
-                  [
-                    0,
-                    1,
-                    "dir"
-                  ],
-                  [
-                    1,
-                    2,
-                    "dir"
-                  ],
-                  [
-                    1,
-                    3,
-                    "dir"
-                  ],
-                  [
-                    2,
-                    4,
-                    "cb"
-                  ],
-                  [
-                    3,
-                    5,
-                    "cb"
-                  ]
-                ]
-              },
               "shell": {
                 "badge": "+ /proc/umap/dma_buf/*",
                 "badgeCls": "",
@@ -3769,6 +4993,76 @@ window.TAB7_WORKBENCH_FILES = [
                   "+ /proc/umap/ (目录)",
                   "+ │  ├─ bufinfo (0444)",
                   "+ │  └─ heapinfo (0444)"
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "miscdevice",
+                  "highlightFields": [
+                    "minor",
+                    "name"
+                  ],
+                  "overrides": {
+                    "minor": "125",
+                    "name": "\"umap\""
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
+          },
+          {
+            "label": "3/3 L886 dma_buf_uninit_procfs",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": 1,
+            "funcKey": "dma_buf_proc_c:dma_buf_uninit_procfs",
+            "hl": [
+              888,
+              889,
+              893,
+              894,
+              898,
+              899
+            ],
+            "note": "模块退出时逆序调用 umap_entry_unregister() 摘掉 heapinfo/bufinfo，再 umap_exit() 注销 /dev/umap。",
+            "mounts": [
+              "cdev_map",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "miscdevice",
+                  "highlightFields": [
+                    "minor",
+                    "name"
+                  ],
+                  "overrides": {
+                    "minor": "125 (deregister)",
+                    "name": "\"umap\""
+                  }
+                }
+              ],
+              "cdev": {
+                "mode": "deleted"
+              },
+              "shell": {
+                "badge": "- /proc/umap & /dev/umap",
+                "badgeCls": "diff-del",
+                "dev": [
+                  "- /dev/umap [10:125] (umap_exit 销毁)"
+                ],
+                "sys": [
+                  "- /sys/class/misc/umap (已销毁)"
+                ],
+                "proc": [
+                  "- /proc/umap/dma_buf/bufinfo",
+                  "- /proc/umap/dma_buf/heapinfo"
                 ]
               }
             }
@@ -3845,7 +5139,7 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "carveout_heap_phys_map_add",
         "line": 80,
         "chainId": "ch_co_alloc",
-        "beatIdx": 3,
+        "beatIdx": 5,
         "kind": "hop"
       },
       {
@@ -4552,10 +5846,9 @@ window.TAB7_WORKBENCH_FILES = [
             "activeEdgeIdx": -1,
             "focusBay": "cdev_map",
             "mounts": [
-              "struct",
-              "genpool",
               "vfs",
               "cdev_map",
+              "struct",
               "shell"
             ],
             "funcKey": "carveout_heap_c:carveout_heap_setup",
@@ -4575,8 +5868,10 @@ window.TAB7_WORKBENCH_FILES = [
             "note": "L596 force-uncacheable；L598-601 heap-name/full_name；L603-606 cacheable 堆名；L614-617 首次 dma_heap_add；L624-629 二次 dma_heap_add（cacheable）；L640 return 0。",
             "modelState": {
               "cdev": {
-                "mode": "pillar1",
-                "lit": "pillar0"
+                "mode": "dual",
+                "pillarCount": 2,
+                "lit": "pillar0",
+                "mapHint": "向 cdev_map->probes[250] 插入 2 根 minor 柱 (carveout-heap + -cacheable)"
               },
               "vfs": {
                 "stage": "dev_ready",
@@ -4598,7 +5893,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "+ /proc/devices: 250 dma_heap"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap_export_info",
+                  "highlightFields": [
+                    "name",
+                    "ops",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "heap_devt",
+                    "name"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           },
           {
@@ -4656,7 +5970,9 @@ window.TAB7_WORKBENCH_FILES = [
             "activeEdgeIdx": 2,
             "focusBay": "cdev_map",
             "mounts": [
+              "vfs",
               "cdev_map",
+              "struct",
               "shell"
             ],
             "funcKey": "carveout_heap_c:carveout_heap_init",
@@ -4685,7 +6001,28 @@ window.TAB7_WORKBENCH_FILES = [
                   "/proc/devices: 250 dma_heap",
                   "+ /proc/misc: 126 carveout-lookup"
                 ]
-              }
+              },
+              "vfs": {
+                "stage": "dev_ready",
+                "showMiscRow": true,
+                "focusRow": "carveout-lookup",
+                "litMisc": true
+              },
+              "structs": [
+                {
+                  "structId": "miscdevice",
+                  "highlightFields": [
+                    "minor",
+                    "name",
+                    "fops"
+                  ],
+                  "overrides": {
+                    "minor": "126 (dynamic)",
+                    "name": "\"carveout-lookup\"",
+                    "fops": "&carveout_lookup_fops"
+                  }
+                }
+              ]
             }
           }
         ]
@@ -4966,7 +6303,6 @@ window.TAB7_WORKBENCH_FILES = [
             "mounts": [
               "struct",
               "genpool",
-              "xarray",
               "anon",
               "shell"
             ],
@@ -5012,7 +6348,6 @@ window.TAB7_WORKBENCH_FILES = [
             "mounts": [
               "struct",
               "genpool",
-              "xarray",
               "anon",
               "shell"
             ],
@@ -5024,11 +6359,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "L126 kzalloc(sizeof(struct carveout_heap_backing)) 先建出全 0 的 backing 载体（refcount=0, paddr=0），失败直接 ERR_PTR(-ENOMEM)。",
             "modelState": {
-              "xarray": {
-                "slots": 0,
-                "litIdx": -1,
-                "prefix": "PHYS_XA"
-              },
               "structs": [
                 {
                   "structId": "carveout_heap_backing",
@@ -5067,7 +6397,6 @@ window.TAB7_WORKBENCH_FILES = [
             "mounts": [
               "struct",
               "genpool",
-              "xarray",
               "anon",
               "shell"
             ],
@@ -5153,7 +6482,6 @@ window.TAB7_WORKBENCH_FILES = [
             "mounts": [
               "struct",
               "genpool",
-              "xarray",
               "anon",
               "shell"
             ],
@@ -5342,6 +6670,11 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
+              },
+              "xarray": {
+                "slots": 2,
+                "litIdx": -1,
+                "prefix": "PHYS_XA"
               }
             }
           },
@@ -5418,6 +6751,11 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
+              },
+              "xarray": {
+                "slots": 2,
+                "litIdx": -1,
+                "prefix": "PHYS_XA"
               }
             }
           }
@@ -5566,7 +6904,19 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/misc: 126 carveout-lookup"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "carveout_lookup_phys_data",
+                  "highlightFields": [
+                    "phys",
+                    "len",
+                    "flags",
+                    "fd"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           },
           {
@@ -5601,7 +6951,19 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/misc: 126 carveout-lookup"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "carveout_lookup_phys_data",
+                  "highlightFields": [
+                    "phys",
+                    "len",
+                    "flags",
+                    "fd"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           },
           {
@@ -5636,7 +6998,19 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/misc: 126 carveout-lookup"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "carveout_lookup_phys_data",
+                  "highlightFields": [
+                    "phys",
+                    "len",
+                    "flags",
+                    "fd"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           },
           {
@@ -5679,7 +7053,18 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/misc: 126 carveout-lookup"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "carveout_heap_backing",
+                  "highlightFields": [
+                    "paddr",
+                    "size",
+                    "refcount"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           },
           {
@@ -5715,7 +7100,18 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/misc: 126 carveout-lookup"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "carveout_heap_backing",
+                  "highlightFields": [
+                    "paddr",
+                    "size",
+                    "refcount"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           },
           {
@@ -5753,7 +7149,18 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/misc: 126 carveout-lookup"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "carveout_heap_backing",
+                  "highlightFields": [
+                    "paddr",
+                    "size",
+                    "refcount"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           },
           {
@@ -5797,7 +7204,27 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/misc: 126 carveout-lookup"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "carveout_heap_view",
+                  "highlightFields": [
+                    "backing",
+                    "offset",
+                    "size"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "ops",
+                    "size",
+                    "priv"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           },
           {
@@ -5806,9 +7233,9 @@ window.TAB7_WORKBENCH_FILES = [
             "activeEdgeIdx": -1,
             "focusBay": "anon",
             "mounts": [
-              "cdev_map",
-              "xarray",
               "anon",
+              "array_table",
+              "struct",
               "shell"
             ],
             "funcKey": "carveout_heap_c:carveout_lookup_ioctl",
@@ -5833,16 +7260,92 @@ window.TAB7_WORKBENCH_FILES = [
                 "prefix": "PHYS_XA"
               },
               "shell": {
-                "badge": "+ fd → 用户态",
-                "badgeCls": "",
+                "badge": "+ /proc/self/fd/5 → 用户态",
+                "badgeCls": "diff-add",
                 "dev": [
                   "/dev/carveout-lookup [10:126]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/misc: 126 carveout-lookup"
+                  "/proc/misc: 126 carveout-lookup",
+                  "+ /proc/self/fd/5 → anon_inode:dmabuf [carveout_lookup]"
                 ]
-              }
+              },
+              "arrayTable": {
+                "id": "fdtable",
+                "accent": "violet",
+                "hdrLabel": "struct fdtable *fdt\nstruct file __rcu **fd[]",
+                "metaTitle": "struct fdtable->fd[] —— 进程打开文件指针数组 (fdtable.h:27)",
+                "colHeader": "下标 [fd] → struct file *",
+                "structId": "fdtable",
+                "desc": "进程 files_struct->fdt->fd[] 是标准的1列多行指针数组：get_unused_fd_flags() 占空闲位，fd_install(fd, file) 将新 struct file* 写入 fd[fd]。",
+                "loc": "include/linux/fdtable.h:27-34 · drivers/dma-buf/dma-buf.c:860-874",
+                "rows": [
+                  {
+                    "key": "fd0",
+                    "idxLbl": "[0]",
+                    "label": "fd[0] → stdin\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd1",
+                    "idxLbl": "[1]",
+                    "label": "fd[1] → stdout\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd2",
+                    "idxLbl": "[2]",
+                    "label": "fd[2] → stderr\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd3",
+                    "idxLbl": "[3]",
+                    "label": "fd[3] → /dev/dma_heap\n&dma_heap_fops",
+                    "state": "used",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd5",
+                    "idxLbl": "[5]",
+                    "label": "+ fd[5] → anon_inode:dmabuf\n[carveout_lookup]",
+                    "state": "add",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd_next",
+                    "idxLbl": "[5]",
+                    "label": "fd[5] → NULL\n(open_fds bit=0)",
+                    "state": "empty",
+                    "structId": "fdtable"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "fdtable",
+                  "highlightFields": [
+                    "fd",
+                    "open_fds"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "carveout_lookup_phys_data",
+                  "highlightFields": [
+                    "fd",
+                    "phys",
+                    "len"
+                  ],
+                  "overrides": {
+                    "fd": "5 (copy_to_user)"
+                  }
+                }
+              ]
             }
           }
         ]
@@ -5981,8 +7484,9 @@ window.TAB7_WORKBENCH_FILES = [
             "activeEdgeIdx": -1,
             "focusBay": "struct",
             "mounts": [
-              "struct",
               "anon",
+              "array_table",
+              "struct",
               "shell"
             ],
             "funcKey": "carveout_heap_c:carveout_heap_export_view",
@@ -6016,11 +7520,68 @@ window.TAB7_WORKBENCH_FILES = [
                 }
               ],
               "shell": {
-                "badge": "+ 子 fd",
-                "badgeCls": "",
+                "badge": "+ 子 fd[5,6]",
+                "badgeCls": "diff-add",
                 "dev": [],
                 "sys": [],
-                "proc": []
+                "proc": [
+                  "+ /proc/self/fd/5 → anon_inode:dmabuf (subfd 0)",
+                  "+ /proc/self/fd/6 → anon_inode:dmabuf (subfd 1)"
+                ]
+              },
+              "arrayTable": {
+                "id": "fdtable",
+                "accent": "violet",
+                "hdrLabel": "struct fdtable *fdt\nstruct file __rcu **fd[]",
+                "metaTitle": "struct fdtable->fd[] —— 进程打开文件指针数组 (fdtable.h:27)",
+                "colHeader": "下标 [fd] → struct file *",
+                "structId": "fdtable",
+                "desc": "进程 files_struct->fdt->fd[] 是标准的1列多行指针数组：get_unused_fd_flags() 占空闲位，fd_install(fd, file) 将新 struct file* 写入 fd[fd]。",
+                "loc": "include/linux/fdtable.h:27-34 · drivers/dma-buf/dma-buf.c:860-874",
+                "rows": [
+                  {
+                    "key": "fd0",
+                    "idxLbl": "[0]",
+                    "label": "fd[0] → stdin\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd1",
+                    "idxLbl": "[1]",
+                    "label": "fd[1] → stdout\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd2",
+                    "idxLbl": "[2]",
+                    "label": "fd[2] → stderr\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd3",
+                    "idxLbl": "[3]",
+                    "label": "fd[3] → /dev/dma_heap\n&dma_heap_fops",
+                    "state": "used",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd5",
+                    "idxLbl": "[5]",
+                    "label": "+ fd[5] → anon:dmabuf child[0]",
+                    "state": "add",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd6",
+                    "idxLbl": "[6]",
+                    "label": "+ fd[6] → anon:dmabuf child[1]",
+                    "state": "add",
+                    "structId": "file"
+                  }
+                ]
               }
             }
           },
@@ -6058,11 +7619,13 @@ window.TAB7_WORKBENCH_FILES = [
                 }
               ],
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "~ subfd 偏移绑定",
+                "badgeCls": "diff-mod",
                 "dev": [],
                 "sys": [],
-                "proc": []
+                "proc": [
+                  "/proc/self/fd/5 → parent_view->offset + descs[0].offset"
+                ]
               }
             }
           },
@@ -6125,11 +7688,34 @@ window.TAB7_WORKBENCH_FILES = [
             "modelState": {
               "shell": {
                 "badge": "+ count 个子视图",
-                "badgeCls": "",
+                "badgeCls": "diff-add",
                 "dev": [],
                 "sys": [],
-                "proc": []
-              }
+                "proc": [
+                  "+ /proc/self/fd/5 (子视图0)",
+                  "+ /proc/self/fd/6 (子视图1)"
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "carveout_heap_range_data",
+                  "highlightFields": [
+                    "offset",
+                    "len",
+                    "fd"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "carveout_heap_view",
+                  "highlightFields": [
+                    "parent",
+                    "offset",
+                    "size"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           }
         ]
@@ -6239,7 +7825,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "carveout_heap_view",
+                  "highlightFields": [
+                    "backing",
+                    "offset",
+                    "size"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "priv",
+                    "ops"
+                  ],
+                  "overrides": {}
+                }
+              ]
             },
             "mounts": [
               "struct",
@@ -6369,7 +7974,25 @@ window.TAB7_WORKBENCH_FILES = [
                 "dev": [],
                 "sys": [],
                 "proc": []
-              }
+              },
+              "structs": [
+                {
+                  "structId": "carveout_heap_view",
+                  "highlightFields": [
+                    "backing",
+                    "offset"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "carveout_heap_backing",
+                  "highlightFields": [
+                    "paddr",
+                    "size"
+                  ],
+                  "overrides": {}
+                }
+              ]
             }
           }
         ]
@@ -6504,11 +8127,15 @@ window.TAB7_WORKBENCH_FILES = [
                 }
               ],
               "shell": {
-                "badge": "",
-                "badgeCls": "",
-                "dev": [],
+                "badge": "- release 释放 view",
+                "badgeCls": "diff-del",
+                "dev": [
+                  "/dev/dma_heap/carveout-heap [250:0]"
+                ],
                 "sys": [],
-                "proc": []
+                "proc": [
+                  "- /proc/self/fd/4 → anon:dmabuf (release 执行)"
+                ]
               }
             }
           },
@@ -6547,11 +8174,15 @@ window.TAB7_WORKBENCH_FILES = [
                 }
               ],
               "shell": {
-                "badge": "",
-                "badgeCls": "",
-                "dev": [],
+                "badge": "- release 释放 view",
+                "badgeCls": "diff-del",
+                "dev": [
+                  "/dev/dma_heap/carveout-heap [250:0]"
+                ],
                 "sys": [],
-                "proc": []
+                "proc": [
+                  "- /proc/self/fd/4 → anon:dmabuf (release 执行)"
+                ]
               }
             }
           },
@@ -6585,11 +8216,15 @@ window.TAB7_WORKBENCH_FILES = [
                 }
               ],
               "shell": {
-                "badge": "",
-                "badgeCls": "",
-                "dev": [],
+                "badge": "- release 释放 view",
+                "badgeCls": "diff-del",
+                "dev": [
+                  "/dev/dma_heap/carveout-heap [250:0]"
+                ],
                 "sys": [],
-                "proc": []
+                "proc": [
+                  "- /proc/self/fd/4 → anon:dmabuf (release 执行)"
+                ]
               }
             }
           },
@@ -12221,28 +13856,28 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "dma_buf_export_sync_file",
         "line": 357,
         "chainId": "ch_db_ioctl",
-        "beatIdx": 1,
+        "beatIdx": 2,
         "kind": "hop"
       },
       {
         "fn": "dma_buf_import_sync_file",
         "line": 413,
         "chainId": "ch_db_ioctl",
-        "beatIdx": 1,
+        "beatIdx": 3,
         "kind": "hop"
       },
       {
         "fn": "dma_buf_get_phys_addr",
         "line": 462,
         "chainId": "ch_db_ioctl",
-        "beatIdx": 1,
+        "beatIdx": 4,
         "kind": "hop"
       },
       {
         "fn": "dma_buf_create_subfds",
         "line": 489,
         "chainId": "ch_db_ioctl",
-        "beatIdx": 1,
+        "beatIdx": 5,
         "kind": "hop"
       },
       {
@@ -12326,84 +13961,84 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "dma_buf_put",
         "line": 913,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 1,
         "kind": "single"
       },
       {
         "fn": "is_dma_buf_file",
         "line": 682,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 2,
         "kind": "single"
       },
       {
         "fn": "dma_buf_begin_cpu_access",
         "line": 1567,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 3,
         "kind": "single"
       },
       {
         "fn": "dma_buf_end_cpu_access",
         "line": 1603,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 4,
         "kind": "single"
       },
       {
         "fn": "dma_buf_mmap",
         "line": 1634,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 5,
         "kind": "single"
       },
       {
         "fn": "dma_buf_mmap_internal",
         "line": 152,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 5,
         "kind": "single"
       },
       {
         "fn": "dma_buf_poll",
         "line": 258,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 6,
         "kind": "single"
       },
       {
         "fn": "dma_buf_vmap",
         "line": 1677,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 7,
         "kind": "single"
       },
       {
         "fn": "dma_buf_vunmap",
         "line": 1746,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 8,
         "kind": "single"
       },
       {
         "fn": "dma_buf_get_parent",
         "line": 929,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 9,
         "kind": "single"
       },
       {
         "fn": "dma_buf_show_fdinfo",
         "line": 655,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 10,
         "kind": "single"
       },
       {
         "fn": "dma_buf_init",
         "line": 1885,
         "chainId": "ch_db_misc",
-        "beatIdx": 0,
+        "beatIdx": 11,
         "kind": "single"
       }
     ],
@@ -12552,8 +14187,37 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "size",
+                    "ops",
+                    "exp_name",
+                    "list_node",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_export_info",
+                  "highlightFields": [
+                    "exp_name",
+                    "ops",
+                    "size",
+                    "flags",
+                    "priv"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "list",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/3 B:getfile建file#2",
@@ -12589,8 +14253,52 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
-            }
+              },
+              "vfs": {
+                "stage": "fops_swapped",
+                "emptyText": "anon_inodefs 匿名节点",
+                "rows": [
+                  {
+                    "key": "dmabuf",
+                    "path": "anon_inode:\ndmabuf (无/dev)",
+                    "rdev": "anon:0",
+                    "present": true,
+                    "active": true
+                  }
+                ],
+                "fopsLabel": "&dma_buf_fops",
+                "priv": "dmabuf"
+              },
+              "structs": [
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_fop",
+                    "i_mode"
+                  ],
+                  "overrides": {
+                    "i_fop": "&dma_buf_fops (alloc_anon_inode)"
+                  }
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_buf_fops",
+                    "private_data": "dmabuf"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "anon",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/3 C:dma_buf_fd(4)",
@@ -12625,8 +14333,88 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "+ /proc/self/fd/4 → anon_inode:dmabuf [&dma_buf_fops]"
                 ]
-              }
-            }
+              },
+              "arrayTable": {
+                "id": "fdtable",
+                "accent": "violet",
+                "hdrLabel": "struct fdtable *fdt\nstruct file __rcu **fd[]",
+                "metaTitle": "struct fdtable->fd[] —— 进程打开文件指针数组 (fdtable.h:27)",
+                "colHeader": "下标 [fd] → struct file *",
+                "structId": "fdtable",
+                "desc": "进程 files_struct->fdt->fd[] 是标准的1列多行指针数组：get_unused_fd_flags() 占空闲位，fd_install(fd, file) 将新 struct file* 写入 fd[fd]。",
+                "loc": "include/linux/fdtable.h:27-34 · drivers/dma-buf/dma-buf.c:860-874",
+                "rows": [
+                  {
+                    "key": "fd0",
+                    "idxLbl": "[0]",
+                    "label": "fd[0] → stdin\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd1",
+                    "idxLbl": "[1]",
+                    "label": "fd[1] → stdout\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd2",
+                    "idxLbl": "[2]",
+                    "label": "fd[2] → stderr\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd3",
+                    "idxLbl": "[3]",
+                    "label": "fd[3] → /dev/dma_heap\n&dma_heap_fops",
+                    "state": "used",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd4",
+                    "idxLbl": "[4]",
+                    "label": "+ fd[4] → anon_inode:dmabuf\n&dma_buf_fops",
+                    "state": "add",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd_next",
+                    "idxLbl": "[5]",
+                    "label": "fd[5] → NULL\n(open_fds bit=0)",
+                    "state": "empty",
+                    "structId": "fdtable"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "fdtable",
+                  "highlightFields": [
+                    "fd",
+                    "open_fds",
+                    "close_on_exec"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "file",
+                    "ops",
+                    "size"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "anon",
+              "array_table",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -12635,85 +14423,110 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "dma_buf_ioctl(L592) 6路真实分发 (SYNC / SET_NAME / EXPORT_SYNC / IMPORT_SYNC / PHYS★ / SUBFD★)",
         "mounts": [
           "anon",
+          "array_table",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "AnonInodesFops3D",
+          "ArrayTableStack3D(fdtable)",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
           {
-            "fn": "A: dma_buf_ioctl",
+            "fn": "dma_buf_ioctl",
+            "treeLbl": "0. dma_buf_ioctl (switch cmd)",
             "funcKey": "dma_buf_c:dma_buf_ioctl",
             "line": "dma-buf.c:592",
-            "sub": "6个 cmd case 分发",
+            "sub": "anon fd=4 分发入口",
+            "depth": 0,
             "params": [
               {
                 "name": "file",
                 "type": "struct file *",
-                "val": "file#2 (fd=4)",
+                "val": "dmabuf->file",
                 "structId": "file"
-              },
-              {
-                "name": "cmd",
-                "type": "unsigned int",
-                "val": "DMA_BUF_IOCTL_PHYS / SUBFD_CREATE"
-              },
-              {
-                "name": "arg",
-                "type": "unsigned long",
-                "val": "&user_data"
               }
             ]
           },
           {
-            "fn": "B: 6个处理子函数\n(PHYS / SUBFD / SYNC等)",
-            "funcKey": "dma_buf_c:dma_buf_create_subfds",
-            "line": "dma-buf.c:341..590",
-            "sub": "由 dma_buf_ioctl\nswitch 直接调用",
+            "fn": "dma_buf_set_name",
+            "treeLbl": "1. DMA_BUF_SET_NAME",
+            "funcKey": "dma_buf_c:dma_buf_set_name",
+            "line": "dma-buf.c:341",
+            "sub": "strndup_user → dmabuf->name",
+            "depth": 1,
             "params": [
               {
                 "name": "dmabuf",
                 "type": "struct dma_buf *",
                 "val": "file->private_data",
-                "structId": "dma_buf",
-                "members": [
-                  [
-                    "size",
-                    "size_t",
-                    "4096"
-                  ],
-                  [
-                    "file",
-                    "struct file *",
-                    "file#2 (fd=4, anon:dmabuf)"
-                  ],
-                  [
-                    "ops",
-                    "const struct dma_buf_ops *",
-                    "&carveout_heap_buf_ops"
-                  ],
-                  [
-                    "exp_name",
-                    "const char *",
-                    "\"carveout-heap\""
-                  ],
-                  [
-                    "priv",
-                    "void *",
-                    "struct carveout_heap_view *view"
-                  ],
-                  [
-                    "resv",
-                    "struct dma_resv *",
-                    "&backing->resv"
-                  ]
-                ]
-              },
+                "structId": "dma_buf"
+              }
+            ]
+          },
+          {
+            "fn": "dma_buf_export_sync_file",
+            "treeLbl": "2. IOCTL_EXPORT_SYNC_FILE",
+            "funcKey": "dma_buf_c:dma_buf_export_sync_file",
+            "line": "dma-buf.c:357",
+            "sub": "sync_file + fd_install(fd=5)",
+            "depth": 1,
+            "params": [
               {
-                "name": "user_data",
-                "type": "void __user *",
-                "val": "0x7fff..."
+                "name": "dmabuf",
+                "type": "struct dma_buf *",
+                "val": "file->private_data",
+                "structId": "dma_buf"
+              }
+            ]
+          },
+          {
+            "fn": "dma_buf_import_sync_file",
+            "treeLbl": "3. IOCTL_IMPORT_SYNC_FILE",
+            "funcKey": "dma_buf_c:dma_buf_import_sync_file",
+            "line": "dma-buf.c:413",
+            "sub": "fence → dma_resv_add_fence",
+            "depth": 1,
+            "params": [
+              {
+                "name": "dmabuf",
+                "type": "struct dma_buf *",
+                "val": "file->private_data",
+                "structId": "dma_buf"
+              }
+            ]
+          },
+          {
+            "fn": "dma_buf_get_phys_addr",
+            "treeLbl": "4. IOCTL_PHYS ★BSP",
+            "funcKey": "dma_buf_c:dma_buf_get_phys_addr",
+            "line": "dma-buf.c:462",
+            "sub": "→ ops->get_phys_addr",
+            "depth": 1,
+            "params": [
+              {
+                "name": "dmabuf",
+                "type": "struct dma_buf *",
+                "val": "file->private_data",
+                "structId": "dma_buf"
+              }
+            ]
+          },
+          {
+            "fn": "dma_buf_create_subfds",
+            "treeLbl": "5. IOCTL_CREATE_SUBFDS ★BSP",
+            "funcKey": "dma_buf_c:dma_buf_create_subfds",
+            "line": "dma-buf.c:489",
+            "sub": "→ dma_buf_fd(children[i])",
+            "depth": 1,
+            "params": [
+              {
+                "name": "dmabuf",
+                "type": "struct dma_buf *",
+                "val": "file->private_data",
+                "structId": "dma_buf"
               }
             ]
           }
@@ -12722,15 +14535,39 @@ window.TAB7_WORKBENCH_FILES = [
           {
             "from": 0,
             "to": 1,
-            "kind": "direct",
-            "label": "L625/633/637/639/644/648 直接调用"
+            "kind": "dispatch",
+            "label": "switch (cmd)"
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "kind": "dispatch",
+            "label": "switch (cmd)"
+          },
+          {
+            "from": 0,
+            "to": 3,
+            "kind": "dispatch",
+            "label": "switch (cmd)"
+          },
+          {
+            "from": 0,
+            "to": 4,
+            "kind": "dispatch",
+            "label": "switch (cmd)"
+          },
+          {
+            "from": 0,
+            "to": 5,
+            "kind": "dispatch",
+            "label": "switch (cmd)"
           }
         ],
         "beats": [
           {
-            "label": "1/2 L644 PHYS物理地址★",
+            "label": "1/6 dma_buf_ioctl 分发",
             "activeNodeIdx": 0,
-            "activeEdgeIdx": 0,
+            "activeEdgeIdx": -1,
             "funcKey": "dma_buf_c:dma_buf_ioctl",
             "hl": [
               600,
@@ -12738,56 +14575,407 @@ window.TAB7_WORKBENCH_FILES = [
               643,
               644
             ],
-            "note": "通过 fd=4 进入 dma_buf_ioctl()：AST 显示它分发到 6 个分支，而不调用 file_release！点左侧任一分支看具体源码。",
+            "note": "dmabuf = file->private_data 取出对象，按 ioctl cmd 分发到内核内置或 BSP 扩展处理分支。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
             "modelState": {
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_buf_fops",
+                    "private_data": "dmabuf"
+                  }
+                },
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "ops",
+                    "resv",
+                    "priv"
+                  ],
+                  "overrides": {}
+                }
+              ],
               "anon": {
                 "state": "ioctl_ready",
                 "ioctlLit": "PHYS"
               },
               "shell": {
-                "badge": "ioctl(DMA_BUF_IOCTL_PHYS)",
-                "badgeCls": "",
-                "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
-                ],
+                "badge": "ioctl 分发入口",
+                "dev": [],
                 "sys": [],
                 "proc": [
-                  "~ fd=4 → dma_buf_get_phys_addr() → 0x0000_0002_0000_1000"
+                  "~ /proc/self/fd/4 → dma_buf_ioctl()"
                 ]
               }
             }
           },
           {
-            "label": "2/2 L648 SUBFD切片★",
+            "label": "2/6 dma_buf_set_name",
             "activeNodeIdx": 1,
             "activeEdgeIdx": 0,
+            "funcKey": "dma_buf_c:dma_buf_set_name",
+            "hl": [
+              343,
+              348,
+              350
+            ],
+            "note": "strndup_user 从用户态复制名称，锁住 dmabuf->name_lock 更新调试名称（同步反映到 procfs/fdinfo）。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "name",
+                    "name_lock",
+                    "exp_name"
+                  ],
+                  "overrides": {
+                    "name": "\"npu_tensor_0\""
+                  }
+                }
+              ],
+              "anon": {
+                "state": "ioctl_ready",
+                "ioctlLit": "SET_NAME"
+              },
+              "shell": {
+                "badge": "~ dmabuf->name 更新",
+                "badgeCls": "diff-mod",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "~ /proc/dma_buf/bufinfo (name=\"npu_tensor_0\")"
+                ]
+              }
+            }
+          },
+          {
+            "label": "3/6 export_sync_file",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": 1,
+            "funcKey": "dma_buf_c:dma_buf_export_sync_file",
+            "hl": [
+              375,
+              387,
+              402
+            ],
+            "note": "从 dmabuf->resv 导出 dma_fence，包成 struct sync_file 并 fd_install(fd=5, sync_file->file) 返回用户态。",
+            "mounts": [
+              "anon",
+              "array_table",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "sync_file",
+                  "highlightFields": [
+                    "file",
+                    "fence",
+                    "wq"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_fence",
+                  "highlightFields": [
+                    "ops",
+                    "flags",
+                    "seqno"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "ioctl_ready",
+                "ioctlLit": "SYNC"
+              },
+              "arrayTable": {
+                "id": "fdtable",
+                "accent": "violet",
+                "hdrLabel": "struct fdtable *fdt\nstruct file __rcu **fd[]",
+                "metaTitle": "struct fdtable->fd[] —— 进程打开文件指针数组 (fdtable.h:27)",
+                "colHeader": "下标 [fd] → struct file *",
+                "structId": "fdtable",
+                "desc": "进程 files_struct->fdt->fd[] 是标准的1列多行指针数组：get_unused_fd_flags() 占空闲位，fd_install(fd, file) 将新 struct file* 写入 fd[fd]。",
+                "loc": "include/linux/fdtable.h:27-34 · drivers/dma-buf/dma-buf.c:860-874",
+                "rows": [
+                  {
+                    "key": "fd0",
+                    "idxLbl": "[0]",
+                    "label": "fd[0] → stdin\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd1",
+                    "idxLbl": "[1]",
+                    "label": "fd[1] → stdout\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd2",
+                    "idxLbl": "[2]",
+                    "label": "fd[2] → stderr\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd3",
+                    "idxLbl": "[3]",
+                    "label": "fd[3] → /dev/dma_heap\n&dma_heap_fops",
+                    "state": "used",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd4",
+                    "idxLbl": "[4]",
+                    "label": "+ fd[4] → anon:dmabuf",
+                    "state": "add",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd5",
+                    "idxLbl": "[5]",
+                    "label": "+ fd[5] → anon:sync_file",
+                    "state": "add",
+                    "structId": "file"
+                  }
+                ]
+              },
+              "shell": {
+                "badge": "+ fd=5 (sync_file)",
+                "badgeCls": "diff-add",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "/proc/self/fd/4 (dmabuf)",
+                  "+ /proc/self/fd/5 → anon_inode:sync_file"
+                ]
+              }
+            }
+          },
+          {
+            "label": "4/6 import_sync_file",
+            "activeNodeIdx": 3,
+            "activeEdgeIdx": 2,
+            "funcKey": "dma_buf_c:dma_buf_import_sync_file",
+            "hl": [
+              432,
+              444,
+              449
+            ],
+            "note": "按用户态传入 fence fd 取出 dma_fence，写入 dmabuf->resv 预留槽位实现跨设备同步。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "resv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_resv",
+                  "highlightFields": [
+                    "fences"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "ioctl_ready",
+                "ioctlLit": "SYNC"
+              },
+              "shell": {
+                "badge": "~ dmabuf->resv 写入 fence",
+                "badgeCls": "diff-mod",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "~ /proc/self/fd/4 (resv +fence)"
+                ]
+              }
+            }
+          },
+          {
+            "label": "5/6 get_phys_addr ★BSP",
+            "activeNodeIdx": 4,
+            "activeEdgeIdx": 3,
+            "funcKey": "dma_buf_c:dma_buf_get_phys_addr",
+            "hl": [
+              469,
+              475,
+              479
+            ],
+            "note": "[公司扩展] 调 dmabuf->ops->get_phys_addr 返回连续物理基址与长度给用户态。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "ops",
+                    "size",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_ops",
+                  "highlightFields": [
+                    "get_phys_addr"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "ioctl_ready",
+                "ioctlLit": "PHYS"
+              },
+              "shell": {
+                "badge": "~ ioctl(DMA_BUF_IOCTL_PHYS)",
+                "badgeCls": "diff-mod",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "~ /proc/self/fd/4 → addr=0x0000_0002_0000_1000"
+                ]
+              }
+            }
+          },
+          {
+            "label": "6/6 create_subfds ★BSP",
+            "activeNodeIdx": 5,
+            "activeEdgeIdx": 4,
             "funcKey": "dma_buf_c:dma_buf_create_subfds",
             "hl": [
               549,
               554
             ],
-            "note": "dma_buf_create_subfds L549 调 ops->create_subfds 后 L554 调 dma_buf_fd 生成多个子 fd。",
+            "note": "[公司扩展] 调 ops->create_subfds 切分出多个子 dmabuf 并批量调 dma_buf_fd 安装新句柄。",
+            "mounts": [
+              "anon",
+              "array_table",
+              "struct",
+              "shell"
+            ],
             "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "ops",
+                    "size"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "fdtable",
+                  "highlightFields": [
+                    "fd",
+                    "open_fds"
+                  ],
+                  "overrides": {}
+                }
+              ],
               "anon": {
                 "state": "ioctl_ready",
                 "ioctlLit": "SUBFD"
               },
+              "arrayTable": {
+                "id": "fdtable",
+                "accent": "violet",
+                "hdrLabel": "struct fdtable *fdt\nstruct file __rcu **fd[]",
+                "metaTitle": "struct fdtable->fd[] —— 进程打开文件指针数组 (fdtable.h:27)",
+                "colHeader": "下标 [fd] → struct file *",
+                "structId": "fdtable",
+                "desc": "进程 files_struct->fdt->fd[] 是标准的1列多行指针数组：get_unused_fd_flags() 占空闲位，fd_install(fd, file) 将新 struct file* 写入 fd[fd]。",
+                "loc": "include/linux/fdtable.h:27-34 · drivers/dma-buf/dma-buf.c:860-874",
+                "rows": [
+                  {
+                    "key": "fd0",
+                    "idxLbl": "[0]",
+                    "label": "fd[0] → stdin\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd1",
+                    "idxLbl": "[1]",
+                    "label": "fd[1] → stdout\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd2",
+                    "idxLbl": "[2]",
+                    "label": "fd[2] → stderr\ntty file*",
+                    "state": "used",
+                    "structId": "fdtable"
+                  },
+                  {
+                    "key": "fd3",
+                    "idxLbl": "[3]",
+                    "label": "fd[3] → /dev/dma_heap\n&dma_heap_fops",
+                    "state": "used",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd5",
+                    "idxLbl": "[5]",
+                    "label": "+ fd[5] → anon:dmabuf child0",
+                    "state": "add",
+                    "structId": "file"
+                  },
+                  {
+                    "key": "fd6",
+                    "idxLbl": "[6]",
+                    "label": "+ fd[6] → anon:dmabuf child1",
+                    "state": "add",
+                    "structId": "file"
+                  }
+                ]
+              },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
-                "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
-                ],
+                "badge": "+ subfds fd[5,6]",
+                "badgeCls": "diff-add",
+                "dev": [],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "+ /proc/self/fd/5 → anon:dmabuf (child0)",
+                  "+ /proc/self/fd/6 → anon:dmabuf (child1)"
                 ]
               }
             }
           }
-        ]
+        ],
+        "isCallbackSet": true
       },
       "ch_db_rel": {
         "id": "ch_db_rel",
@@ -12869,18 +15057,38 @@ window.TAB7_WORKBENCH_FILES = [
                 "locked": true
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
-                "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
-                ],
+                "badge": "~ list_del(db_list)",
+                "badgeCls": "diff-mod",
+                "dev": [],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "- /proc/self/fd/4 (file_release)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "private_data"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "list_node",
+                    "ops"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "anon",
+              "list",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/2 B:dma_buf_release",
@@ -12904,18 +15112,37 @@ window.TAB7_WORKBENCH_FILES = [
                 "listName": "db_list"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
-                "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
-                ],
+                "badge": "- kfree(dmabuf)",
+                "badgeCls": "diff-del",
+                "dev": [],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "- /proc/dma_buf/bufinfo (已销毁)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "ops",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_ops",
+                  "highlightFields": [
+                    "release"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -13084,8 +15311,35 @@ window.TAB7_WORKBENCH_FILES = [
                 "botLeftLabel": "attachments 链表",
                 "botRightActive": false,
                 "botRightLabel": "(尚未 map)"
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf_attachment",
+                  "highlightFields": [
+                    "dmabuf",
+                    "dev",
+                    "sgt",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "sg_table",
+                  "highlightFields": [
+                    "sgl",
+                    "nents",
+                    "orig_nents"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "anon",
+              "genpool",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/3 B:map_attachment",
@@ -13130,8 +15384,35 @@ window.TAB7_WORKBENCH_FILES = [
                 "botLeftLabel": "attachments 链表",
                 "botRightActive": true,
                 "botRightLabel": "IOVA 映射有效"
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf_attachment",
+                  "highlightFields": [
+                    "dmabuf",
+                    "dev",
+                    "sgt",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "sg_table",
+                  "highlightFields": [
+                    "sgl",
+                    "nents",
+                    "orig_nents"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "anon",
+              "genpool",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/3 C:unmap & detach",
@@ -13177,8 +15458,35 @@ window.TAB7_WORKBENCH_FILES = [
                 "botLeftLabel": "list_del(&node)",
                 "botRightActive": false,
                 "botRightLabel": "(已解除映射)"
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_buf_attachment",
+                  "highlightFields": [
+                    "dmabuf",
+                    "dev",
+                    "sgt",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "sg_table",
+                  "highlightFields": [
+                    "sgl",
+                    "nents",
+                    "orig_nents"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "anon",
+              "genpool",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -13187,31 +15495,195 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "dma-buf.c 其余核心导出 API 与文件操作 (点选左侧大纲直接查看各自完整源码)",
         "mounts": [
           "anon",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "AnonInodesFops3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
           {
-            "fn": "dma_buf_* 核心接口",
+            "fn": "dma_buf_get",
+            "treeLbl": "1. dma_buf_get",
             "funcKey": "dma_buf_c:dma_buf_get",
-            "line": "dma-buf.c",
-            "sub": "get/put/mmap/vmap/poll/init",
-            "params": [
-              {
-                "name": "fd",
-                "type": "int",
-                "val": "4"
-              }
-            ]
+            "line": "dma-buf.c:885",
+            "sub": "fget(fd)→is_dma_buf_file",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_put",
+            "treeLbl": "2. dma_buf_put",
+            "funcKey": "dma_buf_c:dma_buf_put",
+            "line": "dma-buf.c:913",
+            "sub": "fput(dmabuf->file)",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "is_dma_buf_file",
+            "treeLbl": "3. is_dma_buf_file",
+            "funcKey": "dma_buf_c:is_dma_buf_file",
+            "line": "dma-buf.c:682",
+            "sub": "file->f_op == &dma_buf_fops",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_begin_cpu_access",
+            "treeLbl": "4. dma_buf_begin_cpu_access",
+            "funcKey": "dma_buf_c:dma_buf_begin_cpu_access",
+            "line": "dma-buf.c:1567",
+            "sub": "ops->begin_cpu_access + 栅栏等待",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_end_cpu_access",
+            "treeLbl": "5. dma_buf_end_cpu_access",
+            "funcKey": "dma_buf_c:dma_buf_end_cpu_access",
+            "line": "dma-buf.c:1603",
+            "sub": "ops->end_cpu_access 回写 Cache",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_mmap",
+            "treeLbl": "6. dma_buf_mmap",
+            "funcKey": "dma_buf_c:dma_buf_mmap",
+            "line": "dma-buf.c:1634",
+            "sub": "vma_set_file + ops->mmap",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_poll",
+            "treeLbl": "7. dma_buf_poll",
+            "funcKey": "dma_buf_c:dma_buf_poll",
+            "line": "dma-buf.c:258",
+            "sub": "poll_wait + resv cb_in/out",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_vmap",
+            "treeLbl": "8. dma_buf_vmap",
+            "funcKey": "dma_buf_c:dma_buf_vmap",
+            "line": "dma-buf.c:1677",
+            "sub": "vmapping_counter + ops->vmap",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_vunmap",
+            "treeLbl": "9. dma_buf_vunmap",
+            "funcKey": "dma_buf_c:dma_buf_vunmap",
+            "line": "dma-buf.c:1746",
+            "sub": "vmapping_counter-- + ops->vunmap",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_get_parent",
+            "treeLbl": "10. dma_buf_get_parent",
+            "funcKey": "dma_buf_c:dma_buf_get_parent",
+            "line": "dma-buf.c:929",
+            "sub": "★BSP ops->get_parent(dmabuf)",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_show_fdinfo",
+            "treeLbl": "11. dma_buf_show_fdinfo",
+            "funcKey": "dma_buf_c:dma_buf_show_fdinfo",
+            "line": "dma-buf.c:655",
+            "sub": "输出 /proc/pid/fdinfo/<fd>",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "dma_buf_init",
+            "treeLbl": "12. dma_buf_init",
+            "funcKey": "dma_buf_c:dma_buf_init",
+            "line": "dma-buf.c:1885",
+            "sub": "subsys_initcall: 挂载 anon_inode + procfs/sysfs",
+            "depth": 0,
+            "params": []
           }
         ],
-        "arrows": [],
+        "arrows": [
+          {
+            "from": 0,
+            "to": 1,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 4,
+            "to": 5,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 5,
+            "to": 6,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 6,
+            "to": 7,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 7,
+            "to": 8,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 8,
+            "to": 9,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 9,
+            "to": 10,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          },
+          {
+            "from": 10,
+            "to": 11,
+            "kind": "dispatch",
+            "label": "同文件 API"
+          }
+        ],
         "beats": [
           {
-            "label": "1/1 API源码视图",
+            "label": "1/12 dma_buf_get",
             "activeNodeIdx": 0,
             "activeEdgeIdx": -1,
             "funcKey": "dma_buf_c:dma_buf_get",
@@ -13220,26 +15692,563 @@ window.TAB7_WORKBENCH_FILES = [
               894,
               899
             ],
-            "note": "点击左栏任意函数（get/put/begin_cpu_access/mmap/poll/vmap/init 等）立即加载其完整 C 源码与参数！",
+            "note": "由 fd 获取 struct file 并校验 f_op == &dma_buf_fops 后返回 struct dma_buf *。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
             "modelState": {
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_buf_fops"
+                  }
+                },
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "file",
+                    "ops"
+                  ],
+                  "overrides": {}
+                }
+              ],
               "anon": {
                 "state": "dmabuf_ready"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
-                "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
-                ],
+                "badge": "fget(4) → dmabuf*",
+                "dev": [],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/self/fd/4 → &dma_buf_fops"
+                ]
+              }
+            }
+          },
+          {
+            "label": "2/12 dma_buf_put",
+            "activeNodeIdx": 1,
+            "activeEdgeIdx": 0,
+            "funcKey": "dma_buf_c:dma_buf_put",
+            "hl": [
+              915,
+              918
+            ],
+            "note": "归还一次 struct file 引用计数；f_count 归零时触发 dma_buf_file_release。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "file"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_count"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "~ fput(dmabuf->file)",
+                "badgeCls": "diff-mod",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "~ /proc/self/fd/4 (f_count--)"
+                ]
+              }
+            }
+          },
+          {
+            "label": "3/12 is_dma_buf_file",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": 1,
+            "funcKey": "dma_buf_c:is_dma_buf_file",
+            "hl": [
+              682,
+              684
+            ],
+            "note": "O(1) 指针判等校验该 struct file 是否属于 DMA-BUF 匿名文件类型。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_buf_fops"
+                  }
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "校验 f_op == &dma_buf_fops",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "/proc/self/fd/4 [&dma_buf_fops]"
+                ]
+              }
+            }
+          },
+          {
+            "label": "4/12 dma_buf_begin_cpu_access",
+            "activeNodeIdx": 3,
+            "activeEdgeIdx": 2,
+            "funcKey": "dma_buf_c:dma_buf_begin_cpu_access",
+            "hl": [
+              1577,
+              1578,
+              1585
+            ],
+            "note": "先调 heap 回调刷 CPU Cache，再等待 dma_resv 上的独占/共享 fence 完成。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "ops",
+                    "resv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_ops",
+                  "highlightFields": [
+                    "begin_cpu_access"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "CPU 读前同步 Cache/Fence",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "/proc/self/fd/4"
+                ]
+              }
+            }
+          },
+          {
+            "label": "5/12 dma_buf_end_cpu_access",
+            "activeNodeIdx": 4,
+            "activeEdgeIdx": 3,
+            "funcKey": "dma_buf_c:dma_buf_end_cpu_access",
+            "hl": [
+              1612,
+              1613
+            ],
+            "note": "CPU 访问结束，调用 ops->end_cpu_access 将脏页刷回物理 DRAM。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "ops"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_ops",
+                  "highlightFields": [
+                    "end_cpu_access"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "CPU 写后刷回设备 Cache",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "/proc/self/fd/4"
+                ]
+              }
+            }
+          },
+          {
+            "label": "6/12 dma_buf_mmap",
+            "activeNodeIdx": 5,
+            "activeEdgeIdx": 4,
+            "funcKey": "dma_buf_c:dma_buf_mmap",
+            "hl": [
+              1641,
+              1654,
+              1657
+            ],
+            "note": "校检越界并调用 vma_set_file(vma, dmabuf->file)，再委托 ops->mmap 映射页表。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "vm_area_struct",
+                  "highlightFields": [
+                    "vm_file",
+                    "vm_pgoff",
+                    "vm_ops"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "file",
+                    "size",
+                    "ops"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "~ vma->vm_file = dmabuf->file",
+                "badgeCls": "diff-mod",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "~ /proc/self/maps (dmabuf VMA)"
+                ]
+              }
+            }
+          },
+          {
+            "label": "7/12 dma_buf_poll",
+            "activeNodeIdx": 6,
+            "activeEdgeIdx": 5,
+            "funcKey": "dma_buf_c:dma_buf_poll",
+            "hl": [
+              270,
+              293,
+              316
+            ],
+            "note": "将等待队列挂入 dmabuf->poll 并向 dmabuf->resv 订阅 fence 完成回调。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "poll",
+                    "resv",
+                    "cb_in",
+                    "cb_out"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_poll_cb_t",
+                  "highlightFields": [
+                    "cb",
+                    "active"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "~ poll_wait + dma_resv cb",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "/proc/self/fd/4 (poll/epoll)"
+                ]
+              }
+            }
+          },
+          {
+            "label": "8/12 dma_buf_vmap",
+            "activeNodeIdx": 7,
+            "activeEdgeIdx": 6,
+            "funcKey": "dma_buf_c:dma_buf_vmap",
+            "hl": [
+              1692,
+              1701,
+              1705
+            ],
+            "note": "维护内核态 vmap 引用计数；首次调用转调 ops->vmap 建立连续内核虚拟地址。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "vmap_ptr",
+                    "vmapping_counter",
+                    "ops"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "iosys_map",
+                  "highlightFields": [
+                    "vaddr",
+                    "is_iomem"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "~ vmap_ptr 映射就绪",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "/proc/self/fd/4"
+                ]
+              }
+            }
+          },
+          {
+            "label": "9/12 dma_buf_vunmap",
+            "activeNodeIdx": 8,
+            "activeEdgeIdx": 7,
+            "funcKey": "dma_buf_c:dma_buf_vunmap",
+            "hl": [
+              1757,
+              1759,
+              1760
+            ],
+            "note": "递减 vmapping_counter，归零时调用 ops->vunmap 并清空 vmap_ptr。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "vmap_ptr",
+                    "vmapping_counter"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "iosys_map",
+                  "highlightFields": [
+                    "vaddr"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "~ vmap_ptr 归零清空",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "/proc/self/fd/4"
+                ]
+              }
+            }
+          },
+          {
+            "label": "10/12 dma_buf_get_parent",
+            "activeNodeIdx": 9,
+            "activeEdgeIdx": 8,
+            "funcKey": "dma_buf_c:dma_buf_get_parent",
+            "hl": [
+              931,
+              934
+            ],
+            "note": "[公司扩展] 返回子视图所属的母 dma_buf *，供多通道大块切分场景追踪所有权。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "ops",
+                    "priv"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_buf_ops",
+                  "highlightFields": [
+                    "get_parent"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "get_parent → 母 dmabuf*",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "/proc/self/fd/4"
+                ]
+              }
+            }
+          },
+          {
+            "label": "11/12 dma_buf_show_fdinfo",
+            "activeNodeIdx": 10,
+            "activeEdgeIdx": 9,
+            "funcKey": "dma_buf_c:dma_buf_show_fdinfo",
+            "hl": [
+              659,
+              661,
+              662,
+              665
+            ],
+            "note": "用户读取 /proc/self/fdinfo/4 时调用此回调，格式化打印 size / count / exp_name / name。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "dma_buf",
+                  "highlightFields": [
+                    "size",
+                    "exp_name",
+                    "name"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "~ /proc/self/fdinfo/4",
+                "badgeCls": "diff-mod",
+                "dev": [],
+                "sys": [],
+                "proc": [
+                  "~ /proc/self/fdinfo/4 (size/exp_name/name)"
+                ]
+              }
+            }
+          },
+          {
+            "label": "12/12 dma_buf_init",
+            "activeNodeIdx": 11,
+            "activeEdgeIdx": 10,
+            "funcKey": "dma_buf_c:dma_buf_init",
+            "hl": [
+              1889,
+              1893,
+              1897,
+              1898,
+              1899,
+              1900
+            ],
+            "note": "系统启动初始化 dma_buf 子系统：建 /sys/kernel/dmabuf、kern_mount anon_inodefs、初始化 db_list 及 debugfs/procfs。",
+            "mounts": [
+              "anon",
+              "list",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "list_head",
+                  "highlightFields": [
+                    "next",
+                    "prev"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "+ /sys/kernel/dmabuf & /proc/umap",
+                "badgeCls": "diff-add",
+                "dev": [
+                  "+ /dev/umap [10:125]"
+                ],
+                "sys": [
+                  "+ /sys/kernel/dmabuf/buffers/",
+                  "+ /sys/kernel/debug/dma_buf/"
+                ],
+                "proc": [
+                  "+ /proc/umap/dma_buf/bufinfo",
+                  "+ /proc/umap/dma_buf/heapinfo"
                 ]
               }
             }
           }
-        ]
+        ],
+        "isCallbackSet": true
       }
     }
   },
@@ -13332,7 +16341,7 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "cdev_device_add",
         "line": 544,
         "chainId": "ch_chr_add",
-        "beatIdx": 0,
+        "beatIdx": 2,
         "kind": "single"
       },
       {
@@ -13353,14 +16362,14 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "unregister_chrdev_region",
         "line": 311,
         "chainId": "ch_chr_del",
-        "beatIdx": 1,
+        "beatIdx": 2,
         "kind": "hop"
       },
       {
         "fn": "__unregister_chrdev_region",
         "line": 171,
         "chainId": "ch_chr_del",
-        "beatIdx": 1,
+        "beatIdx": 2,
         "kind": "hop"
       }
     ],
@@ -13420,8 +16429,8 @@ window.TAB7_WORKBENCH_FILES = [
                 "structId": "file",
                 "members": [
                   [
-                    "f_path.dentry",
-                    "struct dentry *",
+                    "f_path",
+                    "struct path { mnt; dentry; }",
                     "\"/dev/dma_heap/carveout-heap\""
                   ],
                   [
@@ -13482,8 +16491,8 @@ window.TAB7_WORKBENCH_FILES = [
                 "structId": "file",
                 "members": [
                   [
-                    "f_path.dentry",
-                    "struct dentry *",
+                    "f_path",
+                    "struct path { mnt; dentry; }",
                     "\"/dev/dma_heap/carveout-heap\""
                   ],
                   [
@@ -13499,7 +16508,7 @@ window.TAB7_WORKBENCH_FILES = [
                   [
                     "private_data",
                     "void *",
-                    "NULL→XA[0]"
+                    "NULL→&carveout_heap"
                   ],
                   [
                     "f_flags",
@@ -13557,8 +16566,33 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_rdev",
+                    "i_cdev"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op"
+                  ],
+                  "overrides": {
+                    "f_op": "&def_chr_fops"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/3 B:cdev_get加引用",
@@ -13591,8 +16625,25 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "cdev",
+                  "highlightFields": [
+                    "kobj",
+                    "owner",
+                    "ops"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/3 C:replace_fops换表",
@@ -13609,7 +16660,7 @@ window.TAB7_WORKBENCH_FILES = [
               "vfs": {
                 "stage": "fops_swapped",
                 "minor": "250:0",
-                "priv": "XA[0]",
+                "priv": "slots[0]→&carveout",
                 "litFile": true
               },
               "cdev": {
@@ -13626,8 +16677,32 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "+ fd=3 file->f_op = &dma_heap_fops"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op"
+                  ],
+                  "overrides": {
+                    "f_op": "&dma_heap_fops (replace_fops)"
+                  }
+                },
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_cdev"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "vfs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -13635,11 +16710,15 @@ window.TAB7_WORKBENCH_FILES = [
         "id": "ch_chr_alloc",
         "title": "alloc_chrdev_region(L236) → __register_chrdev_region(L96) → find_dynamic_major(L65)",
         "mounts": [
+          "chrdevs",
           "cdev_map",
+          "struct",
           "shell"
         ],
         "mountNames": [
-          "CdevMapProbesRack3D",
+          "ArrayTableStack3D(chrdevs[255])",
+          "CdevMapProbesRack3D(probes[250]=NULL)",
+          "StructTower3D(char_device_struct)",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -13726,18 +16805,89 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "reserve"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "扫描 chrdevs[254..234]",
                 "dev": [
                   "/dev/mem [1:1]",
                   "/dev/null [1:3]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/devices: 1 mem · 10 misc (扫描空闲主设备号)"
                 ]
-              }
-            }
+              },
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "emerald",
+                "hdrLabel": "① static struct char_device_struct\n*chrdevs[255]",
+                "metaTitle": "chrdevs[255] —— 字符设备主号占号哈希数组 (fs/char_dev.c:30)",
+                "colHeader": "下标 [major%255] → struct char_device_struct *",
+                "structId": "char_device_struct",
+                "desc": "static struct char_device_struct *chrdevs[255]：以1列多行数组表表征。alloc_chrdev_region/unregister_chrdev_region 只读写此表；cdev_map->probes[255] 是另一张独立路由表。",
+                "loc": "fs/char_dev.c:30-37,96-145,171-189,236,311",
+                "rows": [
+                  {
+                    "key": "m1",
+                    "idxLbl": "[1]",
+                    "label": "[1] mem\n0..255 (固定主号)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m10",
+                    "idxLbl": "[10]",
+                    "label": "[10] misc\n0..255 (杂项框架)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "gap",
+                    "idxLbl": "...",
+                    "label": "… chrdevs[11..249] …\n空槽或其它驱动",
+                    "state": "ellipsis"
+                  },
+                  {
+                    "key": "m250",
+                    "idxLbl": "[250]",
+                    "label": "[250] find_dynamic_major\n由 254 向下扫空槽 ★",
+                    "state": "mod",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m254",
+                    "idxLbl": "[254]",
+                    "label": "[254] (空闲槽位)\nNULL",
+                    "state": "empty",
+                    "structId": "char_device_struct"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "char_device_struct",
+                  "highlightFields": [
+                    "major",
+                    "baseminor",
+                    "minorct",
+                    "name",
+                    "cdev"
+                  ],
+                  "overrides": {
+                    "major": "0 (动态申请)",
+                    "baseminor": "0",
+                    "minorct": "128",
+                    "name": "\"dma_heap\"",
+                    "cdev": "NULL"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "chrdevs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ],
+            "focusBay": "chrdevs"
           },
           {
             "label": "2/2 B:find_dynamic_major→250",
@@ -13755,18 +16905,89 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "reserve"
               },
               "shell": {
-                "badge": "+ chrdevs[250]",
-                "badgeCls": "",
+                "badge": "+ chrdevs[250] 占号成功",
+                "badgeCls": "diff-add",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/ (尚无 dma_heap/)"
                 ],
                 "sys": [],
                 "proc": [
                   "+ /proc/devices: 250 dma_heap"
                 ]
-              }
-            }
+              },
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "emerald",
+                "hdrLabel": "① static struct char_device_struct\n*chrdevs[255]",
+                "metaTitle": "chrdevs[255] —— 字符设备主号占号哈希数组 (fs/char_dev.c:30)",
+                "colHeader": "下标 [major%255] → struct char_device_struct *",
+                "structId": "char_device_struct",
+                "desc": "static struct char_device_struct *chrdevs[255]：以1列多行数组表表征。alloc_chrdev_region/unregister_chrdev_region 只读写此表；cdev_map->probes[255] 是另一张独立路由表。",
+                "loc": "fs/char_dev.c:30-37,96-145,171-189,236,311",
+                "rows": [
+                  {
+                    "key": "m1",
+                    "idxLbl": "[1]",
+                    "label": "[1] mem\n0..255 (固定主号)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m10",
+                    "idxLbl": "[10]",
+                    "label": "[10] misc\n0..255 (杂项框架)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "gap",
+                    "idxLbl": "...",
+                    "label": "… chrdevs[11..249] …\n空槽或其它驱动",
+                    "state": "ellipsis"
+                  },
+                  {
+                    "key": "m250",
+                    "idxLbl": "[250]",
+                    "label": "+ [250] \"dma_heap\"\nminor 0..127 (cdev=NULL)",
+                    "state": "add",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m254",
+                    "idxLbl": "[254]",
+                    "label": "[254] (空闲槽位)\nNULL",
+                    "state": "empty",
+                    "structId": "char_device_struct"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "char_device_struct",
+                  "highlightFields": [
+                    "major",
+                    "baseminor",
+                    "minorct",
+                    "name",
+                    "cdev"
+                  ],
+                  "overrides": {
+                    "major": "250 (find_dynamic_major)",
+                    "baseminor": "0",
+                    "minorct": "128",
+                    "name": "\"dma_heap\"",
+                    "cdev": "NULL"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "chrdevs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ],
+            "focusBay": "chrdevs"
           }
         ]
       },
@@ -13774,11 +16995,19 @@ window.TAB7_WORKBENCH_FILES = [
         "id": "ch_chr_add",
         "title": "cdev_init(L658) + cdev_add(L479) → kobj_map(cdev_map) 写入 probes[250]",
         "mounts": [
+          "chrdevs",
           "cdev_map",
+          "vfs",
+          "devtmpfs_tree",
+          "struct",
           "shell"
         ],
         "mountNames": [
+          "ArrayTableStack3D(chrdevs[255])",
           "CdevMapProbesRack3D",
+          "VfsTripleMatrix3D",
+          "DevtmpfsWoodTree3D",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -13824,6 +17053,26 @@ window.TAB7_WORKBENCH_FILES = [
                 "structId": "cdev"
               }
             ]
+          },
+          {
+            "fn": "C: cdev_device_add",
+            "funcKey": "char_dev_c:cdev_device_add",
+            "line": "char_dev.c:544",
+            "sub": "cdev_add + device_add",
+            "params": [
+              {
+                "name": "cdev",
+                "type": "struct cdev *",
+                "val": "&heap->heap_cdev",
+                "structId": "cdev"
+              },
+              {
+                "name": "dev",
+                "type": "struct device *",
+                "val": "heap->heap_dev",
+                "structId": "device"
+              }
+            ]
           }
         ],
         "arrows": [
@@ -13832,6 +17081,12 @@ window.TAB7_WORKBENCH_FILES = [
             "to": 1,
             "kind": "dispatch",
             "label": "L491 kobj_map 存入 p->get/lock"
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "kind": "dispatch",
+            "label": "合一封装 cdev_add + device_add"
           }
         ],
         "beats": [
@@ -13851,18 +17106,99 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "pillar0"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "+ probes[250] 插柱",
+                "badgeCls": "diff-add",
                 "dev": [
                   "/dev/mem [1:1]",
                   "/dev/null [1:3]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/devices: 250 dma_heap (probes[250] 已就绪)"
                 ]
-              }
-            }
+              },
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "emerald",
+                "hdrLabel": "① static struct char_device_struct\n*chrdevs[255]",
+                "metaTitle": "chrdevs[255] —— 字符设备主号占号哈希数组 (fs/char_dev.c:30)",
+                "colHeader": "下标 [major%255] → struct char_device_struct *",
+                "structId": "char_device_struct",
+                "desc": "static struct char_device_struct *chrdevs[255]：以1列多行数组表表征。alloc_chrdev_region/unregister_chrdev_region 只读写此表；cdev_map->probes[255] 是另一张独立路由表。",
+                "loc": "fs/char_dev.c:30-37,96-145,171-189,236,311",
+                "rows": [
+                  {
+                    "key": "m1",
+                    "idxLbl": "[1]",
+                    "label": "[1] mem\n0..255 (固定主号)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m10",
+                    "idxLbl": "[10]",
+                    "label": "[10] misc\n0..255 (杂项框架)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "gap",
+                    "idxLbl": "...",
+                    "label": "… chrdevs[11..249] …\n空槽或其它驱动",
+                    "state": "ellipsis"
+                  },
+                  {
+                    "key": "m250",
+                    "idxLbl": "[250]",
+                    "label": "[250] \"dma_heap\"\nminor 0..127 (cdev→&heap_cdev)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m254",
+                    "idxLbl": "[254]",
+                    "label": "[254] (空闲槽位)\nNULL",
+                    "state": "empty",
+                    "structId": "char_device_struct"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "cdev",
+                  "highlightFields": [
+                    "ops",
+                    "dev",
+                    "count"
+                  ],
+                  "overrides": {
+                    "ops": "&dma_heap_fops",
+                    "dev": "250:0",
+                    "count": "1"
+                  }
+                },
+                {
+                  "structId": "probe",
+                  "highlightFields": [
+                    "dev",
+                    "range",
+                    "data",
+                    "get"
+                  ],
+                  "overrides": {
+                    "dev": "250:0",
+                    "range": "1",
+                    "data": "heap_cdev"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "chrdevs",
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/2 B:exact_match回调",
@@ -13880,15 +17216,99 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "pillar0"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "exact_match → &p->kobj",
                 "dev": [
                   "/dev/mem [1:1]",
                   "/dev/null [1:3]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/devices: 250 dma_heap"
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "probe",
+                  "highlightFields": [
+                    "get",
+                    "lock",
+                    "data"
+                  ],
+                  "overrides": {
+                    "get": "exact_match",
+                    "lock": "exact_lock",
+                    "data": "&heap->heap_cdev"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
+          },
+          {
+            "label": "3/3 L544 cdev_device_add",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": 1,
+            "funcKey": "char_dev_c:cdev_device_add",
+            "hl": [
+              549,
+              551,
+              556
+            ],
+            "note": "先调 cdev_add() 把驱动挂进 cdev_map->probes[]，再调 device_add() 触发 devtmpfs 与 sysfs 建节点。",
+            "mounts": [
+              "cdev_map",
+              "vfs",
+              "devtmpfs_tree",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "cdev",
+                  "highlightFields": [
+                    "dev",
+                    "ops",
+                    "kobj"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "device",
+                  "highlightFields": [
+                    "devt",
+                    "kobj"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "cdev": {
+                "mode": "pillars4",
+                "lit": "pillar0"
+              },
+              "vfs": {
+                "stage": "dev_ready",
+                "focusRow": "carveout-heap"
+              },
+              "wood": {
+                "stage": "dev_ready"
+              },
+              "shell": {
+                "badge": "+ /dev & /sys 节点诞生",
+                "badgeCls": "diff-add",
+                "dev": [
+                  "+ /dev/dma_heap/",
+                  "+ /dev/dma_heap/carveout-heap [250:0]"
+                ],
+                "sys": [
+                  "+ /sys/class/dma_heap/carveout-heap"
+                ],
+                "proc": [
+                  "/proc/devices: 250 dma_heap"
                 ]
               }
             }
@@ -13900,10 +17320,14 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "cdev_del(L601) → cdev_unmap(L585) 摘桶销毁",
         "mounts": [
           "cdev_map",
+          "chrdevs",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "CdevMapProbesRack3D",
+          "ArrayTableStack3D(chrdevs[255])",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
@@ -13938,6 +17362,24 @@ window.TAB7_WORKBENCH_FILES = [
                 "val": "1"
               }
             ]
+          },
+          {
+            "fn": "C: unregister_chrdev_region",
+            "funcKey": "char_dev_c:unregister_chrdev_region",
+            "line": "char_dev.c:311",
+            "sub": "__unregister → kfree(cd)",
+            "params": [
+              {
+                "name": "from",
+                "type": "dev_t",
+                "val": "250:0"
+              },
+              {
+                "name": "count",
+                "type": "unsigned",
+                "val": "128"
+              }
+            ]
           }
         ],
         "arrows": [
@@ -13946,6 +17388,12 @@ window.TAB7_WORKBENCH_FILES = [
             "to": 1,
             "kind": "direct",
             "label": "L603 cdev_unmap"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "kind": "dispatch",
+            "label": "后续归还 chrdevs[250]"
           }
         ],
         "beats": [
@@ -13965,18 +17413,33 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "deleted"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "- cdev_del 摘槽",
+                "badgeCls": "diff-del",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/mem [1:1]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/devices: 250 dma_heap (cdev_unmap 摘除 probes[250])"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "cdev",
+                  "highlightFields": [
+                    "dev",
+                    "count",
+                    "kobj"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/2 B:cdev_unmap",
@@ -13993,18 +17456,123 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "deleted"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "- kobj_unmap",
+                "badgeCls": "diff-del",
+                "dev": [
+                  "/dev/mem [1:1]"
+                ],
+                "sys": [],
+                "proc": [
+                  "/proc/devices: 250 dma_heap (probes[250] 清空)"
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "kobj_map",
+                  "highlightFields": [
+                    "probes",
+                    "lock"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "cdev_map",
+              "struct",
+              "shell"
+            ]
+          },
+          {
+            "label": "3/3 L311 unregister_chrdev_region",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": 1,
+            "funcKey": "char_dev_c:unregister_chrdev_region",
+            "hl": [
+              320
+            ],
+            "note": "模块卸载调用 __unregister_chrdev_region() 从 chrdevs[250] 摘除并 kfree(cd)，彻底归还主设备号 250。",
+            "mounts": [
+              "chrdevs",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "char_device_struct",
+                  "highlightFields": [
+                    "major",
+                    "baseminor",
+                    "minorct",
+                    "name"
+                  ],
+                  "overrides": {
+                    "major": "250 (待释放)",
+                    "name": "\"dma_heap\""
+                  }
+                }
+              ],
+              "chrdevs": {
+                "id": "chrdevs",
+                "accent": "emerald",
+                "hdrLabel": "① static struct char_device_struct\n*chrdevs[255]",
+                "metaTitle": "chrdevs[255] —— 字符设备主号占号哈希数组 (fs/char_dev.c:30)",
+                "colHeader": "下标 [major%255] → struct char_device_struct *",
+                "structId": "char_device_struct",
+                "desc": "static struct char_device_struct *chrdevs[255]：以1列多行数组表表征。alloc_chrdev_region/unregister_chrdev_region 只读写此表；cdev_map->probes[255] 是另一张独立路由表。",
+                "loc": "fs/char_dev.c:30-37,96-145,171-189,236,311",
+                "rows": [
+                  {
+                    "key": "m1",
+                    "idxLbl": "[1]",
+                    "label": "[1] mem\n0..255 (固定主号)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m10",
+                    "idxLbl": "[10]",
+                    "label": "[10] misc\n0..255 (杂项框架)",
+                    "state": "used",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "gap",
+                    "idxLbl": "...",
+                    "label": "… chrdevs[11..249] …\n空槽或其它驱动",
+                    "state": "ellipsis"
+                  },
+                  {
+                    "key": "m250",
+                    "idxLbl": "[250]",
+                    "label": "- [250] \"dma_heap\"\n已摘链表并 kfree(cd)",
+                    "state": "del",
+                    "structId": "char_device_struct"
+                  },
+                  {
+                    "key": "m254",
+                    "idxLbl": "[254]",
+                    "label": "[254] (空闲槽位)\nNULL",
+                    "state": "empty",
+                    "structId": "char_device_struct"
+                  }
+                ]
+              },
+              "shell": {
+                "badge": "- chrdevs[250] 释放",
+                "badgeCls": "diff-del",
                 "dev": [
                   "/dev/mem [1:1]",
                   "/dev/null [1:3]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "- /proc/devices: 250 dma_heap (主号归还)"
                 ]
               }
-            }
+            },
+            "focusBay": "chrdevs"
           }
         ]
       }
@@ -14234,8 +17802,25 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "device",
+                  "highlightFields": [
+                    "devt",
+                    "class",
+                    "kobj"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "devtmpfs_tree",
+              "vfs",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/3 B:devtmpfsd消费req",
@@ -14265,8 +17850,24 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dentry",
+                  "highlightFields": [
+                    "d_name",
+                    "d_parent"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "devtmpfs_tree",
+              "vfs",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/3 C+D:mkdir+vfs_mknod",
@@ -14288,17 +17889,46 @@ window.TAB7_WORKBENCH_FILES = [
                 "priv": "未open"
               },
               "shell": {
-                "badge": "+ /dev/dma_heap/ 树枝与节点",
-                "badgeCls": "",
+                "badge": "+ /dev/dma_heap/carveout-heap",
+                "badgeCls": "diff-add",
                 "dev": [
-                  "+ └── dma_heap/"
+                  "+ /dev/dma_heap/",
+                  "+ /dev/dma_heap/carveout-heap [250:0]"
                 ],
-                "sys": [],
+                "sys": [
+                  "+ /sys/class/dma_heap/carveout-heap"
+                ],
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dentry",
+                  "highlightFields": [
+                    "d_name",
+                    "d_inode"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_rdev",
+                    "i_fop"
+                  ],
+                  "overrides": {
+                    "i_fop": "&def_chr_fops"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "devtmpfs_tree",
+              "vfs",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -14390,8 +18020,24 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "device",
+                  "highlightFields": [
+                    "devt",
+                    "kobj"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "devtmpfs_tree",
+              "vfs",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/2 B:handle_remove",
@@ -14421,8 +18067,31 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 250 dma_heap"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dentry",
+                  "highlightFields": [
+                    "d_name",
+                    "d_inode"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_rdev"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "devtmpfs_tree",
+              "vfs",
+              "struct",
+              "shell"
+            ]
           }
         ]
       }
@@ -14475,21 +18144,21 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "system_heap_vmap",
         "line": 243,
         "chainId": "ch_sys_ops",
-        "beatIdx": 0,
+        "beatIdx": 1,
         "kind": "single"
       },
       {
         "fn": "system_heap_do_vmap",
         "line": 217,
         "chainId": "ch_sys_ops",
-        "beatIdx": 0,
+        "beatIdx": 1,
         "kind": "hop"
       },
       {
         "fn": "system_heap_dma_buf_release",
         "line": 284,
         "chainId": "ch_sys_ops",
-        "beatIdx": 0,
+        "beatIdx": 2,
         "kind": "single"
       }
     ],
@@ -14504,7 +18173,7 @@ window.TAB7_WORKBENCH_FILES = [
           "shell"
         ],
         "mountNames": [
-          "XArray(XA[2])",
+          "XArray(slots[2])",
           "CdevMapProbesRack3D",
           "VfsTripleMatrix3D",
           "LiveKernelStateShell3D"
@@ -14553,18 +18222,52 @@ window.TAB7_WORKBENCH_FILES = [
                 "priv": "未open"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "+ /dev/dma_heap/system [250:2]",
+                "badgeCls": "diff-add",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/carveout-heap [250:0]",
+                  "/dev/dma_heap/carveout-heap-cacheable [250:1]",
+                  "+ /dev/dma_heap/system [250:2]"
                 ],
-                "sys": [],
+                "sys": [
+                  "+ /sys/class/dma_heap/system -> ../../devices/virtual/dma_heap/system"
+                ],
                 "proc": [
-                  "250 dma_heap (probes柱:3)"
+                  "/proc/devices: 250 dma_heap (probes[250]→3柱)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "dma_heap_export_info",
+                  "highlightFields": [
+                    "name",
+                    "ops"
+                  ],
+                  "overrides": {
+                    "name": "\"system\"",
+                    "ops": "&system_heap_ops"
+                  }
+                },
+                {
+                  "structId": "dma_heap",
+                  "highlightFields": [
+                    "heap_devt",
+                    "name",
+                    "ops"
+                  ],
+                  "overrides": {
+                    "heap_devt": "MKDEV(250, 2)"
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "xarray",
+              "cdev_map",
+              "vfs",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -14593,7 +18296,7 @@ window.TAB7_WORKBENCH_FILES = [
               {
                 "name": "heap",
                 "type": "struct dma_heap *",
-                "val": "&system_heap (XA[2])",
+                "val": "&system_heap (slots[2])",
                 "structId": "dma_heap",
                 "members": [
                   [
@@ -14717,9 +18420,36 @@ window.TAB7_WORKBENCH_FILES = [
                 "botLeftLabel": "(sg_alloc_table 未调)",
                 "botRightActive": false,
                 "botRightLabel": "(dma_buf_export 未调)"
-              }
+              },
+              "structs": [
+                {
+                  "structId": "system_heap_buffer",
+                  "highlightFields": [
+                    "heap",
+                    "sg_table",
+                    "len"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "sg_table",
+                  "highlightFields": [
+                    "sgl",
+                    "nents",
+                    "orig_nents"
+                  ],
+                  "overrides": {}
+                }
+              ]
             },
-            "focusBay": "genpool"
+            "focusBay": "genpool",
+            "mounts": [
+              "genpool",
+              "xarray",
+              "anon",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/3 B:alloc_largest_available",
@@ -14771,9 +18501,36 @@ window.TAB7_WORKBENCH_FILES = [
                 "botLeftLabel": "(待 L382 sg_alloc_table)",
                 "botRightActive": false,
                 "botRightLabel": "(待 L398 export)"
-              }
+              },
+              "structs": [
+                {
+                  "structId": "system_heap_buffer",
+                  "highlightFields": [
+                    "heap",
+                    "sg_table",
+                    "len"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "sg_table",
+                  "highlightFields": [
+                    "sgl",
+                    "nents",
+                    "orig_nents"
+                  ],
+                  "overrides": {}
+                }
+              ]
             },
-            "focusBay": "genpool"
+            "focusBay": "genpool",
+            "mounts": [
+              "genpool",
+              "xarray",
+              "anon",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "3/3 A:sg_table→dma_buf_export",
@@ -14796,14 +18553,14 @@ window.TAB7_WORKBENCH_FILES = [
                 "state": "dmabuf_ready"
               },
               "shell": {
-                "badge": "+ system dmabuf 导出",
-                "badgeCls": "",
+                "badge": "+ dmabuf (exp=\"system\")",
+                "badgeCls": "diff-add",
                 "dev": [
                   "/dev/dma_heap/system [250:2]"
                 ],
                 "sys": [],
                 "proc": [
-                  "+ fd=4 → anon:dmabuf (exp=system)"
+                  "+ /proc/dma_buf/bufinfo: anon:dmabuf (exp=system)"
                 ]
               },
               "genpool": {
@@ -14824,9 +18581,36 @@ window.TAB7_WORKBENCH_FILES = [
                 "botLeftLabel": "sg_alloc_table(i)\nsg_set_page()",
                 "botRightActive": true,
                 "botRightLabel": "dma_buf_export\n(&system_heap_buf_ops)"
-              }
+              },
+              "structs": [
+                {
+                  "structId": "system_heap_buffer",
+                  "highlightFields": [
+                    "heap",
+                    "sg_table",
+                    "len"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "sg_table",
+                  "highlightFields": [
+                    "sgl",
+                    "nents",
+                    "orig_nents"
+                  ],
+                  "overrides": {}
+                }
+              ]
             },
-            "focusBay": "genpool"
+            "focusBay": "genpool",
+            "mounts": [
+              "genpool",
+              "xarray",
+              "anon",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -14836,84 +18620,226 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "anon",
           "genpool",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "AnonInodesFops3D",
-          "GenPoolMemory3D(dup_sg_table)",
+          "GenPoolMemory3D(sg_table)",
+          "StructTower3D",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
           {
-            "fn": "system_heap_attach → dup_sg_table",
+            "fn": "system_heap_attach",
+            "treeLbl": "1. system_heap_attach + dup_sg_table",
             "funcKey": "system_heap_c:system_heap_attach",
-            "line": "system_heap.c:82,57",
-            "sub": "多设备独立复制 sg_table",
-            "params": [
-              {
-                "name": "dmabuf",
-                "type": "struct dma_buf *",
-                "val": "dmabuf",
-                "structId": "dma_buf"
-              },
-              {
-                "name": "attachment",
-                "type": "struct dma_buf_attachment *",
-                "val": "attach",
-                "structId": "dma_buf_attachment"
-              }
-            ]
+            "line": "system_heap.c:82",
+            "sub": "复制 sg_table 挂入 attachments",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "system_heap_vmap",
+            "treeLbl": "2. system_heap_vmap → do_vmap",
+            "funcKey": "system_heap_c:system_heap_vmap",
+            "line": "system_heap.c:243",
+            "sub": "离散页聚合成连续内核 VA",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "system_heap_dma_buf_release",
+            "treeLbl": "3. system_heap_dma_buf_release",
+            "funcKey": "system_heap_c:system_heap_dma_buf_release",
+            "line": "system_heap.c:284",
+            "sub": "__free_pages + sg_free_table + kfree",
+            "depth": 0,
+            "params": []
           }
         ],
-        "arrows": [],
+        "arrows": [
+          {
+            "from": 0,
+            "to": 1,
+            "kind": "dispatch",
+            "label": "dma_buf_ops 并列回调"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "kind": "dispatch",
+            "label": "dma_buf_ops 并列回调"
+          }
+        ],
         "beats": [
           {
-            "label": "1/1 system ops",
+            "label": "1/3 system_heap_attach",
             "activeNodeIdx": 0,
             "activeEdgeIdx": -1,
             "funcKey": "system_heap_c:system_heap_attach",
             "hl": [
               93
             ],
-            "note": "点左栏任意 system_heap 回调查看完整 C 代码。",
+            "note": "调用 dup_sg_table(&buffer->sg_table) 复制离散物理页散列表给外设 DMA 映射使用。",
+            "mounts": [
+              "anon",
+              "genpool",
+              "struct",
+              "shell"
+            ],
             "modelState": {
+              "structs": [
+                {
+                  "structId": "system_heap_buffer",
+                  "highlightFields": [
+                    "sg_table",
+                    "attachments"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "sg_table",
+                  "highlightFields": [
+                    "sgl",
+                    "nents"
+                  ],
+                  "overrides": {}
+                }
+              ],
               "anon": {
                 "state": "dmabuf_ready"
               },
+              "genpool": {
+                "mode": "sgtable"
+              },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "dup_sg_table",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/system [250:2]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/dma_buf/bufinfo"
                 ]
+              }
+            }
+          },
+          {
+            "label": "2/3 system_heap_vmap",
+            "activeNodeIdx": 1,
+            "activeEdgeIdx": -1,
+            "funcKey": "system_heap_c:system_heap_vmap",
+            "hl": [
+              256,
+              262,
+              263,
+              264
+            ],
+            "note": "首次 vmap 时调用 system_heap_do_vmap 遍历 sg_table 收集全部 page*，通过 vmap() 映射为连续内核虚拟地址。",
+            "mounts": [
+              "anon",
+              "genpool",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "system_heap_buffer",
+                  "highlightFields": [
+                    "vaddr",
+                    "vmap_cnt",
+                    "sg_table"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "iosys_map",
+                  "highlightFields": [
+                    "vaddr",
+                    "is_iomem"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
               },
               "genpool": {
-                "mode": "sgtable",
-                "hdrLabel": "SgTablePages3D (dup_sg_table → attachment)",
-                "topLeftActive": true,
-                "topLeftLabel": "a = kzalloc\nstruct attach",
-                "topRightActive": true,
-                "topRightLabel": "dup_sg_table()\n克隆散聚段",
-                "topLink": true,
-                "hasChunk": true,
-                "chunkState": "ready",
-                "segCount": 4,
-                "allocCount": 2,
-                "chunkLabel": "a->table 复制 buffer->sg_table 页链表",
-                "lit": "chunk",
-                "botLeftActive": true,
-                "botLeftLabel": "list_add(&a->list)\n入 attachments",
-                "botRightActive": true,
-                "botRightLabel": "dmabuf->ops\nsystem_heap_buf_ops"
+                "mode": "sgtable"
+              },
+              "shell": {
+                "badge": "~ vmap 离散页映射",
+                "badgeCls": "diff-mod",
+                "dev": [
+                  "/dev/dma_heap/system [250:2]"
+                ],
+                "sys": [],
+                "proc": [
+                  "/proc/dma_buf/bufinfo"
+                ]
+              }
+            }
+          },
+          {
+            "label": "3/3 system_heap_release",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": -1,
+            "funcKey": "system_heap_c:system_heap_dma_buf_release",
+            "hl": [
+              292,
+              295,
+              297,
+              298
+            ],
+            "note": "引用归零销毁：遍历 sg_table 逐块 __free_pages 归还 Buddy 分配器，再 sg_free_table 并 kfree(buffer)。",
+            "mounts": [
+              "anon",
+              "genpool",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "system_heap_buffer",
+                  "highlightFields": [
+                    "sg_table",
+                    "len"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "sg_table",
+                  "highlightFields": [
+                    "sgl",
+                    "nents"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "released"
+              },
+              "genpool": {
+                "mode": "sgtable"
+              },
+              "shell": {
+                "badge": "- __free_pages 归还 Buddy",
+                "badgeCls": "diff-del",
+                "dev": [
+                  "/dev/dma_heap/system [250:2]"
+                ],
+                "sys": [],
+                "proc": [
+                  "- /proc/dma_buf/bufinfo (system dmabuf 已释放)"
+                ]
               }
             }
           }
-        ]
+        ],
+        "isCallbackSet": true
       }
     }
   },
@@ -14964,14 +18890,14 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "cma_heap_get_phys_addr",
         "line": 246,
         "chainId": "ch_cma_ops",
-        "beatIdx": 0,
+        "beatIdx": 1,
         "kind": "single"
       },
       {
         "fn": "cma_heap_dma_buf_release",
         "line": 260,
         "chainId": "ch_cma_ops",
-        "beatIdx": 0,
+        "beatIdx": 2,
         "kind": "single"
       }
     ],
@@ -14986,7 +18912,7 @@ window.TAB7_WORKBENCH_FILES = [
           "shell"
         ],
         "mountNames": [
-          "XArray(XA[3])",
+          "XArray(slots[3])",
           "CdevMapProbesRack3D",
           "VfsTripleMatrix3D",
           "LiveKernelStateShell3D"
@@ -15069,8 +18995,25 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/devices: 1 mem · 10 misc"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "cma_heap",
+                  "highlightFields": [
+                    "cma",
+                    "heap"
+                  ],
+                  "overrides": {}
+                }
+              ]
+            },
+            "mounts": [
+              "xarray",
+              "cdev_map",
+              "vfs",
+              "struct",
+              "shell"
+            ]
           },
           {
             "label": "2/2 B:__add_cma_heap",
@@ -15081,7 +19024,7 @@ window.TAB7_WORKBENCH_FILES = [
               398,
               402
             ],
-            "note": "L402 dma_heap_add 写入 M250 第 4 柱 (250:3) 与 XA[3]！",
+            "note": "L402 dma_heap_add 写入 M250 第 4 柱 (250:3) 与 slots[3]！",
             "modelState": {
               "xarray": {
                 "slots": 4,
@@ -15098,18 +19041,50 @@ window.TAB7_WORKBENCH_FILES = [
                 "priv": "未open"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "+ /dev/dma_heap/linux,cma [250:3]",
+                "badgeCls": "diff-add",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/carveout-heap [250:0]",
+                  "/dev/dma_heap/carveout-heap-cacheable [250:1]",
+                  "/dev/dma_heap/system [250:2]",
+                  "+ /dev/dma_heap/linux,cma [250:3]"
                 ],
-                "sys": [],
+                "sys": [
+                  "+ /sys/class/dma_heap/linux,cma -> ../../devices/virtual/dma_heap/linux,cma"
+                ],
                 "proc": [
-                  "250 dma_heap (probes柱:4)"
+                  "/proc/devices: 250 dma_heap (probes[250]→4柱)"
                 ]
-              }
-            }
+              },
+              "structs": [
+                {
+                  "structId": "cma_heap",
+                  "highlightFields": [
+                    "cma",
+                    "heap"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "dma_heap_export_info",
+                  "highlightFields": [
+                    "name",
+                    "ops",
+                    "priv"
+                  ],
+                  "overrides": {
+                    "name": "\"linux,cma\""
+                  }
+                }
+              ]
+            },
+            "mounts": [
+              "xarray",
+              "cdev_map",
+              "vfs",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -15138,7 +19113,7 @@ window.TAB7_WORKBENCH_FILES = [
               {
                 "name": "heap",
                 "type": "struct dma_heap *",
-                "val": "&cma_heap (XA[3])",
+                "val": "&cma_heap (slots[3])",
                 "structId": "dma_heap",
                 "members": [
                   [
@@ -15257,9 +19232,36 @@ window.TAB7_WORKBENCH_FILES = [
                     "edge": "bot"
                   }
                 ]
-              }
+              },
+              "structs": [
+                {
+                  "structId": "cma_heap",
+                  "highlightFields": [
+                    "cma",
+                    "heap"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "cma_heap_buffer",
+                  "highlightFields": [
+                    "cma_pages",
+                    "pages",
+                    "len",
+                    "sg_table"
+                  ],
+                  "overrides": {}
+                }
+              ]
             },
-            "focusBay": "genpool"
+            "focusBay": "genpool",
+            "mounts": [
+              "genpool",
+              "xarray",
+              "anon",
+              "struct",
+              "shell"
+            ]
           }
         ]
       },
@@ -15268,65 +19270,115 @@ window.TAB7_WORKBENCH_FILES = [
         "title": "cma_heap dma_buf_ops (vmap→do_vmap / get_phys_addr★ / release)",
         "mounts": [
           "anon",
+          "struct",
           "shell"
         ],
         "mountNames": [
           "AnonInodesFops3D",
+          "StructTower3D(cma_heap_buffer)",
           "LiveKernelStateShell3D"
         ],
         "nodes": [
           {
-            "fn": "cma_heap_get_phys_addr★ / vmap",
+            "fn": "cma_heap_vmap",
+            "treeLbl": "1. cma_heap_vmap → do_vmap",
+            "funcKey": "cma_heap_c:cma_heap_vmap",
+            "line": "cma_heap.c:205",
+            "sub": "vmap(buffer->pages, pagecount)",
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "cma_heap_get_phys_addr",
+            "treeLbl": "2. cma_heap_get_phys_addr ★BSP",
             "funcKey": "cma_heap_c:cma_heap_get_phys_addr",
-            "line": "cma_heap.c:246,205",
+            "line": "cma_heap.c:246",
             "sub": "page_to_phys(cma_pages)",
-            "params": [
-              {
-                "name": "dmabuf",
-                "type": "struct dma_buf *",
-                "val": "dmabuf",
-                "structId": "dma_buf",
-                "members": [
-                  [
-                    "size",
-                    "size_t",
-                    "4096"
-                  ],
-                  [
-                    "file",
-                    "struct file *",
-                    "file#2 (fd=4, anon:dmabuf)"
-                  ],
-                  [
-                    "ops",
-                    "const struct dma_buf_ops *",
-                    "&cma_heap_buf_ops"
-                  ],
-                  [
-                    "exp_name",
-                    "const char *",
-                    "\"linux,cma\""
-                  ],
-                  [
-                    "priv",
-                    "void *",
-                    "struct cma_heap_buffer *buffer"
-                  ],
-                  [
-                    "resv",
-                    "struct dma_resv *",
-                    "&dmabuf->resv"
-                  ]
-                ]
-              }
-            ]
+            "depth": 0,
+            "params": []
+          },
+          {
+            "fn": "cma_heap_dma_buf_release",
+            "treeLbl": "3. cma_heap_dma_buf_release",
+            "funcKey": "cma_heap_c:cma_heap_dma_buf_release",
+            "line": "cma_heap.c:260",
+            "sub": "cma_release() 归还连续页",
+            "depth": 0,
+            "params": []
           }
         ],
-        "arrows": [],
+        "arrows": [
+          {
+            "from": 0,
+            "to": 1,
+            "kind": "dispatch",
+            "label": "dma_buf_ops 并列回调"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "kind": "dispatch",
+            "label": "dma_buf_ops 并列回调"
+          }
+        ],
         "beats": [
           {
-            "label": "1/1 cma_heap phys/vmap",
+            "label": "1/3 cma_heap_vmap",
             "activeNodeIdx": 0,
+            "activeEdgeIdx": -1,
+            "funcKey": "cma_heap_c:cma_heap_vmap",
+            "hl": [
+              218,
+              223,
+              224,
+              225
+            ],
+            "note": "调用 cma_heap_do_vmap 对连续 CMA 页建立内核虚拟映射并递增 vmap_cnt。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "cma_heap_buffer",
+                  "highlightFields": [
+                    "vaddr",
+                    "vmap_cnt",
+                    "pages",
+                    "pagecount"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "iosys_map",
+                  "highlightFields": [
+                    "vaddr",
+                    "is_iomem"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "dmabuf_ready"
+              },
+              "shell": {
+                "badge": "~ cma_heap vmap",
+                "badgeCls": "diff-mod",
+                "dev": [
+                  "/dev/dma_heap/linux,cma [250:3]"
+                ],
+                "sys": [],
+                "proc": [
+                  "/proc/dma_buf/bufinfo"
+                ]
+              }
+            }
+          },
+          {
+            "label": "2/3 cma_heap_get_phys_addr ★",
+            "activeNodeIdx": 1,
             "activeEdgeIdx": -1,
             "funcKey": "cma_heap_c:cma_heap_get_phys_addr",
             "hl": [
@@ -15334,27 +19386,92 @@ window.TAB7_WORKBENCH_FILES = [
               253,
               254
             ],
-            "note": "公司团队同样为 cma_heap 扩展了 get_phys_addr()；点左侧任意行切各自完整 C 源码。",
+            "note": "[公司扩展] CMA 物理页连续，直接 *addr = page_to_phys(buffer->cma_pages) 返回物理基址。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
             "modelState": {
+              "structs": [
+                {
+                  "structId": "cma_heap_buffer",
+                  "highlightFields": [
+                    "cma_pages",
+                    "len"
+                  ],
+                  "overrides": {}
+                }
+              ],
               "anon": {
                 "state": "ioctl_ready",
                 "ioctlLit": "PHYS"
               },
               "shell": {
-                "badge": "",
-                "badgeCls": "",
+                "badge": "page_to_phys → addr/len",
                 "dev": [
-                  "/dev/mem [1:1]",
-                  "/dev/null [1:3]"
+                  "/dev/dma_heap/linux,cma [250:3]"
                 ],
                 "sys": [],
                 "proc": [
-                  "/proc/devices: 1 mem · 10 misc"
+                  "/proc/dma_buf/bufinfo"
+                ]
+              }
+            }
+          },
+          {
+            "label": "3/3 cma_heap_release",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": -1,
+            "funcKey": "cma_heap_c:cma_heap_dma_buf_release",
+            "hl": [
+              272,
+              274,
+              275
+            ],
+            "note": "销毁时释放 pages 数组，调用 cma_release() 归还连续保留页并 kfree(buffer)。",
+            "mounts": [
+              "anon",
+              "struct",
+              "shell"
+            ],
+            "modelState": {
+              "structs": [
+                {
+                  "structId": "cma_heap_buffer",
+                  "highlightFields": [
+                    "cma_pages",
+                    "pagecount",
+                    "pages"
+                  ],
+                  "overrides": {}
+                },
+                {
+                  "structId": "cma_heap",
+                  "highlightFields": [
+                    "cma"
+                  ],
+                  "overrides": {}
+                }
+              ],
+              "anon": {
+                "state": "released"
+              },
+              "shell": {
+                "badge": "- cma_release 归还物理页",
+                "badgeCls": "diff-del",
+                "dev": [
+                  "/dev/dma_heap/linux,cma [250:3]"
+                ],
+                "sys": [],
+                "proc": [
+                  "- /proc/dma_buf/bufinfo (cma dmabuf 已释放)"
                 ]
               }
             }
           }
-        ]
+        ],
+        "isCallbackSet": true
       }
     }
   }

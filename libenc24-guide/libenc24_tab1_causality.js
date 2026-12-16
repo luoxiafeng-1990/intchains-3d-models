@@ -21,9 +21,9 @@
   const logBox = document.getElementById("event-log");
   if (!t1Host || !t1Layer) return;
 
-  const T1_TREE_X = -26.5;
-  const T1_VFS_CX = -5.1;
-  const T1_MAP_X = 5.7;
+  const T1_TREE_X = -28.6;
+  const T1_VFS_CX = -8.6;
+  const T1_MAP_X = 5.4;
   const T1_SHELL_X = 17.5, T1_SHELL_Y = 0.2, T1_SHELL_W = 12.6, T1_SHELL_H = 24.4, T1_SHELL_D = 0.66;
 
   const scene = new THREE.Scene();
@@ -32,7 +32,7 @@
 
   const w0 = Math.max(1, t1Host.clientWidth), h0 = Math.max(1, t1Host.clientHeight);
   const camera = new THREE.PerspectiveCamera(42, w0 / h0, 0.1, 260);
-  camera.position.set(-0.2, -1.5, 81.5);
+  camera.position.set(-0.2, -1.2, 86.0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -46,6 +46,20 @@
   let t1UserCameraDirty = false;
   controls.addEventListener("start", () => { t1UserCameraDirty = true; });
   renderer.domElement.addEventListener("wheel", () => { t1UserCameraDirty = true; }, { passive: true });
+  const t1FwdWheel = el => {
+    if (!el || !renderer) return;
+    el.addEventListener("wheel", ev => {
+      const shBody = ev.target.closest(".t4-sh-body");
+      if (shBody && shBody.scrollHeight > shBody.clientHeight + 2) return;
+      ev.preventDefault();
+      renderer.domElement.dispatchEvent(new WheelEvent("wheel", {
+        deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+        clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey, bubbles: false, cancelable: true
+      }));
+    }, { passive: false });
+  };
+  t1FwdWheel(t1Layer);
+  t1FwdWheel(document.getElementById("t1-shell-card"));
 
   scene.add(new THREE.AmbientLight(0xf1f5f9, 1.16));
   const dl = new THREE.DirectionalLight(0xffffff, 1.25);
@@ -160,14 +174,19 @@
     mB.updateWorldMatrix(true, false);
     mA.getWorldPosition(p1);
     mB.getWorldPosition(p2);
+    if (p1.distanceToSquared(p2) < 0.04) return;
     const mid = new THREE.Vector3().lerpVectors(p1, p2, 0.5);
     mid.y += (liftY !== undefined ? liftY : 2.1);
     mid.z += 1.6;
     const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
-    const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 24, radius || 0.055, 8, false),
-      new THREE.MeshStandardMaterial({ color: col || 0x38bdf8, emissive: col || 0x38bdf8, emissiveIntensity: 0.55, transparent: true, opacity: 0.9 })
-    );
+    const r = radius || 0.055;
+    const mat = new THREE.MeshStandardMaterial({ color: col || 0x38bdf8, emissive: col || 0x38bdf8, emissiveIntensity: 0.55, transparent: true, opacity: 0.9 });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, r, 8, false), mat);
+    const tan = curve.getTangent(0.86).normalize();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r * 3.0, Math.max(0.28, r * 7.4), 10), mat);
+    cone.position.copy(curve.getPoint(0.86));
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+    tube.add(cone);
     pipeGroup.add(tube);
   }
 
@@ -213,7 +232,7 @@
           note: "insmod hwenc.ko 首先调用 venc_chrdev_init() → alloc_chrdev_region(&devt, 0, 2)：向 chrdevs[249] 登记 2 个保留号，此时尚无 class、尚无 cdev 柱、尚无 /dev/hx2800！",
           sig: "ret = alloc_chrdev_region(&devt, 0, 2, \"hx280\") → hx280enc_major = 249",
           vfs: { stage: "rows_custom", rows: mkRows({ mem: { present: true } }) },
-          cdev: { mode: "reserve", major: 249, lit: "reserve", reserveTxt: "chrdevs[249]占号\n(0柱·尚无fops)", fopsName: "&hx280enc_fops", mMidLbl: "M226: &drm_fops\n[dri/card0 对照]" },
+          cdev: { mode: "reserve", major: 249, lit: "reserve", reserveTxt: "chrdevs[249]占号\n(0柱·尚无fops)", fopsName: "&hx280enc_fops", mMidLbl: "M226: &drm_fops [card0]" },
           anon: { state: "idle", emptyText: "(尚未打开设备\neventfd=0 · dmabuf=0)" },
           xa: { slots: 0, litIdx: -1, headerLabel: "H1 双核与SysV Sem\n(静态核槽 · 等probe)" },
           shell: {
@@ -407,7 +426,7 @@
             state: "dmabuf_ready",
             headerLabel: "anon_inodefs → irq_eventfds (EWLInit 无 dmabuf!)",
             allocLbl: "eventfd(0)\n(ewl_open_core)",
-            fruitLbl: "anon:eventfd[6..7]\n(irq_eventfds[0..1])",
+            fruitLbl: "anon:eventfd\n[6..7]\n(irq_eventfds)",
             f2Lbl: "file#2 →\n&eventfd_fops"
           },
           xa: { slots: 4, litIdx: 0, headerLabel: "H1 双核与SysV Sem\n(静态核槽 · 全双核就绪)", opsNames: ["Core0 Sem 0x8070 (fd4)", "Core1 Sem 0x8080 (fd5)", "sysreg0: 0xc9f0_0020", "sysreg1: 0xc9f0_0420"] },
@@ -433,7 +452,7 @@
             state: "dmabuf_ready",
             headerLabel: "anon_inodefs → irq_eventfds (dmabuf按需分配)",
             allocLbl: "HandleSIGIO\n(g_irq_table)",
-            fruitLbl: "anon:eventfd[6..7]\n(就绪等IRQ)",
+            fruitLbl: "anon:eventfd\n[6..7]\n(就绪等IRQ)",
             f2Lbl: "file#2 →\n&eventfd_fops",
             ioctlLit: "EVENTFD"
           },
@@ -458,7 +477,7 @@
           sig: "ewl_try_core(enc, preferred) → semop(semids[0]=0x8070, IPC_NOWAIT)",
           vfs: { stage: "fops_swapped", rows: mkRows({ hx0: { present: true, active: true, hasFile: true }, hx1: { present: true, hasFile: true }, mem: { present: true, hasFile: true, fileTxt: "&memory_fops" } }) },
           cdev: { mode: "pillar2", major: 249, minorCnt: 2, slotCount: 2, litIdx: 0, fopsName: "&hx280enc_fops" },
-          anon: { state: "dmabuf_ready", fruitLbl: "anon:eventfd[6] (等待中)" },
+          anon: { state: "dmabuf_ready", fruitLbl: "anon:eventfd\n[6] (等待中)" },
           xa: { slots: 4, litIdx: 0, headerLabel: "H1 双核与SysV Sem\n(静态核槽 · try Core0)", opsNames: ["Core0 Sem 0x8070 (探测中)", "Core1 Sem 0x8080 (IDLE)", "sysreg0: 0xc9f0_0020", "sysreg1: 0xc9f0_0420"] },
           shell: {
             badge: "S4 1/3 · 试锁首选 Core0",
@@ -513,7 +532,7 @@
           sig: "ioctl(fd_encs[1], HX280ENC_IOCSETPHYHIGH, &high4bits)",
           vfs: { stage: "fops_swapped", rows: mkRows({ hx0: { present: true, hasFile: true }, hx1: { present: true, active: true, hasFile: true }, mem: { present: true, hasFile: true, fileTxt: "&memory_fops" } }) },
           cdev: { mode: "pillar2", major: 249, minorCnt: 2, slotCount: 2, litIdx: 1, fopsName: "&hx280enc_fops" },
-          anon: { state: "ioctl_ready", ioctlLit: "PHYS", fruitLbl: "ioctl(IOCSETPHYHIGH)" },
+          anon: { state: "ioctl_ready", ioctlLit: "PHYS", fruitLbl: "ioctl(\nIOCSETPHYHIGH)" },
           xa: { slots: 4, litIdx: 3, opsNames: ["Core0 Sem 0x8070", "Core1 Sem 0x8080", "sysreg0: 0xc9f0_0020", "sysreg1: 页窗=high4bits ★"] },
           shell: {
             badge: "S5 1/3 · sysreg 高4位窗口", badgeCls: "warn",
@@ -530,7 +549,7 @@
           sig: "EWLDCacheRangeFlush() + for (i) EWLWriteReg(enc, offset, regMirror[i])",
           vfs: { stage: "fops_swapped", rows: mkRows({ hx0: { present: true, hasFile: true }, hx1: { present: true, hasFile: true }, mem: { present: true, active: true, hasFile: true, fileTxt: "&memory_fops\n[EWLWriteReg]" } }) },
           cdev: { mode: "pillar2", major: 249, minorCnt: 2, slotCount: 2, lit: "mem1", fopsName: "&hx280enc_fops" },
-          anon: { state: "ioctl_ready", ioctlLit: "SYNC", fruitLbl: "DMA Sync + EWLWriteReg" },
+          anon: { state: "ioctl_ready", ioctlLit: "SYNC", fruitLbl: "DMA Sync +\nEWLWriteReg" },
           xa: { slots: 4, litIdx: 1, opsNames: ["Core0", "Core1 EWLWriteReg 逐项写 ★", "sysreg0", "sysreg1"] },
           shell: {
             badge: "S5 2/3 · Flush+逐寄存器写",
@@ -587,7 +606,7 @@
           sig: "kill_fasync(&dev->async_queue, SIGIO, POLL_IN) → siginfo.si_fd",
           vfs: { stage: "fops_swapped", rows: mkRows({ hx0: { present: true, hasFile: true }, hx1: { present: true, active: true, hasFile: true }, mem: { present: true, hasFile: true, fileTxt: "&memory_fops" } }) },
           cdev: { mode: "pillar2", major: 249, minorCnt: 2, slotCount: 2, litIdx: 1, fopsName: "&hx280enc_fops" },
-          anon: { state: "ioctl_ready", ioctlLit: "EVENTFD", fruitLbl: "fasync→SIGRTMAX(si_fd)" },
+          anon: { state: "ioctl_ready", ioctlLit: "EVENTFD", fruitLbl: "fasync→\nSIGRTMAX\n(si_fd)" },
           xa: { slots: 4, litIdx: 1, opsNames: ["Core0", "Core1 async_queue→si_fd ★", "sysreg0", "sysreg1"] },
           shell: {
             badge: "S6 2/3 · 定向异步信号",
@@ -682,7 +701,7 @@
       })
     },
     cdev: { mode: "pillar2", major: 249, minorCnt: 2, slotCount: 2, litIdx: 0, fopsName: "&hx280enc_fops" },
-    anon: { state: "dmabuf_ready", headerLabel: "anon_inodefs → eventfd (+ 按需dmabuf)", allocLbl: "eventfd(0)", fruitLbl: "anon:eventfd[6..7]\n(另按需dmabuf)", f2Lbl: "file#2 →\n&anon_fops" },
+    anon: { state: "dmabuf_ready", headerLabel: "anon_inodefs → eventfd (+ 按需dmabuf)", allocLbl: "eventfd(0)", fruitLbl: "anon:eventfd\n[6..7]\n(按需dmabuf)", f2Lbl: "file#2 →\n&anon_fops" },
     xa: { slots: 4, litIdx: -1, headerLabel: "H1 双核硬件 & SysV Sem\n(静态核槽 · 核心槽位)", opsNames: ["Core0 0xc900_0000 Sem8070", "Core1 0xc910_0000 Sem8080", "sysreg0: 0xc9f0_0020", "sysreg1: 0xc9f0_0420"] },
     shell: {
       badge: "全局四区稳态",
@@ -724,8 +743,8 @@
   function syncCameraForCodeOverlay(hasCode, force) {
     if (t1UserCameraDirty && !force) return;
     if (force) t1UserCameraDirty = false;
-    const ty = hasCode ? -3.0 : -1.5;
-    const tz = hasCode ? 85.0 : 81.5;
+    const ty = hasCode ? -1.6 : -1.2;
+    const tz = hasCode ? 87.0 : 86.0;
     camera.position.set(-0.2, ty, tz);
     controls.target.set(-0.2, ty, 0);
     controls.update();
@@ -791,10 +810,12 @@
 
     const st = getActiveState();
 
-    // Zone 1: Far Left ChronoCallTree3D (S0..S7)
+    // Zone 1: Far Left ChronoCallTree3D (S0..S7, stepped depth for caller->callee & aligned peers)
+    const T1_STEP_DEPTHS = [0, 0, 0, 0, 1, 2, 1, 0];
     const treeSteps = T1_STEPS.map((s, idx) => ({
       nodeId: "t1_tree_" + s.id,
       lbl: s.label,
+      depth: T1_STEP_DEPTHS[idx] || 0,
       isActive: curStep === idx,
       isDone: curStep < 0 || curStep > idx,
       meta: {
@@ -827,13 +848,13 @@
 
     // Zone 2 Upper: VfsTripleMatrix3D
     const vfsRefs = PREFABS.buildMatureVfsTripleMatrix3D ? PREFABS.buildMatureVfsTripleMatrix3D(rootGroup, {
-      cx: T1_VFS_CX, cy: 5.4, scale: 1.0,
+      cx: T1_VFS_CX, cy: 6.2, scale: 0.48,
       state: st.vfs
     }, addLabel) : null;
 
     // Zone 2 Lower: AnonInodesFops3D
     const anonRefs = PREFABS.buildMatureAnonInodes3D ? PREFABS.buildMatureAnonInodes3D(rootGroup, {
-      cx: T1_VFS_CX, cy: -8.3, scale: 1.0,
+      cx: T1_VFS_CX, cy: -8.8, scale: 0.48,
       state: Object.assign({
         title: "anon_inodefs (无/dev路径) → eventfd + dmabuf",
         structId: "fasync_struct"
@@ -842,13 +863,13 @@
 
     // Zone 3 Upper: CdevMapProbesRack3D
     const cdevRefs = PREFABS.buildMatureCdevMapRack3D ? PREFABS.buildMatureCdevMapRack3D(rootGroup, {
-      cx: T1_MAP_X, cy: 5.4, scale: 1.0,
+      cx: T1_MAP_X, cy: 6.4, scale: 0.54,
       state: Object.assign({ major: 249, fopsName: "&hx280enc_fops", slotCount: 2 }, st.cdev)
     }, addLabel) : null;
 
     // Zone 3 Lower: H1 Dual-Core Hardware + SysV Sem Slot Rack (canonical 4-slot rack frame)
     const xaRefs = PREFABS.buildMatureXArrayRack3D ? PREFABS.buildMatureXArrayRack3D(rootGroup, {
-      cx: T1_MAP_X, cy: -8.3, scale: 1.0,
+      cx: T1_MAP_X, cy: -8.6, scale: 0.62,
       hdrY: 4.10,
       state: Object.assign({
         headerLabel: "H1 双核与 SysV Sem 槽\n(静态硬件槽)",
@@ -869,14 +890,14 @@
       makeArchedPipe(cdevRefs.fopsCapMesh, xaRefs.activeSlotMesh, 0xa78bfa, 0.055, 2.0);
     }
     if (xaRefs && anonRefs && st.anon && (st.anon.state === "dmabuf_ready" || st.anon.state === "ioctl_ready")) {
-      makeArchedPipe(xaRefs.activeSlotMesh, anonRefs.file2Mesh, 0xc084fc, 0.055, 2.0);
+      makeArchedPipe(xaRefs.activeSlotMesh, anonRefs.file2Mesh, 0xc084fc, 0.055, 4.0);
     }
     if (treeBuilt && treeBuilt.leafMeshes && curStep >= 0 && treeBuilt.leafMeshes[curStep]) {
       const target = (curStep <= 0 && cdevRefs) ? cdevRefs.probeAnchorMesh
         : (curStep >= 5 && anonRefs) ? anonRefs.file2Mesh
         : (curStep === 4 && xaRefs) ? xaRefs.activeSlotMesh
         : (vfsRefs ? vfsRefs.dentryAnchorMesh : null);
-      if (target) makeArchedPipe(treeBuilt.leafMeshes[curStep], target, 0xfde047, 0.06, 2.8);
+      if (target) makeArchedPipe(treeBuilt.leafMeshes[curStep], target, 0xfde047, 0.06, 4.4);
     }
 
     // Zone 4: Far Right Full-Height LiveKernelStateShell3D
@@ -1067,6 +1088,9 @@
   window._t1TickFrame = () => {
     controls.update();
     const w = t1Host.clientWidth, h = t1Host.clientHeight;
+    const t1Dist = camera.position.distanceTo(controls.target);
+    const t1Zoom = Math.max(0.76, Math.min(1.85, Math.pow(81.5 / Math.max(24.0, t1Dist), 0.72)));
+    if (t1Layer) t1Layer.style.setProperty("--lbl-zoom", t1Zoom.toFixed(3));
     if (showLabels) {
       for (const l of labels) {
         l.mesh.getWorldPosition(pv);

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DMA-Heap × Carveout × DMA-BUF Tier-0 纯架构 3D 拓扑图 (DataflowRoleTopology3D)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #060913;
+      color: #e2e8f0;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+    #canvas-container { position: absolute; inset: 0; z-index: 1; }
+    #leader-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 9;
+    }
+    #labels-layer {
+      position: absolute; inset: 0; z-index: 10;
+      pointer-events: none; overflow: hidden;
+    }
+
+    #top-bar {
+      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 25;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 8px 12px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand-badge {
+      background: linear-gradient(135deg, #0ea5e9, #8b5cf6);
+      color: #fff; font-weight: 700; font-size: 10.5px; padding: 3px 7px; border-radius: 5px;
+    }
+    .brand h1 { font-size: 13.5px; font-weight: 700; color: #f8fafc; }
+    .brand p { font-size: 10px; color: #94a3b8; }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .graph-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tab-btn, .nav-link {
+      background: rgba(30, 41, 59, 0.88); color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 7px;
+      padding: 4px 8.5px; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+      text-decoration: none; display: inline-block;
+    }
+    .tab-btn:hover, .nav-link:hover { border-color: #38bdf8; color: #fff; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      border-color: #38bdf8; color: #fff; box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+    }
+
+    #left-panel {
+      position: absolute; top: 82px; left: 8px; width: 266px;
+      max-height: calc(100vh - 170px); overflow-y: auto; z-index: 20;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 10px;
+      padding: 10px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .panel-sec h2 {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.4px;
+      color: #38bdf8; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .pill-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pill {
+      font-size: 10px; padding: 3px 6.5px; border-radius: 5px;
+      border: 1px solid transparent; cursor: pointer; transition: all 0.15s;
+    }
+    .pill-driver { background: rgba(14, 165, 233, 0.15); border-color: rgba(14, 165, 233, 0.4); color: #7dd3fc; }
+    .pill-driver.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .pill-companion { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+    .pill-companion.active { background: #059669; color: #fff; border-color: #34d399; }
+    .pill-src { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.3); color: #bae6fd; cursor: pointer; }
+    .pill-src.active { background: #0369a1; color: #fff; border-color: #38bdf8; }
+    .pill-conn { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d; }
+    .pill-conn.active { background: #d97706; color: #fff; border-color: #fbbf24; }
+    .schedule-badge {
+      font-size: 9.5px; padding: 1.5px 5px; border-radius: 4px;
+      background: rgba(168, 85, 247, 0.2); border: 1px solid rgba(168, 85, 247, 0.45); color: #d8b4fe;
+    }
+    .cli-box {
+      background: #020617; border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 7px; padding: 6px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9.5px; color: #7dd3fc; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; line-height: 1.4;
+    }
+    .graph-struct-box {
+      background: #020617; border: 1px solid rgba(168, 85, 247, 0.35);
+      border-radius: 7px; padding: 7px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9.5px; color: #e9d5ff; white-space: pre-wrap; line-height: 1.4;
+    }
+    .truth-box {
+      background: rgba(2, 6, 23, 0.85); border-left: 3px solid #f59e0b;
+      padding: 6px 8px; border-radius: 0 6px 6px 0; font-size: 10.5px; line-height: 1.42; color: #cbd5e1;
+    }
+
+    #right-panel {
+      position: absolute; top: 82px; right: 8px; width: 276px;
+      max-height: calc(100vh - 170px); overflow-y: auto; z-index: 20;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 10px;
+      padding: 11px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .insp-title { font-size: 13px; font-weight: 700; color: #f8fafc; border-bottom: 1px solid rgba(148, 163, 184, 0.2); padding-bottom: 5px; }
+    .insp-role { font-size: 10.5px; color: #fbbf24; font-weight: 600; }
+    .insp-file { font-family: ui-monospace, monospace; font-size: 9.5px; color: #38bdf8; background: rgba(2, 6, 23, 0.85); padding: 4px 6px; border-radius: 4px; overflow-wrap: break-word; word-break: normal; }
+    .insp-desc { font-size: 11px; line-height: 1.45; color: #cbd5e1; }
+    .insp-list { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: #94a3b8; }
+    .insp-list li::before { content: "▸ "; color: #38bdf8; }
+
+    #bottom-bar {
+      position: absolute; bottom: 8px; left: 8px; right: 8px; z-index: 25;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 10px;
+      padding: 7px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .beat-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .ctrl-btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 6px; padding: 4px 9px; font-size: 11px; cursor: pointer;
+    }
+    .ctrl-btn:hover { border-color: #38bdf8; color: #fff; }
+    .ctrl-btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .beat-steps { display: flex; gap: 5px; flex: 1; overflow-x: auto; }
+    .beat-pill {
+      flex: 1; min-width: 115px; background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 7px;
+      padding: 4px 7px; font-size: 10px; cursor: pointer; transition: all 0.2s;
+    }
+    .beat-pill.active { background: rgba(251, 191, 36, 0.16); border-color: #fbbf24; color: #fef08a; }
+    .beat-pill .b-idx { font-weight: 700; color: #38bdf8; margin-right: 3px; }
+    .beat-pill.active .b-idx { color: #fbbf24; }
+
+    .node-label {
+      position: absolute; transform: translate(-50%, -100%);
+      background: rgba(11, 17, 32, 0.92); border: 1px solid rgba(148, 163, 184, 0.45);
+      border-radius: 5px; padding: calc(2px * var(--lbl-zoom, 1)) calc(6px * var(--lbl-zoom, 1));
+      font-size: calc(10px * var(--lbl-zoom, 1)); font-weight: 600; color: #f8fafc;
+      white-space: nowrap; pointer-events: auto; cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+    }
+    .node-label:hover { border-color: #38bdf8; background: rgba(30, 41, 59, 0.98); z-index: 30; }
+    .node-label.focused {
+      border-color: #fbbf24; background: rgba(120, 53, 15, 0.95); color: #fef08a;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.55); z-index: 25;
+    }
+    .node-label.zone-label {
+      background: rgba(88, 28, 135, 0.88); border-color: rgba(192, 132, 252, 0.85); color: #f3e8ff;
+    }
+    .node-label.pool-label {
+      background: rgba(120, 53, 15, 0.9); border-color: rgba(245, 158, 11, 0.82); color: #fef3c7;
+    }
+    .node-label .sub { display: block; font-size: calc(8.5px * var(--lbl-zoom, 1)); font-weight: 400; color: #94a3b8; }
+    .node-label.focused .sub { color: #fde68a; }
+    .node-label.zone-label .sub { color: #d8b4fe; }
+    .node-label.pool-label .sub { color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <svg id="leader-svg"></svg>
+  <div id="labels-layer"></div>
+
+  <div id="top-bar">
+    <div class="brand">
+      <span class="brand-badge">TIER 0 · M17</span>
+      <div>
+        <h1>DMA-Heap × Carveout × DMA-BUF 纯架构 3D 拓扑图</h1>
+        <p>角色分层 × 边界域 × Backing:View 双层分离 × 内核直调/0-Pool 特例（零源码墙 · 点击角色查 file:line）</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="graph-tabs" id="graph-tabs"></div>
+      <a class="nav-link" href="./dma_heap_3d.html">↳ 下钻 7-Tab 细节模型</a>
+    </div>
+  </div>
+
+  <div id="left-panel">
+    <div class="panel-sec">
+      <h2>触发域与典型入口 <span class="schedule-badge" id="sched-badge">Userspace -> Kernel</span></h2>
+      <div class="cli-box" id="cli-example"></div>
+    </div>
+
+    <div id="df-matrices"></div>
+    <div id="df-taxonomies"></div>
+
+    <div class="panel-sec">
+      <h2>核心架构核对 (零臆测)</h2>
+      <div class="truth-box" id="truth-box"></div>
+    </div>
+
+    <div class="panel-sec">
+      <h2>拓扑结构契约清单</h2>
+      <div class="graph-struct-box" id="graph-struct-box"></div>
+    </div>
+  </div>
+
+  <div id="right-panel">
+    <div class="insp-title" id="insp-title">点击任意 3D 角色造型或牵引标签查看源码定位</div>
+    <div class="insp-role" id="insp-role">M17 · DATAFLOW ROLE TOPOLOGY</div>
+    <div class="insp-file" id="insp-file">drivers/dma-buf/dma-heap.c · heaps/carveout_heap.c · dma-buf.c</div>
+    <div class="insp-desc" id="insp-desc">
+      本视图严格处于 Tier 0 宏观架构层：隐藏所有逐行源码墙，仅用“外部物理/请求源 → 框架边界 → Connector 路由器 → Heap Worker → Backing Pool → DMA-BUF 共享枢纽 → 下游设备终端”表达系统契约。需要看具体结构体或源码行拍时可点击角色或在右上角下钻 7-Tab 细节模型。
+    </div>
+    <ul class="insp-list" id="insp-list">
+      <li>Zone 0 外部调用者与 DTS 物理保留区始终画在紫色框架边界之外</li>
+      <li>4 个 /dev/dma_heap/* 共用 &amp;dma_heap_fops，靠 dma_heap_minors XArray 二级区分后端 Worker</li>
+      <li>Carveout 首创 1 Backing : M Views 解耦，LOOKUP_BY_PHYS 走 0-Pool 复用现段</li>
+    </ul>
+  </div>
+
+  <div id="bottom-bar">
+    <div class="beat-controls">
+      <button class="ctrl-btn primary" id="btn-play">⏸ 暂停流转</button>
+      <button class="ctrl-btn" id="btn-labels">🏷️ 浮标: 开</button>
+      <button class="ctrl-btn" id="btn-reset-cam">🎯 重置视角</button>
+    </div>
+    <div class="beat-steps" id="beat-steps"></div>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./prefab_builders_kit.js"></script>
+  <script src="./dma_heap_dataflow_data.js"></script>
+  <script src="./dataflow_role_topology_3d.js"></script>
+</body>
+</html>

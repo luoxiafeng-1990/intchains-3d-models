@@ -2541,13 +2541,13 @@ window.PROJECT_STRUCT_DB = {
         "val": "实例成员"
       },
       {
-        "name": "volatile u8 *hwregs[HXDEC_MAX_CORES][HW_CORE_MAX]",
-        "type": "volatile u8 *hwregs[HXDEC_MAX_CORES][HW_CORE_MAX]",
+        "name": "hwregs[HXDEC_MAX_CORES][HW_CORE_MAX]",
+        "type": "volatile u8 *",
         "val": "实例成员"
       },
       {
-        "name": "volatile u8 *apbfilter_hwregs[HXDEC_MAX_CORES][HW_CORE_MAX]",
-        "type": "volatile u8 *apbfilter_hwregs[HXDEC_MAX_CORES][HW_CORE_MAX]",
+        "name": "apbfilter_hwregs[HXDEC_MAX_CORES][HW_CORE_MAX]",
+        "type": "volatile u8 *",
         "val": "实例成员"
       },
       {
@@ -2556,8 +2556,8 @@ window.PROJECT_STRUCT_DB = {
         "val": "实例成员"
       },
       {
-        "name": "int hw_id[HXDEC_MAX_CORES][HW_CORE_MAX]",
-        "type": "int hw_id[HXDEC_MAX_CORES][HW_CORE_MAX]",
+        "name": "hw_id[HXDEC_MAX_CORES][HW_CORE_MAX]",
+        "type": "int",
         "val": "实例成员"
       },
       {

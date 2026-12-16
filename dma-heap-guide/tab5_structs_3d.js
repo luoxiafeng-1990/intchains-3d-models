@@ -322,6 +322,9 @@
 
     rebuildT5Pipes();
     if (reframe) frameT5Camera(focusCol);
+    if (t5Scene) t5Scene.updateMatrixWorld(true);
+    projectT5Cards();
+    if (t5Renderer && t5Scene && t5Camera) t5Renderer.render(t5Scene, t5Camera);
     updateT5Breadcrumb();
     renderT5SidebarList();
   }

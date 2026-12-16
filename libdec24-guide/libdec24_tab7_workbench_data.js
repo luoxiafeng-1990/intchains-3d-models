@@ -56,7 +56,7 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "taco_vdec_reset_chn",
         "line": 1133,
         "chainId": "ch_taco_create",
-        "beatIdx": 1,
+        "beatIdx": 2,
         "kind": "chain"
       }
     ],
@@ -86,7 +86,8 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "vfs",
           "cdev_map",
-          "list",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -147,14 +148,14 @@ window.TAB7_WORKBENCH_FILES = [
         ],
         "beats": [
           {
-            "label": "1/2 create抢通道+create_chn",
+            "label": "1/3 create 抢占 chn[0..31]",
             "activeNodeIdx": 0,
             "activeEdgeIdx": 0,
             "funcKey": "taco_vdec_interface_c:taco_vdec_create",
             "hl": [
-              636
+              508
             ],
-            "note": "taco_vdec_create() 加 vdec_chn_mutex 分配 chn_idx[0]，reset_generation[0]++，L636 调用 taco_vdec_create_chn 初始化 DWL 并打开 /dev/hantrodec。",
+            "note": "taco_vdec_create() 加 vdec_chn_mutex 在 vdec_chn_handles[MAX_VDEC_CHNS] 抢占 chn0 并增加 reset_generation[0]，准备调用 L636 taco_vdec_create_chn。",
             "modelState": {
               "vfs": {
                 "stage": "fops_swapped",
@@ -203,19 +204,61 @@ window.TAB7_WORKBENCH_FILES = [
                 "mode": "misc10",
                 "pillarCount": 2,
                 "lit": "misc10",
-                "capText": "M10: &misc_fops→\n&hantrodec_fops"
+                "capText": "M10: &hantrodec_fops\n(replace_fops 就绪)"
               },
-              "list": {
-                "listName": "vdec_chn",
-                "nodes": [
-                  "chn0:空闲→占用",
-                  "gen=1"
-                ],
+              "array": {
+                "profile": "libdec24",
+                "cType": "taco_vdec_u32 *",
+                "arrayName": "vdec_chn_handles",
+                "bound": "MAX_VDEC_CHNS",
+                "cols": 2,
                 "litIdx": 0,
-                "kref": 1
+                "structId": "taco_vdec_chn_attr_t",
+                "loc": "software/ta_api/taco_vdec_interface.c:246",
+                "desc": "C 数组 taco_vdec_u32 * vdec_chn_handles[MAX_VDEC_CHNS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "taco_vdec_u32 * vdec_chn_handles[MAX_VDEC_CHNS]",
+                "elements": [
+                  {
+                    "label": "[0] chn0 ★\nreset_gen=1",
+                    "type": "taco_vdec_u32 *",
+                    "val": "handle",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "Client"
+                  },
+                  {
+                    "label": "[1] NULL\n空闲",
+                    "type": "taco_vdec_u32 *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] NULL\n空闲",
+                    "type": "taco_vdec_u32 *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[31] NULL\nMAX=32",
+                    "type": "taco_vdec_u32 *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "taco_vdec_chn_attr_t",
+                  "highlightFields": [
+                    "type",
+                    "mode",
+                    "pic_width",
+                    "pic_height"
+                  ]
+                }
+              ],
               "shell": {
-                "badge": "taco_vdec_create -> L636 create_chn",
+                "badge": "taco_vdec_create -> 占 chn[0]",
                 "dev": [
                   "/dev/hantrodec [10:dyn0] (&hantrodec_fops)",
                   "/dev/hantrodec_pp [10:dyn1]"
@@ -224,14 +267,142 @@ window.TAB7_WORKBENCH_FILES = [
                   "/sys/class/misc/hantrodec/dev=10:dyn0"
                 ],
                 "proc": [
-                  "+ /proc/self/fd/3 -> /dev/hantrodec (vcmd_mgr)",
+                  "/proc/self/fd/3 -> /dev/hantrodec",
                   "/proc/umap/vdec/decode/frame_rate"
                 ]
               }
             }
           },
           {
-            "label": "2/2 reset_chn 帧归还保护",
+            "label": "2/3 L636 create_chn 开设备建 Client",
+            "activeNodeIdx": 1,
+            "activeEdgeIdx": -1,
+            "funcKey": "taco_vdec_chn_api_c:taco_vdec_create_chn",
+            "hl": [
+              858
+            ],
+            "note": "L636 进入 taco_vdec_create_chn()：初始化 Client 与 client_if 7 回调，调 DWLInit 打开 /dev/hantrodec 与 /dev/mem mmap。",
+            "modelState": {
+              "vfs": {
+                "stage": "fops_swapped",
+                "focusRow": "hantrodec",
+                "minor": "10:dyn0",
+                "priv": "vcmd_mgr",
+                "litFile": true,
+                "rows": [
+                  {
+                    "key": "hantrodec",
+                    "path": "/dev/hantrodec",
+                    "rdev": "10:dyn0",
+                    "fopsLabel": "&hantrodec_fops",
+                    "present": true,
+                    "active": true
+                  },
+                  {
+                    "key": "hantrodec_pp",
+                    "path": "/dev/hantrodec\n_pp",
+                    "rdev": "10:dyn1",
+                    "fopsLabel": "&hantrodec_fops",
+                    "present": true,
+                    "active": false
+                  },
+                  {
+                    "key": "mem",
+                    "path": "/dev/mem\n(VCMD 2MB)",
+                    "rdev": "1:1",
+                    "fopsLabel": "&memory_fops",
+                    "present": true,
+                    "active": false
+                  },
+                  {
+                    "key": "vcd_misc",
+                    "path": "/proc/umap/vdec",
+                    "rdev": "procfs",
+                    "present": true,
+                    "active": false,
+                    "isMisc": true,
+                    "swapFops": "&umap_ops"
+                  }
+                ]
+              },
+              "cdev": {
+                "profile": "libdec24",
+                "mode": "misc10",
+                "pillarCount": 2,
+                "lit": "misc10",
+                "capText": "M10: open /dev/hantrodec"
+              },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct Client *",
+                "arrayName": "taco_vdec_client",
+                "bound": "MAX_DEC_CHANNELS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "Client",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:316",
+                "desc": "C 数组 struct Client * taco_vdec_client[MAX_DEC_CHANNELS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct Client * taco_vdec_client[MAX_DEC_CHANNELS]",
+                "elements": [
+                  {
+                    "label": "[0] Client *\ninitialized=1",
+                    "type": "struct Client *",
+                    "val": "chn0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "Client"
+                  },
+                  {
+                    "label": "[1] NULL\n未分配",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] NULL\n未分配",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[31] NULL\n通道上限",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "Client",
+                  "highlightFields": [
+                    "decoder",
+                    "dwl",
+                    "dec_initialized"
+                  ],
+                  "overrides": {
+                    "dec_initialized": "1 (已打开 DWL)"
+                  }
+                }
+              ],
+              "shell": {
+                "badge": "L636 create_chn -> Client[0]+DWLInit",
+                "dev": [
+                  "+ /dev/hantrodec [10:dyn0]",
+                  "+ /dev/mem [1:1] (mmap 2MB)"
+                ],
+                "sys": [
+                  "/sys/class/misc/hantrodec/dev=10:dyn0"
+                ],
+                "proc": [
+                  "+ /proc/self/fd/3 -> /dev/hantrodec",
+                  "+ /proc/self/maps -> /dev/mem"
+                ]
+              }
+            }
+          },
+          {
+            "label": "3/3 reset_chn 帧归还保护",
             "activeNodeIdx": 2,
             "activeEdgeIdx": -1,
             "funcKey": "taco_vdec_interface_c:taco_vdec_reset_chn",
@@ -288,15 +459,57 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: &hantrodec_fops"
               },
-              "list": {
-                "listName": "vdec_chn_outputs",
-                "nodes": [
-                  "in_flight>=1",
-                  "返回 -11 EAGAIN"
-                ],
-                "litIdx": 1,
-                "kref": 1
+              "array": {
+                "profile": "libdec24",
+                "cType": "uint64_t",
+                "arrayName": "reset_generation",
+                "bound": "MAX_VDEC_CHNS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "Client",
+                "loc": "software/ta_api/taco_vdec_interface.c:289",
+                "desc": "C 数组 uint64_t reset_generation[MAX_VDEC_CHNS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "uint64_t reset_generation[MAX_VDEC_CHNS]",
+                "elements": [
+                  {
+                    "label": "[0] gen=2\nEAGAIN(-11)",
+                    "type": "uint64_t",
+                    "val": "2",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] gen=0\nidle",
+                    "type": "uint64_t",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] gen=0\nidle",
+                    "type": "uint64_t",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] gen=0\nidle",
+                    "type": "uint64_t",
+                    "val": "0",
+                    "populated": false
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "Client",
+                  "highlightFields": [
+                    "num_of_output_pics",
+                    "dec_initialized"
+                  ],
+                  "overrides": {
+                    "num_of_output_pics": ">=1 (拦reset->-11)"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "reset_chn 生命周期保护 (-EAGAIN)",
                 "dev": [
@@ -338,8 +551,9 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "taco_vdec_*"
         },
         "mounts": [
-          "xarray",
+          "array",
           "list",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -376,7 +590,7 @@ window.TAB7_WORKBENCH_FILES = [
         ],
         "beats": [
           {
-            "label": "1/2 decode 记录Capture票据",
+            "label": "1/3 decode 记录Capture票据",
             "activeNodeIdx": 0,
             "activeEdgeIdx": 0,
             "funcKey": "taco_vdec_interface_c:taco_vdec_decode",
@@ -385,15 +599,44 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "taco_vdec_decode() 通过 taco_capture_begin@L872 获取环形记录槽，再进入 taco_vdec_decode_impl@L873。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
+              "array": {
+                "profile": "libdec24",
+                "cType": "uint64_t",
+                "arrayName": "capture_submit_count",
+                "bound": "MAX_DEC_CHANNELS",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "VCDec 编解码分派",
-                "labels": [
-                  "[0]: H264",
-                  "[1]: HEVC",
-                  "[2]: JPEG",
-                  "[3]: PPDec"
+                "structId": "capture",
+                "loc": "software/ta_api/taco_vdec_interface.c:20",
+                "desc": "C 数组 uint64_t capture_submit_count[MAX_DEC_CHANNELS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "uint64_t capture_submit_count[MAX_DEC_CHANNELS]",
+                "elements": [
+                  {
+                    "label": "[0] cnt++\nCapture记票",
+                    "type": "uint64_t",
+                    "val": "pkt#1",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "capture"
+                  },
+                  {
+                    "label": "[1] 0\n未使用",
+                    "type": "uint64_t",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] 0\n未使用",
+                    "type": "uint64_t",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] 0\n未使用",
+                    "type": "uint64_t",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
               "list": {
@@ -404,6 +647,16 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "capture",
+                  "highlightFields": [
+                    "id",
+                    "generation",
+                    "segment"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "taco_vdec_decode -> L873",
                 "dev": [
@@ -421,7 +674,7 @@ window.TAB7_WORKBENCH_FILES = [
             }
           },
           {
-            "label": "2/2 impl 锁检查+送chn_decode",
+            "label": "2/3 impl 锁检查+送chn_decode",
             "activeNodeIdx": 1,
             "activeEdgeIdx": 1,
             "funcKey": "taco_vdec_interface_c:taco_vdec_decode_impl",
@@ -430,27 +683,66 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "taco_vdec_decode_impl() 检查 sticky fatal 状态，剥离 Annex-B 末尾多余 0 字节(L742)，在 L786 调用 taco_vdec_chn_decode()。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
+              "array": {
+                "profile": "libdec24",
+                "cType": "bool",
+                "arrayName": "is_vdec_chn_used",
+                "bound": "MAX_VDEC_CHNS",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "VCDec 编解码分派",
-                "labels": [
-                  "[0]: H264",
-                  "[1]: HEVC",
-                  "[2]: JPEG",
-                  "[3]: PPDec"
+                "structId": "Client",
+                "loc": "software/ta_api/taco_vdec_interface.c:234",
+                "desc": "C 数组 bool is_vdec_chn_used[MAX_VDEC_CHNS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "bool is_vdec_chn_used[MAX_VDEC_CHNS]",
+                "elements": [
+                  {
+                    "label": "[0] true ★\nstrip0@742",
+                    "type": "bool",
+                    "val": "true",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "Client"
+                  },
+                  {
+                    "label": "[1] false\nidle",
+                    "type": "bool",
+                    "val": "false",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] false\nidle",
+                    "type": "bool",
+                    "val": "false",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] false\nidle",
+                    "type": "bool",
+                    "val": "false",
+                    "populated": false
+                  }
                 ]
               },
               "list": {
                 "listName": "decode_impl_guards",
                 "nodes": [
                   "lock_handle",
-                  "fatal!= -102",
+                  "fatal!=-102",
                   "strip_zero@742",
                   "chn_decode@786"
                 ],
                 "litIdx": 3
               },
+              "structs": [
+                {
+                  "structId": "Client",
+                  "highlightFields": [
+                    "first_fatal_code",
+                    "pending_input_pts",
+                    "pending_input_dts"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "L786 taco_vdec_chn_decode",
                 "dev": [
@@ -463,6 +755,90 @@ window.TAB7_WORKBENCH_FILES = [
                 "proc": [
                   "/proc/self/fd/3 -> /dev/hantrodec",
                   "/proc/self/maps -> /dev/mem [0x0020_0000]"
+                ]
+              }
+            }
+          },
+          {
+            "label": "3/3 chn_decode 入解码线程",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": -1,
+            "funcKey": "taco_vdec_chn_api_c:taco_vdec_chn_decode",
+            "hl": [
+              1086
+            ],
+            "note": "L1076 taco_vdec_chn_decode 检查 taco_vdec_client[chn_idx] 非空后调 taco_internal_internal_decode@1086 推入 DecoderInstance.input_queue。",
+            "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct Client *",
+                "arrayName": "taco_vdec_client",
+                "bound": "MAX_DEC_CHANNELS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "DecoderInstance",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:1080",
+                "desc": "C 数组 struct Client * taco_vdec_client[MAX_DEC_CHANNELS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct Client * taco_vdec_client[MAX_DEC_CHANNELS]",
+                "elements": [
+                  {
+                    "label": "[0] Client *\n进解码队列",
+                    "type": "struct Client *",
+                    "val": "chn0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "Client"
+                  },
+                  {
+                    "label": "[1] NULL\n空闲",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] NULL\n空闲",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] NULL\n空闲",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
+              "list": {
+                "listName": "input_queue_fifo",
+                "nodes": [
+                  "pkt#0",
+                  "pkt#1(已投递)"
+                ],
+                "litIdx": 1
+              },
+              "structs": [
+                {
+                  "structId": "DecoderInstance",
+                  "highlightFields": [
+                    "state",
+                    "input_queue",
+                    "decode_thread"
+                  ]
+                }
+              ],
+              "shell": {
+                "badge": "L1086 taco_internal_internal_decode",
+                "dev": [
+                  "/dev/hantrodec [10:dyn0]",
+                  "/dev/mem [1:1]"
+                ],
+                "sys": [
+                  "/sys/class/misc/hantrodec/dev=10:dyn0"
+                ],
+                "proc": [
+                  "/proc/self/fd/3 -> /dev/hantrodec",
+                  "/proc/umap/vdec/decode/frame_timing"
                 ]
               }
             }
@@ -493,6 +869,7 @@ window.TAB7_WORKBENCH_FILES = [
         },
         "mounts": [
           "anon",
+          "array",
           "struct",
           "shell"
         ],
@@ -529,7 +906,74 @@ window.TAB7_WORKBENCH_FILES = [
         ],
         "beats": [
           {
-            "label": "1/2 get_output 加锁取帧",
+            "label": "1/3 get_output 加通道锁",
+            "activeNodeIdx": 0,
+            "activeEdgeIdx": 0,
+            "funcKey": "taco_vdec_interface_c:taco_vdec_get_output",
+            "hl": [
+              884
+            ],
+            "note": "L881 taco_vdec_get_output 校验 vidCodHandle/frame[] 后调 lock_vdec_handle 锁住 chn_idx，L886 进入 get_output_locked。",
+            "modelState": {
+              "anon": {
+                "state": "idle",
+                "waitLabel": "加锁校验 chn0\n准备取输出 frame[]"
+              },
+              "array": {
+                "profile": "libdec24",
+                "cType": "TacoVidFrame",
+                "arrayName": "frame",
+                "bound": "2",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "taco_vdec_output_ctx",
+                "loc": "software/ta_api/taco_vdec_interface.c:881",
+                "desc": "C 数组 TacoVidFrame frame[2]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "TacoVidFrame frame[2]",
+                "elements": [
+                  {
+                    "label": "[0] PP0 主输出\n待填充",
+                    "type": "TacoVidFrame",
+                    "val": "empty",
+                    "populated": false,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] PP1 副输出\n待填充",
+                    "type": "TacoVidFrame",
+                    "val": "empty",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "taco_vdec_output_ctx",
+                  "highlightFields": [
+                    "reset_generation",
+                    "has_split[2]"
+                  ],
+                  "overrides": {
+                    "reset_generation": "gen=1"
+                  }
+                }
+              ],
+              "shell": {
+                "badge": "L881 taco_vdec_get_output -> L886",
+                "dev": [
+                  "/dev/hantrodec [10:dyn0]"
+                ],
+                "sys": [
+                  "/sys/class/misc/hantrodec/dev=10:dyn0"
+                ],
+                "proc": [
+                  "/proc/self/fd/3 -> /dev/hantrodec"
+                ]
+              }
+            }
+          },
+          {
+            "label": "2/3 get_output_locked 加锁取帧",
             "activeNodeIdx": 1,
             "activeEdgeIdx": 1,
             "funcKey": "taco_vdec_interface_c:taco_vdec_get_output_locked",
@@ -543,12 +987,42 @@ window.TAB7_WORKBENCH_FILES = [
                 "waitLabel": "单块 carved dmabuf\n(含 PP0 + PP1)",
                 "allocLabel": "DecPictures\npool_blk_id fd"
               },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct DWLLinearMem",
+                "arrayName": "split_mem",
+                "bound": "2",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "taco_vdec_output_ctx",
+                "loc": "software/ta_api/taco_vdec_interface.c:294",
+                "desc": "C 数组 struct DWLLinearMem split_mem[2]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct DWLLinearMem split_mem[2]",
+                "elements": [
+                  {
+                    "label": "[0] 主图偏移\n待拆分",
+                    "type": "struct DWLLinearMem",
+                    "val": "PP0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "DWLLinearMem"
+                  },
+                  {
+                    "label": "[1] 副图偏移\n待拆分",
+                    "type": "struct DWLLinearMem",
+                    "val": "PP1",
+                    "populated": false,
+                    "structId": "DWLLinearMem"
+                  }
+                ]
+              },
               "structs": [
                 {
                   "structId": "taco_vdec_output_ctx",
                   "highlightFields": [
                     "reset_generation",
-                    "pic"
+                    "pic",
+                    "has_split[2]"
                   ],
                   "overrides": {
                     "reset_generation": "gen=1",
@@ -573,7 +1047,7 @@ window.TAB7_WORKBENCH_FILES = [
             }
           },
           {
-            "label": "2/2 SubFD 2.0 零拷贝拆分",
+            "label": "3/3 SubFD 2.0 零拷贝拆分",
             "activeNodeIdx": 2,
             "activeEdgeIdx": -1,
             "funcKey": "taco_vdec_interface_c:taco_vdec_try_split_dual_output",
@@ -586,6 +1060,36 @@ window.TAB7_WORKBENCH_FILES = [
                 "state": "dmabuf_ready",
                 "fdLabel": "sub_fd[0]/sub_fd[1]",
                 "allocLabel": "SubFD 2.0 双分切片"
+              },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct DWLLinearMem",
+                "arrayName": "split_mem",
+                "bound": "2",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "taco_vdec_output_ctx",
+                "loc": "software/ta_api/taco_vdec_interface.c:294",
+                "desc": "C 数组 struct DWLLinearMem split_mem[2]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct DWLLinearMem split_mem[2]",
+                "elements": [
+                  {
+                    "label": "[0] fd_pp0 ★\n主显示 YUV",
+                    "type": "struct DWLLinearMem",
+                    "val": "fd_pp0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "DWLLinearMem"
+                  },
+                  {
+                    "label": "[1] fd_pp1 ★\nAI 缩略 RGB",
+                    "type": "struct DWLLinearMem",
+                    "val": "fd_pp1",
+                    "populated": true,
+                    "lit": false,
+                    "structId": "DWLLinearMem"
+                  }
+                ]
               },
               "structs": [
                 {
@@ -660,17 +1164,31 @@ window.TAB7_WORKBENCH_FILES = [
         "kind": "chain"
       },
       {
+        "fn": "taco_vdec_chn_decode",
+        "line": 1076,
+        "chainId": "ch_chn_ops",
+        "beatIdx": 0,
+        "kind": "chain"
+      },
+      {
         "fn": "taco_vdec_get_frame",
         "line": 1096,
         "chainId": "ch_chn_ops",
-        "beatIdx": 0,
+        "beatIdx": 1,
+        "kind": "chain"
+      },
+      {
+        "fn": "taco_vdec_release_frame",
+        "line": 1489,
+        "chainId": "ch_chn_ops",
+        "beatIdx": 2,
         "kind": "chain"
       },
       {
         "fn": "taco_vdec_chn_reset",
         "line": 1721,
         "chainId": "ch_chn_ops",
-        "beatIdx": 1,
+        "beatIdx": 3,
         "kind": "chain"
       }
     ],
@@ -702,6 +1220,8 @@ window.TAB7_WORKBENCH_FILES = [
           "vfs",
           "cdev_map",
           "anon",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -812,6 +1332,56 @@ window.TAB7_WORKBENCH_FILES = [
                 "rowEntryLabel": "create_chn\n注册 7 回调",
                 "idleText": "client_if 7回调已挂\n等待 BufferRequestCb"
               },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct Client *",
+                "arrayName": "taco_vdec_client",
+                "bound": "MAX_DEC_CHANNELS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "taco_vdec_chn_attr_t",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:316",
+                "desc": "C 数组 struct Client * taco_vdec_client[MAX_DEC_CHANNELS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct Client * taco_vdec_client[MAX_DEC_CHANNELS]",
+                "elements": [
+                  {
+                    "label": "[0] Client *\n已创建",
+                    "type": "struct Client *",
+                    "val": "chn0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "Client"
+                  },
+                  {
+                    "label": "[1] NULL\n空闲",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] NULL\n空闲",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] NULL\n空闲",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "taco_vdec_chn_attr_t",
+                  "highlightFields": [
+                    "type",
+                    "mode",
+                    "frame_buf_cnt"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "client_if 7回调 + DWLInit",
                 "dev": [
@@ -892,6 +1462,58 @@ window.TAB7_WORKBENCH_FILES = [
                 "waitLabel": "SPS 分辨率就绪\n待申领 carveout 帧",
                 "allocLabel": "HeadersDecoded(w,h,dpb)"
               },
+              "array": {
+                "profile": "libdec24",
+                "cType": "taco_vdec_state_t",
+                "arrayName": "taco_vdec_state",
+                "bound": "MAX_DEC_CHANNELS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "Client",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:317",
+                "desc": "C 数组 taco_vdec_state_t taco_vdec_state[MAX_DEC_CHANNELS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "taco_vdec_state_t taco_vdec_state[MAX_DEC_CHANNELS]",
+                "elements": [
+                  {
+                    "label": "[0] HEADERS_RDY\nSPS解析完",
+                    "type": "taco_vdec_state_t",
+                    "val": "RDY",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] UNINT\nidle",
+                    "type": "taco_vdec_state_t",
+                    "val": "UNINT",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] UNINT\nidle",
+                    "type": "taco_vdec_state_t",
+                    "val": "UNINT",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] UNINT\nidle",
+                    "type": "taco_vdec_state_t",
+                    "val": "UNINT",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "Client",
+                  "highlightFields": [
+                    "new_hdr",
+                    "max_buffers",
+                    "max_frm_buffers"
+                  ],
+                  "overrides": {
+                    "new_hdr": "1 (SPS/DPB Ready)"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "HeadersDecodedCb (L422)",
                 "dev": [
@@ -980,6 +1602,62 @@ window.TAB7_WORKBENCH_FILES = [
                 "fdLabel": "vb_linear[pool_blk]",
                 "allocLabel": "carveout-heap-cacheable"
               },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct DWLLinearMem",
+                "arrayName": "ext_buffers",
+                "bound": "MAX_BUFFERS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "DWLLinearMem",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:78",
+                "desc": "C 数组 struct DWLLinearMem ext_buffers[MAX_BUFFERS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct DWLLinearMem ext_buffers[MAX_BUFFERS]",
+                "elements": [
+                  {
+                    "label": "[0] pool_blk#0\nmmz_fd=4",
+                    "type": "struct DWLLinearMem",
+                    "val": "fd4",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "DWLLinearMem"
+                  },
+                  {
+                    "label": "[1] pool_blk#1\n已挂",
+                    "type": "struct DWLLinearMem",
+                    "val": "fd5",
+                    "populated": true,
+                    "structId": "DWLLinearMem"
+                  },
+                  {
+                    "label": "[2] NULL\n待申领",
+                    "type": "struct DWLLinearMem",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] NULL\n待申领",
+                    "type": "struct DWLLinearMem",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "DWLLinearMem",
+                  "highlightFields": [
+                    "pool_blk_id",
+                    "mmz_fd",
+                    "bus_address",
+                    "mem_type"
+                  ],
+                  "overrides": {
+                    "mmz_fd": "4 (carveout-cacheable)",
+                    "mem_type": "DWL_MEM_TYPE_DPB"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "L78 DWLMallocBlockCacheable",
                 "dev": [
@@ -1058,6 +1736,55 @@ window.TAB7_WORKBENCH_FILES = [
                 "fdLabel": "DispatchNextBuf",
                 "allocLabel": "BufferDecodedCb@L484"
               },
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "is_used",
+                "bound": "MAX_BUFFERS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "Client",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:484",
+                "desc": "C 数组 u32 is_used[MAX_BUFFERS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 is_used[MAX_BUFFERS]",
+                "elements": [
+                  {
+                    "label": "[0] is_used=0\n已解码可投递",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] is_used=1\n硬件参考中",
+                    "type": "u32",
+                    "val": "1",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] is_used=0\n空闲",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] is_used=0\n空闲",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "Client",
+                  "highlightFields": [
+                    "num_of_output_pics",
+                    "pic_fifo",
+                    "ext_buffers[MAX_BUFFERS]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "BufferDecodedCb@L484 触发投递",
                 "dev": [
@@ -1078,7 +1805,7 @@ window.TAB7_WORKBENCH_FILES = [
       },
       "ch_chn_ops": {
         "id": "ch_chn_ops",
-        "title": "taco_vdec_get_frame (CacheSync) / taco_vdec_chn_reset",
+        "title": "通道操作集: chn_decode / get_frame (CacheSync) / release_frame / chn_reset",
         "origin": {
           "kind": "userspace_sdk_chain",
           "hasUserspaceApp": true,
@@ -1101,17 +1828,28 @@ window.TAB7_WORKBENCH_FILES = [
         },
         "mounts": [
           "anon",
+          "array",
           "struct",
           "shell"
         ],
         "nodes": [
           {
-            "fn": "A: taco_vdec_get_frame",
+            "fn": "A: taco_vdec_chn_decode",
+            "funcKey": "taco_vdec_chn_api_c:taco_vdec_chn_decode",
+            "sub": "校验 client[chn]\nL1086 internal_decode"
+          },
+          {
+            "fn": "B: taco_vdec_get_frame",
             "funcKey": "taco_vdec_chn_api_c:taco_vdec_get_frame",
             "sub": "taco_internal_vdec_get_frame@1106\nCache Sync for CPU@1462"
           },
           {
-            "fn": "B: taco_vdec_chn_reset",
+            "fn": "C: taco_vdec_release_frame",
+            "funcKey": "taco_vdec_chn_api_c:taco_vdec_release_frame",
+            "sub": "L1490 release_frame_impl\nVCDecPictureConsumed"
+          },
+          {
+            "fn": "D: taco_vdec_chn_reset",
             "funcKey": "taco_vdec_chn_api_c:taco_vdec_chn_reset",
             "sub": "ReleaseDemuxer@1748\ntaco_internal_vdec_chn_reset@1751"
           }
@@ -1119,8 +1857,86 @@ window.TAB7_WORKBENCH_FILES = [
         "arrows": [],
         "beats": [
           {
-            "label": "1/2 get_frame + Cache Sync",
+            "label": "1/4 chn_decode 查 client[] 送解",
             "activeNodeIdx": 0,
+            "activeEdgeIdx": -1,
+            "funcKey": "taco_vdec_chn_api_c:taco_vdec_chn_decode",
+            "hl": [
+              1086
+            ],
+            "note": "L1076 taco_vdec_chn_decode 索引 taco_vdec_client[chn_idx] 非空后调 taco_internal_internal_decode@1086 推送码流块。",
+            "modelState": {
+              "anon": {
+                "state": "allocating",
+                "waitLabel": "待解码 packet 入队列\n等硬件输出 dmabuf"
+              },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct Client *",
+                "arrayName": "taco_vdec_client",
+                "bound": "MAX_DEC_CHANNELS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "DecInput",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:1080",
+                "desc": "C 数组 struct Client * taco_vdec_client[MAX_DEC_CHANNELS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct Client * taco_vdec_client[MAX_DEC_CHANNELS]",
+                "elements": [
+                  {
+                    "label": "[0] Client *\n正在送解",
+                    "type": "struct Client *",
+                    "val": "chn0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "Client"
+                  },
+                  {
+                    "label": "[1] NULL",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] NULL",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] NULL",
+                    "type": "struct Client *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "DecInput",
+                  "highlightFields": [
+                    "pic_id",
+                    "data_len",
+                    "dec_ret"
+                  ]
+                }
+              ],
+              "shell": {
+                "badge": "taco_vdec_chn_decode@1076",
+                "dev": [
+                  "/dev/hantrodec [10:dyn0]"
+                ],
+                "sys": [
+                  "/sys/class/misc/hantrodec/dev=10:dyn0"
+                ],
+                "proc": [
+                  "/proc/self/fd/3 -> /dev/hantrodec"
+                ]
+              }
+            }
+          },
+          {
+            "label": "2/4 get_frame + Cache Sync",
+            "activeNodeIdx": 1,
             "activeEdgeIdx": -1,
             "funcKey": "taco_vdec_chn_api_c:taco_vdec_get_frame",
             "hl": [
@@ -1132,6 +1948,45 @@ window.TAB7_WORKBENCH_FILES = [
                 "state": "dmabuf_ready",
                 "fdLabel": "DMA_BUF_IOCTL_SYNC",
                 "allocLabel": "CpuStart Cache Invalidate"
+              },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct DecPicture",
+                "arrayName": "pictures",
+                "bound": "DEC_MAX_OUT_COUNT",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "DWLLinearMem",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:1096",
+                "desc": "C 数组 struct DecPicture pictures[DEC_MAX_OUT_COUNT]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct DecPicture pictures[DEC_MAX_OUT_COUNT]",
+                "elements": [
+                  {
+                    "label": "[0] PP0 输出\nCacheSync CPU",
+                    "type": "struct DecPicture",
+                    "val": "fd4",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] PP1 输出\n待同步",
+                    "type": "struct DecPicture",
+                    "val": "fd5",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] unused",
+                    "type": "struct DecPicture",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] unused",
+                    "type": "struct DecPicture",
+                    "val": "0",
+                    "populated": false
+                  }
+                ]
               },
               "structs": [
                 {
@@ -1164,8 +2019,85 @@ window.TAB7_WORKBENCH_FILES = [
             }
           },
           {
-            "label": "2/2 taco_vdec_chn_reset 强复位",
-            "activeNodeIdx": 1,
+            "label": "3/4 release_frame 归还输出帧",
+            "activeNodeIdx": 2,
+            "activeEdgeIdx": -1,
+            "funcKey": "taco_vdec_chn_api_c:taco_vdec_release_frame",
+            "hl": [
+              1490
+            ],
+            "note": "L1489 taco_vdec_release_frame 转发到 taco_vdec_release_frame_impl@1490，通知 VCDecPictureConsumed 将缓冲还给 DPB/ext_buffers 池复用。",
+            "modelState": {
+              "anon": {
+                "state": "dmabuf_ready",
+                "fdLabel": "Consumed(fd4)",
+                "allocLabel": "归还缓冲给DPB池"
+              },
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "is_used",
+                "bound": "MAX_BUFFERS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "DecPictures",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:1489",
+                "desc": "C 数组 u32 is_used[MAX_BUFFERS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 is_used[MAX_BUFFERS]",
+                "elements": [
+                  {
+                    "label": "[0] is_used=0 ★\n已归还DPB",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] is_used=1\n用户持有中",
+                    "type": "u32",
+                    "val": "1",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] is_used=0",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] is_used=0",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "DecPictures",
+                  "highlightFields": [
+                    "pictures[DEC_MAX_OUT_COUNT]"
+                  ]
+                }
+              ],
+              "shell": {
+                "badge": "taco_vdec_release_frame@1489",
+                "dev": [
+                  "/dev/hantrodec [10:dyn0]",
+                  "/dev/dma_heap/carveout-heap-cacheable"
+                ],
+                "sys": [
+                  "/sys/class/misc/hantrodec/dev=10:dyn0"
+                ],
+                "proc": [
+                  "/proc/self/fd/4 -> anon_inode:dmabuf (returned)"
+                ]
+              }
+            }
+          },
+          {
+            "label": "4/4 taco_vdec_chn_reset 强复位",
+            "activeNodeIdx": 3,
             "activeEdgeIdx": -1,
             "funcKey": "taco_vdec_chn_api_c:taco_vdec_chn_reset",
             "hl": [
@@ -1176,6 +2108,45 @@ window.TAB7_WORKBENCH_FILES = [
               "anon": {
                 "state": "idle",
                 "waitLabel": "Reset 清空排队\n旧帧归还前拦截"
+              },
+              "array": {
+                "profile": "libdec24",
+                "cType": "taco_vdec_state_t",
+                "arrayName": "taco_vdec_state",
+                "bound": "MAX_DEC_CHANNELS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "Client",
+                "loc": "software/ta_api/taco_vdec_chn_api.c:1721",
+                "desc": "C 数组 taco_vdec_state_t taco_vdec_state[MAX_DEC_CHANNELS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "taco_vdec_state_t taco_vdec_state[MAX_DEC_CHANNELS]",
+                "elements": [
+                  {
+                    "label": "[0] RESET ★\n状态清零",
+                    "type": "taco_vdec_state_t",
+                    "val": "RESET",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] UNINT",
+                    "type": "taco_vdec_state_t",
+                    "val": "UNINT",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] UNINT",
+                    "type": "taco_vdec_state_t",
+                    "val": "UNINT",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] UNINT",
+                    "type": "taco_vdec_state_t",
+                    "val": "UNINT",
+                    "populated": false
+                  }
+                ]
               },
               "structs": [
                 {
@@ -1272,6 +2243,7 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "taco_vdec_capture_*"
         },
         "mounts": [
+          "array",
           "list",
           "struct",
           "shell"
@@ -1329,6 +2301,46 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "taco_vdec_decode@874 返回后记入 capture_result@543；遇到 FATAL 时于 L550 自动调用 trigger_locked。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct capture *",
+                "arrayName": "captures",
+                "bound": "TACO_VDEC_CAPTURE_MAX_SESSIONS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "capture",
+                "loc": "software/ta_api/taco_vdec_capture.c:49",
+                "desc": "C 数组 struct capture * captures[TACO_VDEC_CAPTURE_MAX_SESSIONS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct capture * captures[TACO_VDEC_CAPTURE_MAX_SESSIONS]",
+                "elements": [
+                  {
+                    "label": "[0] cap0 ★\nFATAL触发",
+                    "type": "struct capture *",
+                    "val": "c0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "capture"
+                  },
+                  {
+                    "label": "[1] NULL\nMAX=16",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
               "list": {
                 "listName": "capture_records",
                 "nodes": [
@@ -1378,6 +2390,46 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "tamediacodec_dec.c@191 通过 dlsym 调用 taco_vdec_capture_trigger@556，取 capture_lock 查 session 后于 L560 调 trigger_locked()。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct capture *",
+                "arrayName": "captures",
+                "bound": "TACO_VDEC_CAPTURE_MAX_SESSIONS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "capture",
+                "loc": "software/ta_api/taco_vdec_capture.c:49",
+                "desc": "C 数组 struct capture * captures[TACO_VDEC_CAPTURE_MAX_SESSIONS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct capture * captures[TACO_VDEC_CAPTURE_MAX_SESSIONS]",
+                "elements": [
+                  {
+                    "label": "[0] cap0 ★\nmanual",
+                    "type": "struct capture *",
+                    "val": "c0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "capture"
+                  },
+                  {
+                    "label": "[1] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
               "list": {
                 "listName": "capture_trigger",
                 "nodes": [
@@ -1428,6 +2480,46 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "trigger_locked@168 设置 trigger_reason 与 post_ms 截止时间，通过 pthread_cond_broadcast(&capture_changed)@178 唤醒写盘线程。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct capture *",
+                "arrayName": "captures",
+                "bound": "TACO_VDEC_CAPTURE_MAX_SESSIONS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "capture",
+                "loc": "software/ta_api/taco_vdec_capture.c:168",
+                "desc": "C 数组 struct capture * captures[TACO_VDEC_CAPTURE_MAX_SESSIONS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct capture * captures[TACO_VDEC_CAPTURE_MAX_SESSIONS]",
+                "elements": [
+                  {
+                    "label": "[0] cap0 ★\nwriter唤醒",
+                    "type": "struct capture *",
+                    "val": "c0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "capture"
+                  },
+                  {
+                    "label": "[1] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
               "list": {
                 "listName": "capture_condvar",
                 "nodes": [
@@ -1478,6 +2570,46 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "taco_vdec_capture_wait@596 调用 pthread_cond_timedwait 阻塞等待 done，确保复现包安全落盘。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct capture *",
+                "arrayName": "captures",
+                "bound": "TACO_VDEC_CAPTURE_MAX_SESSIONS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "capture",
+                "loc": "software/ta_api/taco_vdec_capture.c:596",
+                "desc": "C 数组 struct capture * captures[TACO_VDEC_CAPTURE_MAX_SESSIONS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct capture * captures[TACO_VDEC_CAPTURE_MAX_SESSIONS]",
+                "elements": [
+                  {
+                    "label": "[0] cap0 ★\nDONE",
+                    "type": "struct capture *",
+                    "val": "c0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "capture"
+                  },
+                  {
+                    "label": "[1] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] NULL",
+                    "type": "struct capture *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
               "list": {
                 "listName": "capture_wait",
                 "nodes": [
@@ -1573,7 +2705,8 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "vfs",
           "cdev_map",
-          "list",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -1611,7 +2744,7 @@ window.TAB7_WORKBENCH_FILES = [
         ],
         "beats": [
           {
-            "label": "1/2 PP0 打开 /dev/hantrodec_pp",
+            "label": "1/3 PP0 取池实例 + 打开 pp",
             "activeNodeIdx": 0,
             "activeEdgeIdx": 0,
             "funcKey": "taco_pp_internal_c:taco_PP0_internal_process_optimized",
@@ -1670,14 +2803,56 @@ window.TAB7_WORKBENCH_FILES = [
                 "modalKey": "hantrodec_pp",
                 "capText": "M10:dyn1\n/dev/hantrodec_pp"
               },
-              "list": {
-                "listName": "pp0_instance_pool",
-                "nodes": [
-                  "slot[0]: vdec1",
-                  "5s超时池"
-                ],
-                "litIdx": 0
+              "array": {
+                "profile": "libdec24",
+                "cType": "taco_pp_instance_t",
+                "arrayName": "instances",
+                "bound": "MAX_PP_INSTANCES_PER_POOL",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "taco_pp_pool_t",
+                "loc": "software/ta_api/taco_pp_internal.c:196",
+                "desc": "C 数组 taco_pp_instance_t instances[MAX_PP_INSTANCES_PER_POOL]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "taco_pp_instance_t instances[MAX_PP_INSTANCES_PER_POOL]",
+                "elements": [
+                  {
+                    "label": "[0] vpp_inst ★\nin_use=1",
+                    "type": "taco_pp_instance_t",
+                    "val": "active",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "taco_pp_instance_t"
+                  },
+                  {
+                    "label": "[1] empty\nref=0",
+                    "type": "taco_pp_instance_t",
+                    "val": "idle",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] empty",
+                    "type": "taco_pp_instance_t",
+                    "val": "idle",
+                    "populated": false
+                  },
+                  {
+                    "label": "[127] MAX\npool[1]",
+                    "type": "taco_pp_instance_t",
+                    "val": "idle",
+                    "populated": false
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "taco_pp_pool_t",
+                  "highlightFields": [
+                    "instances[MAX_PP_INSTANCES_PER_POOL]",
+                    "instance_count",
+                    "pool_mutex"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "PP0 -> /dev/hantrodec_pp (L3372)",
                 "dev": [
@@ -1695,14 +2870,130 @@ window.TAB7_WORKBENCH_FILES = [
             }
           },
           {
-            "label": "2/2 VCDecDecode 走独立 PP 核",
+            "label": "2/3 DWLInit 绑定 dec_dwl_devices[PP]",
+            "activeNodeIdx": 1,
+            "activeEdgeIdx": -1,
+            "funcKey": "dwl_linux_hw_c:DWLInit",
+            "hl": [
+              588
+            ],
+            "note": "L3374 DWLInit 打开独立 /dev/hantrodec_pp 与 /dev/mem mmap，登记到 dec_dwl_devices[1] 并保存 dwl 指针至 taco_pp_instance_t。",
+            "modelState": {
+              "vfs": {
+                "stage": "fops_swapped",
+                "focusRow": "hantrodec_pp",
+                "minor": "10:dyn1",
+                "priv": "pp_vcmd_mgr",
+                "litFile": true,
+                "rows": [
+                  {
+                    "key": "hantrodec",
+                    "path": "/dev/hantrodec",
+                    "rdev": "10:dyn0",
+                    "fopsLabel": "&hantrodec_fops",
+                    "present": true,
+                    "active": false
+                  },
+                  {
+                    "key": "hantrodec_pp",
+                    "path": "/dev/hantrodec\n_pp",
+                    "rdev": "10:dyn1",
+                    "fopsLabel": "&hantrodec_fops",
+                    "present": true,
+                    "active": true
+                  },
+                  {
+                    "key": "mem",
+                    "path": "/dev/mem\n(VCMD 2MB)",
+                    "rdev": "1:1",
+                    "fopsLabel": "&memory_fops",
+                    "present": true,
+                    "active": false
+                  },
+                  {
+                    "key": "vcd_misc",
+                    "path": "/proc/umap/vdec",
+                    "rdev": "procfs",
+                    "present": true,
+                    "active": false,
+                    "isMisc": true,
+                    "swapFops": "&umap_ops"
+                  }
+                ]
+              },
+              "cdev": {
+                "profile": "libdec24",
+                "mode": "misc10",
+                "pillarCount": 2,
+                "memOpen": true,
+                "lit": "pillar1",
+                "modalKey": "hantrodec_pp",
+                "capText": "M10:dyn1 + /dev/mem"
+              },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct HANTRODWL *",
+                "arrayName": "dec_dwl_devices",
+                "bound": "DWL_DEVICE_TYPE_MAX",
+                "cols": 2,
+                "litIdx": 1,
+                "structId": "taco_pp_instance_t",
+                "loc": "software/linux/dwl/dwl_linux_hw.c:150",
+                "desc": "C 数组 struct HANTRODWL * dec_dwl_devices[DWL_DEVICE_TYPE_MAX]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct HANTRODWL * dec_dwl_devices[DWL_DEVICE_TYPE_MAX]",
+                "elements": [
+                  {
+                    "label": "[0] hantrodec\nDEC 主设备",
+                    "type": "struct HANTRODWL *",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[1] hantrodec_pp ★\nPP0 独立核",
+                    "type": "struct HANTRODWL *",
+                    "val": "dwl_pp",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "HANTRODWL"
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "taco_pp_instance_t",
+                  "highlightFields": [
+                    "vpp_inst",
+                    "dwl",
+                    "dec_cfg",
+                    "ref_count"
+                  ]
+                }
+              ],
+              "shell": {
+                "badge": "L3374 DWLInit(hantrodec_pp)",
+                "dev": [
+                  "/dev/hantrodec_pp [10:dyn1]",
+                  "+ /dev/mem [1:1] (mmap)"
+                ],
+                "sys": [
+                  "/sys/class/misc/hantrodec_pp/dev=10:dyn1"
+                ],
+                "proc": [
+                  "+ /proc/self/fd/3 -> /dev/hantrodec_pp",
+                  "+ /proc/self/maps -> /dev/mem"
+                ]
+              }
+            }
+          },
+          {
+            "label": "3/3 VCDecDecode 走独立 PP 核",
             "activeNodeIdx": 2,
             "activeEdgeIdx": -1,
-            "funcKey": "taco_pp_internal_c:taco_PP0_internal_process_optimized",
+            "funcKey": "vcdecapi_c:VCDecDecode",
             "hl": [
-              3896
+              1106
             ],
-            "note": "初始化 DEC_PPDEC 后于 L3896 调用 VCDecDecode() 编码 VCMD 指令执行纯后处理。",
+            "note": "初始化 DEC_PPDEC 后于 L3896 调用 VCDecDecode() 经 VCDecInst.VCDecDecode 分派到 VCDecPpDecode，编码 VCMD 指令执行纯后处理。",
             "modelState": {
               "vfs": {
                 "stage": "fops_swapped",
@@ -1753,14 +3044,56 @@ window.TAB7_WORKBENCH_FILES = [
                 "modalKey": "hantrodec_pp",
                 "capText": "M10:dyn1"
               },
-              "list": {
-                "listName": "pp0_run",
-                "nodes": [
-                  "VCDecSetInfo@3889",
-                  "VCDecDecode@3896"
-                ],
-                "litIdx": 1
+              "array": {
+                "profile": "libdec24",
+                "cType": "taco_pp_instance_t",
+                "arrayName": "instances",
+                "bound": "MAX_PP_INSTANCES_PER_POOL",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "VCDecInst",
+                "loc": "software/ta_api/taco_pp_internal.c:3896",
+                "desc": "C 数组 taco_pp_instance_t instances[MAX_PP_INSTANCES_PER_POOL]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "taco_pp_instance_t instances[MAX_PP_INSTANCES_PER_POOL]",
+                "elements": [
+                  {
+                    "label": "[0] DEC_PPDEC ★\n执行 VCMD",
+                    "type": "taco_pp_instance_t",
+                    "val": "RUN",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "VCDecInst"
+                  },
+                  {
+                    "label": "[1] idle",
+                    "type": "taco_pp_instance_t",
+                    "val": "idle",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] idle",
+                    "type": "taco_pp_instance_t",
+                    "val": "idle",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] idle",
+                    "type": "taco_pp_instance_t",
+                    "val": "idle",
+                    "populated": false
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "VCDecInst",
+                  "highlightFields": [
+                    "codec",
+                    "inst",
+                    "enum DecRet (*VCDecDecode)(struct VCDecInst *vcdec, struct DecOutput *output, struct DecInputParameters *param)"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "L3896 VCDecDecode(DEC_PPDEC)",
                 "dev": [
@@ -1805,7 +3138,8 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "vfs",
           "cdev_map",
-          "list",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -1831,14 +3165,14 @@ window.TAB7_WORKBENCH_FILES = [
         ],
         "beats": [
           {
-            "label": "1/1 PP1 128 槽 LRU + VCDecDecode",
+            "label": "1/2 PP1 查 128 槽 LRU 实例池",
             "activeNodeIdx": 0,
             "activeEdgeIdx": 0,
             "funcKey": "taco_pp_internal_c:taco_PP1_internal_process_optimized",
             "hl": [
               5024
             ],
-            "note": "ta_cv_internal.c@622 调 taco_pp1_process() -> taco_PP1_internal_process_optimized@5016，通过 128 槽 LRU 实例池复用 /dev/hantrodec。",
+            "note": "ta_cv_internal.c@622 调 taco_pp1_process() -> taco_PP1_internal_process_optimized@5016，命中/淘汰 128 槽 LRU 实例池复用 /dev/hantrodec。",
             "modelState": {
               "vfs": {
                 "stage": "fops_swapped",
@@ -1889,20 +3223,187 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10:dyn0\n/dev/hantrodec"
               },
-              "list": {
-                "listName": "pp1_lru_pool",
-                "nodes": [
-                  "Slot[0..127]",
-                  "LRU hit/evict@5024",
-                  "VCDecDecode@5508"
-                ],
-                "litIdx": 1
+              "array": {
+                "profile": "libdec24",
+                "cType": "taco_pp1_instance_t",
+                "arrayName": "instances",
+                "bound": "MAX_PP_INSTANCES_PER_POOL",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "taco_pp_pool_t",
+                "loc": "software/ta_api/taco_pp_internal.c:261",
+                "desc": "C 数组 taco_pp1_instance_t instances[MAX_PP_INSTANCES_PER_POOL]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "taco_pp1_instance_t instances[MAX_PP_INSTANCES_PER_POOL]",
+                "elements": [
+                  {
+                    "label": "[0] LRU hit ★\nlast_used=now",
+                    "type": "taco_pp1_instance_t",
+                    "val": "hit",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "taco_pp_instance_t"
+                  },
+                  {
+                    "label": "[1] cached\nref=0",
+                    "type": "taco_pp1_instance_t",
+                    "val": "idle",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] empty",
+                    "type": "taco_pp1_instance_t",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[127] evict\nLRU最老",
+                    "type": "taco_pp1_instance_t",
+                    "val": "evict",
+                    "populated": false
+                  }
+                ]
               },
+              "structs": [
+                {
+                  "structId": "taco_pp_pool_t",
+                  "highlightFields": [
+                    "instances[MAX_PP_INSTANCES_PER_POOL]",
+                    "instance_count",
+                    "last_cleanup"
+                  ]
+                }
+              ],
               "shell": {
-                "badge": "PP1 LRU 128槽 -> VCDecDecode",
+                "badge": "PP1 LRU 128槽 -> get_or_create@5024",
                 "dev": [
                   "/dev/hantrodec [10:dyn0]",
                   "/dev/mem [1:1]"
+                ],
+                "sys": [
+                  "/sys/class/misc/hantrodec/dev=10:dyn0"
+                ],
+                "proc": [
+                  "/proc/self/fd/3 -> /dev/hantrodec",
+                  "/proc/umap/vdec/pp/frame_timing"
+                ]
+              }
+            }
+          },
+          {
+            "label": "2/2 VCDecDecode 执行 PP1 VCMD",
+            "activeNodeIdx": 1,
+            "activeEdgeIdx": -1,
+            "funcKey": "vcdecapi_c:VCDecDecode",
+            "hl": [
+              1106
+            ],
+            "note": "L5508 调用 vcdecapi.c VCDecDecode()，经 /dev/hantrodec 下发 PP1 后处理命令包并统计 frame_timing。",
+            "modelState": {
+              "vfs": {
+                "stage": "fops_swapped",
+                "focusRow": "hantrodec",
+                "minor": "10:dyn0",
+                "priv": "vcmd_mgr",
+                "litFile": true,
+                "rows": [
+                  {
+                    "key": "hantrodec",
+                    "path": "/dev/hantrodec",
+                    "rdev": "10:dyn0",
+                    "fopsLabel": "&hantrodec_fops",
+                    "present": true,
+                    "active": true
+                  },
+                  {
+                    "key": "hantrodec_pp",
+                    "path": "/dev/hantrodec\n_pp",
+                    "rdev": "10:dyn1",
+                    "fopsLabel": "&hantrodec_fops",
+                    "present": true,
+                    "active": false
+                  },
+                  {
+                    "key": "mem",
+                    "path": "/dev/mem\n(VCMD 2MB)",
+                    "rdev": "1:1",
+                    "fopsLabel": "&memory_fops",
+                    "present": true,
+                    "active": false
+                  },
+                  {
+                    "key": "vcd_misc",
+                    "path": "/proc/umap/vdec",
+                    "rdev": "procfs",
+                    "present": true,
+                    "active": false,
+                    "isMisc": true,
+                    "swapFops": "&umap_ops"
+                  }
+                ]
+              },
+              "cdev": {
+                "profile": "libdec24",
+                "mode": "misc10",
+                "pillarCount": 2,
+                "lit": "misc10",
+                "capText": "M10:dyn0 RUN"
+              },
+              "array": {
+                "profile": "libdec24",
+                "cType": "taco_pp1_instance_t",
+                "arrayName": "instances",
+                "bound": "MAX_PP_INSTANCES_PER_POOL",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "taco_pp_instance_t",
+                "loc": "software/ta_api/taco_pp_internal.c:5508",
+                "desc": "C 数组 taco_pp1_instance_t instances[MAX_PP_INSTANCES_PER_POOL]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "taco_pp1_instance_t instances[MAX_PP_INSTANCES_PER_POOL]",
+                "elements": [
+                  {
+                    "label": "[0] PP1 RUN ★\nVCDecDecode",
+                    "type": "taco_pp1_instance_t",
+                    "val": "run",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "taco_pp_instance_t"
+                  },
+                  {
+                    "label": "[1] cached",
+                    "type": "taco_pp1_instance_t",
+                    "val": "idle",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] empty",
+                    "type": "taco_pp1_instance_t",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[127] empty",
+                    "type": "taco_pp1_instance_t",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "taco_pp_instance_t",
+                  "highlightFields": [
+                    "vpp_inst",
+                    "config",
+                    "last_used",
+                    "in_use"
+                  ]
+                }
+              ],
+              "shell": {
+                "badge": "L5508 VCDecDecode(PP1) 运行态",
+                "dev": [
+                  "/dev/hantrodec [10:dyn0] (LINK_RUN)",
+                  "/dev/dma_heap/carveout-heap-cacheable"
                 ],
                 "sys": [
                   "/sys/class/misc/hantrodec/dev=10:dyn0"
@@ -1995,7 +3496,7 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "VCDec*"
         },
         "mounts": [
-          "xarray",
+          "array",
           "struct",
           "shell"
         ],
@@ -2058,15 +3559,44 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "VCDecInit@633 在 #ifdef ENABLE_TACO_H264_SUPPORT 下将 vcdec->VCDecDecode 指向 taco_VCDecH264Decode；L803 对 JPEG 绑定 VCDecJpegDecode。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "sf_frm_sizes",
+                "bound": "8",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "VCDecInst 虚表分派",
-                "labels": [
-                  "[0]: taco_VCDecH264Decode",
-                  "[1]: VCDecHevcDecode",
-                  "[2]: VCDecJpegDecode",
-                  "[3]: VCDecPpDecode"
+                "structId": "VCDecInst",
+                "loc": "software/source/common/vcdecapi.c:633",
+                "desc": "C 数组 u32 sf_frm_sizes[8]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 sf_frm_sizes[8]",
+                "elements": [
+                  {
+                    "label": "[0] codec=H264 ★\ntaco_H264",
+                    "type": "u32",
+                    "val": "AVC",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "VCDecInst"
+                  },
+                  {
+                    "label": "[1] HEVC\nVCDecHevc",
+                    "type": "u32",
+                    "val": "HEVC",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] JPEG\nVCDecJpeg",
+                    "type": "u32",
+                    "val": "JPEG",
+                    "populated": true
+                  },
+                  {
+                    "label": "[3..7] ...",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
               "structs": [
@@ -2103,15 +3633,44 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "VCDecDecode@1196 直接通过函数指针 vcdec->VCDecDecode(vcdec, &dec_out, param) 进入对应 codec wrapper。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "sf_frm_sizes",
+                "bound": "8",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "VCDecInst 虚表分派",
-                "labels": [
-                  "[0]: taco_VCDecH264Decode",
-                  "[1]: VCDecHevcDecode",
-                  "[2]: VCDecJpegDecode",
-                  "[3]: VCDecPpDecode"
+                "structId": "VCDecInst",
+                "loc": "software/source/common/vcdecapi.c:1196",
+                "desc": "C 数组 u32 sf_frm_sizes[8]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 sf_frm_sizes[8]",
+                "elements": [
+                  {
+                    "label": "[0] VCDecDecode ★\n->H264/HEVC",
+                    "type": "u32",
+                    "val": "L1196",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "VCDecInst"
+                  },
+                  {
+                    "label": "[1] stream_info",
+                    "type": "u32",
+                    "val": "strm",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] prev_len",
+                    "type": "u32",
+                    "val": "len",
+                    "populated": true
+                  },
+                  {
+                    "label": "[3] idle",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
               "structs": [
@@ -2148,15 +3707,32 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "taco_VCDecH264Decode@2428 直接调用 h264decapi.c 的 taco_H264DecDecode(vcdec->inst, &H264_input, &H264_output)。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
+              "array": {
+                "profile": "libdec24",
+                "cType": "u8 *",
+                "arrayName": "stream",
+                "bound": "2",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "VCDecInst 虚表分派",
-                "labels": [
-                  "[0]: taco_H264DecDecode",
-                  "[1]: HevcDecDecode",
-                  "[2]: JpegDecDecode",
-                  "[3]: PPDecode"
+                "structId": "DecInput",
+                "loc": "software/source/common/vcdecapi.c:2428",
+                "desc": "C 数组 u8 * stream[2]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u8 * stream[2]",
+                "elements": [
+                  {
+                    "label": "[0] stream[0] ★\n输入码流首址",
+                    "type": "u8 *",
+                    "val": "virt",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "DecInput"
+                  },
+                  {
+                    "label": "[1] stream[1]\n当前扫描游标",
+                    "type": "u8 *",
+                    "val": "cur",
+                    "populated": true
+                  }
                 ]
               },
               "structs": [
@@ -2194,15 +3770,44 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "VCDecJpegDecode@3836 填充 JpegDecInput 后直接调用 jpegdecapi.c 的 JpegDecDecode()。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
-                "litIdx": 2,
-                "headerLabel": "VCDecInst 虚表分派",
-                "labels": [
-                  "[0]: taco_H264DecDecode",
-                  "[1]: HevcDecDecode",
-                  "[2]: JpegDecDecode@3836",
-                  "[3]: PPDecode"
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct DWLLinearMem",
+                "arrayName": "stream_mem_input",
+                "bound": "MAX_STRM_BUFFERS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "JpegDecoderImpl",
+                "loc": "software/source/common/vcdecapi.c:3836",
+                "desc": "C 数组 struct DWLLinearMem stream_mem_input[MAX_STRM_BUFFERS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct DWLLinearMem stream_mem_input[MAX_STRM_BUFFERS]",
+                "elements": [
+                  {
+                    "label": "[0] strm_buf[0] ★\nJPEG输入DMA",
+                    "type": "struct DWLLinearMem",
+                    "val": "dma0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "DWLLinearMem"
+                  },
+                  {
+                    "label": "[1] strm_buf[1]",
+                    "type": "struct DWLLinearMem",
+                    "val": "dma1",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] unused",
+                    "type": "struct DWLLinearMem",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] unused",
+                    "type": "struct DWLLinearMem",
+                    "val": "NULL",
+                    "populated": false
+                  }
                 ]
               },
               "structs": [
@@ -2256,7 +3861,8 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "VCDec*"
         },
         "mounts": [
-          "xarray",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -2283,17 +3889,53 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "VCDecNextPicture@1300 经函数指针调用具体解码器的 NextPicture (由 taco_internal_vdec_get_frame / PP 调用)。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct DecPicture",
+                "arrayName": "pictures",
+                "bound": "DEC_MAX_OUT_COUNT",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "控制分派",
-                "labels": [
-                  "NextPic@1300",
-                  "Abort@1403",
-                  "AbortAfter@1430",
-                  "Release@1454"
+                "structId": "DecPictures",
+                "loc": "software/source/common/vcdecapi.c:1300",
+                "desc": "C 数组 struct DecPicture pictures[DEC_MAX_OUT_COUNT]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct DecPicture pictures[DEC_MAX_OUT_COUNT]",
+                "elements": [
+                  {
+                    "label": "[0] PP0 输出 ★\nYUV/Tile",
+                    "type": "struct DecPicture",
+                    "val": "pic0",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] PP1 输出\nRGB/Crop",
+                    "type": "struct DecPicture",
+                    "val": "pic1",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] unused",
+                    "type": "struct DecPicture",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] unused",
+                    "type": "struct DecPicture",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "DecPictures",
+                  "highlightFields": [
+                    "pictures[DEC_MAX_OUT_COUNT]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "VCDecNextPicture@1300",
                 "dev": [
@@ -2318,17 +3960,43 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "reset_chn 时 taco_internal_vdec_chn_reset@1574 调用 VCDecAbort() 中止当前解码器。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
-                "litIdx": 1,
-                "headerLabel": "控制分派",
-                "labels": [
-                  "NextPic@1300",
-                  "Abort@1403",
-                  "AbortAfter@1430",
-                  "Release@1454"
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "sf_frm_sizes",
+                "bound": "8",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "VCDecInst",
+                "loc": "software/source/common/vcdecapi.c:1403",
+                "desc": "C 数组 u32 sf_frm_sizes[8]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 sf_frm_sizes[8]",
+                "elements": [
+                  {
+                    "label": "[0] Abort ★\nvcdec->Abort()",
+                    "type": "u32",
+                    "val": "STOP",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "VCDecInst"
+                  },
+                  {
+                    "label": "[1] 清队列",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "VCDecInst",
+                  "highlightFields": [
+                    "codec",
+                    "activity"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "VCDecAbort@1403",
                 "dev": [
@@ -2410,8 +4078,9 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "VCDec*"
         },
         "mounts": [
+          "array",
           "list",
-          "xarray",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -2456,6 +4125,46 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "vcdecapi.c:2428 进入 taco_H264DecDecode@5822：在解码与丢包 AU 边界收尾时于 L6560 直接调用 taco_h264UpdateAfterPictureDecode()。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "dpbPicture_t",
+                "arrayName": "dpb->buffer",
+                "bound": "16",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "dpbPicture_t",
+                "loc": "software/source/h264high/h264decapi.c:6560",
+                "desc": "C 数组 dpbPicture_t dpb->buffer[16]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "dpbPicture_t dpb->buffer[16]",
+                "elements": [
+                  {
+                    "label": "[0] cur_out ★\nupdated=0x0",
+                    "type": "dpbPicture_t",
+                    "val": "poc0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "dpbPicture_t"
+                  },
+                  {
+                    "label": "[1] ref[0]\nin_use",
+                    "type": "dpbPicture_t",
+                    "val": "ref0",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] unused",
+                    "type": "dpbPicture_t",
+                    "val": "empty",
+                    "populated": false
+                  },
+                  {
+                    "label": "[15] unused",
+                    "type": "dpbPicture_t",
+                    "val": "empty",
+                    "populated": false
+                  }
+                ]
+              },
               "list": {
                 "listName": "dpb_buffers",
                 "nodes": [
@@ -2464,17 +4173,16 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 0
               },
-              "xarray": {
-                "slots": 4,
-                "litIdx": 0,
-                "headerLabel": "taco_dpb_updated_fields",
-                "labels": [
-                  "bit0: RESET",
-                  "bit1: INIT_LIST",
-                  "bit2: MARK_REF",
-                  "bit3: OUTPUT"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "dpbPicture_t",
+                  "highlightFields": [
+                    "mem_idx",
+                    "taco_dpb_updated_fields",
+                    "to_be_displayed"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "L6560 -> taco_h264UpdateAfterPictureDecode",
                 "dev": [
@@ -2499,6 +4207,34 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "Commit b084cf2：用 dpb->current_out->taco_dpb_updated_fields 位掩码记录 4 步状态，坏流重入绝不二次入队 MarkTempOutput！",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "status",
+                "bound": "2",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "dpbPicture_t",
+                "loc": "software/source/h264high/h264decapi.c:5569",
+                "desc": "C 数组 u32 status[2]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 status[2]",
+                "elements": [
+                  {
+                    "label": "[0] top_field ★\nMARK_REF 跳过!",
+                    "type": "u32",
+                    "val": "SKIP",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "dpbPicture_t"
+                  },
+                  {
+                    "label": "[1] bot_field\nUPDATED",
+                    "type": "u32",
+                    "val": "0xF",
+                    "populated": true
+                  }
+                ]
+              },
               "list": {
                 "listName": "dpb_updated_bits",
                 "nodes": [
@@ -2507,17 +4243,19 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 1
               },
-              "xarray": {
-                "slots": 4,
-                "litIdx": 2,
-                "headerLabel": "taco_dpb_updated_fields",
-                "labels": [
-                  "bit0: DONE",
-                  "bit1: DONE",
-                  "bit2: SKIP(防死锁!)",
-                  "bit3: UPDATE_OUT"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "dpbPicture_t",
+                  "highlightFields": [
+                    "taco_dpb_updated_fields",
+                    "status[2]",
+                    "pic_order_cnt[2]"
+                  ],
+                  "overrides": {
+                    "taco_dpb_updated_fields": "bit2 已置位 (SKIP 防死锁)"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "★b084cf2 位掩码拦死锁",
                 "dev": [
@@ -2542,6 +4280,46 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "taco_H264DecDecode 在 @6889 也可委托标准 H264DecDecode@995。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "dpbPicture_t",
+                "arrayName": "dpb->buffer",
+                "bound": "16",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "dpbPicture_t",
+                "loc": "software/source/h264high/h264decapi.c:995",
+                "desc": "C 数组 dpbPicture_t dpb->buffer[16]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "dpbPicture_t dpb->buffer[16]",
+                "elements": [
+                  {
+                    "label": "[0] RunAsic ★\n硬解中",
+                    "type": "dpbPicture_t",
+                    "val": "asic",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "dpbPicture_t"
+                  },
+                  {
+                    "label": "[1] ref[0]",
+                    "type": "dpbPicture_t",
+                    "val": "ref0",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] unused",
+                    "type": "dpbPicture_t",
+                    "val": "empty",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] unused",
+                    "type": "dpbPicture_t",
+                    "val": "empty",
+                    "populated": false
+                  }
+                ]
+              },
               "list": {
                 "listName": "h264_std_path",
                 "nodes": [
@@ -2550,17 +4328,16 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 1
               },
-              "xarray": {
-                "slots": 4,
-                "litIdx": 3,
-                "headerLabel": "H264 运行阶段",
-                "labels": [
-                  "InitBuf",
-                  "SliceHdr",
-                  "RunAsic",
-                  "UpdateDpb"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "dpbPicture_t",
+                  "highlightFields": [
+                    "mem_idx",
+                    "data",
+                    "pic_num"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "L6889 -> H264DecDecode",
                 "dev": [
@@ -2601,6 +4378,7 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "VCDec*"
         },
         "mounts": [
+          "array",
           "struct",
           "shell"
         ],
@@ -2621,8 +4399,48 @@ window.TAB7_WORKBENCH_FILES = [
             "hl": [
               2592
             ],
-            "note": "H264DecNextPicture@2592 由 VCDecH264NextPicture@2248 调用，按 POC 序从 dpb 取出已解锁图像。",
+            "note": "H264DecNextPicture@2592 由 VCDecH264NextPicture@2248 调用，按 POC 序从 dpb->out_buf[] 取出已解锁图像。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "dpbPicture_t",
+                "arrayName": "dpb->out_buf",
+                "bound": "16",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "dpbPicture_t",
+                "loc": "software/source/h264high/h264decapi.c:2592",
+                "desc": "C 数组 dpbPicture_t dpb->out_buf[16]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "dpbPicture_t dpb->out_buf[16]",
+                "elements": [
+                  {
+                    "label": "[0] POC=0 ★\n最小POC出队",
+                    "type": "dpbPicture_t",
+                    "val": "poc0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "dpbPicture_t"
+                  },
+                  {
+                    "label": "[1] POC=2\n待显示",
+                    "type": "dpbPicture_t",
+                    "val": "poc2",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] empty",
+                    "type": "dpbPicture_t",
+                    "val": "NULL",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] empty",
+                    "type": "dpbPicture_t",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
               "structs": [
                 {
                   "structId": "dpbPicture_t",
@@ -2630,7 +4448,7 @@ window.TAB7_WORKBENCH_FILES = [
                     "mem_idx",
                     "data",
                     "pic_num",
-                    "pic_order_cnt"
+                    "pic_order_cnt[2]"
                   ]
                 }
               ],
@@ -2701,7 +4519,8 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "VCDec*"
         },
         "mounts": [
-          "xarray",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -2735,17 +4554,57 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "Clang AST 实证：是 JpegDecDecode@2018 主动调用 JpegDecGetImageInfo()。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "frame_mem_status",
+                "bound": "MAX_BUFFERS",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "JPEG Marker 解析状态",
-                "labels": [
-                  "[0]: SOI/SOF0",
-                  "[1]: SOS头探测@2018",
-                  "[2]: Check Ns",
-                  "[3]: VCMD 写片"
+                "structId": "JpegDecoderImpl",
+                "loc": "software/source/jpeg/jpegdecapi.c:2018",
+                "desc": "C 数组 u32 frame_mem_status[MAX_BUFFERS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 frame_mem_status[MAX_BUFFERS]",
+                "elements": [
+                  {
+                    "label": "[0] SOS 探测 ★\nL2018 GetInfo",
+                    "type": "u32",
+                    "val": "chk",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "JpegDecoderImpl"
+                  },
+                  {
+                    "label": "[1] unused",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] unused",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] unused",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "JpegDecoderImpl",
+                  "highlightFields": [
+                    "dec_picture",
+                    "stream_mem_input[MAX_STRM_BUFFERS]",
+                    "size_luma",
+                    "size_chroma"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "L2018 -> JpegDecGetImageInfo()",
                 "dev": [
@@ -2770,17 +4629,44 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "Commit ad23b90 (L889-899)：Ns==1 && !YUV400 && JPEG_BASELINE 返回 DEC_FORMAT_NOT_SUPPORTED，FFmpeg 回退软解且保硬件实例完好。",
             "modelState": {
-              "xarray": {
-                "slots": 4,
-                "litIdx": 2,
-                "headerLabel": "JPEG Marker 解析状态",
-                "labels": [
-                  "[0]: SOF0彩色",
-                  "[1]: Ns=1",
-                  "[2]: NOT_SUPPORTED",
-                  "[3]: 实例健康保留"
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "stream_mem_status",
+                "bound": "MAX_STRM_BUFFERS",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "JpegDecoderImpl",
+                "loc": "software/source/jpeg/jpegdecapi.c:889",
+                "desc": "C 数组 u32 stream_mem_status[MAX_STRM_BUFFERS]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 stream_mem_status[MAX_STRM_BUFFERS]",
+                "elements": [
+                  {
+                    "label": "[0] Ns==1 拦 ★\nNOT_SUPPORTED",
+                    "type": "u32",
+                    "val": "ret=-3",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "JpegDecoderImpl"
+                  },
+                  {
+                    "label": "[1] sw_fallback\n保实例完好",
+                    "type": "u32",
+                    "val": "ok",
+                    "populated": true
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "JpegDecoderImpl",
+                  "highlightFields": [
+                    "dec_picture",
+                    "frame_mem_status[MAX_BUFFERS]",
+                    "user_alloc_output_buffer[MAX_BUFFERS]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "★ad23b90 DEC_FORMAT_NOT_SUPPORTED",
                 "dev": [
@@ -2873,7 +4759,8 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "vfs",
           "cdev_map",
-          "xarray",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -2945,18 +4832,56 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "mem1",
                 "capText": "M10: hantrodec\nM1: /dev/mem mmap"
               },
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 2,
-                "headerLabel": "DWLInit 双打开步骤\n(hantrodec无.mmap)",
-                "labels": [
-                  "[0]: open(/dev/hantrodec)",
-                  "[1]: ioctl(20) 取物理池址",
-                  "[2]: open(\"/dev/mem\")★",
-                  "[3]: mmap(0x0020_0000)"
+                "cType": "struct HANTRODWL *",
+                "arrayName": "dec_dwl_devices",
+                "bound": "DWL_DEVICE_TYPE_MAX",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "HANTRODWL",
+                "loc": "software/linux/dwl/dwl_linux_hw.c:150",
+                "desc": "C 数组 struct HANTRODWL * dec_dwl_devices[DWL_DEVICE_TYPE_MAX]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct HANTRODWL * dec_dwl_devices[DWL_DEVICE_TYPE_MAX]",
+                "elements": [
+                  {
+                    "label": "[0] DEC ★\nfd + fd_mem",
+                    "type": "struct HANTRODWL *",
+                    "val": "vdec0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "HANTRODWL"
+                  },
+                  {
+                    "label": "[1] PP\nhantrodec_pp",
+                    "type": "struct HANTRODWL *",
+                    "val": "NULL",
+                    "populated": false
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "HANTRODWL",
+                  "highlightFields": [
+                    "fd",
+                    "fd_mem",
+                    "vcmd_used",
+                    "vcmd_mem_params"
+                  ],
+                  "runtimeDeps": {
+                    "vcmd_mem_params": {
+                      "structId": "cmdbuf_mem_parameter",
+                      "badge": "/dev/mem mmap 映射池",
+                      "highlightFields": [
+                        "virt_cmdbuf_addr",
+                        "phy_cmdbuf_addr",
+                        "cmdbuf_total_size"
+                      ]
+                    }
+                  }
+                }
+              ],
               "shell": {
                 "badge": "DWLInit: /dev/hantrodec + /dev/mem mmap",
                 "dev": [
@@ -3004,7 +4929,8 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "vfs",
           "cdev_map",
-          "xarray",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -3108,18 +5034,55 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: ioctl('v', 25)\nRESERVE"
               },
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
+                "cType": "u32 *",
+                "arrayName": "virt_cmdbuf_addr",
+                "bound": "256",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "VCMD 周期阶段",
-                "labels": [
-                  "[25]: RESERVE@1058",
-                  "[26]: ENABLE@1176",
-                  "[27]: WAIT@1488",
-                  "[28]: RELEASE@1565"
+                "structId": "cmdbuf_mem_parameter",
+                "loc": "software/linux/dwl/dwl_linux_hw.c:1058",
+                "desc": "C 数组 u32 * virt_cmdbuf_addr[256]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 * virt_cmdbuf_addr[256]",
+                "elements": [
+                  {
+                    "label": "[0] slot#0 ★\nRESERVE(25)",
+                    "type": "u32 *",
+                    "val": "8KB",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] slot#1\nfree",
+                    "type": "u32 *",
+                    "val": "free",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] slot#2\nfree",
+                    "type": "u32 *",
+                    "val": "free",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] slot#3\nfree",
+                    "type": "u32 *",
+                    "val": "free",
+                    "populated": false
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "cmdbuf_mem_parameter",
+                  "highlightFields": [
+                    "virt_cmdbuf_addr",
+                    "phy_cmdbuf_addr",
+                    "cmdbuf_total_size"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "ioctl HANTRO_VCMD_IOCH_RESERVE_CMDBUF",
                 "dev": [
@@ -3192,18 +5155,43 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: ioctl('v', 26)\nLINK_RUN"
               },
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 1,
-                "headerLabel": "VCMD 周期阶段",
-                "labels": [
-                  "[25]: RESERVE@1058",
-                  "[26]: ENABLE@1176",
-                  "[27]: WAIT@1488",
-                  "[28]: RELEASE@1565"
+                "cType": "u32",
+                "arrayName": "dwl_shadow_regs",
+                "bound": "MAX_ASIC_CORES",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "HANTRODWL",
+                "loc": "software/linux/dwl/dwl_linux_hw.c:1176",
+                "desc": "C 数组 u32 dwl_shadow_regs[MAX_ASIC_CORES]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 dwl_shadow_regs[MAX_ASIC_CORES]",
+                "elements": [
+                  {
+                    "label": "[0] core0 ★\nWREG+STALL+JMP",
+                    "type": "u32",
+                    "val": "LINK_RUN",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] core1\nidle",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "HANTRODWL",
+                  "highlightFields": [
+                    "fd",
+                    "fd_mem",
+                    "link_cmdbuf_counter"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "ioctl HANTRO_VCMD_IOCH_LINK_RUN_CMDBUF",
                 "dev": [
@@ -3277,18 +5265,43 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: WAIT(27)+EINTR"
               },
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 2,
-                "headerLabel": "VCMD 周期阶段",
-                "labels": [
-                  "[25]: RESERVE@1058",
-                  "[26]: ENABLE@1176",
-                  "[27]: WAIT@1488(EINTR)",
-                  "[28]: RELEASE@1565"
+                "cType": "u32",
+                "arrayName": "virt_status_cmdbuf_addr",
+                "bound": "256",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "cmdbuf_mem_parameter",
+                "loc": "software/linux/dwl/dwl_linux_hw.c:1488",
+                "desc": "C 数组 u32 virt_status_cmdbuf_addr[256]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 virt_status_cmdbuf_addr[256]",
+                "elements": [
+                  {
+                    "label": "[0] WAIT(27) ★\nEINTR retry",
+                    "type": "u32",
+                    "val": "EINTR",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] IRQ_DONE\nstatus回写",
+                    "type": "u32",
+                    "val": "done",
+                    "populated": true
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "cmdbuf_mem_parameter",
+                  "highlightFields": [
+                    "virt_status_cmdbuf_addr",
+                    "phy_status_cmdbuf_addr",
+                    "cmdbuf_total_size"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "DWLWaitCmdBufReady (EINTR retry)",
                 "dev": [
@@ -3362,18 +5375,42 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: ioctl('v', 28)\nRELEASE"
               },
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 3,
-                "headerLabel": "VCMD 周期阶段",
-                "labels": [
-                  "[25]: RESERVE@1058",
-                  "[26]: ENABLE@1176",
-                  "[27]: WAIT@1488",
-                  "[28]: RELEASE@1565"
+                "cType": "u32",
+                "arrayName": "core_usage_counts",
+                "bound": "MAX_ASIC_CORES",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "HANTRODWL",
+                "loc": "software/linux/dwl/dwl_linux_hw.c:1565",
+                "desc": "C 数组 u32 core_usage_counts[MAX_ASIC_CORES]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 core_usage_counts[MAX_ASIC_CORES]",
+                "elements": [
+                  {
+                    "label": "[0] core0 ★\nRELEASE(28)",
+                    "type": "u32",
+                    "val": "free",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] core1\n0",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "HANTRODWL",
+                  "highlightFields": [
+                    "core_usage_counts[MAX_ASIC_CORES]",
+                    "vcmd_used"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "ioctl HANTRO_VCMD_IOCH_RELEASE_CMDBUF",
                 "dev": [
@@ -3468,6 +5505,8 @@ window.TAB7_WORKBENCH_FILES = [
         "mounts": [
           "devtmpfs_tree",
           "cdev_map",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -3534,6 +5573,43 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "reserve",
                 "capText": "M10: misc_init 占位\nhantrodec 尚未注册"
               },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct vcmd_config",
+                "arrayName": "vcmd_core_array",
+                "bound": "MAX_SUBSYS_NUM",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "SubsysMgr",
+                "loc": "software/linux/subsys_driver/hantro_dec.c:2553",
+                "desc": "C 数组 struct vcmd_config vcmd_core_array[MAX_SUBSYS_NUM]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct vcmd_config vcmd_core_array[MAX_SUBSYS_NUM]",
+                "elements": [
+                  {
+                    "label": "[0] VCD @ DTS ★\nreg+irq 解析",
+                    "type": "struct vcmd_config",
+                    "val": "vcd0",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] unused",
+                    "type": "struct vcmd_config",
+                    "val": "0",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "SubsysMgr",
+                  "highlightFields": [
+                    "platformdev",
+                    "multicorebase[HXDEC_MAX_CORES]",
+                    "irq[HXDEC_MAX_CORES]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "S1: probe -> L2553 get_of_property",
                 "dev": [
@@ -3561,7 +5637,10 @@ window.TAB7_WORKBENCH_FILES = [
             "note": "真实源码顺序：misc_register(&subsys_mgr.hantrodec_dev)@2643 早于 ReserveIO(2670)、AXIFEEnable(2675)、MMUEnable(2697)、umap(2728) 与 hantrovcmd_init(2769)！",
             "modelState": {
               "wood": {
+                "profile": "libdec24",
                 "stage": "dev_ready",
+                "dirLabel": "misc /dev/hantrodec ★",
+                "leafLabel": "/dev/hantrodec [10:dyn0]\n(dentry蓝叶+inode绿果)",
                 "nodeName": "hantrodec (10:dyn0)",
                 "fruit": true
               },
@@ -3572,6 +5651,48 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: &hantrodec_fops\n挂入 misc_list"
               },
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct vcmd_config",
+                "arrayName": "vcmd_core_array",
+                "bound": "MAX_SUBSYS_NUM",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "miscdevice",
+                "loc": "software/linux/subsys_driver/hantro_dec.c:2643",
+                "desc": "C 数组 struct vcmd_config vcmd_core_array[MAX_SUBSYS_NUM]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct vcmd_config vcmd_core_array[MAX_SUBSYS_NUM]",
+                "elements": [
+                  {
+                    "label": "[0] misc10 ★\ndyn0 注册先!",
+                    "type": "struct vcmd_config",
+                    "val": "dyn0",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] unused",
+                    "type": "struct vcmd_config",
+                    "val": "0",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "miscdevice",
+                  "highlightFields": [
+                    "minor",
+                    "name",
+                    "fops",
+                    "list"
+                  ],
+                  "overrides": {
+                    "minor": "MISC_DYNAMIC_MINOR (dyn0)",
+                    "name": "\"hantrodec\""
+                  }
+                }
+              ],
               "shell": {
                 "badge": "L2643 misc_register(&hantrodec_dev)",
                 "dev": [
@@ -3597,7 +5718,10 @@ window.TAB7_WORKBENCH_FILES = [
             "note": "L2670 ReserveIO ioremap 寄存器后，在默认 SUPPORT_VCMD_ENABLE_IP=n 编译态下，L2675 AXIFEEnable + L2692 MMUInit + L2697 MMUEnable 直接生效（AFBCBypass 在 #if 0 中未调用）。",
             "modelState": {
               "wood": {
+                "profile": "libdec24",
                 "stage": "dev_ready",
+                "dirLabel": "misc /dev/hantrodec ★",
+                "leafLabel": "/dev/hantrodec [10:dyn0]\n(dentry蓝叶+inode绿果)",
                 "nodeName": "hantrodec (10:dyn0)",
                 "fruit": true
               },
@@ -3608,6 +5732,44 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: ReserveIO+AXIFE+MMU"
               },
+              "array": {
+                "profile": "libdec24",
+                "cType": "volatile u8 *",
+                "arrayName": "hwregs",
+                "bound": "HXDEC_MAX_CORES",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "hantrodec_t",
+                "loc": "software/linux/subsys_driver/hantro_dec.c:2670",
+                "desc": "C 数组 volatile u8 * hwregs[HXDEC_MAX_CORES]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "volatile u8 * hwregs[HXDEC_MAX_CORES]",
+                "elements": [
+                  {
+                    "label": "[0] ioremap ★\n0xc600_0000",
+                    "type": "volatile u8 *",
+                    "val": "mapped",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "hantrodec_t"
+                  },
+                  {
+                    "label": "[1] NULL",
+                    "type": "volatile u8 *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "hantrodec_t",
+                  "highlightFields": [
+                    "iosize[HXDEC_MAX_CORES]",
+                    "volatile u8 *hwregs[HXDEC_MAX_CORES][HW_CORE_MAX]",
+                    "int hw_id[HXDEC_MAX_CORES][HW_CORE_MAX]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "L2670 ReserveIO + AXIFE/MMU",
                 "dev": [
@@ -3633,7 +5795,10 @@ window.TAB7_WORKBENCH_FILES = [
             "note": "L2699 debugfs_create_dir(\"VCDEC\") 受 SUPPORT_DBGFS=n 与 !vcmd 双重屏蔽；L2728 调 libdec24_umap_init 创建 /proc/umap/vdec；L2769 调 hantrovcmd_init！",
             "modelState": {
               "wood": {
+                "profile": "libdec24",
                 "stage": "dev_ready",
+                "dirLabel": "misc /dev/hantrodec ★",
+                "leafLabel": "/dev/hantrodec [10:dyn0]\n(dentry蓝叶+inode绿果)",
                 "nodeName": "hantrodec (10:dyn0)",
                 "fruit": true
               },
@@ -3644,6 +5809,43 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: +VCMD+UMAP 就绪"
               },
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "cfg",
+                "bound": "HXDEC_MAX_CORES",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "SubsysMgr",
+                "loc": "software/linux/subsys_driver/hantro_dec.c:2728",
+                "desc": "C 数组 u32 cfg[HXDEC_MAX_CORES]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 cfg[HXDEC_MAX_CORES]",
+                "elements": [
+                  {
+                    "label": "[0] VCD+VCMD ★\nProbe 全就绪",
+                    "type": "u32",
+                    "val": "READY",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "SubsysMgr"
+                  },
+                  {
+                    "label": "[1] unused",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "SubsysMgr",
+                  "highlightFields": [
+                    "vpu_subsys[MAX_SUBSYS_NUM]",
+                    "irq[HXDEC_MAX_CORES]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "L2728 umap_init + L2769 vcmd_init",
                 "dev": [
@@ -3689,7 +5891,7 @@ window.TAB7_WORKBENCH_FILES = [
           "devtmpfs_tree",
           "vfs",
           "cdev_map",
-          "xarray",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -3735,7 +5937,10 @@ window.TAB7_WORKBENCH_FILES = [
             "note": "DWLInit open(\"/dev/hantrodec\")：chrdev_open -> misc_open replace_fops(&hantrodec_fops)，最终 hantrodec_open@2401 置 private_data=vcmd_mgr 并调 hantrovcmd_open。",
             "modelState": {
               "wood": {
+                "profile": "libdec24",
                 "stage": "fops_swapped",
+                "dirLabel": "misc /dev/hantrodec ★",
+                "leafLabel": "/dev/hantrodec [10:dyn0]\n(dentry蓝叶+inode绿果)",
                 "nodeName": "hantrodec (10:dyn0)",
                 "fruit": true
               },
@@ -3788,18 +5993,20 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: misc_open->hantrodec_fops"
               },
-              "xarray": {
-                "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 0,
-                "headerLabel": "hantrodec_fops 仅3入口",
-                "labels": [
-                  "[0]: .open = hantrodec_open",
-                  "[1]: .unlocked_ioctl = ...",
-                  "[2]: .release = ...",
-                  "[3]: .mmap = NULL (/dev/mem)"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data",
+                    "f_inode"
+                  ],
+                  "overrides": {
+                    "f_op": "&hantrodec_fops",
+                    "private_data": "vcmd_mgr"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "hantrodec_open()@L2401",
                 "dev": [
@@ -3825,7 +6032,10 @@ window.TAB7_WORKBENCH_FILES = [
             "note": "hantrodec_ioctl@1859 检查 _IOC_TYPE(cmd)==HANTRO_IOC_MMU(L2347->MMUIoctl) 或 HANTRO_VCMD_IOC_MAGIC(L2359->hantrovcmd_ioctl)。",
             "modelState": {
               "wood": {
+                "profile": "libdec24",
                 "stage": "fops_swapped",
+                "dirLabel": "misc /dev/hantrodec ★",
+                "leafLabel": "/dev/hantrodec [10:dyn0]\n(dentry蓝叶+inode绿果)",
                 "nodeName": "hantrodec",
                 "fruit": true
               },
@@ -3878,18 +6088,18 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "file->f_op->unlocked_ioctl"
               },
-              "xarray": {
-                "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 1,
-                "headerLabel": "hantrodec_fops 仅3入口",
-                "labels": [
-                  "[0]: .open",
-                  "[1]: .unlocked_ioctl -> VCMD/MMU",
-                  "[2]: .release",
-                  "[3]: .mmap = NULL"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "file",
+                  "highlightFields": [
+                    "f_op",
+                    "private_data"
+                  ],
+                  "overrides": {
+                    "f_op": "unlocked_ioctl -> VCMD/MMU"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "hantrodec_ioctl() -> hantrovcmd_ioctl / MMUIoctl",
                 "dev": [
@@ -3915,7 +6125,10 @@ window.TAB7_WORKBENCH_FILES = [
             "note": "进程 close 或崩溃被内核回收 fd 触发 hantrodec_release@2439，于 L2449 调 hantrovcmd_release() 并重接 JMP 防死锁。",
             "modelState": {
               "wood": {
+                "profile": "libdec24",
                 "stage": "fops_swapped",
+                "dirLabel": "misc /dev/hantrodec ★",
+                "leafLabel": "/dev/hantrodec [10:dyn0]\n(dentry蓝叶+inode绿果)",
                 "nodeName": "hantrodec",
                 "fruit": true
               },
@@ -3966,18 +6179,20 @@ window.TAB7_WORKBENCH_FILES = [
                 "lit": "misc10",
                 "capText": "M10: fd 释放完成"
               },
-              "xarray": {
-                "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 2,
-                "headerLabel": "hantrodec_fops 仅3入口",
-                "labels": [
-                  "[0]: .open",
-                  "[1]: .unlocked_ioctl",
-                  "[2]: .release -> cleanup!",
-                  "[3]: .mmap = NULL"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "inode",
+                  "highlightFields": [
+                    "i_rdev",
+                    "i_fop",
+                    "i_cdev"
+                  ],
+                  "overrides": {
+                    "i_rdev": "10:dyn0",
+                    "i_fop": "&hantrodec_fops (.release)"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "hantrodec_release() -> L2449",
                 "dev": [
@@ -4727,7 +6942,8 @@ window.TAB7_WORKBENCH_FILES = [
         },
         "mounts": [
           "list",
-          "xarray",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -4783,16 +6999,44 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "用户态 DWL 的 ioctl('v', ...) 经 hantrodec_ioctl@2359 转入 hantrovcmd_ioctl@2461。",
             "modelState": {
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
+                "cType": "u16",
+                "arrayName": "cmdbuf_used",
+                "bound": "TOTAL_DISCRETE_CMDBUF_NUM",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "VCMD IOCTL 路由('v')",
-                "labels": [
-                  "[25] RESERVE@2620",
-                  "[26] LINK_RUN@2647",
-                  "[27] WAIT_RDY@2668",
-                  "[28] RELEASE@2704"
+                "structId": "hantrovcmd_dev",
+                "loc": "software/linux/subsys_driver/hantro_vcmd.c:350",
+                "desc": "C 数组 u16 cmdbuf_used[TOTAL_DISCRETE_CMDBUF_NUM]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u16 cmdbuf_used[TOTAL_DISCRETE_CMDBUF_NUM]",
+                "elements": [
+                  {
+                    "label": "[0] used=1 ★\n执行中 #0",
+                    "type": "u16",
+                    "val": "1",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "cmdbuf_obj"
+                  },
+                  {
+                    "label": "[1] used=0\nidle",
+                    "type": "u16",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[2] used=0\nidle",
+                    "type": "u16",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] used=0\nidle",
+                    "type": "u16",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
               "list": {
@@ -4802,6 +7046,16 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 0
               },
+              "structs": [
+                {
+                  "structId": "hantrovcmd_dev",
+                  "highlightFields": [
+                    "core_id",
+                    "sw_cmdbuf_rdy_num",
+                    "spinlock"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "hantrovcmd_ioctl() 分发入口",
                 "dev": [
@@ -4826,16 +7080,44 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "reserve_cmdbuf@1731 创建 cmdbuf_obj #1 返回 id 给用户态写入指令（尚未插入主链表）。",
             "modelState": {
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 0,
-                "headerLabel": "VCMD IOCTL 路由('v')",
-                "labels": [
-                  "[25] RESERVE@2620",
-                  "[26] LINK_RUN@2647",
-                  "[27] WAIT_RDY@2668",
-                  "[28] RELEASE@2704"
+                "cType": "u16",
+                "arrayName": "cmdbuf_used",
+                "bound": "TOTAL_DISCRETE_CMDBUF_NUM",
+                "cols": 2,
+                "litIdx": 1,
+                "structId": "cmdbuf_obj",
+                "loc": "software/linux/subsys_driver/hantro_vcmd.c:1731",
+                "desc": "C 数组 u16 cmdbuf_used[TOTAL_DISCRETE_CMDBUF_NUM]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u16 cmdbuf_used[TOTAL_DISCRETE_CMDBUF_NUM]",
+                "elements": [
+                  {
+                    "label": "[0] used=1\n运行中 #0",
+                    "type": "u16",
+                    "val": "1",
+                    "populated": true
+                  },
+                  {
+                    "label": "[1] used=1 ★\nreserve #1",
+                    "type": "u16",
+                    "val": "1",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "cmdbuf_obj"
+                  },
+                  {
+                    "label": "[2] used=0",
+                    "type": "u16",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] used=0",
+                    "type": "u16",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
               "list": {
@@ -4847,6 +7129,16 @@ window.TAB7_WORKBENCH_FILES = [
                 "litIdx": 1,
                 "locked": true
               },
+              "structs": [
+                {
+                  "structId": "cmdbuf_obj",
+                  "highlightFields": [
+                    "cmdbuf_id",
+                    "cmdbuf_data_loaded",
+                    "cmdbuf_data_linked"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "reserve_cmdbuf()@L1731 领出 #1",
                 "dev": [
@@ -4871,16 +7163,44 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "link_and_run_cmdbuf@1970 选核入队尾，若前面已有 #0，L2113 调 vcmd_link_cmdbuf 热串接。",
             "modelState": {
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
+                "cType": "u16",
+                "arrayName": "cmdbuf_used",
+                "bound": "TOTAL_DISCRETE_CMDBUF_NUM",
+                "cols": 2,
                 "litIdx": 1,
-                "headerLabel": "VCMD IOCTL 路由('v')",
-                "labels": [
-                  "[25] RESERVE@2620",
-                  "[26] LINK_RUN@2647",
-                  "[27] WAIT_RDY@2668",
-                  "[28] RELEASE@2704"
+                "structId": "cmdbuf_obj",
+                "loc": "software/linux/subsys_driver/hantro_vcmd.c:1970",
+                "desc": "C 数组 u16 cmdbuf_used[TOTAL_DISCRETE_CMDBUF_NUM]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u16 cmdbuf_used[TOTAL_DISCRETE_CMDBUF_NUM]",
+                "elements": [
+                  {
+                    "label": "[0] used=1\nprev #0",
+                    "type": "u16",
+                    "val": "1",
+                    "populated": true
+                  },
+                  {
+                    "label": "[1] used=1 ★\nLINK_RUN #1",
+                    "type": "u16",
+                    "val": "1",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "cmdbuf_obj"
+                  },
+                  {
+                    "label": "[2] used=0",
+                    "type": "u16",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[3] used=0",
+                    "type": "u16",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
               "list": {
@@ -4892,6 +7212,16 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 2
               },
+              "structs": [
+                {
+                  "structId": "cmdbuf_obj",
+                  "highlightFields": [
+                    "cmdbuf_id",
+                    "cmdbuf_bus_address",
+                    "cmdbuf_data_linked"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "link_and_run_cmdbuf -> L2113 vcmd_link",
                 "dev": [
@@ -4916,16 +7246,32 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "vcmd_link_cmdbuf@3688 把前驱 #0 末尾 JMP 填入 #1 地址并将 JMP_RDY_0 改为 JMP_RDY_1，硬件无缝直奔 #1。",
             "modelState": {
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 1,
-                "headerLabel": "VCMD IOCTL 路由('v')",
-                "labels": [
-                  "[25] RESERVE@2620",
-                  "[26] LINK_RUN->JMP_RDY_1!",
-                  "[27] WAIT_RDY@2668",
-                  "[28] RELEASE@2704"
+                "cType": "u32",
+                "arrayName": "reg_mirror",
+                "bound": "ASIC_VCMD_SWREG_AMOUNT",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "cmdbuf_obj",
+                "loc": "software/linux/subsys_driver/hantro_vcmd.c:3688",
+                "desc": "C 数组 u32 reg_mirror[ASIC_VCMD_SWREG_AMOUNT]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 reg_mirror[ASIC_VCMD_SWREG_AMOUNT]",
+                "elements": [
+                  {
+                    "label": "[0] #0末尾JMP ★\nRDY_0→RDY_1",
+                    "type": "u32",
+                    "val": "JMP_1",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "cmdbuf_obj"
+                  },
+                  {
+                    "label": "[1] #1末尾JMP\nRDY_0(停锚)",
+                    "type": "u32",
+                    "val": "JMP_0",
+                    "populated": true
+                  }
                 ]
               },
               "list": {
@@ -4937,6 +7283,19 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 1
               },
+              "structs": [
+                {
+                  "structId": "cmdbuf_obj",
+                  "highlightFields": [
+                    "cmdbuf_virtual_address",
+                    "cmdbuf_bus_address",
+                    "has_end_cmdbuf"
+                  ],
+                  "overrides": {
+                    "cmdbuf_data_linked": "1 (#0->#1 JMP_RDY_1)"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "★vcmd_link_cmdbuf 改 #0 JMP_RDY_1",
                 "dev": [
@@ -4961,16 +7320,32 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "release_cmdbuf@1884 调 remove_cmdbuf_node_from_list()：当且仅当 next 非空才摘除，最后一个尾节点作为硬件锚点保留。",
             "modelState": {
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 3,
-                "headerLabel": "VCMD IOCTL 路由('v')",
-                "labels": [
-                  "[25] RESERVE@2620",
-                  "[26] LINK_RUN@2647",
-                  "[27] WAIT_RDY@2668",
-                  "[28] RELEASE@2704"
+                "cType": "u16",
+                "arrayName": "cmdbuf_used",
+                "bound": "TOTAL_DISCRETE_CMDBUF_NUM",
+                "cols": 2,
+                "litIdx": 1,
+                "structId": "cmdbuf_obj",
+                "loc": "software/linux/subsys_driver/hantro_vcmd.c:1884",
+                "desc": "C 数组 u16 cmdbuf_used[TOTAL_DISCRETE_CMDBUF_NUM]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u16 cmdbuf_used[TOTAL_DISCRETE_CMDBUF_NUM]",
+                "elements": [
+                  {
+                    "label": "[0] used=0\n已摘除",
+                    "type": "u16",
+                    "val": "0",
+                    "populated": false
+                  },
+                  {
+                    "label": "[1] tail锚点 ★\n坚决不摘除",
+                    "type": "u16",
+                    "val": "1",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "cmdbuf_obj"
+                  }
                 ]
               },
               "list": {
@@ -4981,6 +7356,16 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 1
               },
+              "structs": [
+                {
+                  "structId": "cmdbuf_obj",
+                  "highlightFields": [
+                    "cmdbuf_need_remove",
+                    "cmdbuf_run_done",
+                    "cmdbuf_data_linked"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "release_cmdbuf 保尾锚点不删",
                 "dev": [
@@ -5018,7 +7403,8 @@ window.TAB7_WORKBENCH_FILES = [
         },
         "mounts": [
           "list",
-          "xarray",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -5074,6 +7460,34 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "VCMD IRQ 进入 hantrovcmd_isr@4881（无 App 直调），清中断位、记 completed 并 wake_up_interruptible 唤醒等待队列。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "reg_mirror",
+                "bound": "ASIC_VCMD_SWREG_AMOUNT",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "hantrovcmd_dev",
+                "loc": "software/linux/subsys_driver/hantro_vcmd.c:4881",
+                "desc": "C 数组 u32 reg_mirror[ASIC_VCMD_SWREG_AMOUNT]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 reg_mirror[ASIC_VCMD_SWREG_AMOUNT]",
+                "elements": [
+                  {
+                    "label": "[17] IRQ_STAT ★\n清中断标志",
+                    "type": "u32",
+                    "val": "irq",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "hantrovcmd_dev"
+                  },
+                  {
+                    "label": "[18] rdy_cnt\nsw_cmdbuf_rdy",
+                    "type": "u32",
+                    "val": "1",
+                    "populated": true
+                  }
+                ]
+              },
               "list": {
                 "listName": "irq_state",
                 "nodes": [
@@ -5083,17 +7497,16 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 1
               },
-              "xarray": {
-                "slots": 4,
-                "litIdx": 0,
-                "headerLabel": "ISR 硬中断处理",
-                "labels": [
-                  "[0]: 读 irq_status",
-                  "[1]: delink/link@5111",
-                  "[2]: vcmd_start@5114",
-                  "[3]: wake_up_all"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "hantrovcmd_dev",
+                  "highlightFields": [
+                    "core_id",
+                    "sw_cmdbuf_rdy_num",
+                    "wait_queue"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "HW IRQ -> hantrovcmd_isr@4881",
                 "dev": [
@@ -5118,6 +7531,34 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "L5114 调 vcmd_start@3958 写入寄存器镜像重启硬件，并在 L4112 调 ConfigAXIFE_MMU_BYVCMD。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "reg_mirror",
+                "bound": "ASIC_VCMD_SWREG_AMOUNT",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "hantrovcmd_dev",
+                "loc": "software/linux/subsys_driver/hantro_vcmd.c:3958",
+                "desc": "C 数组 u32 reg_mirror[ASIC_VCMD_SWREG_AMOUNT]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 reg_mirror[ASIC_VCMD_SWREG_AMOUNT]",
+                "elements": [
+                  {
+                    "label": "[16] WORK_START ★\n重启 VCMD 引擎",
+                    "type": "u32",
+                    "val": "RUN",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "hantrovcmd_dev"
+                  },
+                  {
+                    "label": "[20] EXECD_ADDR\n下批指令址",
+                    "type": "u32",
+                    "val": "IOVA",
+                    "populated": true
+                  }
+                ]
+              },
               "list": {
                 "listName": "irq_resume",
                 "nodes": [
@@ -5126,17 +7567,16 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 1
               },
-              "xarray": {
-                "slots": 4,
-                "litIdx": 2,
-                "headerLabel": "ISR 硬中断处理",
-                "labels": [
-                  "[0]: 读 irq_status",
-                  "[1]: link@5111",
-                  "[2]: vcmd_start@5114",
-                  "[3]: wake_up_all"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "hantrovcmd_dev",
+                  "highlightFields": [
+                    "core_id",
+                    "vcmd_reg_mem_bus_address",
+                    "mmu_vcmd_reg_mem_bus_address"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "L5114 vcmd_start() 续跑下批指令",
                 "dev": [
@@ -5161,6 +7601,34 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "编译真相：ConfigAXIFE_MMU_BYVCMD@3860 函数体包在 #ifdef HANTROVCMD_ENABLE_IP_SUPPORT；默认 libdec24.mk 未启用该宏，故实际是由探针直接调 AXIFEEnable+MMUEnable 配置。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct vcmd_config",
+                "arrayName": "vcmd_core_array",
+                "bound": "MAX_SUBSYS_NUM",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "SubsysMgr",
+                "loc": "software/linux/subsys_driver/hantro_vcmd.c:3860",
+                "desc": "C 数组 struct vcmd_config vcmd_core_array[MAX_SUBSYS_NUM]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct vcmd_config vcmd_core_array[MAX_SUBSYS_NUM]",
+                "elements": [
+                  {
+                    "label": "[0] ENABLE_IP=n ★\n函数体未编入",
+                    "type": "struct vcmd_config",
+                    "val": "no-op",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "SubsysMgr"
+                  },
+                  {
+                    "label": "[1] probe实调\nAXIFE+MMU",
+                    "type": "struct vcmd_config",
+                    "val": "ACTIVE",
+                    "populated": true
+                  }
+                ]
+              },
               "list": {
                 "listName": "compile_gate",
                 "nodes": [
@@ -5169,17 +7637,15 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 1
               },
-              "xarray": {
-                "slots": 4,
-                "litIdx": 2,
-                "headerLabel": "MMU/AXIFE 编译门控",
-                "labels": [
-                  "SUPPORT_VCMD_ENABLE_IP=n",
-                  "ConfigAXIFE_MMU=no-op",
-                  "probe MMUEnable(生效!)",
-                  "probe AXIFEEnable(生效!)"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "SubsysMgr",
+                  "highlightFields": [
+                    "vpu_subsys[MAX_SUBSYS_NUM]",
+                    "struct apbfilter_cfg apbfilter_cfg[MAX_SUBSYS_NUM][HW_CORE_MAX]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "ConfigAXIFE_MMU_BYVCMD (#ifdef门控=n)",
                 "dev": [
@@ -5204,6 +7670,34 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "wait_cmdbuf_ready@2386 从 wait_event_interruptible 被 ISR 唤醒后返回。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "reg_mirror",
+                "bound": "ASIC_VCMD_SWREG_AMOUNT",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "cmdbuf_obj",
+                "loc": "software/linux/subsys_driver/hantro_vcmd.c:2386",
+                "desc": "C 数组 u32 reg_mirror[ASIC_VCMD_SWREG_AMOUNT]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 reg_mirror[ASIC_VCMD_SWREG_AMOUNT]",
+                "elements": [
+                  {
+                    "label": "[0] run_done=1 ★\n唤醒 WAIT 进程",
+                    "type": "u32",
+                    "val": "done=1",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "cmdbuf_obj"
+                  },
+                  {
+                    "label": "[1] err=0",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": true
+                  }
+                ]
+              },
               "list": {
                 "listName": "wait_queue_wakeup",
                 "nodes": [
@@ -5213,17 +7707,16 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 2
               },
-              "xarray": {
-                "slots": 4,
-                "litIdx": 3,
-                "headerLabel": "ISR 硬中断处理",
-                "labels": [
-                  "[0]: irq_status",
-                  "[1]: link@5111",
-                  "[2]: vcmd_start",
-                  "[3]: WAIT 进程唤醒"
-                ]
-              },
+              "structs": [
+                {
+                  "structId": "cmdbuf_obj",
+                  "highlightFields": [
+                    "cmdbuf_run_done",
+                    "waited",
+                    "executing_time"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "wait_cmdbuf_ready@2386 唤醒返回",
                 "dev": [
@@ -5491,6 +7984,7 @@ window.TAB7_WORKBENCH_FILES = [
         },
         "mounts": [
           "list",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -5521,6 +8015,19 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "litIdx": 1
               },
+              "structs": [
+                {
+                  "structId": "bi_list_node",
+                  "highlightFields": [
+                    "data",
+                    "next",
+                    "previous"
+                  ],
+                  "overrides": {
+                    "next": "prev->next = curr->next"
+                  }
+                }
+              ],
               "shell": {
                 "badge": "hantro_vcmd.c -> bi_list_remove_node",
                 "dev": [
@@ -5591,7 +8098,6 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "libdec24_umap_init()"
         },
         "mounts": [
-          "procfs_sys",
           "shell"
         ],
         "nodes": [
@@ -5636,14 +8142,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "hantrodec_probe@2728 调用 libdec24_umap_init() 初始化 /proc/umap/vdec 目录（-DVCDPP_MODULE 时为 indep_pp），并于 L119 注册条目。",
             "modelState": {
-              "procfs": {
-                "nodes": [
-                  "/proc/umap/vdec/",
-                  "decode/",
-                  "pp/"
-                ],
-                "litIdx": 0
-              },
               "shell": {
                 "badge": "probe@2728 -> libdec24_umap_init",
                 "dev": [
@@ -5668,16 +8166,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "libdec24_register_user_entry@77 挂载 decode/pp 的 frame_rate 与 frame_timing 只读 proc 视图。",
             "modelState": {
-              "procfs": {
-                "nodes": [
-                  "/proc/umap/vdec/",
-                  "decode/frame_rate",
-                  "decode/frame_timing",
-                  "pp/frame_rate",
-                  "pp/frame_timing"
-                ],
-                "litIdx": 1
-              },
               "shell": {
                 "badge": "L91 umap_entry_register()",
                 "dev": [
@@ -5705,12 +8193,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "注册失败(L165)或 hantrodec_remove@2965 卸载模块时逆序注销 umap。",
             "modelState": {
-              "procfs": {
-                "nodes": [
-                  "/proc/umap/vdec/ (exited)"
-                ],
-                "litIdx": 0
-              },
               "shell": {
                 "badge": "remove@2965 -> libdec24_umap_exit",
                 "dev": [
@@ -5743,21 +8225,21 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "MMUInit",
         "line": 1072,
         "chainId": "ch_mmu_probe",
-        "beatIdx": 0,
+        "beatIdx": 1,
         "kind": "chain"
       },
       {
         "fn": "MMUEnable",
         "line": 1271,
         "chainId": "ch_mmu_probe",
-        "beatIdx": 1,
+        "beatIdx": 2,
         "kind": "chain"
       },
       {
         "fn": "SetupDynamicSpace",
         "line": 1012,
         "chainId": "ch_mmu_probe",
-        "beatIdx": 2,
+        "beatIdx": 3,
         "kind": "chain"
       },
       {
@@ -5785,7 +8267,7 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "MMUMemNodeMap",
         "line": 1488,
         "chainId": "ch_mmu_map",
-        "beatIdx": 2,
+        "beatIdx": 3,
         "kind": "chain"
       }
     ],
@@ -5810,6 +8292,7 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "MMU*"
         },
         "mounts": [
+          "array",
           "struct",
           "shell"
         ],
@@ -5858,15 +8341,120 @@ window.TAB7_WORKBENCH_FILES = [
         ],
         "beats": [
           {
-            "label": "1/3 MMUInit 验 ID 0x4D4D + 建 g_mmu",
-            "activeNodeIdx": 1,
+            "label": "1/4 probe@2692 传入 mmu_hwregs",
+            "activeNodeIdx": 0,
             "activeEdgeIdx": 0,
+            "funcKey": "hantro_dec_c:hantrodec_probe",
+            "hl": [
+              2697
+            ],
+            "note": "L2692 hantrodec_probe() 在 #ifndef HANTROVCMD_ENABLE_IP_SUPPORT 编译下传入 mmu_hwregs[MAX_SUBSYS_NUM][2] 调用 MMUInit() 与 MMUEnable()。",
+            "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "volatile u8 *",
+                "arrayName": "mmu_hwregs",
+                "bound": "MAX_SUBSYS_NUM",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "MMU",
+                "loc": "software/linux/subsys_driver/hantro_dec.c:2543",
+                "desc": "C 数组 volatile u8 * mmu_hwregs[MAX_SUBSYS_NUM]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "volatile u8 * mmu_hwregs[MAX_SUBSYS_NUM]",
+                "elements": [
+                  {
+                    "label": "[0] MMU_REG ★\n0xc600_0000+off",
+                    "type": "volatile u8 *",
+                    "val": "iomem",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "MMU"
+                  },
+                  {
+                    "label": "[1] unused",
+                    "type": "volatile u8 *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "MMU",
+                  "highlightFields": [
+                    "enabled",
+                    "mtlb_entries",
+                    "region[MMU_REGION_COUNT]"
+                  ],
+                  "overrides": {
+                    "enabled": "0 -> MMUInit 待初始化"
+                  }
+                }
+              ],
+              "shell": {
+                "badge": "probe@2692 -> MMUInit(mmu_hwregs)",
+                "dev": [
+                  "/dev/hantrodec [10:dyn0]"
+                ],
+                "sys": [
+                  "/sys/bus/platform/devices/c600_0000.vcd/"
+                ],
+                "proc": [
+                  "/proc/iomem -> 0xc600_0000 verisilicon,vcd"
+                ]
+              }
+            }
+          },
+          {
+            "label": "2/4 MMUInit 验 ID 0x4D4D + 建 g_mmu",
+            "activeNodeIdx": 1,
+            "activeEdgeIdx": 1,
             "funcKey": "hantro_mmu_c:MMUInit",
             "hl": [
               1085
             ],
             "note": "MMUInit@1072 读取 hwregs + MMU_REG_HW_ID 确认高 16 位为 0x4D4D，AllocateMemory 分配全局 struct MMU (4 个 MMUDDRRegion)。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "struct MMUDDRRegion",
+                "arrayName": "g_mmu.region",
+                "bound": "MMU_REGION_COUNT",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "MMU",
+                "loc": "software/linux/subsys_driver/hantro_mmu.c:1072",
+                "desc": "C 数组 struct MMUDDRRegion g_mmu.region[MMU_REGION_COUNT]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "struct MMUDDRRegion g_mmu.region[MMU_REGION_COUNT]",
+                "elements": [
+                  {
+                    "label": "[0] REGION_IN ★\n0x0000_1000..",
+                    "type": "MMUDDRRegion",
+                    "val": "IN",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "MMUDDRRegion"
+                  },
+                  {
+                    "label": "[1] REGION_OUT\noutput IOVA",
+                    "type": "MMUDDRRegion",
+                    "val": "OUT",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] REGION_PRIV\ncmdbuf/st",
+                    "type": "MMUDDRRegion",
+                    "val": "PRIV",
+                    "populated": true
+                  },
+                  {
+                    "label": "[3] REGION_PUB\n共享页区",
+                    "type": "MMUDDRRegion",
+                    "val": "PUB",
+                    "populated": true
+                  }
+                ]
+              },
               "structs": [
                 {
                   "structId": "MMU",
@@ -5904,7 +8492,7 @@ window.TAB7_WORKBENCH_FILES = [
             }
           },
           {
-            "label": "2/3 MMUEnable 分配 MTLB/STLB + CPU 写基址",
+            "label": "3/4 MMUEnable 分配 MTLB/STLB + CPU 写基址",
             "activeNodeIdx": 2,
             "activeEdgeIdx": 2,
             "funcKey": "hantro_mmu_c:MMUEnable",
@@ -5913,6 +8501,46 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "MMUEnable@1271 调 dma_alloc_coherent 分配 MTLB (4 KB)、STLB (1024×4KB = 0x0040_0000 [4 MB]) 与 page_table_array (64 B)，在 #ifndef HANTROVCMD_ENABLE_IP_SUPPORT 下由 CPU 直接 iowrite32 MMU_REG_CONTROL=1。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "mtlb_virtual",
+                "bound": "1024",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "MMU",
+                "loc": "software/linux/subsys_driver/hantro_mmu.c:1271",
+                "desc": "C 数组 u32 mtlb_virtual[1024]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 mtlb_virtual[1024]",
+                "elements": [
+                  {
+                    "label": "[0] MTLB(4KB) ★\n级联STLB#0",
+                    "type": "u32",
+                    "val": "PTE",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "MMU"
+                  },
+                  {
+                    "label": "[1] STLB(4MB)\n1024页表",
+                    "type": "u32",
+                    "val": "4MB",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] PTA(64B)\n基址表",
+                    "type": "u32",
+                    "val": "64B",
+                    "populated": true
+                  },
+                  {
+                    "label": "[1023] ...\nEnd",
+                    "type": "u32",
+                    "val": "pte",
+                    "populated": true
+                  }
+                ]
+              },
               "structs": [
                 {
                   "structId": "MMU",
@@ -5948,7 +8576,7 @@ window.TAB7_WORKBENCH_FILES = [
             }
           },
           {
-            "label": "3/3 SetupDynamicSpace 初始化 IOVA 空闲区",
+            "label": "4/4 SetupDynamicSpace 初始化 IOVA 空闲区",
             "activeNodeIdx": 3,
             "activeEdgeIdx": -1,
             "funcKey": "hantro_mmu_c:SetupDynamicSpace",
@@ -5957,6 +8585,45 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "SetupDynamicSpace@1012 将 4MB STLB 物理基址写入 MTLB[0..1023]，并按 IN/OUT/PRIVATE/PUB (0x0000_0000..0xc000_0000+) 创建空闲链表供 FindFreeNode 分配。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "mtlb_entries",
+                "bound": "1024",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "MMUDDRRegion",
+                "loc": "software/linux/subsys_driver/hantro_mmu.c:1012",
+                "desc": "C 数组 u32 mtlb_entries[1024]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 mtlb_entries[1024]",
+                "elements": [
+                  {
+                    "label": "[0] stlb+0x0 ★\nMTLB[0]",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[1] stlb+4KB\nMTLB[1]",
+                    "type": "u32",
+                    "val": "1",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] stlb+8KB",
+                    "type": "u32",
+                    "val": "2",
+                    "populated": true
+                  },
+                  {
+                    "label": "[1023] End",
+                    "type": "u32",
+                    "val": "1023",
+                    "populated": true
+                  }
+                ]
+              },
               "structs": [
                 {
                   "structId": "MMUDDRRegion",
@@ -6022,6 +8689,7 @@ window.TAB7_WORKBENCH_FILES = [
         },
         "mounts": [
           "genpool",
+          "array",
           "struct",
           "shell"
         ],
@@ -6063,10 +8731,15 @@ window.TAB7_WORKBENCH_FILES = [
         ],
         "beats": [
           {
-            "label": "1/3 MMUKernelMemNodeMap 映射 VCMD 3×2MB",
+            "label": "1/4 MMUKernelMemNodeMap 映射 VCMD 3×2MB",
             "activeNodeIdx": 0,
             "activeEdgeIdx": -1,
             "funcKey": "hantro_mmu_c:MMUKernelMemNodeMap",
+            "mounts": [
+              "genpool",
+              "struct",
+              "shell"
+            ],
             "hl": [
               1746
             ],
@@ -6241,15 +8914,60 @@ window.TAB7_WORKBENCH_FILES = [
             }
           },
           {
-            "label": "2/3 hantrodec_ioctl -> MMUIoctl 分发",
+            "label": "2/4 hantrodec_ioctl -> MMUIoctl 分发",
             "activeNodeIdx": 1,
             "activeEdgeIdx": 0,
             "funcKey": "hantro_mmu_c:MMUIoctl",
+            "mounts": [
+              "array",
+              "struct",
+              "shell"
+            ],
             "hl": [
               1926
             ],
             "note": "hantrodec_ioctl@2347 收到 _IOC_TYPE==HANTRO_IOC_MMU 时转调 MMUIoctl(L1921)，分别处理 MAP/UNMAP/FLUSH。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "mmu_ioctl_cmds",
+                "bound": "4",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "addr_desc",
+                "loc": "software/linux/subsys_driver/hantro_mmu.c:1921",
+                "desc": "C 数组 u32 mmu_ioctl_cmds[4]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 mmu_ioctl_cmds[4]",
+                "elements": [
+                  {
+                    "label": "[0] MEM_MAP ★\nMMUCtlBufferMap",
+                    "type": "u32",
+                    "val": "MAP",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "addr_desc"
+                  },
+                  {
+                    "label": "[1] MEM_UNMAP\nMMUCtlUnmap",
+                    "type": "u32",
+                    "val": "UNMAP",
+                    "populated": true
+                  },
+                  {
+                    "label": "[2] FLUSH\nMMUCtlFlush",
+                    "type": "u32",
+                    "val": "FLUSH",
+                    "populated": true
+                  },
+                  {
+                    "label": "[3] ENABLE\nMMUCtlEnable",
+                    "type": "u32",
+                    "val": "EN",
+                    "populated": true
+                  }
+                ]
+              },
               "structs": [
                 {
                   "structId": "addr_desc",
@@ -6279,15 +8997,119 @@ window.TAB7_WORKBENCH_FILES = [
             }
           },
           {
-            "label": "3/3 MMUCtlBufferMap -> MMUMemNodeMap 写页表",
-            "activeNodeIdx": 3,
+            "label": "3/4 MMUCtlBufferMap 拷贝 addr_desc",
+            "activeNodeIdx": 2,
             "activeEdgeIdx": 1,
+            "funcKey": "hantro_mmu_c:MMUCtlBufferMap",
+            "mounts": [
+              "array",
+              "struct",
+              "shell"
+            ],
+            "hl": [
+              1870
+            ],
+            "note": "L1865 MMUCtlBufferMap 通过 copy_from_user 取用户态 struct addr_desc，调 L1877 MMUMemNodeMap 写页表后再 copy_to_user 回传 IOVA。",
+            "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "stlb_pages",
+                "bound": "512",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "addr_desc",
+                "loc": "software/linux/subsys_driver/hantro_mmu.c:1865",
+                "desc": "C 数组 u32 stlb_pages[512]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 stlb_pages[512]",
+                "elements": [
+                  {
+                    "label": "[0] PTE#0 ★\ncopy_from_user",
+                    "type": "u32",
+                    "val": "0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "addr_desc"
+                  },
+                  {
+                    "label": "[1] PTE#1\n4KB 映射页",
+                    "type": "u32",
+                    "val": "1",
+                    "populated": true
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "addr_desc",
+                  "highlightFields": [
+                    "virtual_address",
+                    "bus_address",
+                    "size"
+                  ],
+                  "overrides": {
+                    "virtual_address": "<copy_from_user VA>",
+                    "bus_address": "调 MMUMemNodeMap 后写回"
+                  }
+                }
+              ],
+              "shell": {
+                "badge": "MMUCtlBufferMap@L1865",
+                "dev": [
+                  "/dev/hantrodec [10:dyn0]"
+                ],
+                "sys": [
+                  "/sys/class/misc/hantrodec/dev=10:dyn0"
+                ],
+                "proc": [
+                  "/proc/self/fd/3 -> /dev/hantrodec"
+                ]
+              }
+            }
+          },
+          {
+            "label": "4/4 MMUMemNodeMap 写 STLB 4KB PTEs",
+            "activeNodeIdx": 3,
+            "activeEdgeIdx": -1,
             "funcKey": "hantro_mmu_c:MMUMemNodeMap",
+            "mounts": [
+              "array",
+              "struct",
+              "shell"
+            ],
             "hl": [
               1560
             ],
-            "note": "MMUCtlBufferMap@1865 拷贝用户态 addr_desc 后调 MMUMemNodeMap@1488 逐页写入 4KB STLB，写回 bus_address (IOVA) 到用户态。",
+            "note": "MMUMemNodeMap@1488 逐页写入 4KB STLB PTE（Present|Writable），将 IOVA 写入 addr.bus_address。",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "u32",
+                "arrayName": "stlb_ptes",
+                "bound": "1024",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "MMUNode",
+                "loc": "software/linux/subsys_driver/hantro_mmu.c:1488",
+                "desc": "C 数组 u32 stlb_ptes[1024]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "u32 stlb_ptes[1024]",
+                "elements": [
+                  {
+                    "label": "[0] PTE[stlb] ★\npaddr|BIT0|BIT2",
+                    "type": "u32",
+                    "val": "mapped",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "MMUNode"
+                  },
+                  {
+                    "label": "[1] PTE[stlb+1]\n下一页4KB",
+                    "type": "u32",
+                    "val": "mapped",
+                    "populated": true
+                  }
+                ]
+              },
               "structs": [
                 {
                   "structId": "MMUNode",
@@ -6345,7 +9167,7 @@ window.TAB7_WORKBENCH_FILES = [
         "fn": "AXIFEEnable",
         "line": 88,
         "chainId": "ch_axife_enable",
-        "beatIdx": 0,
+        "beatIdx": 1,
         "kind": "chain"
       },
       {
@@ -6376,6 +9198,7 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "AXIFEEnable()"
         },
         "mounts": [
+          "array",
           "struct",
           "shell"
         ],
@@ -6402,25 +9225,113 @@ window.TAB7_WORKBENCH_FILES = [
         ],
         "beats": [
           {
-            "label": "1/1 probe@2675 调 AXIFEEnable 激活态",
-            "activeNodeIdx": 1,
+            "label": "1/2 probe@2675 检查 ENABLE_IP 宏",
+            "activeNodeIdx": 0,
             "activeEdgeIdx": 0,
+            "funcKey": "hantro_dec_c:hantrodec_probe",
+            "hl": [
+              2675
+            ],
+            "note": "L2675 hantrodec_probe 在 #ifndef HANTROVCMD_ENABLE_IP_SUPPORT 编译下遍歴 axife_hwregs[i][j] 直调 AXIFEEnable()。",
+            "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "volatile u8 *",
+                "arrayName": "axife_hwregs",
+                "bound": "MAX_SUBSYS_NUM",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "SubsysMgr",
+                "loc": "software/linux/subsys_driver/hantro_dec.c:2675",
+                "desc": "C 数组 volatile u8 * axife_hwregs[MAX_SUBSYS_NUM]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "volatile u8 * axife_hwregs[MAX_SUBSYS_NUM]",
+                "elements": [
+                  {
+                    "label": "[0] axife[0] ★\nL2675 调用 Enable",
+                    "type": "volatile u8 *",
+                    "val": "vcd0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "SubsysMgr"
+                  },
+                  {
+                    "label": "[1] unused",
+                    "type": "volatile u8 *",
+                    "val": "NULL",
+                    "populated": false
+                  }
+                ]
+              },
+              "structs": [
+                {
+                  "structId": "SubsysMgr",
+                  "highlightFields": [
+                    "vpu_subsys[MAX_SUBSYS_NUM]",
+                    "axife_cfg[MAX_SUBSYS_NUM]",
+                    "struct apbfilter_cfg apbfilter_cfg[MAX_SUBSYS_NUM][HW_CORE_MAX]"
+                  ]
+                }
+              ],
+              "shell": {
+                "badge": "probe@2675 -> AXIFEEnable()",
+                "dev": [
+                  "/dev/hantrodec [10:dyn0]"
+                ],
+                "sys": [
+                  "/sys/bus/platform/devices/c600_0000.vcd/"
+                ],
+                "proc": [
+                  "/proc/iomem -> 0xc600_0000 verisilicon,vcd"
+                ]
+              }
+            }
+          },
+          {
+            "label": "2/2 AXIFEEnable 写 REG10=0x02",
+            "activeNodeIdx": 1,
+            "activeEdgeIdx": -1,
             "funcKey": "hantro_axife_c:AXIFEEnable",
             "hl": [
               95
             ],
             "note": "Clang AST + Makefile 实证：libdec24.mk 未传递 SUPPORT_VCMD_ENABLE_IP=y，Makefile 默认设为 n，因此 #ifndef HANTROVCMD_ENABLE_IP_SUPPORT 为真，probe@2675 确实调用 AXIFEEnable@88 写 0x02 到 AXI_REG10_SW_FRONTEND_EN！",
             "modelState": {
+              "array": {
+                "profile": "libdec24",
+                "cType": "volatile u32 *",
+                "arrayName": "hwregs",
+                "bound": "AXIFE_REG_COUNT",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "SubsysMgr",
+                "loc": "software/linux/subsys_driver/hantro_axife.c:88",
+                "desc": "C 数组 volatile u32 * hwregs[AXIFE_REG_COUNT]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "volatile u32 * hwregs[AXIFE_REG_COUNT]",
+                "elements": [
+                  {
+                    "label": "[10] REG10_EN ★\niowrite32(0x02)",
+                    "type": "volatile u32 *",
+                    "val": "0x02",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "SubsysMgr"
+                  },
+                  {
+                    "label": "[11] REG11\nioread32 读回",
+                    "type": "volatile u32 *",
+                    "val": "ok",
+                    "populated": true
+                  }
+                ]
+              },
               "structs": [
                 {
                   "structId": "SubsysMgr",
                   "highlightFields": [
                     "axife_cfg[MAX_SUBSYS_NUM]",
-                    "hantrodec_data"
-                  ],
-                  "overrides": {
-                    "axife_cfg[MAX_SUBSYS_NUM]": "probe@2675 AXIFEEnable -> iowrite32(0x02)"
-                  }
+                    "struct apbfilter_cfg apbfilter_cfg[MAX_SUBSYS_NUM][HW_CORE_MAX]",
+                    "platformdev"
+                  ]
                 }
               ],
               "shell": {
@@ -6457,7 +9368,8 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "AXIFEFlush()"
         },
         "mounts": [
-          "xarray",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -6479,18 +9391,43 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "AXIFEFlush@104 写 hwregs+0x2C (0x1000_0000) 发起 AXI 冲刷；在本仓库 Clang AST 扫描中 callers=[]，未从 probe 或 VCMD 路径调用。",
             "modelState": {
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
-                "litIdx": 1,
-                "headerLabel": "hantro_axife.c 编译状态",
-                "labels": [
-                  "[0]: AXIFEEnable (probe调用)",
-                  "[1]: AXIFEFlush (AST=0调用)",
-                  "[2]: ENABLE_IP=n",
-                  "[3]: iowrite32 MMIO"
+                "cType": "volatile u32 *",
+                "arrayName": "hwregs",
+                "bound": "AXIFE_REG_COUNT",
+                "cols": 2,
+                "litIdx": 0,
+                "structId": "SubsysMgr",
+                "loc": "software/linux/subsys_driver/hantro_axife.c:104",
+                "desc": "C 数组 volatile u32 * hwregs[AXIFE_REG_COUNT]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "volatile u32 * hwregs[AXIFE_REG_COUNT]",
+                "elements": [
+                  {
+                    "label": "[11] +0x2C ★\n0x1000_0000",
+                    "type": "volatile u32 *",
+                    "val": "FLUSH",
+                    "populated": true,
+                    "lit": true
+                  },
+                  {
+                    "label": "[AST] callers=[]\n孤立导出函数",
+                    "type": "volatile u32 *",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "SubsysMgr",
+                  "highlightFields": [
+                    "vpu_subsys[MAX_SUBSYS_NUM]",
+                    "axife_cfg[MAX_SUBSYS_NUM]",
+                    "struct apbfilter_cfg apbfilter_cfg[MAX_SUBSYS_NUM][HW_CORE_MAX]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "AXIFEFlush@L104 (callers=[])",
                 "dev": [
@@ -6546,7 +9483,8 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "AFBCBypass() [#if 0]"
         },
         "mounts": [
-          "xarray",
+          "array",
+          "struct",
           "shell"
         ],
         "nodes": [
@@ -6568,18 +9506,43 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "源码实证：AFBCBypass@84 向 hwregs+0x20 写入 0x2 开启 AFBC 旁路，但在 hantro_dec.c:2677 被 #if 0 禁用，Clang AST 实测 callers=[]，绝不虚构 probe 调用边。",
             "modelState": {
-              "xarray": {
+              "array": {
                 "profile": "libdec24",
-                "slots": 4,
+                "cType": "volatile u8 *",
+                "arrayName": "hwregs",
+                "bound": "HW_CORE_MAX",
+                "cols": 2,
                 "litIdx": 0,
-                "headerLabel": "hantro_afbc.c 实态",
-                "labels": [
-                  "AFBCBypass@84 (#if 0)",
-                  "hwregs+0x20 = 0x2",
-                  "Clang AST callers=[]",
-                  "已编入 ko 但未调用"
+                "structId": "hantrodec_t",
+                "loc": "software/linux/subsys_driver/hantro_afbc.c:84",
+                "desc": "C 数组 volatile u8 * hwregs[HW_CORE_MAX]（底槽矩形 + +Z 轴凸起 3D 立方体元素）",
+                "headerLabel": "volatile u8 * hwregs[HW_CORE_MAX]",
+                "elements": [
+                  {
+                    "label": "[0] +0x20=0x2 ★\n#if 0 未调",
+                    "type": "volatile u8 *",
+                    "val": "if0",
+                    "populated": true,
+                    "lit": true,
+                    "structId": "hantrodec_t"
+                  },
+                  {
+                    "label": "[1] callers=[]\n已编入未调用",
+                    "type": "volatile u8 *",
+                    "val": "0",
+                    "populated": false
+                  }
                 ]
               },
+              "structs": [
+                {
+                  "structId": "hantrodec_t",
+                  "highlightFields": [
+                    "volatile u8 *hwregs[HXDEC_MAX_CORES][HW_CORE_MAX]",
+                    "int hw_id[HXDEC_MAX_CORES][HW_CORE_MAX]"
+                  ]
+                }
+              ],
               "shell": {
                 "badge": "AFBCBypass (#if 0 未执行)",
                 "dev": [
@@ -6657,7 +9620,6 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "proc_libdec24_*"
         },
         "mounts": [
-          "procfs_sys",
           "shell"
         ],
         "nodes": [
@@ -6684,14 +9646,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "proc_libdec24_init@52 通过 alias 导出 proc_vdec_init / proc_indep_pp_init（建 frames_per_second / frame_pp_time）；Clang AST 实证整个 packages/ 无调用方，probe@2728 实际走 libdec24_umap_init()！",
             "modelState": {
-              "procfs": {
-                "nodes": [
-                  "/proc/umap/vdec/ (libdec24_umap 实建)",
-                  "frame_rate / frame_timing (实态)",
-                  "frames_per_second (EXPORT备用 · 未调)"
-                ],
-                "litIdx": 2
-              },
               "shell": {
                 "badge": "proc_libdec24_init (EXPORT_SYMBOL · callers=[])",
                 "dev": [
@@ -6702,7 +9656,8 @@ window.TAB7_WORKBENCH_FILES = [
                 ],
                 "proc": [
                   "/proc/umap/vdec/decode/frame_rate (libdec24_umap 实建)",
-                  "/proc/umap/vdec/decode/frame_timing (libdec24_umap 实建)"
+                  "/proc/umap/vdec/decode/frame_timing (libdec24_umap 实建)",
+                  "/proc/umap/frames_per_second (EXPORT备用 · 未调)"
                 ]
               }
             }
@@ -6717,13 +9672,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "proc_libdec24_exit@123 (EXPORT_SYMBOL proc_vdec_exit) 逆序注销 libdec24_frame_time_entry 与 fps_entry 并调用 umap_exit。",
             "modelState": {
-              "procfs": {
-                "nodes": [
-                  "proc_vdec_exit (EXPORT备用)",
-                  "umap_exit()"
-                ],
-                "litIdx": 1
-              },
               "shell": {
                 "badge": "proc_libdec24_exit (EXPORT_SYMBOL · callers=[])",
                 "dev": [
@@ -6759,7 +9707,6 @@ window.TAB7_WORKBENCH_FILES = [
           "targetLabel": "proc_libdec24_*"
         },
         "mounts": [
-          "procfs_sys",
           "shell"
         ],
         "nodes": [
@@ -6786,12 +9733,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "fps_proc_show@14 根据 HANTRODEC_DTS_COMPATIBLE 区分 PP 与 DECODER 标题后 seq_puts 输出。",
             "modelState": {
-              "procfs": {
-                "nodes": [
-                  "frames_per_second -> fps_proc_show"
-                ],
-                "litIdx": 0
-              },
               "shell": {
                 "badge": "fps_proc_show@L14",
                 "dev": [
@@ -6801,7 +9742,8 @@ window.TAB7_WORKBENCH_FILES = [
                   "/sys/module/hantrodec/"
                 ],
                 "proc": [
-                  "/proc/umap/vdec/"
+                  "/proc/umap/vdec/",
+                  "/proc/umap/frames_per_second (EXPORT备用 · 未调)"
                 ]
               }
             }
@@ -6816,12 +9758,6 @@ window.TAB7_WORKBENCH_FILES = [
             ],
             "note": "frame_time_proc_show@33 同理通过 seq_puts 打印 PP/DECODER 每帧耗时统计表头。",
             "modelState": {
-              "procfs": {
-                "nodes": [
-                  "frame_pp_time -> frame_time_proc_show"
-                ],
-                "litIdx": 0
-              },
               "shell": {
                 "badge": "frame_time_proc_show@L33",
                 "dev": [
@@ -6831,7 +9767,8 @@ window.TAB7_WORKBENCH_FILES = [
                   "/sys/module/hantrodec/"
                 ],
                 "proc": [
-                  "/proc/umap/vdec/"
+                  "/proc/umap/vdec/",
+                  "/proc/umap/frame_pp_time (EXPORT备用 · 未调)"
                 ]
               }
             }

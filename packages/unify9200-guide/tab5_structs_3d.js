@@ -228,7 +228,7 @@
         const isExp = Boolean(activeNext && activeNext.parentCol === colIdx && activeNext.parentFieldIdx === fi);
         return `<div class="t4-sf-row${hasSub ? ' has-sub' : ''}${f.key ? ' is-key' : ''}${isExp ? ' is-expanded' : ''}" data-col="${colIdx}" data-fi="${fi}" data-sub="${f.sub || ''}">
           <div class="t4-sf-col1">
-            <span class="t4-sf-decl"><span style="color:#64748b;">${fi + 1}.</span> <span class="t4-sf-type">${escHtml(f.type)}</span> <span class="t4-sf-fname">${escHtml(f.name)}</span>${hasSub ? ` <span class="t4-sf-arrow" title="展开 struct ${escHtml(f.sub)}">${isExp ? '▾' : '▸'}</span>` : ''}</span>
+            <span class="t4-sf-decl"><span style="color:#64748b;">${fi + 1}.</span> <span class="t4-sf-type">${escHtml(f.type)}</span> <span class="t4-sf-fname">${escHtml(f.name).replace(/\[/g, '<wbr>[')}</span>${hasSub ? ` <span class="t4-sf-arrow" title="展开 struct ${escHtml(f.sub)}">${isExp ? '▾' : '▸'}</span>` : ''}</span>
           </div>
           <div class="t4-sf-val">${escHtml(f.val || '')}</div>
         </div>`;
@@ -418,6 +418,20 @@
     t5Controls = new THREE.OrbitControls(t5Camera, t5Renderer.domElement);
     t5Controls.enableDamping = true;
     t5Controls.dampingFactor = 0.06;
+
+    // Forward non-scrolling wheel events on HTML Struct2ColCard3D to Three.js OrbitControls
+    t5Layer.addEventListener('wheel', ev => {
+      const box = ev.target.closest('.t4-sc-fields');
+      if (box && box.scrollHeight > box.clientHeight + 2) {
+        const atTop = box.scrollTop <= 0 && ev.deltaY < 0;
+        const atBot = box.scrollTop + box.clientHeight >= box.scrollHeight - 1 && ev.deltaY > 0;
+        if (!atTop && !atBot) return;
+      }
+      if (t5Renderer && t5Renderer.domElement) {
+        ev.preventDefault();
+        t5Renderer.domElement.dispatchEvent(new WheelEvent('wheel', ev));
+      }
+    }, { passive: false });
 
     t5Scene.add(new THREE.AmbientLight(0xf1f5f9, 1.15));
     const dl = new THREE.DirectionalLight(0xffffff, 1.25);

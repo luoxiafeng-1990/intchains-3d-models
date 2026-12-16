@@ -95,24 +95,25 @@
     };
 
     const renderTreeNow = () => {
-      cardEl.innerHTML = PREFABS.renderKernelStateShellHtml
-        ? PREFABS.renderKernelStateShellHtml({
-            title: sh.title || '外部视图',
-            badge: sh.badge || '实时内核态',
-            badgeCls: sh.badgeCls || '',
-            escHtml,
-            sections: [
-              { header: '/dev/', lines: mapLines(sh.dev, 'dev') },
-              { header: '/sys/', lines: mapLines(sh.sys, 'sys') },
-              { header: '/proc/', lines: mapLines(sh.proc, 'proc') }
-            ]
-          })
-        : '';
+      const opts = {
+        title: sh.title || '内核目录树 (/dev·/sys)',
+        badge: sh.badge || '实时内核态',
+        badgeCls: sh.badgeCls || '',
+        escHtml,
+        sections: [
+          { header: '/dev/', lines: mapLines(sh.dev, 'dev') },
+          { header: '/sys/', lines: mapLines(sh.sys, 'sys') },
+          { header: '/proc/', lines: mapLines(sh.proc, 'proc') }
+        ]
+      };
+      if (PREFABS.mountKernelTreeShell) {
+        PREFABS.mountKernelTreeShell(cardEl, opts);
+      } else if (PREFABS.renderKernelStateShellHtml) {
+        cardEl.innerHTML = PREFABS.renderKernelStateShellHtml(opts);
+        if (PREFABS.bindKernelStateShellEvents) PREFABS.bindKernelStateShellEvents(cardEl, renderTreeNow);
+      }
     };
     renderTreeNow();
-    if (PREFABS.bindKernelStateShellEvents) {
-      PREFABS.bindKernelStateShellEvents(cardEl, renderTreeNow);
-    }
   }
 
   // --------------------------------------------------------------------------
@@ -273,6 +274,12 @@
           if (!(bridge.ttPin && bridge.ttPin.pinned) && bridge.tooltipEl) bridge.tooltipEl.style.display = 'none';
         });
       }
+      el.addEventListener('wheel', ev => {
+        if (renderer && renderer.domElement) {
+          ev.preventDefault();
+          renderer.domElement.dispatchEvent(new WheelEvent('wheel', ev));
+        }
+      }, { passive: false });
 
       layer.appendChild(el);
       labels.push(rec);
@@ -286,15 +293,28 @@
 
     function addBridgePipe(meshA, meshB, colHex, radius, zBow) {
       if (!meshA || !meshB || !pipeGroup) return;
+      meshA.updateMatrixWorld(true);
+      meshB.updateMatrixWorld(true);
       const wp1 = new THREE.Vector3(), wp2 = new THREE.Vector3();
       meshA.getWorldPosition(wp1);
       meshB.getWorldPosition(wp2);
       if (wp1.distanceToSquared(wp2) < 0.04) return;
-      const mid = new THREE.Vector3().lerpVectors(wp1, wp2, 0.5);
-      mid.z += (zBow !== undefined ? zBow : 2.2);
-      const curve = new THREE.CatmullRomCurve3([wp1, mid, wp2]);
+      // Route straight behind opaque chassis (-Z) first, then follow unobstructed backplane aisle so cables never cut across slot gaps or cards!
+      const bz = Math.min(wp1.z, wp2.z) + (zBow !== undefined && zBow < 0 ? Math.min(-2.1, zBow) : -2.4);
+      const dx = wp2.x - wp1.x;
+      const dy = wp2.y - wp1.y;
+      const pts = [wp1.clone(), new THREE.Vector3(wp1.x, wp1.y, bz)];
+      if (Math.abs(dx) > 14 && (Math.min(wp1.y, wp2.y) < -2.5 || Math.abs(dy) > 4.5)) {
+        const spineY = (wp1.y > -2.5 && wp2.y > -2.5) ? -2.2 : Math.min(wp1.y, wp2.y) - 6.2;
+        pts.push(new THREE.Vector3(wp1.x, spineY, bz - 0.5));
+        pts.push(new THREE.Vector3(wp2.x, spineY, bz - 0.5));
+      } else if (Math.hypot(dx, dy) > 6.5) {
+        pts.push(new THREE.Vector3((wp1.x + wp2.x) * 0.5, (wp1.y + wp2.y) * 0.5, bz - 0.45));
+      }
+      pts.push(new THREE.Vector3(wp2.x, wp2.y, bz), wp2.clone());
+      const curve = new THREE.CatmullRomCurve3(pts);
       const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 22, radius || 0.055, 8, false),
+        new THREE.TubeGeometry(curve, pts.length > 4 ? 34 : 24, radius || 0.055, 8, false),
         new THREE.MeshStandardMaterial({ color: colHex, emissive: colHex, emissiveIntensity: 0.6, transparent: true, opacity: 0.92 })
       );
       pipeGroup.add(tube);
@@ -308,10 +328,11 @@
       }
     }
 
-    function addShellSlab(shState, prevShState) {
+    function addShellSlab(shState, prevShState, customX) {
       if (!shellGroup) return;
+      const sx = customX !== undefined ? customX : SHELL_X;
       const hdr = PREFABS.makeEdgesBox(SHELL_W, 0.24, 0.28, 0x16a34a, 0x4ade80, 0.96, 0.45);
-      hdr.position.set(SHELL_X, 14.60, 0);
+      hdr.position.set(sx, 14.60, 0);
       shellGroup.add(hdr);
       addLabel(hdr, '外部内核视图\n(/dev·/sys·/proc)', 't4-layer-tag shell-tag', {
         title: 'LiveKernelStateShell3D · 与执行拍 1:1 同步',
@@ -320,13 +341,13 @@
         loc: 'drivers/base/devtmpfs.c · hal/os/linux/kernel/'
       }, { nodeId: `${cfg.prefix}_shell_hdr`, dy: -6, anchorCfg: { ax: 0, ay: 0.12, az: 0, attach: 'bottom' } });
 
-      const slab = PREFABS.makeEdgesBox(SHELL_W, SHELL_H, SHELL_D, 0x05131f, 0x22c55e, 0.94, 0.3);
-      slab.position.set(SHELL_X, SHELL_Y, 0);
+      const slab = PREFABS.makeEdgesBox(SHELL_W, SHELL_H, SHELL_D, 0x05131f, 0x22c55e, 1.0, 0.3);
+      slab.position.set(sx, SHELL_Y, 0);
       shellGroup.add(slab);
       shellMesh = slab;
 
       const cap = PREFABS.makeEdgesBox(SHELL_W + 0.18, 0.34, SHELL_D + 0.12, 0x22c55e, 0x4ade80, 0.98, 0.5);
-      cap.position.set(SHELL_X, SHELL_Y + SHELL_H * 0.5 + 0.22, 0);
+      cap.position.set(sx, SHELL_Y + SHELL_H * 0.5 + 0.22, 0);
       shellGroup.add(cap);
 
       renderDiffShell(shellCard, shState, prevShState);
@@ -389,6 +410,22 @@
       controls.dampingFactor = 0.08;
       controls.maxDistance = 140;
       controls.minDistance = 16;
+
+      if (shellCard && shellCard.dataset.wheelFwd !== '1') {
+        shellCard.dataset.wheelFwd = '1';
+        shellCard.addEventListener('wheel', ev => {
+          const body = shellCard.querySelector('.t4-sh-body');
+          if (body && body.contains(ev.target) && body.scrollHeight > body.clientHeight + 2) {
+            const atTop = body.scrollTop <= 0 && ev.deltaY < 0;
+            const atBot = body.scrollTop + body.clientHeight >= body.scrollHeight - 1 && ev.deltaY > 0;
+            if (!atTop && !atBot) return;
+          }
+          if (renderer && renderer.domElement) {
+            ev.preventDefault();
+            renderer.domElement.dispatchEvent(new WheelEvent('wheel', ev));
+          }
+        }, { passive: false });
+      }
 
       scene.add(new THREE.AmbientLight(0xe2e8f0, 0.95));
       const d1 = new THREE.DirectionalLight(0xffffff, 1.15);
@@ -467,6 +504,12 @@
       if (!booted || !renderer || !scene || !camera) return;
       controls.update();
       scene.updateMatrixWorld(true);
+      if (layer) {
+        const baseZ = (cfg.camNoOverlay && cfg.camNoOverlay.pz) ? cfg.camNoOverlay.pz : 78;
+        const curDist = Math.max(12, camera.position.distanceTo(controls.target));
+        const zRatio = Math.max(0.75, Math.min(2.6, baseZ / curDist));
+        layer.style.setProperty('--lbl-zoom', Math.pow(zRatio, 0.78).toFixed(3));
+      }
       for (let i = beams.length - 1; i >= 0; i--) {
         const b = beams[i];
         b.t += 0.018 * b.speed;
@@ -559,7 +602,9 @@
         overlaps,
         shellOverlaps,
         codeOverlaps,
-        shellHasDollar: shellCard ? shellCard.innerText.includes('$') : false
+        shellHasDollar: shellCard ? shellCard.innerText.includes('$') : false,
+        shellTreeRows: shellCard ? shellCard.querySelectorAll('.t4-tree-row').length : 0,
+        lblZoom: layer ? layer.style.getPropertyValue('--lbl-zoom') : ''
       };
     }
 
@@ -666,8 +711,8 @@
       logId: 't1-log',
       prefix: 't1',
       storageKey: 'tab1',
-      camWithOverlay: { px: -1.3, py: -2.5, pz: 88.5, tx: -1.3, ty: -2.5, tz: 0 },
-      camNoOverlay: { px: -1.3, py: -1.8, pz: 77.5, tx: -1.3, ty: -1.8, tz: 0 }
+      camWithOverlay: { px: -1.6, py: -2.0, pz: 100.0, tx: -1.6, ty: -2.0, tz: 0 },
+      camNoOverlay: { px: -1.6, py: -0.5, pz: 95.0, tx: -1.6, ty: -0.5, tz: 0 }
     });
     if (!stage1) return;
 
@@ -696,9 +741,9 @@
         dispatch: { slots: 0, litIdx: -1 },
         shell: {
           badge: 'T0: insmod 前', badgeCls: 'diff-mod',
-          dev: ['/dev/ (仅系统基准节点)', '  /dev/hx280 (240:0)', '  /dev/mem (1:1)', '  (尚无 /dev/galcore!)'],
-          sys: ['chrdevs[1..255]: 1 mem, 10 misc, 240 hx280', '  chrdevs[199]: 未注册 (0 条目)'],
-          proc: ['platform_driver "galcore" 注册就绪，等待 DT "tps,npu"', 'Os->allocatorList: 尚未初始化']
+          dev: ['/dev/mem (1:1)', '/dev/null (1:3)', '/dev/hx280 (240:0)'],
+          sys: ['+ /sys/bus/platform/drivers/galcore/module -> /sys/module/galcore', '/sys/class/misc/'],
+          proc: ['/proc/devices', '/proc/iomem']
         }
       },
       {
@@ -727,9 +772,9 @@
         dispatch: { slots: 0, litIdx: -1 },
         shell: {
           badge: 'S1: DT + 128MB',
-          dev: ['/dev/ (尚无 /dev/galcore)', '  contiguousPool = 0x180000000 (128MB 保留区识别)'],
-          sys: ['~ of_node "tps,npu" matched (npu1 reg, npu2 reg)', '  chrdevs[199]: 仍未注册'],
-          proc: ['+ dma_mask = 40-bit', '! Intchains提醒: platform_default.c:302 缺 index<0 检查']
+          dev: ['/dev/mem (1:1)', '/dev/hx280 (240:0)'],
+          sys: ['~ /sys/devices/platform/vip_npu/of_node -> /sys/firmware/devicetree/base/vip_npu', '+ /sys/devices/platform/vip_npu/driver -> /sys/bus/platform/drivers/galcore'],
+          proc: ['+ /proc/device-tree/vip_npu/compatible', '+ /proc/iomem/reserved_0x180000000']
         }
       },
       {
@@ -756,9 +801,9 @@
         dispatch: { slots: 1, litIdx: 0 },
         shell: {
           badge: 'S2: 双核+40VA+分配器',
-          dev: ['/dev/ (尚未 device_create)', '  lowContiguousVidMem = 0xC0000000 (32VA CMD)'],
-          sys: ['+ gckMMU: MTLB[39:30](1024×1GB) + STLB[29:12] 40VA->40PA', '+ kernel->processPageTable = 0 (40VA 全局共享页表)'],
-          proc: ['+ Os->allocatorList (5 节点): gfp | user | dmabuf | dma | reserved-mem']
+          dev: ['/dev/mem (1:1)', '/dev/hx280 (240:0)'],
+          sys: ['+ /sys/module/galcore/parameters/gpuProfiler', '+ /sys/kernel/debug/gc/vidmem'],
+          proc: ['+ /proc/self/fd/0 -> anon_inode:[galcore]', '+ /proc/vmallocinfo']
         }
       },
       {
@@ -785,9 +830,9 @@
         dispatch: { slots: 2, litIdx: -1 },
         shell: {
           badge: 'S3: IRQ+WAIT-LINK',
-          dev: ['/dev/ (准备在 S4 暴露 /dev/galcore)'],
-          sys: ['+ kthread: galcore_deamon/0-0 & galcore_deamon/0-1 RUNNING', '+ /proc/irq: registered isrRoutine for npu1 & npu2'],
-          proc: ['+ NPU0/NPU1 Frontend: idle WAIT -> LINK loop initialized']
+          dev: ['/dev/mem (1:1)', '/dev/hx280 (240:0)'],
+          sys: ['+ /sys/kernel/irq/npu1/actions', '+ /sys/kernel/irq/npu2/actions'],
+          proc: ['+ /proc/interrupts', '+ /proc/irq/npu1/isrRoutine', '+ /proc/irq/npu2/isrRoutine']
         }
       },
       {
@@ -808,7 +853,7 @@
             label: 'B1: register_chrdev(199)',
             hl: [1038],
             note: '关键切面！向 cdev_map->probes[199] 插入 range=256 共享条；此时 VFS 尚未建出 /dev/galcore！',
-            vfsOv: { stage: 'class_only', emptyText: 'S4-B1: register_chrdev(199) 已注册\n尚无 /dev/galcore (等 L1076)' },
+            vfsOv: { stage: 'class_only', emptyText: 'S4-B1: M199 已占位\n(register_chrdev)\n尚无 /dev/galcore' },
             cdevOv: { mode: 'shared199', lit: 'pillar0' }
           },
           {
@@ -825,9 +870,9 @@
         dispatch: { slots: 2, litIdx: 0 },
         shell: {
           badge: 'S4: M199 + /dev/galcore', badgeCls: 'diff-mod',
-          dev: ['+ crw-rw---- 199, 0 /dev/galcore  [★本步新增]'],
-          sys: ['+ /sys/class/graphics_class/galcore/dev = 199:0', '+ /proc/devices: 199 galcore (&driver_fops 占 0..255)'],
-          proc: ['! 注意: 与 viplite vipcore.ko 共争 Major 199，不可同时加载']
+          dev: ['+ /dev/galcore (199:0)'],
+          sys: ['+ /sys/class/graphics_class/galcore/dev', '+ /sys/class/graphics_class/galcore/subsystem -> /sys/class/graphics_class'],
+          proc: ['+ /proc/devices']
         }
       },
       {
@@ -855,9 +900,9 @@
         dispatch: { slots: 3, litIdx: 0 },
         shell: {
           badge: 'S5: fd=3 &driver_fops',
-          dev: ['/dev/galcore (199:0) [inode->i_cdev 缓存命中]'],
-          sys: ['+ filp->f_op = &driver_fops (缺 .mmap! 仅 open/release/ioctl)', '+ filp->private_data = gcsHAL_PRIVATE_DATA (PID)'],
-          proc: ['/proc/self/fd/3 -> /dev/galcore (打开句柄就绪)']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['/sys/class/graphics_class/galcore/dev', '/sys/class/graphics_class/galcore/power/runtime_status'],
+          proc: ['+ /proc/self/fd/3 -> /dev/galcore', '+ /proc/self/fdinfo/3']
         }
       },
       {
@@ -885,9 +930,9 @@
         dispatch: { slots: 4, litIdx: 2 },
         shell: {
           badge: '40VA+vm_mmap', badgeCls: 'diff-mod',
-          dev: ['/dev/galcore (199:0) -> drv_ioctl(30000, LOCK)'],
-          sys: ['+ VMA mapped in /proc/self/maps via kernel vm_mmap(anon_file)', '+ 40VA->40PA PTE = PA[31:12] | (PA[39:32]<<4) | 0x5'],
-          proc: ['~ 5 分配器 (gfp | user | dmabuf | dma | reserved-mem 0x180000000)']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['~ /sys/kernel/debug/gc/vidmem', '/sys/devices/platform/vip_npu/mmu'],
+          proc: ['/proc/self/fd/3 -> /dev/galcore', '+ /proc/self/fd/4 -> anon_inode:[galcore]', '+ /proc/self/maps']
         }
       },
       {
@@ -914,9 +959,9 @@
         dispatch: { slots: 4, litIdx: 3 },
         shell: {
           badge: 'S7: WAIT→LINK + IRQ',
-          dev: ['/dev/galcore -> ioctl(30000, COMMIT)'],
-          sys: ['+ FE 原子覆写: old_WAIT => LINK(user_32va_cmd)', '+ EVENT[id] 提交，执行毕触发 npu1/npu2 硬中断'],
-          proc: ['+ isrRoutine() -> up(kernel->sema) -> gckEVENT_Notify -> wake_up']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['~ /sys/devices/platform/vip_npu/power/runtime_active_time', '~ /sys/kernel/debug/gc/idle'],
+          proc: ['/proc/self/fd/3 -> /dev/galcore', '~ /proc/interrupts', '+ /proc/self/task/galcore_deamon']
         }
       },
       {
@@ -943,9 +988,9 @@
         dispatch: { slots: 0, litIdx: -1 },
         shell: {
           badge: 'S8: rmmod 逆序销毁', badgeCls: 'diff-del',
-          dev: ['- /dev/galcore 已删除 (device_destroy)'],
-          sys: ['- /sys/class/graphics_class/galcore 已摘除', '- chrdevs[199] / probes[199] 已释放 (可重加载 vipcore.ko)'],
-          proc: ['- isrRoutine + galcore_deamon 已停，Os->allocatorList 已清空']
+          dev: ['- /dev/galcore (199:0)', '/dev/hx280 (240:0)', '/dev/mem (1:1)'],
+          sys: ['- /sys/class/graphics_class/galcore/dev', '- /sys/bus/platform/drivers/galcore'],
+          proc: ['- /proc/self/fd/3 -> /dev/galcore', '- /proc/irq/npu1/isrRoutine', '- /proc/devices']
         }
       }
     ];
@@ -1005,25 +1050,25 @@
         { from: 1, to: 4, kind: 'direct',   isLit: !isFullMode && (curIdx === 1 || curIdx === 4) }
       ];
       const treeRes = PREFABS.buildCanonicalChronoCallTree3D(wg, {
-        trunkX: -27.2, steps: treeSteps, arcs: treeArcs,
+        trunkX: -30.2, steps: treeSteps, arcs: treeArcs,
         headerLabel: 'galcore 启动/运行\n(S0→S8 时序树)'
       }, stage1.addLabel);
 
       // Zone 2 Upper: VfsTripleMatrix3D
       const vfsState = sub.vfsOv || step.vfs;
       const vfsRes = PREFABS.buildMatureVfsTripleMatrix3D(wg, {
-        cx: -6.6, cy: 5.4, scale: 1.0, state: vfsState
+        cx: -8.6, cy: 5.4, scale: 1.0, state: vfsState
       }, stage1.addLabel);
 
       // Zone 2 Lower: LinkedList1DStrip3D
       const listRes = PREFABS.buildMatureLinkedList1D3D(wg, {
-        cx: -6.6, cy: -8.3, scale: 1.0, hdrY: 3.90, hdrDy: 0, state: step.list
+        cx: -8.6, cy: -8.3, scale: 1.0, hdrY: 3.90, hdrDy: 0, state: step.list
       }, stage1.addLabel);
 
-      // Zone 3 Upper: CdevMapProbesRack3D (Click M199 opens Cdev4StationModal3D!)
+      // Zone 3A Upper: CdevMapProbesRack3D
       const cdevState = sub.cdevOv || step.cdev;
       const cdevRes = PREFABS.buildMatureCdevMapRack3D(wg, {
-        cx: 4.2, cy: 5.4, scale: 1.0, state: cdevState
+        cx: 2.0, cy: 5.4, scale: 1.0, state: cdevState
       }, stage1.addLabel);
       if (cdevRes && cdevRes.probeAnchorMesh) {
         cdevRes.probeAnchorMesh.userData._stageOnClick = () => {
@@ -1032,12 +1077,40 @@
         };
       }
 
-      // Zone 3 Lower: gckDEVICE_DispatchRack3D (GCHAL ioctl 30000)
+      // Zone 3B Upper: Counterfactual Non-Merge chrdevs[255] ArrayCuboidRack3D (cx = +9.2, clear left of SHELL_X=20.6!)
+      const hasM199Reg = (cdevState.mode === 'shared199' || cdevState.mode === 'reserve' || cdevState.mode === 'pillar1');
+      const isChrDel = (cdevState.mode === 'deleted');
+      const chrState199 = isChrDel ? 'del' : (hasM199Reg ? (curIdx === 4 ? 'add' : 'used') : 'empty');
+      const chrdevsRes = PREFABS.buildMatureArrayTable3D ? PREFABS.buildMatureArrayTable3D(wg, {
+        cx: 8.5, cy: 5.4, scale: 1.0, backW: 5.0, backH: 12.8, hdrY: 10.95, hdrDy: -5, pitch: 2.85,
+        nodeIdPrefix: 't1_chrdevs',
+        state: {
+          id: 'chrdevs',
+          accent: 'amber',
+          hdrLabel: 'chrdevs[255]',
+          typeName: 'struct char_device_struct *',
+          structId: 'char_device_struct',
+          desc: '反事实非合并对照：register_chrdev(199,"galcore",&driver_fops) 分两步走：①先占全局号段表 chrdevs[199]；②再向驱动路由表 cdev_map->probes[199] 挂入 &driver_fops！两表经主叫整型 dev_t (199<<20|0) 桥接，严禁混为一表！',
+          loc: 'fs/char_dev.c:119 · gc_hal_kernel_driver.c:1038',
+          rows: [
+            { key: 'm199', idxLbl: '[199]', state: chrState199,
+              label: isChrDel ? '[199] -已释放\n(char_device_struct *)' : (hasM199Reg ? '[199] "galcore"\n(char_device_struct *)' : '[199] 空槽\n(未register_chrdev)') },
+            { key: 'm10', idxLbl: '[10]', state: 'used', label: '[10] "misc"\n(range 0..255)' },
+            { key: 'm240', idxLbl: '[240]', state: 'used', label: '[240] "hx280"\n(VPU 视频设备)' },
+            { key: 'm1', idxLbl: '[1]', state: 'used', label: '[1] "mem"\n(MEM_MAJOR)' }
+          ]
+        }
+      }, stage1.addLabel) : null;
+
+      // Zone 3 Lower: gckDEVICE_DispatchRack3D (cx = +4.8 -> centered below cdevRes + chrdevsRes!)
       const dspRes = PREFABS.buildGckDeviceDispatchRack3D(wg, {
-        cx: 4.2, cy: -8.3, scale: 1.0, state: step.dispatch
+        cx: 4.8, cy: -8.3, scale: 1.0, state: step.dispatch
       }, stage1.addLabel);
 
-      // Causal Neon Bridges routed cleanly behind labels (zBow = -1.6) so text stays legible!
+      // Causal Neon Bridges routed strictly behind backplane (zBow <= -1.6) so text stays legible!
+      if (hasM199Reg && chrdevsRes && cdevRes && chrdevsRes.rowMeshes && chrdevsRes.rowMeshes.m199) {
+        stage1.addBridgePipe(chrdevsRes.rowMeshes.m199, cdevRes.probeAnchorMesh, 0x38bdf8, 0.048, -1.6);
+      }
       if (cdevState.mode === 'shared199' && vfsRes && cdevRes) {
         stage1.addBridgePipe(vfsRes.inodeAnchorMesh, cdevRes.probeAnchorMesh, 0xfbbf24, 0.055, -1.6);
       }
@@ -1054,7 +1127,7 @@
 
       // Zone 4: LiveKernelStateShell3D (Prev-beat diff!)
       const prevStep = (!isFullMode && curIdx > 0) ? T1_STEPS[curIdx - 1] : null;
-      stage1.addShellSlab(step.shell, prevStep ? prevStep.shell : null);
+      stage1.addShellSlab(step.shell, prevStep ? prevStep.shell : null, 21.4);
 
       // UI Banner & Code Overlay Sync
       const cap = document.getElementById('t1-caption');
@@ -1154,6 +1227,7 @@
     });
 
     window._initTab1IfNeeded = () => { if (!stage1._inited) { stage1._inited = true; applyState(0, 0, false); stage1.log('Tab 1 就绪：4区因果全景 + 1:1 Code-Beat + LiveKernelStateShell3D'); } };
+    window._t1SetStep = (s) => { stopPlay(); stage1._inited = true; applyState(s, 0, false); };
     window._t1SyncSize = stage1.syncSize;
     window._t1TickFrame = stage1.tickFrame;
     window._auditTab1Layout = () => stage1.auditLayout('t1-seq-banner');
@@ -1195,12 +1269,9 @@
         litOld: 1, litNew: 1, selMode: 'sel5', litBackend: -1,
         shell: {
           badge: '建图量对比 123:1', badgeCls: 'diff-mod',
-          sec0Hdr: '🐢 老路 Without-NBG (resnet_v1_50_asymu8)',
-          sec1Hdr: '🚀 新路 With-NBG (nbrun/main.c)',
-          sec2Hdr: '⚙️ OVXLIB Backend Selector (5后端优先级数组)',
-          dev: ['vnn_mynn.c: 4652 行源码', '~ NET_NODE_NUM = 123 逐层手建节点', '  图结构需现算张量形状与量化定标'],
-          sys: ['+ VSI_NN_OP_NBG: 1 节点封装整网 (.nb "VPMN")', '+ 双 pthread 绑定 coreIndex=0(npu1) & 1(npu2)'],
-          proc: ['default_pirority[5]: SP(5) > EVIS(4) > CL(3) > VX(2) > CPU(1)']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['/sys/class/graphics_class/galcore/dev', '/sys/devices/platform/vip_npu/power/runtime_status'],
+          proc: ['/proc/self/fd/3 -> /dev/galcore', '+ /proc/self/maps']
         }
       },
       {
@@ -1221,12 +1292,9 @@
         litOld: 2, litNew: 3, selMode: 'sel5', litBackend: 1,
         shell: {
           badge: '14,580ms vs O(1) Patch', badgeCls: 'diff-add',
-          sec0Hdr: '🐢 VerifyGraph 现场编译开销',
-          sec1Hdr: '🚀 NBG v2 重定位与内存池',
-          sec2Hdr: '🧬 40-bit / 32-bit 双地址域划分',
-          dev: ['! Verify Graph = 14,580ms (14.58 秒冷启动瓶颈)', '  图优化 + OVXLIB 后端选取 + libCLC/libVSC 编译'],
-          sys: ['+ nnCmdBuff / tpCmdBuff / shCmdBuff 强制 32VA (0xC0000000)', '+ 权重/FeatureMap Tensor 放 40VA DDR Pool (0x180000000+)'],
-          proc: ['+ inputPatch[] / outputPatch[] 零重编译直接换输入帧']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['~ /sys/kernel/debug/gc/vidmem', '/sys/devices/platform/vip_npu/mmu'],
+          proc: ['/proc/self/fd/3 -> /dev/galcore', '+ /proc/self/fd/4 -> anon_inode:[galcore]', '+ /proc/self/maps']
         }
       },
       {
@@ -1248,12 +1316,9 @@
         litOld: 2, litNew: 4, selMode: 'vxfirst', litBackend: 1,
         shell: {
           badge: 'VX-First(34)', badgeCls: 'diff-mod',
-          sec0Hdr: '⚙️ default_pirority[5] (vsi_nn_kernel.c:1230)',
-          sec1Hdr: '⚡ VX-First 优先级数组 (vsi_nn_kernel_selector.c:103)',
-          sec2Hdr: '🧵 双核并行执行态 (nbrun 2 threads)',
-          dev: ['默认数组: [0]SP(5) > [1]EVIS(4) > [2]CL(3) > [3]VX(2) > [4]CPU(1)'],
-          sys: ['~ VX-First (34算子): [0]SP(4) > [1]VX(3)★ > [2]EVIS(2) > [3]CL(1) > [4]CPU(0)', '+ matrixmul / gelu / layer_norm / resize_bilinear 优先走 VX'],
-          proc: ['+ pthread#0 -> npu1 (core 0) · pthread#1 -> npu2 (core 1) 并发']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['/sys/module/galcore/parameters/type', '/sys/devices/platform/vip_npu/power/runtime_status'],
+          proc: ['/proc/self/fd/3 -> /dev/galcore', '~ /proc/self/task/nbrun_core0', '~ /proc/self/task/nbrun_core1']
         }
       },
       {
@@ -1274,12 +1339,9 @@
         litOld: 3, litNew: 4, selMode: 'vxfirst', litBackend: 0,
         shell: {
           badge: '双核 npu1+npu2 并发',
-          sec0Hdr: '🐢 单核老路 Run 对比',
-          sec1Hdr: '🚀 nbrun 双 pthread 态',
-          sec2Hdr: '🔌 M199 共享通道分发',
-          dev: ['老路: 单线程阻塞 VerifyGraph(14.58s) + 单核 Run'],
-          sys: ['+ Thread A: TLS hardware(core=0) → ioctl(30000) → npu1', '+ Thread B: TLS hardware(core=1) → ioctl(30000) → npu2'],
-          proc: ['+ 均挂载 /dev/galcore (199:0)，内核双 gckKERNEL 并行 WAIT→LINK']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['~ /sys/devices/platform/vip_npu/power/runtime_active_time', '+ /sys/kernel/debug/gc/idle'],
+          proc: ['/proc/self/fd/3 -> /dev/galcore', '+ /proc/interrupts']
         }
       }
     ];
@@ -1303,7 +1365,7 @@
 
       // Tree 1 (Far Left): Without-NBG Old Path
       const oldTree = PREFABS.buildCanonicalChronoCallTree3D(wg, {
-        trunkX: -27.2,
+        trunkX: -29.5,
         headerLabel: '老路 Without-NBG\n(4652行 · 14.58s)',
         steps: [
           { nodeId: 't2_old_0', lbl: 'W0 vnn_Create', depth: 0, isDone: st.litOld > 0, isActive: st.litOld === 0, col: 0xfb7185, onClick: () => renderStep(0) },
@@ -1320,7 +1382,7 @@
 
       // Tree 2 (Center Left): With-NBG New Path — AST fan-out from main()!
       const newTree = PREFABS.buildCanonicalChronoCallTree3D(wg, {
-        trunkX: -16.6,
+        trunkX: -15.0,
         headerLabel: '新路 With-NBG\n(1节点 · 双核nbrun)',
         steps: [
           { nodeId: 't2_new_0', lbl: 'N0 nbrun双线程', depth: 0, isDone: st.litNew > 0, isActive: st.litNew === 0, col: 0x10b981, onClick: () => renderStep(0) },
@@ -1549,17 +1611,14 @@
         });
       });
 
-      // Zone 4: LiveKernelStateShell3D (No '$')
+      // Zone 4: LiveKernelStateShell3D (100% pure paths, No '$')
       stage3.addShellSlab({
-        title: '全板 cdev · Bug实况',
+        title: '全板 /dev·/sys·/proc',
         badge: curFilter === 'bug' ? '5 Bugs 追踪' : (curFilter === 'cl30' ? 'CL30 PPU' : '全板真实态'),
         badgeCls: curFilter === 'bug' ? 'diff-del' : '',
-        sec0Hdr: '🧩 EA6530 全板 cdev_map->probes[] 主号对照',
-        sec1Hdr: '🐛 unify-9200O 实查 Defect 清单 (5 项)',
-        sec2Hdr: '⚙️ libCL30 ThreadWalker 寄存器 & Fence',
-        dev: ['! M199: galcore.ko vs vipcore.ko (互斥冲突!)', '  M240: /dev/hx280 · M226: /dev/dri/card0', '  M10: misc · M1: mem/null'],
-        sys: ['! platform_default.c:302 index<0 未判+num_clks漏减', '! ta_op/vx_common.c:176 #ifdef enum 恒假 -> HOST拷贝', '! vx_common.c:479 YUV420P V=data[1] · :866 node[6]溢出'],
-        proc: ['~ gc_cl_device.c:1648 useVA32=TRUE (需 OCL_DEBUG_VA64=1)', '+ ThreadWalker 0x0250..0x0258 + 0x0580=0xBADABEEB (只走PPU)']
+        dev: ['~ /dev/galcore (199:0)', '/dev/dri/card0 (226:0)', '/dev/hx280 (240:0)', '/dev/mem (1:1)'],
+        sys: ['/sys/class/graphics_class/galcore/dev', '/sys/module/galcore/parameters/type', '/sys/devices/platform/vip_npu/clocks'],
+        proc: ['/proc/devices', '/proc/self/maps', '/proc/interrupts']
       }, null);
 
       const chipsEl = document.getElementById('t3-tl-chips');
@@ -1608,8 +1667,8 @@
       overlayId: 't4-code-overlay',
       logId: 't4-log',
       prefix: 't4',
-      camWithOverlay: { px: -1.3, py: -2.5, pz: 88.5, tx: -1.3, ty: -2.5, tz: 0 },
-      camNoOverlay: { px: -1.3, py: -1.8, pz: 77.5, tx: -1.3, ty: -1.8, tz: 0 }
+      camWithOverlay: { px: -1.6, py: -2.0, pz: 100.0, tx: -1.6, ty: -2.0, tz: 0 },
+      camNoOverlay: { px: -1.6, py: -0.5, pz: 95.0, tx: -1.6, ty: -0.5, tz: 0 }
     });
     if (!stage4) return;
 
@@ -1632,9 +1691,9 @@
         pteLit: -1, wlLit: false,
         shell: {
           badge: 'S0: 静态199:0就绪',
-          dev: ['+ crw-rw---- 199, 0 /dev/galcore [i_fop = &def_chr_fops]'],
-          sys: ['+ probes[199]: range=256 (&driver_fops 静候 open 检索)'],
-          proc: ['struct file #1 尚未诞生，尚未建立 gcsHAL_PRIVATE_DATA']
+          dev: ['+ /dev/galcore (199:0)'],
+          sys: ['+ /sys/class/graphics_class/galcore/dev', '+ /sys/class/graphics_class/galcore/subsystem -> /sys/class/graphics_class'],
+          proc: ['+ /proc/devices']
         }
       },
       {
@@ -1655,9 +1714,9 @@
         pteLit: -1, wlLit: false,
         shell: {
           badge: 'S1: 命中 probes[199]',
-          dev: ['/dev/galcore -> inode->i_rdev = MKDEV(199, 0)'],
-          sys: ['~ chrdev_open 用纯整数 199:0 查右侧 cdev_map->probes[199]'],
-          proc: ['即将由 &def_chr_fops 执行一次性“过河拆桥”换表!']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['/sys/class/graphics_class/galcore/dev'],
+          proc: ['/proc/devices', '~ /proc/self/fd/3 -> /dev/galcore']
         }
       },
       {
@@ -1679,9 +1738,9 @@
         pteLit: -1, wlLit: false,
         shell: {
           badge: 'S2: 已换 &driver_fops', badgeCls: 'diff-add',
-          dev: ['/dev/galcore -> file#1 (fd=3)'],
-          sys: ['+ filp->f_op = &driver_fops (永远离开 &def_chr_fops!)', '+ 注意 driver_fops 刻意没有定义 .mmap!'],
-          proc: ['+ filp->private_data = gcsHAL_PRIVATE_DATA (PID)']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['/sys/class/graphics_class/galcore/dev', '/sys/module/galcore/refcnt'],
+          proc: ['+ /proc/self/fd/3 -> /dev/galcore', '+ /proc/self/fdinfo/3']
         }
       },
       {
@@ -1704,9 +1763,9 @@
         pteLit: 0, wlLit: false,
         shell: {
           badge: 'S3: 无.mmap → ioctl(30000)', badgeCls: 'diff-mod',
-          dev: ['/dev/galcore -> ioctl(fd=3, 30000, &iface)'],
-          sys: ['~ 不暴露 .mmap 给用户直接拼 VMA，防止绕开 5 分配器与 MMU 同步'],
-          proc: ['+ 所有分配 (40VA) + 映射 (vm_mmap) 均由 gckDEVICE_Dispatch 管控']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['~ /sys/devices/platform/vip_npu/mmu', '/sys/kernel/debug/gc/vidmem'],
+          proc: ['/proc/self/fd/3 -> /dev/galcore', '+ /proc/self/fd/4 -> anon_inode:[galcore]']
         }
       },
       {
@@ -1729,9 +1788,9 @@
         pteLit: 1, wlLit: false,
         shell: {
           badge: 'S4: 40VA STLB + VMA', badgeCls: 'diff-add',
-          dev: ['/proc/self/maps 新增 vm_mmap(anon_file) 映射用户虚拟地址'],
-          sys: ['+ STLB[idx] = { [31:12]=PA_lo | [11:4]=PA[39:32] | W | P }'],
-          proc: ['+ GPU 硬件虚拟地址 40VA -> 物理内存 0x180000000+ 打通']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['~ /sys/kernel/debug/gc/vidmem', '~ /sys/devices/platform/vip_npu/mmu'],
+          proc: ['/proc/self/fd/4 -> anon_inode:[galcore]', '+ /proc/self/maps']
         }
       },
       {
@@ -1753,9 +1812,9 @@
         pteLit: 2, wlLit: true,
         shell: {
           badge: 'S5: 闭环唤醒!', badgeCls: 'diff-add',
-          dev: ['/dev/galcore -> ioctl(COMMIT) + EVENT[0..28]'],
-          sys: ['+ old WAIT @ FE 覆写为 LINK(user_cmdbuf) -> HW 立即执行!'],
-          proc: ['+ isrRoutine() -> up(sema) -> galcore_deamon -> gckOS_UserSignal 唤醒!']
+          dev: ['/dev/galcore (199:0)'],
+          sys: ['~ /sys/devices/platform/vip_npu/power/runtime_active_time'],
+          proc: ['/proc/self/fd/3 -> /dev/galcore', '~ /proc/interrupts', '+ /proc/self/task/galcore_deamon']
         }
       }
     ];
@@ -1788,7 +1847,7 @@
         onClick: () => { stopPlay(); renderStep(i); }
       }));
       const treeRes = PREFABS.buildCanonicalChronoCallTree3D(wg, {
-        trunkX: -27.2, steps: treeSteps,
+        trunkX: -29.0, steps: treeSteps,
         arcs: [
           { from: 0, to: 1, kind: 'dispatch', isLit: curIdx <= 1 },
           { from: 1, to: 2, kind: 'direct',   isLit: curIdx === 1 || curIdx === 2 },
@@ -1800,25 +1859,25 @@
 
       // Zone 2 Upper: VfsTripleMatrix3D
       const vfsRes = PREFABS.buildMatureVfsTripleMatrix3D(wg, {
-        cx: -6.6, cy: 5.4, scale: 1.0, state: st.vfs
+        cx: -7.2, cy: 5.4, scale: 1.0, state: st.vfs
       }, stage4.addLabel);
 
       // Zone 2 Lower: 40VA STLB Bit-Fields & WAIT->LINK Ring Hardware Box
       const stlbBack = PREFABS.makeEdgesBox(13.4, 8.6, 0.28, 0x091326, st.wlLit ? 0xfde047 : 0x38bdf8, 0.92, 0.36);
-      stlbBack.position.set(-6.6, -8.3, -0.42);
+      stlbBack.position.set(-7.2, -8.3, -0.42);
       wg.add(stlbBack);
       const stlbHdr = PREFABS.makeEdgesBox(12.0, 0.24, 0.28, 0x0284c7, 0x7dd3fc, 0.96, 0.45);
-      stlbHdr.position.set(-6.6, -3.55, 0);
+      stlbHdr.position.set(-7.2, -3.55, 0);
       wg.add(stlbHdr);
       stage4.addLabel(stlbHdr, '40VA STLB bit[11:4] & WAIT→LINK', 't4-layer-tag t3-wide-tag', null, {
         nodeId: 't4_stlb_hdr', dy: -2, anchorCfg: { ax: 0, ay: 0.12, az: 0, attach: 'bottom' }
       });
 
       const bitSlices = [
-        { x: -10.0, y: -6.2, col: 0x0284c7, lbl: '[31:12] PA_lo\n页帧低20位', act: st.pteLit >= 0 },
-        { x: -3.2,  y: -6.2, col: 0xf59e0b, lbl: '[11:4] PA_hi★\n扩展高8位(40PA)', act: st.pteLit >= 1 },
-        { x: -10.0, y: -10.2, col: 0x10b981, lbl: '[2:0] W|Exc|P\n读写与在位标', act: st.pteLit >= 1 },
-        { x: -3.2,  y: -10.2, col: st.wlLit ? 0xfbbf24 : 0x334155, lbl: st.wlLit ? 'WAIT→LINK ★\n原子覆写跳转!' : 'FE WAIT-LINK\n空闲等待环', act: st.wlLit }
+        { x: -10.5, y: -6.2, col: 0x0284c7, lbl: '[31:12] PA_lo\n页帧低20位', act: st.pteLit >= 0 },
+        { x: -3.9,  y: -6.2, col: 0xf59e0b, lbl: '[11:4] PA_hi★\n扩展高8位(40PA)', act: st.pteLit >= 1 },
+        { x: -10.5, y: -10.2, col: 0x10b981, lbl: '[2:0] W|Exc|P\n读写与在位标', act: st.pteLit >= 1 },
+        { x: -3.9,  y: -10.2, col: st.wlLit ? 0xfbbf24 : 0x334155, lbl: st.wlLit ? 'WAIT→LINK ★\n原子覆写跳转!' : 'FE WAIT-LINK\n空闲等待环', act: st.wlLit }
       ];
       let stlbAnchor = stlbBack;
       bitSlices.forEach((bs, bi) => {
@@ -1831,12 +1890,12 @@
         }, { nodeId: `t4_bit_${bi}`, dy: 3, anchorCfg: { ax: 0, ay: -0.68, az: 0, attach: 'top' } });
       });
 
-      // Zone 3 Upper & Lower: CdevMap M199 + gckDEVICE_Dispatch (x = +4.2, clear left of SHELL_X = 18.8!)
+      // Zone 3 Upper & Lower: CdevMap M199 + gckDEVICE_Dispatch (x = +5.2, clear right of VFS fileBracket!)
       const cdevRes = PREFABS.buildMatureCdevMapRack3D(wg, {
-        cx: 4.2, cy: 5.4, scale: 1.0, state: st.cdev
+        cx: 5.2, cy: 5.4, scale: 1.0, state: st.cdev
       }, stage4.addLabel);
       const dspRes = PREFABS.buildGckDeviceDispatchRack3D(wg, {
-        cx: 4.2, cy: -8.3, scale: 1.0, state: st.dispatch
+        cx: 5.2, cy: -8.3, scale: 1.0, state: st.dispatch
       }, stage4.addLabel);
 
       if (curIdx >= 1 && vfsRes && cdevRes) {

@@ -175,26 +175,48 @@
 
     // Left ChronoCallTree3D Execution Control Spine syncing 1:1 with H264EncStrmEncode phases
     h264TreeGroup = new THREE.Group();
-    h264TreeGroup.position.set(-9.4, 0.2, 0.2);
+    h264TreeGroup.position.set(-9.6, 0.2, 0.2);
     const trunk = E.makeCylinder(0.08, 0.11, 6.2, 0x8b5a2b, { emissive: 0x451a03 });
     h264TreeGroup.add(trunk);
     const spineDefs = [
-      { y: 2.3, node: "h2_gop", title: "1.GOP/SPS", sub: "streamHeaders[1024]", target: () => gopGroup.position },
-      { y: 0.8, node: "h2_hrd", title: "2.PicRc/Skip", sub: "bucketFullness", target: () => hrdGroup.position },
-      { y: -0.7, node: "h2_dpb", title: "3.DPB SetRef", sub: "ChrR != ChrW", target: () => dpbGroup.position },
-      { y: -2.2, node: "h2_speed", title: "4.SpeedPreset", sub: "5工具实时开关", target: () => spdGroup.position },
+      { y: 2.3, depth: 0, node: "h2_gop", title: "1.GOP/SPS", sub: "streamHeaders[1024]", target: () => gopGroup.position },
+      { y: 0.8, depth: 1, node: "h2_hrd", title: "2.PicRc/Skip", sub: "bucketFullness", target: () => hrdGroup.position },
+      { y: -0.7, depth: 1, node: "h2_dpb", title: "3.DPB SetRef", sub: "ChrR != ChrW", target: () => dpbGroup.position },
+      { y: -2.2, depth: 1, node: "h2_speed", title: "4.SpeedPreset", sub: "5工具实时开关", target: () => spdGroup.position },
     ];
     h264TreeNodes = [];
+    const h2Coords = [];
+    let h2StemLastY = null;
     spineDefs.forEach((sd, idx) => {
-      const twig = E.makeBox(0.95, 0.08, 0.08, 0x6b472f, { emissive: 0x451a03 });
-      twig.position.set(0.48, sd.y, 0);
+      const depth = sd.depth || 0;
+      const leafX = 1.05 + depth * 0.82;
+      if (depth > 0 && h2Coords[0]) {
+        const px = h2Coords[0].x;
+        const pyStart = h2StemLastY !== null ? h2StemLastY : (h2Coords[0].y - 0.21);
+        h2StemLastY = sd.y;
+        const dropH = Math.abs(pyStart - sd.y);
+        if (dropH > 0.02) {
+          const drop = E.makeBox(0.06, dropH, 0.06, 0x38bdf8, { emissive: 0x0284c7 });
+          drop.position.set(px, (pyStart + sd.y) * 0.5, 0);
+          h264TreeGroup.add(drop);
+        }
+        const twigLen = Math.max(0.14, (leafX - 0.34) - px);
+        const twig = E.makeBox(twigLen, 0.065, 0.065, 0x38bdf8, { emissive: 0x0284c7 });
+        twig.position.set(px + twigLen * 0.5, sd.y, 0);
+        h264TreeGroup.add(twig);
+      } else {
+        const twig = E.makeBox(0.74, 0.08, 0.08, 0x6b472f, { emissive: 0x451a03 });
+        twig.position.set(0.37, sd.y, 0);
+        h264TreeGroup.add(twig);
+      }
       const leaf = E.makeBox(0.68, 0.42, 0.36, idx === h264ActiveStep ? 0xd97706 : 0x059669, {
         emissive: idx === h264ActiveStep ? 0xf59e0b : 0x10b981,
         edgeColor: idx === h264ActiveStep ? 0xfde047 : 0x6ee7b7
       });
-      leaf.position.set(1.1, sd.y, 0);
+      leaf.position.set(leafX, sd.y, 0);
+      h2Coords[idx] = { x: leafX, y: sd.y };
       E.bindHit(leaf, sd.node, h264TreeGroup);
-      h264TreeGroup.add(twig, leaf);
+      h264TreeGroup.add(leaf);
       h264TreeNodes.push({ leaf, sd, idx });
     });
     gH264.add(h264TreeGroup);

@@ -239,11 +239,11 @@
       { nodeId: "t2_nf_ff", lbl: "⚠ffmpeg直连2套SDK", isActive: true, meta: { title: "⚠ 无 ta_venc 门面: 直连 2 套异构 SDK", pills: [["amber", "架构对比"]], desc: "若移除 taco-common.c，ffmpeg 与 tacocv 不得不自己管 H264EncConfig、DPB 3槽、streamHeaders[1024]、JPEG MSB/LSB 对齐与高32位临时DMA，代码膨胀 3 倍！", loc: "packages/libenc24/source/common/taco-common.c" } },
       { nodeId: "t2_nf_cv", lbl: "⚠tacocv耦合私有头", isActive: true, meta: { title: "⚠ 无门面问题: 私有头泄漏", desc: "encdebug.h / H264Instance.h / stdbool ABI 差异将全部暴露给外部 App！", loc: "packages/libenc24/inc/ta_venc_api.h" } }
     ] : [
-      { nodeId: "t2_t1_ff", lbl: "tamediacodec / tacocv", isCaller: true, meta: { title: "FFmpeg / tacocv 上层调用入口", pills: [["purple", "CALLERS"]], desc: "只需包含 ta_venc_api.h 并传入 TaVencConfig{type, width, height, fps, speed}。", loc: "packages/taco-ffmpeg/libavcodec/tamediacodec_enc.c:212" }, onClick: () => applyTab2Step(0) },
-      { nodeId: "t2_t1_cr", lbl: "ta_venc_create()", isActive: t1Lit, isDone: true, meta: { title: "ta_venc_create() 统一门面", pills: [["amber", "TACO TIER-1"]], desc: "按 TACO_ENC_TYPE 分发到 taco_venc_create / taco_jenc_create，屏蔽双核和 Hantro 原生 API 差异。", loc: "source/common/taco-common.c:92-120", structId: "TaVencContext" }, onClick: () => applyTab2Step(1) },
-      { nodeId: "t2_t1_spd", lbl: "ta_venc_set_speed()", isDone: true, meta: { title: "ta_venc_set_speed() 实时调档", desc: "动态透传 DEFAULT/FAST/FASTER/FASTEST，控制 CABAC/QPel/SplitMV。", loc: "source/common/taco-common.c:124-132" } },
-      { nodeId: "t2_t1_enc", lbl: "ta_venc_encode()", isActive: curBStep === 3, isDone: true, meta: { title: "ta_venc_encode() 送帧编码", desc: "统一接收 TaVencFrame (DMA-BUF fd + physical addr + stride)，检查 JPEG bpp 整除校验。", loc: "source/common/taco-common.c:134-228", structId: "TaVencFrame" }, onClick: () => applyTab2Step(3) },
-      { nodeId: "t2_t1_get", lbl: "ta_venc_get_stream()", isActive: curBStep === 5, isDone: true, meta: { title: "ta_venc_get_stream() 取码流/防空锁", desc: "处理 HRD Skip 返回 STREAM_EMPTY 或前置 SPS/PPS，并在 release 还缓冲进 g_dma_pool。", loc: "source/common/taco-common.c:230-315", structId: "TaVencStream" }, onClick: () => applyTab2Step(5) }
+      { nodeId: "t2_t1_ff", depth: 0, lbl: "tamediacodec / tacocv", isCaller: true, meta: { title: "FFmpeg / tacocv 上层调用入口", pills: [["purple", "CALLERS"]], desc: "只需包含 ta_venc_api.h 并传入 TaVencConfig{type, width, height, fps, speed}。", loc: "packages/taco-ffmpeg/libavcodec/tamediacodec_enc.c:212" }, onClick: () => applyTab2Step(0) },
+      { nodeId: "t2_t1_cr", depth: 1, lbl: "ta_venc_create()", isActive: t1Lit, isDone: true, meta: { title: "ta_venc_create() 统一门面", pills: [["amber", "TACO TIER-1"]], desc: "按 TACO_ENC_TYPE 分发到 taco_venc_create / taco_jenc_create，屏蔽双核和 Hantro 原生 API 差异。", loc: "source/common/taco-common.c:92-120", structId: "TaVencContext" }, onClick: () => applyTab2Step(1) },
+      { nodeId: "t2_t1_spd", depth: 1, lbl: "ta_venc_set_speed()", isDone: true, meta: { title: "ta_venc_set_speed() 实时调档", desc: "动态透传 DEFAULT/FAST/FASTER/FASTEST，控制 CABAC/QPel/SplitMV。", loc: "source/common/taco-common.c:124-132" } },
+      { nodeId: "t2_t1_enc", depth: 1, lbl: "ta_venc_encode()", isActive: curBStep === 3, isDone: true, meta: { title: "ta_venc_encode() 送帧编码", desc: "统一接收 TaVencFrame (DMA-BUF fd + physical addr + stride)，检查 JPEG bpp 整除校验。", loc: "source/common/taco-common.c:134-228", structId: "TaVencFrame" }, onClick: () => applyTab2Step(3) },
+      { nodeId: "t2_t1_get", depth: 1, lbl: "ta_venc_get_stream()", isActive: curBStep === 5, isDone: true, meta: { title: "ta_venc_get_stream() 取码流/防空锁", desc: "处理 HRD Skip 返回 STREAM_EMPTY 或前置 SPS/PPS，并在 release 还缓冲进 g_dma_pool。", loc: "source/common/taco-common.c:230-315", structId: "TaVencStream" }, onClick: () => applyTab2Step(5) }
     ];
     let tree1Built = null;
     if (PREFABS.buildCanonicalChronoCallTree3D) {
@@ -255,12 +255,12 @@
 
     // 2. Center-Left Upper (trunkX = -16.0, y >= 1.1): Tree 2/3 Combined H.264 + JPEG + CamStab
     const t2Steps = [
-      { nodeId: "t2_h_chn", lbl: "taco_venc_chn/enc", y: 11.6, isActive: curBStep === 1 || curBStep === 2, isDone: treeFilter !== "jpeg", meta: { title: "taco_venc_create_chn/encode() 128路管理", pills: [["amber", "H.264 TIER-2"]], desc: "create_chn 比较 devices[0/1] 负载均衡后 H264EncInit；encode 调 encode_h264_frame_direct → H264EncStrmEncode。", loc: "source/h264/taco_venc_api.c:140,357", structId: "channel_t" }, onClick: () => applyTab2Step(1) },
-      { nodeId: "t2_h_api", lbl: "H264EncStrmEnc()", y: 9.5, isDone: treeFilter !== "jpeg", meta: { title: "H264EncStrmEncode 单帧状态机", desc: "实测 AST 顺序：EWLReserveHw → H264BeforePicRc → EncPreProcess → H264PictureBufferSetRef(3槽DPB) → H264CodeFrame。", loc: "source/h264/H264EncApi.c:1475", structId: "h264Instance_s" } },
-      { nodeId: "t2_h_dpb", lbl: "SetRef + Speed", y: 7.4, isDone: treeFilter !== "jpeg", meta: { title: "3槽DPB & ABI uint32_t 排雷", pills: [["amber", "Hantro"]], desc: "确保 ChrR!=ChrW；H264PictureBuffer.h 已锁定 uint32_t 4B 修复 <stdbool.h> 崩溃。", loc: "source/h264/H264PictureBuffer.h:43-57", structId: "refPic" } },
-      { nodeId: "t2_j_enc", lbl: "taco_jenc_enc()", y: 5.3, isActive: treeFilter === "jpeg", isDone: treeFilter !== "h264", meta: { title: "taco_jenc_encode 高32位检查", pills: [["amber", "JPEG TACO"]], desc: "AST 路径：taco_jenc_encode → jpeg_encode_common → jpeg_execute_encoding → JpegEncEncode。", loc: "source/jpeg/taco_jenc_interface.c:750,839", structId: "jpeg_config_t" } },
-      { nodeId: "t2_j_cf", lbl: "EncJpegCodeFrm()", y: 3.2, isDone: treeFilter !== "h264", meta: { title: "64-bit strmStartMSB/LSB 拼接", desc: "CPU写SOI..SOS尾零进MSB/LSB，ASIC从 addr&=~7 对齐写满熵编码。", loc: "source/jpeg/EncJpegCodeFrame.c:48,189", structId: "jpegInstance_s" } },
-      { nodeId: "t2_vs", lbl: "VideoStb3x3()", y: 1.1, isDone: treeFilter !== "h264", meta: { title: "3x3 SAD Reg40..50 硬件防抖", desc: "算出 GMV 偏移裁剪窗反馈给 EncPreProcess。", loc: "source/camstab/vidstabapi.c:216" } }
+      { nodeId: "t2_h_chn", depth: 0, lbl: "taco_venc_chn/enc", y: 11.6, isActive: curBStep === 1 || curBStep === 2, isDone: treeFilter !== "jpeg", meta: { title: "taco_venc_create_chn/encode() 128路管理", pills: [["amber", "H.264 TIER-2"]], desc: "create_chn 比较 devices[0/1] 负载均衡后 H264EncInit；encode 调 encode_h264_frame_direct → H264EncStrmEncode。", loc: "source/h264/taco_venc_api.c:140,357", structId: "channel_t" }, onClick: () => applyTab2Step(1) },
+      { nodeId: "t2_h_api", depth: 1, lbl: "H264EncStrmEnc()", y: 9.5, isDone: treeFilter !== "jpeg", meta: { title: "H264EncStrmEncode 单帧状态机", desc: "实测 AST 顺序：EWLReserveHw → H264BeforePicRc → EncPreProcess → H264PictureBufferSetRef(3槽DPB) → H264CodeFrame。", loc: "source/h264/H264EncApi.c:1475", structId: "h264Instance_s" } },
+      { nodeId: "t2_h_dpb", depth: 2, lbl: "SetRef + Speed", y: 7.4, isDone: treeFilter !== "jpeg", meta: { title: "3槽DPB & ABI uint32_t 排雷", pills: [["amber", "Hantro"]], desc: "确保 ChrR!=ChrW；H264PictureBuffer.h 已锁定 uint32_t 4B 修复 <stdbool.h> 崩溃。", loc: "source/h264/H264PictureBuffer.h:43-57", structId: "refPic" } },
+      { nodeId: "t2_j_enc", depth: 0, lbl: "taco_jenc_enc()", y: 5.3, isActive: treeFilter === "jpeg", isDone: treeFilter !== "h264", meta: { title: "taco_jenc_encode 高32位检查", pills: [["amber", "JPEG TACO"]], desc: "AST 路径：taco_jenc_encode → jpeg_encode_common → jpeg_execute_encoding → JpegEncEncode。", loc: "source/jpeg/taco_jenc_interface.c:750,839", structId: "jpeg_config_t" } },
+      { nodeId: "t2_j_cf", depth: 1, lbl: "EncJpegCodeFrm()", y: 3.2, isDone: treeFilter !== "h264", meta: { title: "64-bit strmStartMSB/LSB 拼接", desc: "CPU写SOI..SOS尾零进MSB/LSB，ASIC从 addr&=~7 对齐写满熵编码。", loc: "source/jpeg/EncJpegCodeFrame.c:48,189", structId: "jpegInstance_s" } },
+      { nodeId: "t2_vs", depth: 1, lbl: "VideoStb3x3()", y: 1.1, isDone: treeFilter !== "h264", meta: { title: "3x3 SAD Reg40..50 硬件防抖", desc: "算出 GMV 偏移裁剪窗反馈给 EncPreProcess。", loc: "source/camstab/vidstabapi.c:216" } }
     ];
     let tree2Built = null;
     if (PREFABS.buildCanonicalChronoCallTree3D) {
@@ -272,10 +272,10 @@
 
     // 3. Center-Right Upper (trunkX = -4.5, y >= 2.2): Tree 4 Exact Execution Order: EWLReserve → EncPreProcess → ASIC Sync/0x38 → [HW IRQ] hx280enc_isr
     const t4Steps = [
-      { nodeId: "t2_ew_rsv", lbl: "EWLReserve(Sem)", isActive: curBStep === 3, isDone: true, y: 11.4, meta: { title: "SysV 信号量双核窃取 (AST实测先抢核)", desc: "H264EncStrmEncode/JpegEncEncode 最先调 EWLReserveHw：先 trywait 首选核 Sem，遇忙立刻窃跑另一核。", loc: "linux_reference/ewl/ewl_x280_irq.c:291", structId: "hx280ewl_t" } },
-      { nodeId: "t2_ew_pp",  lbl: "EncPreProcess(17)", isDone: true, y: 8.6, meta: { title: "EncPreProcess 统一传感器预处理", desc: "H264EncStrmEncode/Jpeg 编码内调 EncPreProcess 处理17格式swap、裁剪、旋转、BT.601/709。", loc: "source/common/encpreprocess.c:288", structId: "preProcess_s" } },
-      { nodeId: "t2_ew_as",  lbl: "AsicSync+0x38点火", isDone: true, y: 5.8, meta: { title: "EncAsicSyncBeforeStart + EWLEnableHW", desc: "H264CodeFrame/EncJpegCodeFrame 先 flush DMA-BUF D-Cache 回 DDR，写 regMirror[296] 后置 0x38=1 启动硬件。", loc: "source/common/encasiccontroller_v2.c:586 · ewl_x280_common.c:670", structId: "asicData_s" } },
-      { nodeId: "t2_ew_isr", lbl: "hx280_isr[HW中断]", isActive: curBStep === 4, isDone: true, y: 3.0, isExternal: true, meta: { title: "HW PLIC IRQ135/137 → hx280enc_isr", desc: "由芯片硬件中断控制器异步触发内核 ISR (非 EWL 函数直调)，清 0x04 后经 kill_fasync 投递 SIGIO 到 sig_handler_irq。", loc: "linux_reference/kernel_module/hx280enc.c:698-735", structId: "fasync_struct" }, onClick: () => applyTab2Step(4) }
+      { nodeId: "t2_ew_rsv", depth: 0, lbl: "EWLReserve(Sem)", isActive: curBStep === 3, isDone: true, y: 11.4, meta: { title: "SysV 信号量双核窃取 (AST实测先抢核)", desc: "H264EncStrmEncode/JpegEncEncode 最先调 EWLReserveHw：先 trywait 首选核 Sem，遇忙立刻窃跑另一核。", loc: "linux_reference/ewl/ewl_x280_irq.c:291", structId: "hx280ewl_t" } },
+      { nodeId: "t2_ew_pp",  depth: 0, lbl: "EncPreProcess(17)", isDone: true, y: 8.6, meta: { title: "EncPreProcess 统一传感器预处理", desc: "H264EncStrmEncode/Jpeg 编码内调 EncPreProcess 处理17格式swap、裁剪、旋转、BT.601/709。", loc: "source/common/encpreprocess.c:288", structId: "preProcess_s" } },
+      { nodeId: "t2_ew_as",  depth: 0, lbl: "AsicSync+0x38点火", isDone: true, y: 5.8, meta: { title: "EncAsicSyncBeforeStart + EWLEnableHW", desc: "H264CodeFrame/EncJpegCodeFrame 先 flush DMA-BUF D-Cache 回 DDR，写 regMirror[296] 后置 0x38=1 启动硬件。", loc: "source/common/encasiccontroller_v2.c:586 · ewl_x280_common.c:670", structId: "asicData_s" } },
+      { nodeId: "t2_ew_isr", depth: 1, lbl: "hx280_isr[HW中断]", isActive: curBStep === 4, isDone: true, y: 3.0, isExternal: true, meta: { title: "HW PLIC IRQ135/137 → hx280enc_isr", desc: "由芯片硬件中断控制器异步触发内核 ISR (非 EWL 函数直调)，清 0x04 后经 kill_fasync 投递 SIGIO 到 sig_handler_irq。", loc: "linux_reference/kernel_module/hx280enc.c:698-735", structId: "fasync_struct" }, onClick: () => applyTab2Step(4) }
     ];
     let tree4Built = null;
     if (PREFABS.buildCanonicalChronoCallTree3D) {
@@ -285,12 +285,12 @@
       }, addLabel);
     }
 
-    // 4. Zone 2 Lower (cx = -5.1, cy = -8.3): Slot Track for static arrays channels[128] OR g_irq_table[128]
+    // 4. Zone 2 Lower (cx = -8.2, cy = -9.8): Slot Track for static arrays channels[128] OR g_irq_table[128]
     const items = listMode === "irq_table" ? irqNodes : chnNodes;
     let listRefs = null;
     if (PREFABS.buildMatureLinkedList1D3D) {
       listRefs = PREFABS.buildMatureLinkedList1D3D(t2Group, {
-        cx: -5.1, cy: -8.3, scale: 1.0,
+        cx: -8.2, cy: -9.8, scale: 0.64,
         state: {
           listName: listMode === "irq_table" ? "g_irq_table[128]" : "channels[128]",
           hdrLabel: listMode === "irq_table" ? "静态原子数组 g_irq_table[128]" : "静态通道数组 channels[128]",
@@ -360,7 +360,7 @@
       rackRefs = { activeSlotMesh: activeBlk };
     } else if (PREFABS.buildMatureXArrayRack3D) {
       rackRefs = PREFABS.buildMatureXArrayRack3D(t2Group, {
-        cx: 5.7, cy: -8.3, scale: 1.0,
+        cx: 6.4, cy: -9.8, scale: 0.78,
         state: {
           slots: 4,
           litIdx: (curBStep === 2 || listLitIdx === 1) ? 1 : (curBStep >= 0 ? 0 : -1),
@@ -459,6 +459,20 @@
     t2Controls.target.set(-0.2, -1.5, 0);
     t2Controls.addEventListener("start", () => { t2UserCameraDirty = true; });
     t2Renderer.domElement.addEventListener("wheel", () => { t2UserCameraDirty = true; }, { passive: true });
+    const t2FwdWheel = el => {
+      if (!el || !t2Renderer) return;
+      el.addEventListener("wheel", ev => {
+        const shBody = ev.target.closest(".t4-sh-body");
+        if (shBody && shBody.scrollHeight > shBody.clientHeight + 2) return;
+        ev.preventDefault();
+        t2Renderer.domElement.dispatchEvent(new WheelEvent("wheel", {
+          deltaX: ev.deltaX, deltaY: ev.deltaY, deltaZ: ev.deltaZ, deltaMode: ev.deltaMode,
+          clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey, bubbles: false, cancelable: true
+        }));
+      }, { passive: false });
+    };
+    t2FwdWheel(t2Layer);
+    t2FwdWheel(document.getElementById("t2-shell-card"));
 
     t2Scene.add(new THREE.AmbientLight(0xf1f5f9, 1.16));
     const dl = new THREE.DirectionalLight(0xffffff, 1.25);
@@ -623,6 +637,9 @@
   window._t2TickFrame = () => {
     if (!t2Booted || !t2Renderer) return;
     t2Controls.update();
+    const t2Dist = t2Camera.position.distanceTo(t2Controls.target);
+    const t2Zoom = Math.max(0.76, Math.min(1.85, Math.pow(81.5 / Math.max(24.0, t2Dist), 0.72)));
+    if (t2Layer) t2Layer.style.setProperty("--lbl-zoom", t2Zoom.toFixed(3));
     const w = t2Host.clientWidth, h = t2Host.clientHeight;
     for (const l of t2Labels) {
       l.mesh.getWorldPosition(pv);

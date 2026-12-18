@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通用 3D 类模板库 · DataSource (自定义接口动作编排 · 直观图标)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #050a14; color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      font-size: 12px;
+    }
+    #top-bar {
+      height: 44px; background: #0b1322; border-bottom: 1px solid #1e293b;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 10px;
+    }
+    .title { font-weight: 800; font-size: 13px; color: #f8fafc; }
+    .btn {
+      background: #132036; color: #cbd5e1; border: 1px solid #334155; border-radius: 6px;
+      padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; transition: .12s;
+    }
+    .btn:hover, .btn.active { border-color: #38bdf8; background: #0284c7; color: #fff; }
+    .btn.green { border-color: #10b981; background: #059669; color: #fff; }
+    .btn.amber { border-color: #f59e0b; background: #b45309; color: #fff; }
+
+    #wrap { display: flex; width: 100%; height: calc(100vh - 44px); }
+    #left-panel {
+      width: 325px; background: #0b1322; border-right: 1px solid #1e293b;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+    }
+    #stage { flex: 1; position: relative; overflow: hidden; }
+    #gl-host, #gl-host > canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+    #right-panel {
+      width: 345px; background: #0b1322; border-left: 1px solid #1e293b;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+    }
+
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .card h3 { font-size: 11px; color: #38bdf8; font-weight: 800; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    label { font-size: 10.5px; color: #94a3b8; font-weight: 700; display: block; margin-bottom: 2px; }
+    input, select, textarea {
+      width: 100%; background: #030712; border: 1px solid #334155; border-radius: 5px;
+      color: #f8fafc; padding: 4px 7px; font-family: ui-monospace, Menlo, monospace; font-size: 11px;
+    }
+    textarea { min-height: 76px; resize: vertical; line-height: 1.38; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+
+    .plugin-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: #091224; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 8px;
+    }
+    .plugin-dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; margin-right: 5px; }
+    .method-group { border-left: 3px solid #38bdf8; padding-left: 7px; display: flex; flex-direction: column; gap: 5px; }
+    .method-item {
+      background: #081120; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 7px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .method-sig { font-family: ui-monospace, Menlo, monospace; font-size: 10.8px; color: #f8fafc; font-weight: 700; overflow-wrap: anywhere; }
+    .method-meta { font-size: 10px; color: #94a3b8; }
+
+    #hud-top {
+      position: absolute; top: 10px; left: 12px; right: 12px; z-index: 12; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .hud-pill {
+      pointer-events: auto; background: rgba(7, 15, 29, 0.92); border: 1px solid #1e3a5f;
+      border-radius: 7px; padding: 6px 10px; font-size: 11px; max-width: 68%;
+    }
+    .hud-pill.err { border-color: #ef4444; background: rgba(69, 10, 10, 0.92); }
+    .hud-pill.ok { border-color: #10b981; }
+    .hud-pill.playing { border-color: #fde047; background: rgba(23, 20, 4, 0.94); }
+
+    .legend {
+      position: absolute; left: 12px; right: 12px; bottom: 8px; z-index: 12;
+      background: rgba(11,19,34,.92); border: 1px solid #1e293b; border-radius: 7px;
+      padding: 5px 10px; display: flex; justify-content: space-between; align-items: center;
+      font-size: 10.5px; color: #94a3b8; gap: 8px; flex-wrap: wrap;
+    }
+    .code-box {
+      background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 7px;
+      font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; line-height: 1.42;
+      color: #a7f3d0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 140px; overflow: auto;
+    }
+    .trace-list { display: flex; flex-direction: column; gap: 4px; max-height: 125px; overflow-y: auto; }
+    .trace-item {
+      background: #050c1a; border: 1px solid #1e293b; border-radius: 5px; padding: 4px 6px;
+      font-family: ui-monospace, monospace; font-size: 10px; line-height: 1.35;
+    }
+    .trace-item.ok { border-left: 3px solid #10b981; }
+    .trace-item.err { border-left: 3px solid #ef4444; }
+    .drawer { display: none; flex-direction: column; gap: 6px; background: #070e1c; border: 1px solid #38bdf8; border-radius: 7px; padding: 8px; }
+    .drawer.open { display: flex; }
+    .quick-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .step-chip {
+      display: flex; align-items: center; justify-content: space-between; gap: 5px;
+      background: #0a1426; border: 1px solid #1e3a5f; border-radius: 4px; padding: 3px 6px;
+      font-family: ui-monospace, monospace; font-size: 10px; color: #7dd3fc;
+    }
+  </style>
+</head>
+<body>
+  <header id="top-bar">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="title">通用 3D 类模板库 · DataSource 全族 (3 接口 × 4 实现)</span>
+      <button class="btn active" id="btn-view-fam">0. DataSource 全族关系 (继承 × 并列 × 串行)</button>
+      <button class="btn" id="btn-view-ext">1. 外部类角色</button>
+      <button class="btn" id="btn-view-int">2. 类内部：指针 · 内存 · 池</button>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button class="btn" id="btn-toggle-import">导入接口 (.hpp/.json)</button>
+      <button class="btn" id="btn-export-bp">导出蓝图</button>
+      <button class="btn" id="btn-reset-cam">复位视角</button>
+    </div>
+  </header>
+
+  <div id="wrap">
+    <!-- 左栏：热插拔接口管理 + 可自定义动作编排 + 统一行为触发 -->
+    <aside id="left-panel">
+      <div class="drawer" id="import-drawer">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b style="color:#38bdf8;font-size:11px;">导入 C++ 接口 (.hpp) 或 JSON</b>
+          <label class="btn" style="margin:0;cursor:pointer;">选择文件<input type="file" id="file-import" accept=".hpp,.h,.json" style="display:none;" /></label>
+        </div>
+        <textarea id="import-text"></textarea>
+        <div class="row2">
+          <button class="btn green" id="btn-do-import">热插拔装载到类</button>
+          <button class="btn" id="btn-close-import">关闭</button>
+        </div>
+      </div>
+
+      <!-- 自定义某接口内部 3D 播放序列编辑器 -->
+      <div class="drawer" id="script-editor-drawer">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b id="se-title" style="color:#fde047;font-size:11px;">编排动作序列</b>
+          <button class="btn" id="btn-se-close" style="padding:2px 6px;">关闭</button>
+        </div>
+        <div id="se-steps" style="display:flex;flex-direction:column;gap:4px;"></div>
+        <div class="row2">
+          <select id="se-add-op"></select>
+          <button class="btn green" id="btn-se-add">+ 追加一步</button>
+        </div>
+        <div class="row2">
+          <button class="btn active" id="btn-se-save-play">保存并播放此接口</button>
+          <button class="btn" id="btn-se-clear">清空步骤</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>1. 接口热插拔槽位 (支持导入)</span>
+          <button class="btn green" id="btn-add-custom-op">+ 新建方法</button>
+        </h3>
+        <div style="display:flex;gap:4px;margin-bottom:4px;">
+          <button class="btn" id="btn-swap-preset-nav" style="flex:1;font-size:10px;">全部重置内置接口</button>
+          <button class="btn" id="btn-swap-preset-min" style="flex:1;font-size:10px;">切换极简只读插槽</button>
+          <button class="btn" id="btn-swap-preset-raw" style="flex:1;font-size:10px;">更换为 IRawFrameSource</button>
+        </div>
+        <div id="plugin-slots" style="display:flex;flex-direction:column;gap:5px;"></div>
+        <div class="drawer" id="add-op-drawer">
+          <div class="row2">
+            <div><label>方法名</label><input id="new-op-name" value="rewindAndProbe" /></div>
+            <div><label>返回类型</label><input id="new-op-ret" value="bool" /></div>
+          </div>
+          <div>
+            <label>初始绑定动作原语</label>
+            <select id="new-op-prim"></select>
+          </div>
+          <div class="row2">
+            <button class="btn green" id="btn-confirm-add-op">插入接口</button>
+            <button class="btn" id="btn-cancel-add-op">取消</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1;min-height:0;overflow-y:auto;">
+        <h3>
+          <span>2. 接口行为播放台 (支持自定义动作)</span>
+          <span id="exec-zone-badge" style="color:#fde047;font-size:9.5px;">点击播放 3D 时序动画</span>
+        </h3>
+        <div id="actions-host" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </aside>
+
+    <!-- 中央：双空间 3D 舞台 -->
+    <main id="stage">
+      <div id="gl-host"></div>
+      <div id="hud-top">
+        <div class="hud-pill" id="hud-status">
+          <b>[外部类角色视图]</b> Video = 电影胶片播放箱 [▶] | Image = 相框 | Rtsp = 电磁波发射塔 | BufferPool = 环形池。<b>双击模型进入内部空间！</b>
+        </div>
+        <div style="display:flex;gap:5px;pointer-events:auto;align-items:center;">
+          <select id="sel-speed" style="width:auto;padding:3px 6px;font-size:10.5px;">
+            <option value="0.5">0.5x 慢放看细节</option>
+            <option value="1" selected>1.0x 标准</option>
+            <option value="2">2.0x 快速</option>
+          </select>
+          <button class="btn" id="btn-replay">重播</button>
+          <button class="btn amber" id="btn-drill-toggle">双击/进入内部</button>
+        </div>
+      </div>
+      <div class="legend" id="stage-legend">
+        <span><b>open指针：</b>纯 3D 箭头由 nullptr 射入首地址 0x7F0A_8000 | <b>Seek：</b>指针沿平铺内存上沿抛物线跳入目标帧</span>
+        <span><b>右端叠图：</b>以多张 3D 堆叠帧图像标识视频流/单帧图片 | 双击空白可返回外观</span>
+      </div>
+    </main>
+
+    <!-- 右栏：即时生效的参数面板 + C++ 时序代码与轨迹 -->
+    <aside id="right-panel">
+      <div class="card">
+        <h3>
+          <span>3. DataSource 家族切换 &amp; 参数 (即时生效)</span>
+          <button class="btn active" id="btn-apply-params">立即刷新</button>
+        </h3>
+        <div class="quick-pills">
+          <button class="btn" data-quick="video">EncodedFile · Video</button>
+          <button class="btn" data-quick="image">EncodedFile · Image</button>
+          <button class="btn" data-quick="rtsp">EncodedFile · RTSP</button>
+          <button class="btn" data-quick="pool">EncodedBuffer · Pool</button>
+          <button class="btn" data-quick="raw_file">RawFile · YUV/FILE*</button>
+          <button class="btn" data-quick="raw_buffer_direct">RawBuffer · Direct门</button>
+          <button class="btn" data-quick="raw_buffer_shared">RawBuffer · Shared池</button>
+          <button class="btn" data-quick="raw_buffer_normal">RawBuffer · Normal池</button>
+        </div>
+        <div>
+          <label>类名 (Class Name)</label>
+          <input id="cfg-class" value="EncodedPacketSourceFromFile" />
+        </div>
+        <div class="row2">
+          <div>
+            <label>实现与介质 (kind_)</label>
+            <select id="cfg-kind">
+              <option value="Video">Video (EncodedFile · MP4)</option>
+              <option value="Image">Image (EncodedFile · PNG)</option>
+              <option value="Rtsp">Rtsp (EncodedFile · LIVE)</option>
+              <option value="BufferPool">BufferPool (EncodedBuffer)</option>
+              <option value="RawFile">RawFile (RawFrameFile · FILE*)</option>
+              <option value="RawBuffer">RawBuffer (RawFrameBuffer)</option>
+            </select>
+          </div>
+          <div>
+            <label>RawBuffer 子模式</label>
+            <select id="cfg-raw-sub">
+              <option value="Direct">Direct (条件变量零拷贝门)</option>
+              <option value="Shared">Shared (半重构缺acquire)</option>
+              <option value="Normal">Normal (普通短借拷贝)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>源路径 (file_path_)</label>
+          <input id="cfg-path" value="/data/demo_1080p.mp4" />
+        </div>
+        <div class="row3">
+          <div><label>total_frames_</label><input id="cfg-total" type="number" value="300" /></div>
+          <div><label>max_frames_</label><input id="cfg-max" type="number" value="0" /></div>
+          <div><label>loop_count_</label><input id="cfg-loop" type="number" value="1" /></div>
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;margin-top:2px;cursor:pointer;">
+          <input id="cfg-fail" type="checkbox" style="width:auto;" />
+          <span>模拟 openInput() 失败 (指针滞留 0x0000_0000 nullptr)</span>
+        </label>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span style="white-space:nowrap;flex-shrink:0;">4. 接口时序代码与步骤</span>
+          <span id="code-badge" style="color:#6ee7b7;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">IDLE</span>
+        </h3>
+        <pre class="code-box" id="cpp-logic-view">// 点击任意接口播放多步骤动画，此处显示对应 C++ 指针/内存代码</pre>
+      </div>
+
+      <div class="card" style="flex:1;min-height:0;">
+        <h3><span>5. 内存指针与状态轨迹</span><button class="btn" id="btn-clear-trace" style="padding:2px 6px;font-size:10px;">清空</button></h3>
+        <div class="trace-list" id="trace-list"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./assets/class_3d_template_lib.js?v=20261221b"></script>
+  <script>
+    (function () {
+      const LIB = window.Class3DTemplateLib;
+      const host = document.getElementById('gl-host');
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050a14);
+      const camera = new THREE.PerspectiveCamera(42, Math.max(1, host.clientWidth) / Math.max(1, host.clientHeight), 0.1, 200);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(host.clientWidth, host.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      host.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      scene.add(new THREE.AmbientLight(0xf1f5f9, 1.05));
+      const dl = new THREE.DirectionalLight(0xe0f2fe, 1.05);
+      dl.position.set(10, 18, 16);
+      scene.add(dl);
+      const grid = new THREE.GridHelper(56, 28, 0x1e3a5f, 0x0b1322);
+      grid.position.y = -3.35;
+      scene.add(grid);
+
+      const interfaces = JSON.parse(JSON.stringify(LIB.BUILTIN_INTERFACES));
+      const traceHistory = [];
+      let totalExecutions = 0;
+      let lastTriggered = null;
+      let editingRef = null;
+
+      function escHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      const machine = LIB.createClass3DInstance(scene, {
+        className: 'EncodedPacketSourceFromFile',
+        backingKind: 'Video',
+        filePath: '/data/demo_1080p.mp4',
+        totalFrames: 300,
+        maxFrames: 0,
+        loopCount: 1
+      }, {
+        onPlaybackStep(step, idx, total, methodName) {
+          const hud = document.getElementById('hud-status');
+          hud.className = 'hud-pill playing';
+          hud.innerHTML = `<b>[正在播放 ${escHtml(methodName)} · 步骤 ${idx}/${total}]</b> <code>${escHtml(step.op)}</code><br/><span style="color:#fde047;">${escHtml(step.note)}</span>`;
+        },
+        onPlaybackDone() {
+          const hud = document.getElementById('hud-status');
+          if (hud.classList.contains('playing')) {
+            hud.className = 'hud-pill ok';
+          }
+        }
+      });
+
+      function populatePrimitiveSelects() {
+        const opts = LIB.ACTION_PRIMITIVES.map(p => `<option value="${escHtml(p.op)}">${escHtml(p.op)} — ${escHtml(p.label)}</option>`).join('');
+        document.getElementById('se-add-op').innerHTML = opts;
+        document.getElementById('new-op-prim').innerHTML = opts;
+      }
+
+      function frameCameraForMode(mode) {
+        const aspect = Math.max(0.5, host.clientWidth / Math.max(1, host.clientHeight));
+        const halfFovRad = THREE.MathUtils.degToRad(camera.fov * 0.5);
+        if (mode === 'family') {
+          const spanW = 26.8;
+          const distH = (spanW * 0.56) / (Math.tan(halfFovRad) * aspect);
+          camera.position.set(0, 1.3, Math.max(20.5, distH));
+          controls.target.set(0, 0.0, 0);
+        } else if (mode === 'interior') {
+          const spanW = 22.8;
+          const distH = (spanW * 0.56) / (Math.tan(halfFovRad) * aspect);
+          camera.position.set(0.5, 4.8, Math.max(22.2, distH));
+          controls.target.set(0.4, 0.25, 0.2);
+        } else {
+          const spanW = 14.0;
+          const distH = (spanW * 0.56) / (Math.tan(halfFovRad) * aspect);
+          camera.position.set(0.3, 4.5, Math.max(16.6, distH));
+          controls.target.set(0.1, 0.75, 0.2);
+        }
+        controls.update();
+      }
+
+      function switchSpaceMode(mode) {
+        const norm = (mode === 'family' || mode === 'interior') ? mode : 'exterior';
+        machine.setViewMode(norm);
+        document.getElementById('btn-view-fam').classList.toggle('active', norm === 'family');
+        document.getElementById('btn-view-ext').classList.toggle('active', norm === 'exterior');
+        document.getElementById('btn-view-int').classList.toggle('active', norm === 'interior');
+        document.getElementById('btn-drill-toggle').textContent = norm === 'interior' ? '返回外部类角色 (ESC)' : '双击/进入内部';
+        document.getElementById('exec-zone-badge').textContent = norm === 'interior' ? '内部空间 · 实时分步播放' : '点击进入内部播放';
+
+        const hud = document.getElementById('hud-status');
+        hud.className = 'hud-pill';
+        if (norm === 'family') {
+          hud.innerHTML = `<b>[DataSource 全族关系 3D 视图]</b> 同接口横向 <code>FromFile || FromBuffer</code> 是并列策略兄弟；纵向 <code>IEncodedPacketSource -> BufferPool -> IRawFrameSource</code> 是上下游串行！<b>单击卡片切换当前类，双击卡片看外观/内部！</b>`;
+        } else if (norm === 'interior') {
+          hud.innerHTML = `<b>[类内部空间: ${escHtml(machine.state.className)}]</b> 点击任一函数按钮或 3D 函数块即按步播放指针/内存/条件变量动画；点“编排”可定制动作序列！`;
+        } else {
+          hud.innerHTML = `<b>[外部类角色: ${escHtml(machine.state.className)} · ${escHtml(machine.state.backingKind)}]</b> 顶冠插槽随所属接口动态热替换；<b>双击模型进入内部空间！</b>`;
+        }
+        frameCameraForMode(norm);
+      }
+
+      function openScriptEditor(ifcId, methodId) {
+        const ifc = interfaces.find(x => x.id === ifcId);
+        const m = ifc && ifc.methods.find(y => y.id === methodId);
+        if (!m) return;
+        editingRef = { ifc, method: m };
+        document.getElementById('se-title').textContent = `编排 ${ifc.name}::${m.name}() 内部 3D 动作`;
+        document.getElementById('script-editor-drawer').classList.add('open');
+        renderScriptEditorSteps();
+      }
+
+      function renderScriptEditorSteps() {
+        if (!editingRef) return;
+        const m = editingRef.method;
+        const list = Array.isArray(m.actionScript) ? m.actionScript : [];
+        const hostEl = document.getElementById('se-steps');
+        if (!list.length) {
+          hostEl.innerHTML = '<div style="color:#64748b;font-size:10px;">(暂无动作步骤，请在下方选择原语追加)</div>';
+          return;
+        }
+        hostEl.innerHTML = list.map((s, idx) => `
+          <div class="step-chip">
+            <span>${idx + 1}. <b>${escHtml(s.op)}</b> (${escHtml(s.note || '')})</span>
+            <button class="btn" data-se-del="${idx}" style="padding:1px 5px;font-size:9.5px;">删</button>
+          </div>
+        `).join('');
+        hostEl.querySelectorAll('[data-se-del]').forEach(b => {
+          b.onclick = () => {
+            m.actionScript.splice(parseInt(b.dataset.seDel, 10), 1);
+            m.summary = `自定义步骤 (${m.actionScript.length} 步): ${m.actionScript.map(x => x.op).join(' -> ')}`;
+            renderScriptEditorSteps();
+            refreshInterfacesUI();
+          };
+        });
+      }
+
+      function refreshInterfacesUI() {
+        machine.rebuildInterfacePins(interfaces);
+
+        const slotsEl = document.getElementById('plugin-slots');
+        slotsEl.innerHTML = interfaces.map(ifc => `
+          <div class="plugin-row">
+            <div style="display:flex;align-items:center;min-width:0;flex:1;">
+              <span class="plugin-dot" style="background:${escHtml(ifc.colorHex)};"></span>
+              <div style="overflow:hidden;">
+                <div style="font-weight:800;font-family:monospace;font-size:10.8px;color:#f8fafc;">${escHtml(ifc.name)}</div>
+                <div style="font-size:9.5px;color:#94a3b8;">${ifc.methods.filter(m => m.enabled !== false).length}/${ifc.methods.length} 个方法 ${ifc.imported ? '(导入)' : '(内置)'}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:4px;flex-shrink:0;">
+              <button class="btn ${ifc.plugged ? 'green' : ''}" data-plug="${escHtml(ifc.id)}">${ifc.plugged ? '已插ON' : '已拔OFF'}</button>
+              <button class="btn" data-remove-ifc="${escHtml(ifc.id)}" title="移除整组接口卡">✕</button>
+            </div>
+          </div>
+        `).join('');
+
+        slotsEl.querySelectorAll('[data-plug]').forEach(btn => {
+          btn.onclick = () => {
+            const target = interfaces.find(x => x.id === btn.dataset.plug);
+            if (!target) return;
+            target.plugged = !target.plugged;
+            refreshInterfacesUI();
+          };
+        });
+        slotsEl.querySelectorAll('[data-remove-ifc]').forEach(btn => {
+          btn.onclick = () => {
+            const idx = interfaces.findIndex(x => x.id === btn.dataset.removeIfc);
+            if (idx >= 0) {
+              interfaces.splice(idx, 1);
+              refreshInterfacesUI();
+            }
+          };
+        });
+
+        const actEl = document.getElementById('actions-host');
+        const plugged = interfaces.filter(x => x.plugged);
+        if (!plugged.length) {
+          actEl.innerHTML = '<div style="color:#64748b;padding:8px;">当前未插入任何接口插件。请点上方“+ 新建方法”或“导入接口”动态插拔。</div>';
+          return;
+        }
+        actEl.innerHTML = plugged.map(ifc => `
+          <div class="method-group" style="border-left-color:${escHtml(ifc.colorHex)};">
+            <div style="font-size:10.5px;font-weight:800;color:${escHtml(ifc.colorHex)};">${escHtml(ifc.name)} (${ifc.methods.filter(m => m.enabled !== false).length})</div>
+            ${ifc.methods.map((m, mIdx) => {
+              const isOn = m.enabled !== false;
+              const argHtml = m.argSpec
+                ? `<input data-arg-for="${escHtml(ifc.id + '::' + m.id)}" type="${m.argSpec.type === 'number' ? 'number' : 'text'}" value="${escHtml(m.argSpec.defaultVal)}" style="flex:1;min-width:0;padding:2px 6px;font-size:10px;" />`
+                : '';
+              return `
+                <div class="method-item" style="opacity:${isOn ? '1' : '0.45'};">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                    <span class="method-sig">${escHtml(m.ret)} <b>${escHtml(m.name)}</b>(${escHtml(m.params)})</span>
+                    <div style="display:flex;gap:3px;flex-shrink:0;">
+                      <button class="btn ${isOn ? 'green' : ''}" data-toggle-mid="${escHtml(m.id)}" data-toggle-ifc="${escHtml(ifc.id)}" style="padding:1px 5px;font-size:9.5px;" title="热插拔此单个针脚">${isOn ? '在位' : '已拔'}</button>
+                      <button class="btn" data-edit-ifc="${escHtml(ifc.id)}" data-edit-mid="${escHtml(m.id)}" style="padding:1px 5px;font-size:9.5px;">编排</button>
+                      <button class="btn" data-del-ifc="${escHtml(ifc.id)}" data-del-idx="${mIdx}" style="padding:1px 5px;font-size:9.5px;">删</button>
+                    </div>
+                  </div>
+                  <div class="method-meta">${escHtml(m.summary)}</div>
+                  <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;">
+                    ${argHtml}
+                    <button class="btn active" style="flex-shrink:0;" ${isOn ? '' : 'disabled'} data-run-ifc="${escHtml(ifc.id)}" data-run-mid="${escHtml(m.id)}">播放 ${escHtml(m.name)}()</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `).join('');
+
+        actEl.querySelectorAll('[data-toggle-mid]').forEach(btn => {
+          btn.onclick = () => {
+            const ifc = interfaces.find(x => x.id === btn.dataset.toggleIfc);
+            const m = ifc && ifc.methods.find(y => y.id === btn.dataset.toggleMid);
+            if (!m) return;
+            m.enabled = (m.enabled === false);
+            refreshInterfacesUI();
+          };
+        });
+        actEl.querySelectorAll('[data-del-idx]').forEach(btn => {
+          btn.onclick = () => {
+            const ifc = interfaces.find(x => x.id === btn.dataset.delIfc);
+            if (!ifc) return;
+            ifc.methods.splice(parseInt(btn.dataset.delIdx, 10), 1);
+            refreshInterfacesUI();
+          };
+        });
+
+        actEl.querySelectorAll('[data-edit-mid]').forEach(btn => {
+          btn.onclick = () => openScriptEditor(btn.dataset.editIfc, btn.dataset.editMid);
+        });
+
+        actEl.querySelectorAll('[data-run-mid]').forEach(btn => {
+          btn.onclick = () => {
+            const ifc = interfaces.find(x => x.id === btn.dataset.runIfc);
+            const m = ifc && ifc.methods.find(y => y.id === btn.dataset.runMid);
+            if (!m) return;
+            const argInput = actEl.querySelector(`[data-arg-for="${CSS.escape(ifc.id + '::' + m.id)}"]`);
+            triggerMethod(m, argInput ? argInput.value : undefined);
+          };
+        });
+      }
+
+      function triggerMethod(methodObj, argVal) {
+        if (machine.state.viewMode !== 'interior') {
+          switchSpaceMode('interior');
+        }
+        lastTriggered = { methodObj, argVal };
+        const res = machine.executeMethod(methodObj, argVal);
+        totalExecutions += 1;
+
+        document.getElementById('code-badge').textContent = `${res.methodName} => ${res.retVal}`;
+        document.getElementById('cpp-logic-view').textContent = res.cppSnippet || '';
+
+        traceHistory.unshift(res);
+        if (traceHistory.length > 20) traceHistory.pop();
+        renderTrace();
+        return res;
+      }
+
+      function renderTrace() {
+        const el = document.getElementById('trace-list');
+        el.innerHTML = traceHistory.map((t, idx) => `
+          <div class="trace-item ${t.ok ? 'ok' : 'err'}">
+            <div><b>#${totalExecutions - idx} ${escHtml(t.methodName)}</b> → ${escHtml(t.retVal)}</div>
+            <div style="color:#94a3b8;">ptr: ${escHtml(t.before.addr)} → ${escHtml(t.after.addr)} | frame: ${t.before.frame}→${t.after.frame}</div>
+          </div>
+        `).join('');
+      }
+
+      function ensureInterfaceFamilyMatches(kind) {
+        const isRaw = (kind === 'RawFile' || kind === 'RawBuffer');
+        const customPacks = interfaces.filter(x => x.imported && x.id !== 'IRawFrameSource' && x.id !== 'RawBufferExtra' && x.id !== 'IEncodedPacketSource' && x.id !== 'IReadOnlyLifecycle');
+        interfaces.length = 0;
+        interfaces.push(JSON.parse(JSON.stringify(LIB.BUILTIN_INTERFACES[0])));
+        if (isRaw) {
+          interfaces.push(JSON.parse(JSON.stringify(LIB.RAW_FRAME_INTERFACE)));
+          if (kind === 'RawBuffer') {
+            interfaces.push(JSON.parse(JSON.stringify(LIB.RAW_BUFFER_EXTRA_INTERFACE)));
+          }
+        } else {
+          interfaces.push(JSON.parse(JSON.stringify(LIB.BUILTIN_INTERFACES[1])));
+        }
+        if (customPacks.length) interfaces.push(...customPacks);
+        refreshInterfacesUI();
+      }
+
+      function syncParamsFromRightPanel(autoPresetKind) {
+        if (autoPresetKind) {
+          if (autoPresetKind === 'Rtsp') {
+            document.getElementById('cfg-class').value = 'EncodedPacketSourceFromFile';
+            document.getElementById('cfg-path').value = 'rtsp://192.168.1.50/live';
+            document.getElementById('cfg-total').value = 9999;
+          } else if (autoPresetKind === 'Image') {
+            document.getElementById('cfg-class').value = 'EncodedPacketSourceFromFile';
+            document.getElementById('cfg-path').value = '/data/sample_frame.png';
+            document.getElementById('cfg-total').value = 1;
+          } else if (autoPresetKind === 'BufferPool') {
+            document.getElementById('cfg-class').value = 'EncodedPacketSourceFromBuffer';
+            document.getElementById('cfg-path').value = 'pool://shared_encoded_ring';
+            document.getElementById('cfg-total').value = 120;
+          } else if (autoPresetKind === 'RawFile') {
+            document.getElementById('cfg-class').value = 'RawFrameSourceFromFile';
+            document.getElementById('cfg-path').value = '/data/nv12_1920x1080.yuv';
+            document.getElementById('cfg-total').value = 180;
+          } else if (autoPresetKind === 'RawBuffer') {
+            document.getElementById('cfg-class').value = 'RawFrameSourceFromBuffer';
+            const sub = document.getElementById('cfg-raw-sub').value;
+            document.getElementById('cfg-path').value = sub === 'Direct' ? 'direct://jpeg_encode_consumer' : 'pool://decoded_yuv_ring';
+            document.getElementById('cfg-total').value = 120;
+          } else {
+            document.getElementById('cfg-class').value = 'EncodedPacketSourceFromFile';
+            document.getElementById('cfg-path').value = '/data/demo_1080p.mp4';
+            document.getElementById('cfg-total').value = 300;
+          }
+          ensureInterfaceFamilyMatches(autoPresetKind);
+        }
+
+        const cfg = {
+          className: document.getElementById('cfg-class').value.trim() || 'EncodedPacketSourceFromFile',
+          backingKind: document.getElementById('cfg-kind').value,
+          rawBufferSubMode: document.getElementById('cfg-raw-sub').value,
+          filePath: document.getElementById('cfg-path').value.trim(),
+          totalFrames: parseInt(document.getElementById('cfg-total').value, 10) || 1,
+          maxFrames: Math.max(0, parseInt(document.getElementById('cfg-max').value, 10) || 0),
+          loopCount: Math.max(1, parseInt(document.getElementById('cfg-loop').value, 10) || 1),
+          simulateOpenFail: document.getElementById('cfg-fail').checked
+        };
+        machine.applyParameters(cfg);
+
+        const pInfo = LIB.DATASOURCE_FAMILY_PRESETS.find(x => x.className === cfg.className);
+        document.getElementById('code-badge').textContent = `SYNC (${cfg.backingKind})`;
+        document.getElementById('cpp-logic-view').textContent = [
+          `// 当前切换至: ${cfg.className} (${cfg.backingKind}${cfg.backingKind === 'RawBuffer' ? '·' + cfg.rawBufferSubMode : ''})`,
+          pInfo ? `// 架构关系: ${pInfo.relationTag}` : '',
+          pInfo ? `// 核心差异: ${pInfo.highlightDiff}` : '',
+          `file_path_ = "${cfg.filePath}"; total_frames_ = ${cfg.totalFrames};`
+        ].filter(Boolean).join('\n');
+
+        const hud = document.getElementById('hud-status');
+        hud.className = 'hud-pill ok';
+        hud.innerHTML = `<b>已切换到 [${escHtml(cfg.className)} · ${escHtml(cfg.backingKind)}]：</b>顶冠接口、3D 核心造型、成员变量栈与内部指针/内存物理模型已同步更新！`;
+      }
+
+      // 监听右侧全部表单项，输入/切换瞬间即同步生效！
+      ['cfg-class', 'cfg-path', 'cfg-total', 'cfg-max', 'cfg-loop'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => syncParamsFromRightPanel(null));
+      });
+      document.getElementById('cfg-kind').addEventListener('change', (ev) => syncParamsFromRightPanel(ev.target.value));
+      document.getElementById('cfg-raw-sub').addEventListener('change', () => {
+        if (document.getElementById('cfg-kind').value === 'RawBuffer') syncParamsFromRightPanel('RawBuffer');
+        else syncParamsFromRightPanel(null);
+      });
+      document.getElementById('cfg-fail').addEventListener('change', () => syncParamsFromRightPanel(null));
+      document.getElementById('btn-apply-params').onclick = () => syncParamsFromRightPanel(null);
+
+      document.querySelectorAll('[data-quick]').forEach(btn => {
+        btn.onclick = () => {
+          const qk = btn.dataset.quick;
+          if (qk.startsWith('raw_buffer_')) {
+            const subMap = { raw_buffer_direct: 'Direct', raw_buffer_shared: 'Shared', raw_buffer_normal: 'Normal' };
+            document.getElementById('cfg-raw-sub').value = subMap[qk] || 'Direct';
+            document.getElementById('cfg-kind').value = 'RawBuffer';
+            syncParamsFromRightPanel('RawBuffer');
+            return;
+          }
+          const map = { video: 'Video', image: 'Image', rtsp: 'Rtsp', pool: 'BufferPool', raw_file: 'RawFile' };
+          const kind = map[qk] || 'Video';
+          document.getElementById('cfg-kind').value = kind;
+          syncParamsFromRightPanel(kind);
+        };
+      });
+
+      document.getElementById('sel-speed').onchange = (ev) => {
+        machine.state.playbackSpeed = parseFloat(ev.target.value) || 1.0;
+      };
+      document.getElementById('btn-replay').onclick = () => {
+        if (lastTriggered) triggerMethod(lastTriggered.methodObj, lastTriggered.argVal);
+      };
+
+      // Script editor wiring
+      document.getElementById('btn-se-close').onclick = () => document.getElementById('script-editor-drawer').classList.remove('open');
+      document.getElementById('btn-se-add').onclick = () => {
+        if (!editingRef) return;
+        const op = document.getElementById('se-add-op').value;
+        const meta = LIB.ACTION_PRIMITIVES.find(x => x.op === op);
+        editingRef.method.actionScript.push({ op, note: meta ? meta.label : op, targetMode: op === 'move_cursor' ? 'zero' : undefined });
+        editingRef.method.summary = `自定义步骤 (${editingRef.method.actionScript.length} 步): ${editingRef.method.actionScript.map(x => x.op).join(' -> ')}`;
+        renderScriptEditorSteps();
+        refreshInterfacesUI();
+      };
+      document.getElementById('btn-se-clear').onclick = () => {
+        if (!editingRef) return;
+        editingRef.method.actionScript = [];
+        editingRef.method.summary = '自定义步骤 (0 步)';
+        renderScriptEditorSteps();
+        refreshInterfacesUI();
+      };
+      document.getElementById('btn-se-save-play').onclick = () => {
+        if (!editingRef) return;
+        document.getElementById('script-editor-drawer').classList.remove('open');
+        triggerMethod(editingRef.method, undefined);
+      };
+
+      // Import drawer
+      const importDrawer = document.getElementById('import-drawer');
+      document.getElementById('import-text').value = LIB.SAMPLE_CUSTOM_HPP;
+      document.getElementById('btn-toggle-import').onclick = () => importDrawer.classList.toggle('open');
+      document.getElementById('btn-close-import').onclick = () => importDrawer.classList.remove('open');
+      document.getElementById('file-import').onchange = (ev) => {
+        const f = ev.target.files && ev.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => { document.getElementById('import-text').value = String(r.result || ''); };
+        r.readAsText(f);
+      };
+      document.getElementById('btn-do-import').onclick = () => {
+        const raw = document.getElementById('import-text').value.trim();
+        if (!raw) return;
+        let plugins = [];
+        try {
+          plugins = (raw.startsWith('{') || raw.startsWith('['))
+            ? LIB.parseJsonInterfacePlugin(raw, interfaces.length)
+            : [LIB.parseCppInterfaceHeader(raw, interfaces.length)];
+        } catch (err) {
+          alert('解析失败: ' + err.message);
+          return;
+        }
+        plugins.forEach(p => {
+          const i = interfaces.findIndex(x => x.id === p.id);
+          if (i >= 0) interfaces[i] = p; else interfaces.push(p);
+        });
+        refreshInterfacesUI();
+        importDrawer.classList.remove('open');
+      };
+
+      // Custom method creation
+      const addOpDrawer = document.getElementById('add-op-drawer');
+      document.getElementById('btn-add-custom-op').onclick = () => addOpDrawer.classList.toggle('open');
+      document.getElementById('btn-cancel-add-op').onclick = () => addOpDrawer.classList.remove('open');
+      document.getElementById('btn-confirm-add-op').onclick = () => {
+        const name = document.getElementById('new-op-name').value.trim() || 'customOp';
+        const ret = document.getElementById('new-op-ret').value.trim() || 'bool';
+        const primOp = document.getElementById('new-op-prim').value;
+        let pack = interfaces.find(x => x.id === 'ICustomHotplug');
+        if (!pack) {
+          pack = { id: 'ICustomHotplug', name: 'ICustomHotplug', colorHex: '#fbbf24', colorInt: 0xfbbf24, plugged: true, imported: true, methods: [] };
+          interfaces.push(pack);
+        }
+        pack.plugged = true;
+        pack.methods.push({
+          id: `${name}_${pack.methods.length}`, name, ret, params: '', qualifier: 'override',
+          actionScript: [{ op: primOp, note: `Step 1: ${primOp}` }],
+          summary: `自定义步骤 (1 步): ${primOp} — 点“编排”可追加更多步骤`,
+          cppSnippet: `// Custom Hot-Plugged Method\n${ret} ${machine.state.className}::${name}() // -> ${primOp}`
+        });
+        addOpDrawer.classList.remove('open');
+        refreshInterfacesUI();
+      };
+
+      // 热更换顶层接口组合：重置全量 / 极简只读 / 更换为 IRawFrameSource 裸帧接口！
+      document.getElementById('btn-swap-preset-nav').onclick = () => {
+        interfaces.length = 0;
+        interfaces.push(...JSON.parse(JSON.stringify(LIB.BUILTIN_INTERFACES)));
+        refreshInterfacesUI();
+      };
+      document.getElementById('btn-swap-preset-min').onclick = () => {
+        interfaces.length = 0;
+        interfaces.push({
+          id: 'IReadOnlyLifecycle', name: 'IReadOnlyLifecycle', colorHex: '#fbbf24', colorInt: 0xfbbf24,
+          plugged: true, imported: true,
+          methods: [
+            { id: 'open', name: 'open', ret: 'bool', params: '', actionScript: [{ op: 'map_memory' }, { op: 'shoot_pointer' }], summary: '极简只打开指针', cppSnippet: 'return open();' },
+            { id: 'close', name: 'close', ret: 'void', params: '', actionScript: [{ op: 'retract_pointer' }, { op: 'unmap_memory' }], summary: '极简关闭归零', cppSnippet: 'close();' }
+          ]
+        });
+        refreshInterfacesUI();
+      };
+      document.getElementById('btn-swap-preset-raw').onclick = () => {
+        document.getElementById('cfg-kind').value = 'RawBuffer';
+        syncParamsFromRightPanel('RawBuffer');
+      };
+
+      document.getElementById('btn-view-fam').onclick = () => switchSpaceMode('family');
+      document.getElementById('btn-view-ext').onclick = () => switchSpaceMode('exterior');
+      document.getElementById('btn-view-int').onclick = () => switchSpaceMode('interior');
+      document.getElementById('btn-drill-toggle').onclick = () => switchSpaceMode(machine.state.viewMode === 'exterior' ? 'interior' : 'exterior');
+      document.getElementById('btn-reset-cam').onclick = () => frameCameraForMode(machine.state.viewMode);
+      document.getElementById('btn-clear-trace').onclick = () => { traceHistory.length = 0; renderTrace(); };
+      document.getElementById('btn-export-bp').onclick = () => {
+        const payload = JSON.stringify({ instanceConfig: machine.state, interfaces }, null, 2);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+        a.download = `${machine.state.className}_3d_template.json`;
+        a.click();
+      };
+
+      function selectPresetFromFamilyCard(presetKey) {
+        const preset = LIB.DATASOURCE_FAMILY_PRESETS.find(p => p.key === presetKey);
+        if (!preset) return;
+        document.getElementById('cfg-raw-sub').value = preset.rawBufferSubMode || 'Direct';
+        document.getElementById('cfg-kind').value = preset.backingKind;
+        syncParamsFromRightPanel(preset.backingKind);
+      }
+
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      renderer.domElement.addEventListener('dblclick', ev => {
+        const r = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+        mouse.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        if (machine.state.viewMode === 'family') {
+          const hits = raycaster.intersectObjects(machine.getFamilyClickables(), false);
+          if (hits.length && hits[0].object.userData.presetKey) {
+            selectPresetFromFamilyCard(hits[0].object.userData.presetKey);
+            switchSpaceMode('exterior');
+          }
+        } else if (machine.state.viewMode === 'exterior') {
+          const hits = raycaster.intersectObjects(machine.getExteriorClickables(), true);
+          if (hits.length) switchSpaceMode('interior');
+        } else {
+          const hits = raycaster.intersectObjects(machine.getInteriorPinMeshes(), true);
+          if (!hits.length) switchSpaceMode('exterior');
+        }
+      });
+
+      renderer.domElement.addEventListener('click', ev => {
+        const r = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+        mouse.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        if (machine.state.viewMode === 'family') {
+          const famHits = raycaster.intersectObjects(machine.getFamilyClickables(), false);
+          if (famHits.length && famHits[0].object.userData.presetKey) {
+            selectPresetFromFamilyCard(famHits[0].object.userData.presetKey);
+          }
+          return;
+        }
+        if (machine.state.viewMode === 'exterior') {
+          const extHits = raycaster.intersectObjects(machine.getExteriorPinMeshes(), false);
+          if (extHits.length && extHits[0].object.userData.kind === 'exteriorMethodPin') {
+            triggerMethod(extHits[0].object.userData.methodObj, undefined);
+          }
+          return;
+        }
+        const hits = raycaster.intersectObjects(machine.getInteriorPinMeshes(), false);
+        if (hits.length && hits[0].object.userData.kind === 'interiorMethodPin') {
+          triggerMethod(hits[0].object.userData.methodObj, undefined);
+        }
+      });
+
+      window.addEventListener('keydown', ev => {
+        if (ev.key === 'Escape') {
+          if (machine.state.viewMode === 'interior') switchSpaceMode('exterior');
+          else if (machine.state.viewMode === 'exterior') switchSpaceMode('family');
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+
+      let prevT = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = (now - prevT) / 1000;
+        prevT = now;
+        controls.update();
+        machine.update(dt);
+        renderer.render(scene, camera);
+      }
+
+      populatePrimitiveSelects();
+      refreshInterfacesUI();
+      const urlView = new URLSearchParams(window.location.search).get('view');
+      switchSpaceMode(urlView === 'exterior' || urlView === 'interior' ? urlView : 'family');
+      animate(performance.now());
+
+      window._auditClass3DLib = () => ({
+        viewMode: machine.state.viewMode,
+        className: machine.state.className,
+        backingKind: machine.state.backingKind,
+        rawBufferSubMode: machine.state.rawBufferSubMode,
+        filePath: machine.state.filePath,
+        totalFrames: machine.state.totalFrames,
+        maxFrames: machine.state.maxFrames,
+        loopCount: machine.state.loopCount,
+        isOpen: machine.state.isOpen,
+        isPlaying: machine.isPlaying(),
+        currentFrame: machine.state.currentFrameIndex,
+        mmapBaseHex: machine.state.mmapBaseHex,
+        cursorAddrHex: machine.state.cursorAddrHex,
+        inFlightPacket: machine.state.inFlightPacket,
+        packetsCommitted: machine.state.packetsCommitted,
+        pluggedInterfaces: interfaces.filter(i => i.plugged).map(i => i.id),
+        familyCardCount: machine.getFamilyClickables().length,
+        exteriorPinCount: machine.getExteriorPinMeshes().length,
+        interiorMethodPins: machine.getInteriorPinMeshes().length,
+        totalExecutions
+      });
+    })();
+  </script>
+</body>
+</html>

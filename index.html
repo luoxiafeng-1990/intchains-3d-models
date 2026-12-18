@@ -174,7 +174,10 @@
         <h1>Intchains 3D 模型与源码交互图解 · 统一总入口</h1>
         <p class="sub">聚合工作区内全部 11 个 3D 交互专题（DMA-Heap / chrdev·cdev_map / xa_load() / Carveout / libdec24 / libenc24 / NPU Viplite / Unify9200 / TPS-Robot / TopsBot 测试底座 / Components 3D / Linux-MM）与衍生动画页；7 标签页 Workbench 已接入「六环无跳步闭环」与「🏗 3D设计↔代码」双向源码生成。</p>
       </div>
-      <div class="badge">11 个 3D 专题 · 35+ 页面 · 3D↔代码闭环</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <a class="btn" href="./packages/components/doc/datasource_3d_template.html?v=20261221b" style="background:linear-gradient(135deg,#059669,#0284c7);color:#fff;border:1px solid #6ee7b7;">DataSource 全族关系 (3接口×4实现) · 3D 模板 (M20)</a>
+        <div class="badge">11 个 3D 专题 · 35+ 页面 · 3D↔代码闭环</div>
+      </div>
     </header>
 
     <div class="roadmap-strip">
@@ -352,17 +355,18 @@
         </div>
       </div>
 
-      <div class="card" data-cat="npu" data-kw="components graph buildgraph connector buffer 插件 编排 3d">
+      <div class="card" data-cat="npu" data-kw="components graph buildgraph connector buffer 插件 编排 3d datasource rawfile rawbuffer 全族 类模板 热插拔 m20">
         <div class="space">
           <div class="title-row">
-            <h3>9. Components 源码全真 3D 架构</h3>
-            <span class="badge amber">Three.js 3D</span>
+            <h3>9. Components 源码全真 3D 架构 &amp; DataSource 全族 (M20)</h3>
+            <span class="badge amber">Three.js 3D · M17 + M20</span>
           </div>
-          <p class="desc">Components 物理源 → 插件编排 → BuildGraph → Connector → Buffer 全真 3D 交互架构浏览器。</p>
-          <div class="path">packages/components/doc/components_graph_3d.html</div>
+          <p class="desc">Components 全仓架构 + DataSource 全族关系 3D 图（3接口×4实现：EncodedFile/EncodedBuffer ∥ RawFile/RawBuffer，含 Direct条件变量门/Shared半重构差异、指针/平铺内存/外置虚线 BufferPool 与接口热插拔）。</p>
+          <div class="path">packages/components/doc/datasource_3d_template.html?v=20261221b</div>
         </div>
         <div class="links">
-          <a class="btn" href="./packages/components/doc/components_graph_3d.html">打开 3D 模型</a>
+          <a class="btn" href="./packages/components/doc/datasource_3d_template.html?v=20261221b">打开 DataSource 全族 3D (M20)</a>
+          <a class="btn secondary" href="./packages/components/doc/components_graph_3d.html">打开全仓数据流 3D</a>
           <a class="btn secondary" href="./packages/components/MultiWorkerProductionLine_Architecture.html">MultiWorker 架构</a>
         </div>
       </div>

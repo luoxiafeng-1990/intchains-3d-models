@@ -2978,7 +2978,961 @@
 
       lbl(addL, { _worldPos: new THREE.Vector3(0, 5.9, 0.2) }, `Display/VO (${cfg.pixelFormat} ${resW}×${resH}@${fps}Hz)`, 0x34d399);
       return g;
+    },
+
+    // T30: InterfaceContractTemplate<MoldShelf, HexNutPlug, Pins>
+    T30_InterfaceNutPlugTemplate(g, addL, params) {
+      const cfg = Object.assign({}, DEFAULT_INTERFACE_NUT_CFG, params || {});
+      const interfaces = Array.isArray(cfg.interfaces) && cfg.interfaces.length ? cfg.interfaces : DEFAULT_INTERFACE_NUT_CFG.interfaces;
+      const installedMap = Object.assign({}, cfg.installedMap || {});
+      interfaces.forEach(ifc => {
+        if (installedMap[ifc.id] === undefined) installedMap[ifc.id] = ifc.plugged !== false;
+      });
+      const activeIfcId = interfaces.some(x => x.id === cfg.activeIfc) ? cfg.activeIfc : interfaces[0].id;
+      const targetClassName = cfg.targetClassName || 'DataSource (接收方类)';
+      const activeExecKey = cfg.lastExecMethod || '';
+
+      function methodDisplay(m) {
+        if (typeof m === 'string') return { label: m, key: m.split('(')[0].trim(), enabled: true };
+        return { label: `${m.name}(${m.params || ''})`, key: m.name, enabled: m.enabled !== false };
+      }
+
+      function buildHexNutPlug(colorHex, colorCss, methodsArr, badgeText) {
+        const nutPlug = new THREE.Group();
+        const flange = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.12, 1.24, 0.24, 6),
+          new THREE.MeshStandardMaterial({ color: 0x0b162a, metalness: 0.45, roughness: 0.35 })
+        );
+        const flangeEdges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.CylinderGeometry(1.13, 1.25, 0.25, 6)),
+          new THREE.LineBasicMaterial({ color: colorHex })
+        );
+        nutPlug.add(flange, flangeEdges);
+
+        const nutGrp = new THREE.Group();
+        const hexNut = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.78, 0.78, 0.40, 6),
+          new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.32, metalness: 0.55, roughness: 0.25 })
+        );
+        const nutRim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.76, 0.06, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        nutRim.rotation.x = Math.PI / 2;
+        nutRim.position.y = 0.20;
+        const innerCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.32, 0.44, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.6, roughness: 0.2 })
+        );
+        nutGrp.add(hexNut, nutRim, innerCap);
+        nutGrp.position.y = 0.34;
+        nutPlug.add(nutGrp);
+
+        const normMethods = (Array.isArray(methodsArr) ? methodsArr : []).map(methodDisplay);
+        const nPins = Math.max(1, Math.min(6, normMethods.length || 3));
+        const pinStep = nPins > 4 ? 0.32 : 0.42;
+        const pinSpan = (nPins - 1) * pinStep;
+        const pinMeshes = [];
+        for (let p = 0; p < nPins; p++) {
+          const isOn = normMethods[p] ? normMethods[p].enabled : true;
+          const pinMat = new THREE.MeshStandardMaterial({
+            color: isOn ? 0xfde047 : 0x334155,
+            emissive: isOn ? 0xb45309 : 0x000000,
+            emissiveIntensity: isOn ? 0.42 : 0.0,
+            metalness: isOn ? 0.75 : 0.2,
+            roughness: 0.25
+          });
+          const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, isOn ? 0.58 : 0.26, 10), pinMat);
+          pin.position.set(-pinSpan * 0.5 + p * pinStep, isOn ? -0.38 : -0.22, 0);
+          nutPlug.add(pin);
+          pinMeshes.push({ mesh: pin, mat: pinMat, key: normMethods[p] ? normMethods[p].key : '' });
+        }
+
+        const pq = makePlaque(3.2, 0.78, [badgeText], '#061124', colorCss, [colorCss]);
+        pq.position.set(0, 0.98, 0.12);
+        nutPlug.add(pq);
+        nutPlug.userData.nutGrp = nutGrp;
+        nutPlug.userData.nutRestY = 0.34;
+        nutPlug.userData.pins = pinMeshes;
+        return nutPlug;
+      }
+
+      function buildSocketReceptacle(labelTxt, colorHex, colorCss, installed) {
+        const sock = new THREE.Group();
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.18, 1.28, 0.26, 6),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.35, roughness: 0.5 })
+        );
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(1.12, 0.11, 8, 24),
+          new THREE.MeshBasicMaterial({ color: installed ? 0xfde047 : colorHex })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.14;
+        sock.add(base, rim);
+
+        const pq = makePlaque(2.85, 0.62, [
+          installed ? `${labelTxt} [已锁紧]` : `${labelTxt} [空槽]`
+        ], installed ? '#03281d' : '#111827', installed ? '#fde047' : colorCss, [installed ? '#fde047' : '#94a3b8']);
+        pq.position.set(0, -0.45, 0.92);
+        sock.add(pq);
+        return sock;
+      }
+
+      const shelfBack = makeBox(6.2, 11.4, 0.36, 0x071224, 0x38bdf8, 0.92, 0.18);
+      shelfBack.position.set(-9.4, 0, -0.5);
+      const shelfHdr = makePlaque(6.0, 1.05, [
+        '1. 抽象接口货架 (独立角色母体)',
+        '支持 .hpp/.json 导入 + 单针脚热插拔'
+      ], '#071a30', '#38bdf8', ['#fde047', '#bae6fd']);
+      shelfHdr.position.set(-9.4, 5.2, 0.25);
+      g.add(shelfBack, shelfHdr);
+
+      const nIfc = interfaces.length;
+      const stepY = Math.min(3.25, 9.2 / Math.max(2, nIfc));
+      const topY = ((nIfc - 1) * 0.5) * stepY - 0.15;
+      const scaleK = Math.min(1.0, 3.3 / Math.max(3, nIfc));
+      const shelfMolds = [];
+      const seatedPlugs = {};
+      const rowPosMap = {};
+      let activeMoldY = 0;
+
+      const clsBack = makeBox(12.2, 11.6, 0.42, 0x0a1930, 0x34d399, 0.92, 0.22);
+      clsBack.position.set(5.4, 0, -0.5);
+      const clsHdr = makePlaque(11.8, 1.05, [
+        `2. 接收方具体类: class ${targetClassName}`,
+        '拧入接口螺母 = 静态继承该纯虚接口并解锁右侧方法!'
+      ], '#042a22', '#34d399', ['#ffffff', '#fde047']);
+      clsHdr.position.set(5.4, 5.25, 0.28);
+      g.add(clsBack, clsHdr);
+
+      interfaces.forEach((ifc, idx) => {
+        const iy = topY - idx * stepY;
+        rowPosMap[ifc.id] = iy;
+        const isAct = ifc.id === activeIfcId;
+        const isInst = !!installedMap[ifc.id];
+        if (isAct) activeMoldY = iy;
+
+        const mold = buildHexNutPlug(ifc.colorHex, ifc.colorCss, ifc.methods, ifc.id);
+        mold.scale.setScalar((isAct ? 0.88 : 0.74) * scaleK);
+        mold.position.set(-9.4, iy, 0.35);
+        g.add(mold);
+        shelfMolds.push(mold);
+
+        const sock = buildSocketReceptacle(ifc.id, ifc.colorHex, ifc.colorCss, isInst);
+        sock.scale.setScalar(0.82 * scaleK);
+        sock.position.set(1.3, iy - 0.15, 0.25);
+        g.add(sock);
+
+        if (isInst) {
+          const plugged = buildHexNutPlug(ifc.colorHex, ifc.colorCss, ifc.methods, ifc.id);
+          plugged.scale.setScalar(0.80 * scaleK);
+          plugged.position.set(1.3, iy + 0.34 * scaleK, 0.25);
+          g.add(plugged);
+          seatedPlugs[ifc.id] = plugged;
+        }
+      });
+
+      const actIfcObj = interfaces.find(x => x.id === activeIfcId) || interfaces[0];
+      const flightCurvePts = [
+        new THREE.Vector3(-7.4, activeMoldY + 0.35, 0.35),
+        new THREE.Vector3(-3.0, activeMoldY + 1.75, 0.78),
+        new THREE.Vector3(1.3, activeMoldY + 1.25, 0.25)
+      ];
+
+      // Trajectory arrow ONLY appears WHILE clone is flying over; disappears once installed or when unplugged!
+      const flightGuideGrp = new THREE.Group();
+      flightGuideGrp.add(makeCurvePipe(flightCurvePts, actIfcObj.colorHex, 0.06));
+      flightGuideGrp.add(makeArrow(
+        new THREE.Vector3(0.45, activeMoldY + 1.60, 0.40),
+        new THREE.Vector3(1.22, activeMoldY + 1.26, 0.26),
+        0xfde047, 0.09
+      ));
+      const cloneBadge = makePlaque(4.4, 0.86, [
+        `clone(${actIfcObj.id}) 飞跃拧入中...`,
+        '落入卡槽后旋转 1080 度自锁'
+      ], '#111827', '#fde047', ['#fde047', '#ffffff']);
+      cloneBadge.position.set(-3.0, activeMoldY + 2.45, 0.84);
+      flightGuideGrp.add(cloneBadge);
+      flightGuideGrp.visible = false;
+      g.add(flightGuideGrp);
+
+      const flyingClone = buildHexNutPlug(actIfcObj.colorHex, actIfcObj.colorCss, actIfcObj.methods, actIfcObj.id);
+      flyingClone.scale.setScalar(0.78 * scaleK);
+      flyingClone.position.copy(flightCurvePts[1]);
+      flyingClone.visible = false;
+      g.add(flyingClone);
+
+      // Method execution pulse beam (flashes when user clicks Play on any unlocked method in right sidebar)
+      const pulseOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      pulseOrb.visible = false;
+      g.add(pulseOrb);
+
+      const capPanel = makeCanvasMesh(7.6, 8.8, 960, (ctx, cw, ch) => {
+        ctx.fillStyle = '#061326'; ctx.fillRect(0, 0, cw, ch);
+        ctx.strokeStyle = '#34d399'; ctx.lineWidth = 7; ctx.strokeRect(4, 4, cw - 8, ch - 8);
+        ctx.fillStyle = '#064e3b'; ctx.fillRect(8, 8, cw - 16, 82);
+        ctx.fillStyle = '#fef08a'; ctx.font = '800 32px "Noto Sans CJK SC", monospace'; ctx.textBaseline = 'middle';
+        ctx.fillText('类能力解锁表 (Unlocked APIs)', 26, 36);
+        const inheritList = interfaces.filter(x => installedMap[x.id]).map(x => `public ${x.id}`).join(', ') || '(无已装接口)';
+        ctx.fillStyle = '#a7f3d0'; ctx.font = '700 20px monospace';
+        ctx.fillText(inheritList, 26, 69, cw - 48);
+
+        let totalUnits = 0;
+        interfaces.forEach(ifc => { totalUnits += 1.2 + Math.max(1, (ifc.methods || []).length); });
+        const availH = ch - 118;
+        const unitH = Math.min(44, Math.max(22, availH / Math.max(4, totalUnits)));
+        const fontSize = unitH < 28 ? 17 : (unitH < 36 ? 20 : 23);
+
+        let ry = 104;
+        interfaces.forEach(ifc => {
+          const isInst = !!installedMap[ifc.id];
+          const mList = (ifc.methods || []).map(methodDisplay);
+          const hdrH = Math.max(32, unitH * 1.05);
+          const blockH = hdrH + mList.length * (unitH * 0.92) + 8;
+          ctx.fillStyle = isInst ? 'rgba(6, 78, 59, 0.55)' : 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(20, ry, cw - 40, blockH);
+          ctx.strokeStyle = isInst ? ifc.colorCss : '#475569';
+          ctx.lineWidth = isInst ? 3 : 2;
+          ctx.strokeRect(20, ry, cw - 40, blockH);
+
+          ctx.fillStyle = isInst ? ifc.colorCss : '#94a3b8';
+          ctx.font = `800 ${fontSize + 2}px monospace`;
+          ctx.fillText(`${isInst ? '[✓ 已装入]' : '[× 未安装]'} ${ifc.id}`, 34, ry + hdrH * 0.54, cw - 68);
+
+          mList.forEach((md, mi) => {
+            const fullKey = `${ifc.id}::${md.key}`;
+            const isExecHit = activeExecKey && fullKey === activeExecKey;
+            const mActive = isInst && md.enabled;
+            const lineY = ry + hdrH + mi * (unitH * 0.92) + unitH * 0.42;
+            if (isExecHit) {
+              ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+              ctx.fillRect(28, lineY - unitH * 0.40, cw - 56, unitH * 0.80);
+            }
+            ctx.fillStyle = isExecHit ? '#fde047' : (mActive ? '#ffffff' : '#64748b');
+            ctx.font = (mActive || isExecHit) ? `700 ${fontSize}px monospace` : `${fontSize - 1}px monospace`;
+            const tag = !isInst ? '   ' : (md.enabled ? (isExecHit ? '★ ' : '-> ') : '[拔] ');
+            ctx.fillText(`${tag}${md.label}`, 46, lineY, cw - 82);
+          });
+          ry += blockH + 10;
+        });
+      });
+      capPanel.position.set(7.35, -0.35, 0.25);
+      g.add(capPanel);
+
+      const curveObj = new THREE.CatmullRomCurve3(flightCurvePts);
+      let animState = { active: false, t: 1.0, installing: true };
+      let execPulse = { active: false, t: 0, startY: 0, ifcId: '' };
+      let idleTime = 0;
+
+      g.userData._triggerAnim = (installing) => {
+        animState = { active: true, t: 0, installing: !!installing };
+        flyingClone.visible = true;
+        flightGuideGrp.visible = !!installing;
+        if (seatedPlugs[activeIfcId]) seatedPlugs[activeIfcId].visible = false;
+      };
+      g.userData._triggerMethodPulse = (ifcId, methodKey) => {
+        execPulse = { active: true, t: 0, startY: rowPosMap[ifcId] || 0, ifcId, methodKey };
+        pulseOrb.visible = true;
+      };
+      g.userData._onTick = (dt) => {
+        idleTime += dt;
+        shelfMolds.forEach((m, idx) => { m.rotation.y = Math.sin(idleTime * 0.9 + idx * 1.1) * 0.22; });
+        if (execPulse.active) {
+          execPulse.t += dt * 1.55;
+          const u = Math.min(1.0, execPulse.t);
+          pulseOrb.position.set(1.3 + u * 5.2, execPulse.startY - u * 0.25, 0.55 + Math.sin(u * Math.PI) * 0.55);
+          if (u >= 1.0) { execPulse.active = false; pulseOrb.visible = false; }
+        }
+        if (animState.active) {
+          animState.t = Math.min(1.0, animState.t + dt * 0.52);
+          const t = animState.t;
+          if (animState.installing) {
+            flightGuideGrp.visible = t < 0.85;
+            if (t < 0.55) {
+              flyingClone.position.copy(curveObj.getPoint(t / 0.55));
+              flyingClone.scale.setScalar(0.78 * scaleK);
+              flyingClone.userData.nutGrp.rotation.y = 0;
+              flyingClone.userData.nutGrp.position.y = flyingClone.userData.nutRestY + 0.35;
+            } else {
+              const st = (t - 0.55) / 0.45;
+              flyingClone.position.set(1.3, activeMoldY + 1.25 - st * (1.25 - 0.34 * scaleK), 0.25);
+              flyingClone.userData.nutGrp.position.y = flyingClone.userData.nutRestY + (1 - st) * 0.35;
+              flyingClone.userData.nutGrp.rotation.y = st * Math.PI * 6;
+            }
+          } else {
+            flightGuideGrp.visible = false;
+            if (t < 0.45) {
+              const st = t / 0.45;
+              flyingClone.position.set(1.3, activeMoldY + 0.34 * scaleK + st * 0.9, 0.25);
+              flyingClone.userData.nutGrp.rotation.y = -st * Math.PI * 6;
+              flyingClone.scale.setScalar(0.78 * scaleK);
+            } else {
+              const rt = (t - 0.45) / 0.55;
+              flyingClone.position.copy(curveObj.getPoint(1 - rt));
+              flyingClone.scale.setScalar(Math.max(0.05, 0.78 * scaleK * (1 - rt)));
+            }
+          }
+          if (t >= 1.0) {
+            animState.active = false;
+            flyingClone.visible = false;
+            flightGuideGrp.visible = false;
+            if (seatedPlugs[activeIfcId]) seatedPlugs[activeIfcId].visible = !!installedMap[activeIfcId];
+          }
+        }
+      };
+
+      lbl(addL, { _worldPos: new THREE.Vector3(-1.5, 6.2, 0.2) }, '独立接口螺母接插件模型 (拧入即解锁 · 落位后隐去箭头)', 0xfde047);
+      return g;
+    },
+
+    // T31: InheritanceSketchTemplate<BaseClass, DerivedClass, InterfaceNut, DoubleClickInterior>
+    // Outer diagram stays clean (Parent/Child sketches + single hex-nut socket + zero dangling arrow).
+    // Double-clicking any class drills into its Interior 3D Space where ON/OFF interface APIs expand and animate!
+    T31_InheritanceSketchTemplate(g, addL, params) {
+      const cfg = Object.assign({}, DEFAULT_INHERITANCE_SKETCH_CFG, params || {});
+      const stage = cfg.stage || 'full'; // 'full' | 'parent' | 'child' | 'interface'
+      const exploded = cfg.exploded !== false;
+      const drillClass = cfg.drillClass || null;
+      const baseName = cfg.baseName || 'BaseClass';
+      const baseIfcName = cfg.baseIfcName || 'IBaseInterface';
+      const childNames = Array.isArray(cfg.childrenNames) && cfg.childrenNames.length
+        ? cfg.childrenNames
+        : ['DerivedClass_A', 'DerivedClass_B'];
+
+      const interfaces = Array.isArray(cfg.interfaces) && cfg.interfaces.length
+        ? cfg.interfaces
+        : DEFAULT_INHERITANCE_SKETCH_CFG.interfaces;
+      const installedMap = Object.assign({}, cfg.installedMap || {});
+      interfaces.forEach(ifc => {
+        if (installedMap[ifc.id] === undefined) installedMap[ifc.id] = ifc.plugged !== false;
+      });
+      const pluggedIfcs = interfaces.filter(x => !!installedMap[x.id]);
+      const activeIfcId = interfaces.some(x => x.id === cfg.activeIfc) ? cfg.activeIfc : interfaces[0].id;
+      const actIfcObj = installedMap[activeIfcId]
+        ? interfaces.find(x => x.id === activeIfcId)
+        : (pluggedIfcs[0] || null);
+      const activeExecKey = cfg.lastExecMethod || '';
+
+      function methodInfo(m) {
+        if (typeof m === 'string') return { label: m, key: m.split('(')[0].trim(), enabled: true, op: 'override_dispatch' };
+        return {
+          label: `${m.ret ? m.ret + ' ' : ''}${m.name}(${m.params || ''})`,
+          key: m.name,
+          enabled: m.enabled !== false,
+          op: m.op || 'override_dispatch'
+        };
+      }
+
+      // =========================================================================
+      // MODE B: Double-Clicked Class Interior Space (Interfaces & API Behavior!)
+      // =========================================================================
+      if (drillClass) {
+        const isBase = drillClass === baseName;
+        const isDerivedA = drillClass === childNames[0];
+        const accentHex = isBase ? 0x38bdf8 : (isDerivedA ? 0x34d399 : 0xf472b6);
+        const accentCss = isBase ? '#38bdf8' : (isDerivedA ? '#34d399' : '#f472b6');
+
+        const hdrInterior = makePlaque(13.2, 1.25, [
+          `<<类内部空间>> class ${drillClass}${isBase ? '' : ` : public ${baseName}`}`,
+          '左侧接口 ON/OFF 与外景同步 · 右侧展开已启用接口 API 行为动画 (点左上或右侧返回外景)'
+        ], '#071426', accentCss, ['#fde047', '#bae6fd']);
+        hdrInterior.position.set(0, 5.45, 0);
+        g.add(hdrInterior);
+
+        // Class Outer Frame Cage (subtle translucent boundary reminding we are inside this class)
+        const roomEdge = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(16.6, 8.6, 6.2)),
+          new THREE.LineBasicMaterial({ color: accentHex, transparent: true, opacity: 0.42 })
+        );
+        roomEdge.position.set(0, 0.25, -0.2);
+        g.add(roomEdge);
+
+        // Inherited Base State / Override Execution Chamber (top-left inside class)
+        if (!isBase) {
+          const ovBox = makeBox(6.8, 1.45, 2.2, 0x06302a, accentHex, 0.94, 0.30);
+          ovBox.position.set(-4.1, 2.85, -0.2);
+          const ovPq = makePlaque(6.5, 1.22, [
+            `<<子类特化区>> ${drillClass}::execute() override`,
+            `继承自父类 ${baseName} (多态虚槽 + 本类扩展成员)`
+          ], '#06152b', accentCss, ['#fde047', '#ffffff']);
+          ovPq.position.set(-4.1, 2.85, 0.94);
+          g.add(ovBox, ovPq);
+        }
+
+        // Handle Pointer Register Box + Movable 3D Pointer Arrow
+        const ptrBoxMat = new THREE.MeshStandardMaterial({ color: 0x0f2544, emissive: 0x0284c7, emissiveIntensity: 0.25 });
+        const ptrBox = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.55, 1.4), ptrBoxMat);
+        ptrBox.add(new THREE.LineSegments(new THREE.EdgesGeometry(ptrBox.geometry), new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
+        ptrBox.position.set(-5.7, 0.45, 0.35);
+        const ptrPq = makePlaque(3.3, 1.32, [
+          '成员指针: base_handle_',
+          '0x7F0A_8000 (Base Resource)',
+          isBase ? '父类原生生命周期句柄' : `继承自 ${baseName}`
+        ], '#07152c', '#38bdf8', ['#7dd3fc', '#fde047', '#cbd5e1']);
+        ptrPq.position.set(-5.7, 0.45, 1.08);
+        g.add(ptrBox, ptrPq);
+
+        // Actual 3D Pointer Arrow Assembly (points to Linux Heap Slab or retracts to nullptr)
+        const ptrArrowGrp = new THREE.Group();
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.35, 10), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+        shaft.rotation.z = -Math.PI / 2;
+        shaft.position.x = -0.68;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.50, 12), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+        tip.rotation.z = -Math.PI / 2;
+        tip.position.x = 0.20;
+        ptrArrowGrp.add(shaft, tip);
+        const restPtrX = -3.45;
+        ptrArrowGrp.position.set(restPtrX, 0.45, 0.35);
+        g.add(ptrArrowGrp);
+
+        // Contiguous Heap / Slot Memory Slab (horizontal stacked blocks, like DataSource interior)
+        const memSlab = makeBox(6.4, 0.52, 2.2, 0x0a1c36, 0x38bdf8, 0.94, 0.22);
+        memSlab.position.set(-3.2, -2.05, 0.25);
+        const memHdr = makePlaque(6.2, 0.44, ['连续内存/资源槽 [BASE: 0x7F0A_8000 .. +60.0 MB]'], '#051121', '#38bdf8', ['#fde047']);
+        memHdr.position.set(-3.2, -2.05, 1.38);
+        g.add(memSlab, memHdr);
+
+        const slotBricks = [];
+        for (let s = 0; s < 5; s++) {
+          const sx = -5.4 + s * 1.1;
+          const bMat = new THREE.MeshStandardMaterial({ color: s === 0 ? 0x0ea5e9 : 0x1e3a5f, emissive: s === 0 ? 0x0284c7 : 0x000000, emissiveIntensity: s === 0 ? 0.45 : 0 });
+          const brick = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.64, 1.35), bMat);
+          brick.add(new THREE.LineSegments(new THREE.EdgesGeometry(brick.geometry), new THREE.LineBasicMaterial({ color: 0x7dd3fc })));
+          brick.position.set(sx, -1.42, 0.25);
+          g.add(brick);
+          slotBricks.push({ mesh: brick, mat: bMat, baseY: -1.42, x: sx });
+        }
+
+        // Bright Coral-Red Seek Jump Cursor above center-right slots (clear of ptrBox)
+        const seekCursor = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.56, 12), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+        seekCursor.rotation.x = Math.PI;
+        seekCursor.position.set(slotBricks[2].x, -0.58, 0.72);
+        g.add(seekCursor);
+
+        // Right-side 3D Mounted Interfaces & Behaviors Board (synchronized with Left ON/OFF!)
+        const rightBoard = makeCanvasMesh(7.6, 7.6, 920, (ctx, cw, ch) => {
+          ctx.fillStyle = '#061326'; ctx.fillRect(0, 0, cw, ch);
+          ctx.strokeStyle = '#34d399'; ctx.lineWidth = 7; ctx.strokeRect(4, 4, cw - 8, ch - 8);
+          ctx.fillStyle = '#064e3b'; ctx.fillRect(8, 8, cw - 16, 82);
+          ctx.fillStyle = '#fef08a'; ctx.font = '800 30px "Noto Sans CJK SC", monospace'; ctx.textBaseline = 'middle';
+          ctx.fillText(`类内已挂载接口与 API (${drillClass})`, 24, 34, cw - 48);
+          const inhNames = pluggedIfcs.map(x => `public ${x.id}`).join(', ') || '(当前接口全部 OFF)';
+          ctx.fillStyle = '#a7f3d0'; ctx.font = '700 18px monospace';
+          ctx.fillText(`ON: ${inhNames}`, 24, 67, cw - 48);
+
+          let totalUnits = 0;
+          interfaces.forEach(ifc => { totalUnits += 1.2 + Math.max(1, (ifc.methods || []).length); });
+          const availH = ch - 114;
+          const unitH = Math.min(44, Math.max(22, availH / Math.max(4, totalUnits)));
+          const fSz = unitH < 27 ? 16 : (unitH < 35 ? 19 : 21);
+          let ry = 102;
+          interfaces.forEach(ifc => {
+            const isInst = !!installedMap[ifc.id];
+            const mList = (ifc.methods || []).map(methodInfo);
+            const hdrH = Math.max(30, unitH * 1.0);
+            const blockH = hdrH + mList.length * (unitH * 0.90) + 8;
+            ctx.fillStyle = isInst ? 'rgba(6, 78, 59, 0.55)' : 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(18, ry, cw - 36, blockH);
+            ctx.strokeStyle = isInst ? (ifc.colorCss || '#34d399') : '#475569';
+            ctx.lineWidth = isInst ? 3 : 2;
+            ctx.strokeRect(18, ry, cw - 36, blockH);
+
+            ctx.fillStyle = isInst ? (ifc.colorCss || '#34d399') : '#94a3b8';
+            ctx.font = `800 ${fSz + 1}px monospace`;
+            ctx.fillText(`${isInst ? '[ON · 已挂载]' : '[OFF · 已关闭]'} ${ifc.id}`, 30, ry + hdrH * 0.52, cw - 60);
+
+            mList.forEach((md, mi) => {
+              const fk = `${ifc.id}::${md.key}`;
+              const isHit = activeExecKey && fk === activeExecKey;
+              const mAct = isInst && md.enabled;
+              const ly = ry + hdrH + mi * (unitH * 0.90) + unitH * 0.42;
+              if (isHit) {
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+                ctx.fillRect(24, ly - unitH * 0.40, cw - 48, unitH * 0.80);
+              }
+              ctx.fillStyle = isHit ? '#fde047' : (mAct ? '#ffffff' : '#64748b');
+              ctx.font = (mAct || isHit) ? `700 ${fSz}px monospace` : `${fSz - 1}px monospace`;
+              const tag = !isInst ? '   ' : (md.enabled ? (isHit ? '★ ' : '-> ') : '[拔] ');
+              ctx.fillText(`${tag}${md.label}`, 38, ly, cw - 74);
+            });
+            ry += blockH + 8;
+          });
+        });
+        rightBoard.position.set(4.1, 0.2, 0.25);
+        g.add(rightBoard);
+
+        const execOrb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        execOrb.visible = false;
+        g.add(execOrb);
+
+        let iAnim = { active: false, t: 0, op: 'shoot_pointer' };
+        g.userData._triggerInteriorAnim = (ifcId, methodKey, op, argVal, pinIdx) => {
+          iAnim = { active: true, t: 0, op: op || 'override_dispatch' };
+          execOrb.visible = true;
+        };
+        g.userData._onTick = (dt) => {
+          if (!iAnim.active) return;
+          iAnim.t = Math.min(1.0, iAnim.t + dt * 1.15);
+          const u = iAnim.t;
+          if (iAnim.op === 'shoot_pointer') {
+            ptrArrowGrp.position.x = restPtrX + Math.sin(u * Math.PI * 0.5) * 1.35;
+            ptrArrowGrp.position.y = 0.45 - Math.sin(u * Math.PI * 0.5) * 1.25;
+            execOrb.position.set(-5.7 + u * 2.5, 0.45 - u * 1.65, 0.5);
+          } else if (iAnim.op === 'retract_pointer') {
+            ptrArrowGrp.position.x = restPtrX - u * 0.55;
+            ptrArrowGrp.position.y = 0.45;
+            execOrb.position.set(-2.5 - u * 3.2, -1.2 + u * 1.65, 0.5);
+          } else if (iAnim.op === 'seek_jump') {
+            const tx = slotBricks[2].x + u * (slotBricks[4].x - slotBricks[2].x);
+            const jumpY = -0.58 + Math.sin(u * Math.PI) * 1.45;
+            seekCursor.position.set(tx, jumpY, 0.72);
+            execOrb.position.set(tx, jumpY, 0.78);
+            slotBricks[4].mat.emissiveIntensity = Math.sin(u * Math.PI) * 0.9;
+          } else if (iAnim.op === 'override_dispatch' || iAnim.op === 'fetch_packet') {
+            execOrb.position.set(2.2 - u * 6.3, 0.4 + (isBase ? 0 : u * 2.45), 0.7);
+            slotBricks.forEach((sb, bi) => {
+              sb.mesh.position.y = sb.baseY + Math.max(0, Math.sin(u * Math.PI * 2 - bi * 0.6)) * 0.24;
+            });
+          } else {
+            execOrb.position.set(2.6, 0.2 + Math.sin(u * Math.PI) * 1.2, 0.9);
+          }
+          if (u >= 1.0) {
+            iAnim.active = false;
+            execOrb.visible = false;
+            slotBricks.forEach((sb, bi) => {
+              sb.mesh.position.y = sb.baseY;
+              sb.mat.emissiveIntensity = bi === 0 ? 0.45 : 0;
+            });
+          }
+        };
+
+        lbl(addL, { _worldPos: new THREE.Vector3(0, 6.45, 0.2) }, `类内部空间 (${drillClass}) · 指针 / 内存块 / 接口 API 行为演示`, accentHex);
+        return g;
+      }
+
+      // =========================================================================
+      // MODE A: Clean Outer Inheritance Diagram (Parent/Child sketches + Nut)
+      // =========================================================================
+      const showChild = stage !== 'parent';
+      const showIfc = stage === 'full' || stage === 'interface';
+
+      function makeSketchRoofDecal(imgUrl, roleTitle, roleSub, decalW, decalD, borderCss) {
+        const cv = document.createElement('canvas');
+        cv.width = 512;
+        cv.height = Math.round(512 * (decalD / decalW));
+        const ctx = cv.getContext('2d');
+        const W = cv.width, H = cv.height;
+
+        const paint = (loadedImg) => {
+          ctx.clearRect(0, 0, W, H);
+          ctx.fillStyle = '#edf2f7';
+          ctx.fillRect(4, 4, W - 8, H - 8);
+          ctx.strokeStyle = borderCss || '#38bdf8';
+          ctx.lineWidth = 8;
+          ctx.strokeRect(6, 6, W - 12, H - 12);
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(14, 14, W - 28, H - 28);
+
+          const capH = 74;
+          const imgBoxH = H - capH - 24;
+          const imgBoxW = Math.min(W - 44, imgBoxH);
+          const ix = (W - imgBoxW) * 0.5;
+          const iy = 18;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(ix, iy, imgBoxW, imgBoxH);
+          if (loadedImg) {
+            ctx.drawImage(loadedImg, ix + 4, iy + 4, imgBoxW - 8, imgBoxH - 8);
+          } else {
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 26px ui-monospace, monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(roleTitle, W * 0.5, iy + imgBoxH * 0.5);
+          }
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(ix, iy, imgBoxW, imgBoxH);
+
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(18, H - capH, W - 36, capH - 16);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 23px "Noto Sans CJK SC", ui-monospace, monospace';
+          ctx.fillText(roleTitle, W * 0.5, H - capH + 19, W - 52);
+          ctx.fillStyle = borderCss || '#cbd5e1';
+          ctx.font = 'bold 15px "Noto Sans CJK SC", ui-monospace, monospace';
+          ctx.fillText(roleSub, W * 0.5, H - capH + 43, W - 52);
+        };
+
+        const cached = SKETCH_IMG_CACHE[imgUrl];
+        paint(cached || null);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.minFilter = THREE.LinearFilter;
+        tex.anisotropy = 4;
+
+        if (!cached) {
+          loadCachedSketch(imgUrl, im => {
+            paint(im);
+            tex.needsUpdate = true;
+            if (typeof cfg._onSketchReady === 'function') cfg._onSketchReady();
+          });
+        }
+
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(decalW, decalD),
+          new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
+        );
+        mesh.rotation.x = -Math.PI / 2;
+        return mesh;
+      }
+
+      // Clean centered Stage Header Banner
+      const nutLabelName = actIfcObj ? actIfcObj.id : '未启用接口(OFF)';
+      const stageTitles = {
+        full: ['0. 全貌 (Full Overview): 父类底盘 × 派生子类 × 接口螺母', '双击 父类/子类 钻入类内部展开接口行为动画 · 左侧控制接口 ON/OFF'],
+        parent: [`1. 仅父类 (Base Class): ${baseName} 基座`, '只展示顶面印有长辈父亲黑白素描的共享父类底盘（双击可进入类内部）'],
+        child: [`2. +子类 (Derived Class): ${childNames.join(' / ')}`, '从父类升起 6 根金色导柱，装载顶面印有儿子黑白素描的子类（双击可进入类内部）'],
+        interface: [`3. +接口 (Interface): ${nutLabelName} 螺母拧入`, '独立接口克隆体飞入右翼卡槽，落位拧紧后箭头自动消隐']
+      };
+      const stTxt = stageTitles[stage] || stageTitles.full;
+      const hdrBar = makePlaque(12.2, 1.25, stTxt, '#071426', '#38bdf8', ['#fde047', '#bae6fd']);
+      hdrBar.position.set(0, 5.2, 0);
+      g.add(hdrBar);
+
+      // 1. Base Class Chassis (Father) + B&W Father Sketch Stamp (tagged _drillClass)
+      const baseW = 11.2, baseH = 1.12, baseD = 5.6;
+      const baseBox = makeBox(baseW, baseH, baseD, 0x0a2140, 0x38bdf8, 0.96, 0.30);
+      baseBox.position.set(0, -1.9, 0.65);
+      const inhListStr = pluggedIfcs.map(x => `public ${x.id}`).join(', ');
+      const baseDecl = inhListStr
+        ? `<<Base 父类底盘>> ${baseName} : public ${baseIfcName}, ${inhListStr}`
+        : `<<Base 父类底盘>> ${baseName} : public ${baseIfcName}`;
+      const baseFront = makePlaque(baseW - 0.3, baseH - 0.14, [
+        baseDecl,
+        '遗传成员: base_state_ | base_handle_ | virtual execute() = 0 [双击进入类内部]'
+      ], '#06152b', '#38bdf8', ['#ffffff', '#bae6fd']);
+      baseFront.position.set(0, -1.9, 0.65 + baseD * 0.5 + 0.02);
+
+      const fatherRoof = makeSketchRoofDecal(
+        cfg.fatherImgUrl,
+        `父类 · 父亲 (${baseName})`,
+        '黑白素描头像 · 基类共享基因起点',
+        3.3, 2.3, '#38bdf8'
+      );
+      fatherRoof.position.set(0, -1.9 + baseH * 0.5 + 0.018, 2.22);
+      [baseBox, baseFront, fatherRoof].forEach(o => { o.userData._drillClass = baseName; });
+      g.add(baseBox, baseFront, fatherRoof);
+
+      // 2. Derived Children (Son) + Vertical Guide Rods (each tagged _drillClass)
+      let animT = 0;
+      const childColors = [
+        { fill: 0x06302a, edge: 0x34d399, css: '#34d399', hdr: '<<Derived 子类 A 上装>>', sub: 'override execute() [双击进入内部]' },
+        { fill: 0x2c0b24, edge: 0xf472b6, css: '#f472b6', hdr: '<<Derived 子类 B 上装>>', sub: 'override execute() [双击进入内部]' }
+      ];
+      const liftY = showChild ? (exploded ? 1.35 : -0.45) : -0.45;
+
+      if (showChild) {
+        const rodH = Math.max(0.25, liftY + 0.92);
+        [-2.95, 2.95].forEach((cx, ci) => {
+          const st = childColors[ci % 2];
+          [-1.25, 0, 1.25].forEach((dx, ri) => {
+            const rCol = ri === 1 ? 0xfde047 : 0x38bdf8;
+            const rod = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.08, 0.08, rodH, 12),
+              new THREE.MeshStandardMaterial({ color: rCol, emissive: rCol, emissiveIntensity: 0.65 })
+            );
+            rod.position.set(cx + dx, -1.34 + rodH * 0.5, -0.75);
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(0.18, 0.045, 8, 20),
+              new THREE.MeshBasicMaterial({ color: rCol })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(cx + dx, -1.32, -0.75);
+            g.add(rod, ring);
+          });
+
+          const cBox = makeBox(4.5, 1.7, 2.6, st.fill, st.edge, 0.96, 0.28);
+          cBox.position.set(cx, liftY, -0.75);
+          const cName = childNames[ci] || `DerivedClass_${ci === 0 ? 'A' : 'B'}`;
+          const cFront = makePlaque(4.25, 1.50, [
+            st.hdr,
+            cName,
+            `承接父类 ${baseName} 底盘成员`,
+            st.sub
+          ], '#061322', st.css, [st.css, '#ffffff', '#cbd5e1', '#fde047']);
+          cFront.position.set(cx, liftY, -0.75 + 1.32);
+
+          const sonRoof = makeSketchRoofDecal(
+            cfg.sonImgUrl,
+            `子类 · 儿子 ${ci === 0 ? 'A' : 'B'} (${cName})`,
+            '继承父特征 · 黑白素描顶面印章',
+            2.7, 2.25, st.css
+          );
+          sonRoof.position.set(cx, liftY + 0.87, -0.75);
+          [cBox, cFront, sonRoof].forEach(o => { o.userData._drillClass = cName; });
+          g.add(cBox, cFront, sonRoof);
+        });
+
+        if (exploded) {
+          const ov = makePlaque(5.0, 0.66, ['金色导柱 = 继承父类属性 + virtual override 插槽'], '#171103', '#fde047', ['#fde047']);
+          ov.position.set(0, -0.35, 0.72);
+          g.add(ov);
+        }
+      }
+
+      // 3. Interface Hex-Nut Plug on Right Wing Socket (synced cleanly with Left ON/OFF state)
+      const sockX = 3.95, sockY = -1.28, sockZ = 2.22;
+      const nutEnabled = showIfc && !!actIfcObj;
+      const sockRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.86, 0.09, 8, 24),
+        new THREE.MeshBasicMaterial({ color: nutEnabled ? 0xfde047 : 0x475569 })
+      );
+      sockRing.rotation.x = Math.PI / 2;
+      sockRing.position.set(sockX, sockY, sockZ);
+      g.add(sockRing);
+
+      if (nutEnabled) {
+        const nutGrp = new THREE.Group();
+        const hex = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.68, 0.68, 0.36, 6),
+          new THREE.MeshStandardMaterial({ color: actIfcObj.colorHex || 0x34d399, emissive: 0x059669, emissiveIntensity: 0.42, metalness: 0.5, roughness: 0.25 })
+        );
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.40, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.65, roughness: 0.2 })
+        );
+        nutGrp.add(hex, cap);
+        for (let p = -1; p <= 1; p++) {
+          const pin = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.07, 0.07, 0.48, 8),
+            new THREE.MeshStandardMaterial({ color: 0xfde047 })
+          );
+          pin.position.set(p * 0.34, -0.34, 0);
+          nutGrp.add(pin);
+        }
+        const ifcPq = makePlaque(3.4, 0.72, [`接口螺母: ${actIfcObj.id}`], '#032620', actIfcObj.colorCss || '#34d399', ['#fde047']);
+        ifcPq.position.set(0, 0.72, 0.1);
+        nutGrp.add(ifcPq);
+        nutGrp.position.set(sockX, sockY + 0.42, sockZ);
+        g.add(nutGrp);
+
+        // Zero dangling arrival arrow in 'full'; transient arrow in 'interface' vanishes once animT >= 0.85
+        if (stage === 'interface') {
+          const curvePts = [
+            new THREE.Vector3(6.6, 2.75, sockZ),
+            new THREE.Vector3(5.3, 2.25, sockZ + 0.2),
+            new THREE.Vector3(sockX, sockY + 1.85, sockZ)
+          ];
+          const flyArcPipe = makeCurvePipe(curvePts, 0xfde047, 0.055);
+          const flyCurve = new THREE.CatmullRomCurve3(curvePts);
+          nutGrp.position.copy(flyCurve.getPoint(0));
+          g.add(flyArcPipe);
+
+          let doneArrived = false;
+          g.userData._replayInterface = () => {
+            animT = 0;
+            doneArrived = false;
+            flyArcPipe.visible = true;
+            nutGrp.position.copy(flyCurve.getPoint(0));
+          };
+          g.userData._onTick = (dt) => {
+            if (doneArrived) return;
+            animT = Math.min(1.0, animT + dt * 0.48);
+            if (animT < 0.50) {
+              flyArcPipe.visible = true;
+              nutGrp.position.copy(flyCurve.getPoint(animT / 0.50));
+              hex.rotation.y = 0;
+            } else {
+              const st = (animT - 0.50) / 0.50;
+              nutGrp.position.set(sockX, sockY + 1.85 - st * 1.43, sockZ);
+              hex.rotation.y = st * Math.PI * 6;
+              flyArcPipe.visible = animT < 0.85;
+            }
+            if (animT >= 1.0) {
+              doneArrived = true;
+              flyArcPipe.visible = false;
+            }
+          };
+        }
+      }
+
+      lbl(addL, { _worldPos: new THREE.Vector3(0, 6.2, 0.2) }, '父类/子类顶面素描关系图 (双击类进入内部展开接口行为)', 0x38bdf8);
+      return g;
     }
+  };
+
+  const INLINE_SKETCH_ALIASES = {
+    './packages/components/doc/assets/father_sketch.jpg': "data:image/jpeg;base64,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",
+    './packages/components/doc/assets/son_sketch.jpg': "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/wAALCAEAAQABAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/APv6iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqmp6hBpOiXmqXQkMFpA9xII13MVRSxwO5wDxVPwz4n0Dxl4VsvEnhjVbbU9LvYxLBdW77lYHse4YdCpwQQQQCK16KKKKKKKKKKKKKKKKKKKKKKKKKKKKKZNFHPbvDNGskbqVdGGQwIwQfwr5f+GfgWa31DXPA+heLdQ8EfELwnMLV7q2RJrbXNNP/AB43VzaP+7n/AHO2JpFKyB42BfoK9AHir9obwxJ5GvfDHQPGluD/AMf/AIU1YWUpX1a1vMAH2WY1YT45XkTbNT+CnxXsXHDY0WO7XPs0Ez5HvVXWP2kPC2hRiTVPA/xMt4yMmSTwleIi/VmUD9aveGf2kPg94nuorODxZHpl3KcLb6xBJYknsoaUBCfYMTXU/EXQvEXiH4f3aeCvEdxofiOBDcaXewsDGZgMqkqMCkkT/dYMDgHIwQDXBfCH423Piex0TR/HdpFpus6rA7adexIY7bUniJWeAKxJhu4XV1kgJP3C6Flzt9roooooooooooooooooooooorkfHHxO8D/DqwW48W6/b2UkilobRQZbicDukKAuw98YHcivLLT49/Ebx1cBPhN8D9U1DT34GueI9Qj020X3AUO0g9lJP0qh4h+FP7QfjPxhoXjS+8W/Drwr4i0Vz9lutE0y8uJGhb79rNJJMolhbqVKcHldp5r3Lw7beMrfenirVtE1EbBtfTrCW0IbvkPNICPxFbuB6ClxXL+J/hx4D8Z2k1v4o8JaTqazDbI09su9h6bxhv1ryxvht43+CVt/anwZ1HUPEPhiA77vwHq90ZyI+/8AZ1w/zROByInLI3PQ4rmfAVv4P+MK/E/wdpd5NFpGo3lr4r0e5AMd5o97cKyysq9Yp4by0lcr6yEHIbn2f4P+LtU8a/B/S9W1+KOHXYGm03Vo4xhVvbaZ7ecqOyl4mYD0YV3VFFFFFFFFFFFFFFFFFMkmihC+bKibmCLuYDJPQD1PtTtw9/yrkPGPxV+HHgCIt4x8aaNpEn8NtPcqZ5PZIVy7n2VTXEXvjv4l/EvR3tPhF4buvDNnMdv/AAlvi6zNuqp/ftbFv3srYwQZRGnf5ulL4E/Zr8EeFr+TXvE91f8AjvxNO/m3OseInE5d/VYvuKB2zuK44Ir2VVVVCqAABgAdqwPE3jPQ/Cot4b+WafULskWemWURnu7sgc+XEvJA7scKucswFYm34o+I/nM2meC7JuVi8tdSvyM/xNkQRH2Al+tW08NeM7JlntPiLe38i8mHVtPtXif2/cRxOv1DHHoa66PzDCplCiTA3BTkA98H0qvqOm2Orae9lqNslxA/VH9exBHIPuOa4S/k8S+A9Rjgtbx9V8P6g/2a2k1J3lk0u6c4hWST78ls7lU3Nl42ZeWVvkPA3gnwqvjjUPi5oNk+m3/inT7ddStEwEeWMk73H/PUbijEdduTk155oGhfFfw5oXim91jxf4a+GvhqXxBqerLe3MCXt40VxdPIjSNK6wW42svy4kJ77TxWPF8W/FdlK134N+IGrfEW2XkpP8Pr4wSj0jvbKIKM9mEcgr1z4W/F7R/iZaXVt/ZOq+H9escfbdF1a2kgmjGcCSPeq+ZESOHAHbcFJAr0SiiiiiiiiiiiiiiisbxX4W0Pxr4Ov/C/iOyW702+iMU0RYqfUMrDlWUgMrDBBAI5FfLd58LPDvwvL6Z8UvAfiLxd4TQ/6P4s0PUdRneKP01CxjnyGA6zQqyN1KoSRXfeCfFH7Ing/Q5PEXgbUvh5YNCoLy2KxHUCScBNmDcM5JwEwWJOAM17H4a1u/1+wOoXHh2+0a2kCtbx6iVS5cEdXiGfL7YDHd6qp4rcrjvGHiy50/zNJ0GWwi1BYxLdahqL7bPSoScCac5GSedkYILkdVUFhznhWe1sjPeeD/D2r+KdTvSpvfE+q4tEu/T97IoYxD+FIYzGuflHc9zpQ8Wvdebrb6LBBz/o9mssrD/tqxUen8FWNP1/TNV1W+0/T52uHsX8q4kjjYxJJ3j8zG0uP4lBJXIzitOimyRxzRmOWNXQ9VYZB/CqepR6kujSx6CbGK8/5ZG6RjEDnnIQg+vQ1w2oy6P4sePwB8XvBOlSG7fdaLcot9p1+6qT+6d1BSZRuPluobAJUuAxHEeJfhZ49+F2nt4i/Z71u7khtRvm8B61dPdafdxjkratIxe1k64CtsJwMDv2vwe+Mvhz4v8AhmW8sLW50nW7EiLVNDv+LmxkJIwf7yEqwDgclSCAyso9JoooooooooooooooorkfiV8RNA+F3w8vPFviFpXihKxW9pbrvnvJ34jghX+J2PAHbkngGvPfhj8KtR1fxgnxp+LumWDeN7lCdP0uKJTB4egbkRIcZkuCD+8mbJySq4A59In8cacPGlr4Z020utSuXuDBdTWwXybIiMyESMSMsBtyi5Yb1yBuXPQNc+dprXOn+TdMVJjAkARz6bhnAz35rlNF+H1hBdDVfETrrOpmZrkGZf3EEhP3o4zkbgAB5jZfAABCgKNbxd4osPB3hK51y+jmn2FIoLWAbprqeRgkUEY7u7sqjtk5OACa56/vfFtxo2l+FJb2GDxHqyvNfXViMJpluCPMaMn7zDcsUbMPmY7yMKVHY6RpGnaFoltpGk2qWtnbII4okydo9yeSSckk5JJJJJNXarXeoWVh5H225jg+0TLbxbzjfI33VHucGrNISFUkkADkk1Q1jR9P1/RpNOv498Mm1lZDho2UhkkRv4WVgGVhyCAat28csdnFFcTefKqBXl2hd5xycDgZ64r5t+PHhHVPhn460/8AaQ+H1q5k0qT/AIqvS4B/x/6c2BNKAP41AVm7Hy0fqh3fRum6hZ6to9pqmnXCXNndwpcQTxnKyRuoZWB9CCDVqiiiiiiiiiiiiiijtXzhe3w+JX7YlrLsS/0vwdO1lpVkxzE18oVr6/kx/DArxWycczOwB+V8fR3audfwToSaZFp9hbnT7dVeJxasUZ4nfzJU3ZyDI4Bd/vNzznkWrvV9L0K+0fQILfE96xhtLO2QAJHGuXfHAWNBtBPqyKOWArQv9Qs9L02W/wBQuFgt4hud27dgABySSQABySQBya8yjuT4+/aMit3hlTSPBNnHdvBMuC2q3cZ8sMORuhtixx2N0p6qK9IttLgttZvdTyz3F0I0Zm/hRAdqD2BZ2+rmr1YUniJD8RofClvEJJF09tQupMn9wpkEcQPu5E2PaJq8l+PvxM0DwV8R/hfpmuvcLZPrEurX8tuhkNrbQW8kYmkA6RLLcRMzdlRjzivdIpI5YElidXjZQyspyGB6EHuKZb3Ftf2MdzbSpPBKu5XU5DA1wltqd14R1HUvCXmLsCpdaJJOCyLDJKsTQt0JWGV0HB4jljAztrb07xbLfXdhbvotzDJLLLaXq7gxsLhE3hHHdHUMVkHByn98Y19bgubnw3f29nBaz3ElvIkcV2u6KRipAVx3Ung+xNeO/sza/A/gnV/AMbzeX4ZuwmnpOSZU024UzWqOT/FF+9tj72xr3GiiiiiiiiiiiiiiuH+KHxAj8C+FEXT7Y6n4o1VzZaBo0XMl/dkfKMfwxp9+SQ8IgJPYHG+CPwmtfhH8Po7LUdT/ALW8Sag3n6tq0p5uZ2ZnKJnpGHkkKjuWdj8zGul8Ra3dP410TwdpM5iursPf3sy4LQWcJUNj0aSR44x7GQjla6zoPWvNvAUp8T/E3xl43my8FteHw3peRwsNqf8ASHX3e5aVT6iCP0rgviJ8SdW1HxPp9h4JsoNY169nktfCunynNvvjOy41i6x0toSSkf8AfYMVzuUrL+y9cyaT8CtBvvEGrXOs+IfGuqX+qzX0i4e7+Zws7D+FPJhhAHQbkUDpX0DXH+KPH+k+FYtW1PVLmO30bQrQ3WqXbDcUZgPKgQD70jZB29fmjAGXFedfs1axr3jHwv4u+K/iqzbT7rxFrs4trWU/8ellaAW8UJPT5WSYk9Cxc9zXO2FndfEXTfHvx2WxW9gk8m28LW00e7z9M0+YzOwB7Xcgn4I5jMfY12nwV1RdCvdT+E0l6bqz0q3h1TwzdO5Y3WiXGfIXJJLGBg0BP90RE/errfAN6yav4w8NySKTpOtyCJQOkVxFHdr+AaeRR/u1R+Mdq8XgVfElqMXWkzK5YZyYZCI5V+gysn1iX0r0BIolleVY0Ej/AHnA5bHTJ74qTtXzVb2lz8Mv+ChFtEVKaB4/0u5W2fOES8hb7Q0R99xnkHr9pYDpX0rRRRRRRRRRRRRRXmHxY+LV/wDDmCODTfAHibxBc3CApeWdhLLYWxJIzcSxK8igYyQkbMeMDmvKPBfxE8K6d4muvG1/p3xB+JnxAvYvs73Gl+D723gsYc5+yWi3CIkEIPVmfc5+Zz0A6/4U+L/E3xh+K2v+JPEfhl/DujeD7l9HsNLlu0uXbUCubieVo/k3xxskQVSwUyS8k9Oq8A3ya78a/iLrBDSfZLq10SBzjCRQRF2Ue5mmnJ+i1J8X/ipB8PPhrqep6TanVfEBnTS9L0xVJNzfypujj9wqnzH54RW5FeZ6P4rj8A/sIeD7nU9Qulvtd02O6uLi2+a5ZrrNzcPEB1mYyssYH/LWWId66rwT4GvvBHwq8SeOvEVpBF4x1LS3lnhgbdHpVtDA32bTbcjpFCoAJH333uc5GOY/Zw1KHW9b0rRrT/jz8EeBdF0wk4w13ewJczkfRIbcH3ZhXt/jfxQnhPwpJfxxRz30zC2sbaR9izTsCVDN/CihWd2/hjR2PC181ahdar4j8BDxxEz3ei2V2qeEILmPY/irxBcSeXFqssZ6WySvugjP8CGThUjx2k+g/wBq6BpX7NXgW8mXQ9Hs4bTxhrsLbWjg2AtZow/5ernJZyP9XG7MfmdK97sNPstL0i20vTrWG1s7WJIILeFQqRRqoVUUDoAAAB6Cvm/xQzfDTx14XvmJhTwlqy2iyFsCfw7qcqwFTzk/Zrk24I/hWKMn79ek+Fbu1tP2j/iTby3UUf8Ao2izuHcDDPHPEOvr5agepr0yaCG5t3guIY5onG1o5FDKw9CD1qSivHfiBbaL8Uzq3w6m1OLw5420K7h1XQLsyK0sUqrvtryJTguhIkikXH8Mi+hrovhv8RZvFEU3hzxXpv8AYHjfTEA1PRnJw3OPtNsx/wBbbuRlXGcZ2thhXoFFFFFFFFFFFFFGBWJ4x1+Hwn8PNd8U3ChodJ0+4v3VjwRFGzkf+O15l+zzDaeDP2VPBdz4gvVjv9eVNRuJZf8AWXN5fyGbGByWJlA9guTwCad8CrlIovipe3uIvJ8d6sru3aNNhBP/AAFia838OXVn471LxT8SfEd/bWGh+F7C80/T7i7lWOI6rexmS8m3HHMUckFonXpKBXJ+C/Hng3xV41+Gd7r91qqeEvAPhDT5Sw0a9kgbV5Ikx5jLCVVYo40kDEhSxRgSFzX1vpPiLwj8RPB88/hnxBpmt6ZdRNA8+n3KToNy4KkqTg4PQ814B+xr4bvPDGjeNLHVHaTUVuNMW6Zupc6bBIfy8zH4Vo/2Hqv7RXxiudbv5mg+EuiGTTrOJDhvEcyvi4bI/wCXXegjJH+sWMqDsdwZfG9x4g8ZfEqS70u5i8JeA/BUEoPiu9VY4YrkoY557SNvlkeGLfCkjDy0aWZv3hVFqjo3xt8I+DPDaeHvh34Ui07RLdnZtd8Z6oujQXUr/M02ZBJdXMkhJYkx7mJNSR/Gz4rahAt34f0jTddibkJpnhTWnhP0upRGjfUKa5H4pfFP/hNPhfrHhv4sfDPxf4AvHsLiKw8UDTp7nT0d4ypSVxGHRHOzIZSBhW3AoCMey8Qaj4js9S+Nkcjra+JbWDwrdMz7kin/ALKgntZwynHy6hvh3es2DjBx9keG9Zh8ReDdJ8QW67YdRs4byMeiyRq4/wDQqzPHl5f6R4Nm8RacZGl0hhfyQIf9fAnM0eO5MXmbf9oKe1WvCusnWNJuZJJxM9vez2/mDGHVZCY2GOOY2jP414H8cvAvgLx78b/hL4j1+zi1bQtakutAe5truSFlkaFrm0ljkiZSGV4Zl6/8tW4rudP/AGafhfa6zp+q38fiTW59OYvYjWfEN7dpak9diPLgZ6EY5717B0FFFFFFFFFFFFFFeb/tBRyy/spfEhYs7v8AhGtQPHoLdyf0Brwi78S6vf8A7R3wZsdOcQeC/C11aaJKM4W51O60aWVQMcERQeUB6GdhXT+IvEy/D3wT+0oiFUmtJf7atN44JvtOhjjOO4M8Ug+oNT/Dv9lzQ5vhx4Vtvild3mvNplss8GiLNJb2NtcyZkmmdUYNNO0kjku5wBhVUAc7Hw5/Zg8DeFPCU1pqenyJqpv7qWLUdJ1C5sZ47fzWW2USQyI2VhWIc991c7p/7O+r+HfirafEb4O/Fl3dbpf7SsNWWO6S+hJ/eQyXEIDMCOR5iuysAQw5zZ8VLr6/Hrx38N9AuJ7PUPHY0u5W/hOHsbFbeS3vrlTjh1S3SND2kniPavoTRtH03w/4dsdC0azis9OsYEtba2iGFiiRQqqPYAAVxHxX+E8XxZ03TdF1PxZrWkaLbXK3NzZ6SyRNesh3IHdgcKrAMAB1APUDGHonh/4HfCzWruLw/oVlJr1oolv71Imv72DcM7rm6k3GLI5+d1BHQYrVg/aF+B09/HYH4q+EUunwPKk1WEbW/ult23PbrXolvcWmoWEdzZzw3NtMoZJYmDpIp7gjgg15Z4b+AXhPQ/2ddR+FEqB7TVIZlvLqIbWaWR2dZlHQOhKbWxn92npSfArxEkH7OXws0++kaW8vtJitFOef3FuxZz7fuwPqwr0HWtZtrLW9F0SeJJf7Xmmtyrc/KkEkjcd/ugf8Crj/AIKaDq/hvwHqekaxDKkltrF3b27ydZreJhFBJ/wKONDXzDefECW6+Olx8NbiIw2lh8XLG/8ADrgEJIouNmoQp/uPP5hH/Tdu2K+6R0oooooooooooooorO1/R7TxF4V1LQNQUtaajay2c6jukiFG/RjXzLcfCDxZH+wHHpsMcv8AwsHSrk+J45VUiSTUbeZmAA4JLRJ5Q9iO1cj8dWuvi/8ADvwt4g8BSgv8TdCt9IvrdAT5RguUuYX44JjmM1u3PHnr6V7nZ/HPRNC/Ys0r416+5ni/sO3uZYI2Aae6ZVjMKn1M2Vz25J6V4hD4O+MvxH+HzfFz4y/F7xd4NsNQ8uXSfB/gsmCZRKwW3i6jfLIWQKrZPzDcy8hfIfBvx88UfCb9qH/hDPiRZa/Na215HafbdRMKazZq+0qJpYSUuoiGBKOX4IZGVgM/oZb6a1v8UpdVls0uEu7HbBePEDLa7WXzIN+MiN/kcKejI/qMdPSNkKcDJ9K+LdS+Glt480vxd8T/AIxajc2Pwn0Ge6u9J8J6PK8EWpeUzebeTvkPM0kgYI7EM+QwKKQD4F+0h4ek+DHiPwzDceC/hi+n61ZNd/2DZ6SS9ooYDy5Lov58md2BKrpuKvhVAFd54F8Sa78Dfhv4e+Pfwru9U1T4RatMIPEXg6+uPPk0SfzPLdoXOMgPwr4BOUD53Ar9+2XiXR9T8DweLdOvY7nSbiyGoQ3KH5XhKeYG/wC+ea+fv2ZNWtPE7aTZRXIkHgvwrYWUkYXgXl+ouZ+f9hYoY/ZvNFaXjz4pWcH7UHhSx0jw14j8UXGnaJqF3HYaHarLI001wlsjSM7LHEgW3ufndgPmGM5xXQ6l+0Fo2j+EfFMvifw/rPhHxFoWkTat/Y2tpGHuolGFeCWJ3jmUyFEO1sqzAEDIrhvgr8CZbr4W/CXxd4scjxFpuqXniu+84HzJJb6JzsOeQwJtmOe8ZFfTwGBiiiiiiiiiiiiiiiijGRXxb44WT4Z/GbxX4h8J6nqkOi+A7yx1238M2sIljubnU95v4Iwqllj+zQySqPupI7NwBxUu/Bi/Ef8AZD8SeE/Dch1HT/BvjuTVbGztTuXUNLeQXqKB/Fm3vWZR3ZABXq/7Vi+Kp/A3w6TwJqkGmajN450uO3vpUDQwFxKsTuuMMm8p8uOeB3r4Q8Y/DD4reJv2hPilr/jGea71PwmsurXeo3tiYYNQSGWOOGNAPlXzIuUUZGFx6mv1vtYUt7GGCNCiRoqKpJO0AYAyeTU1FeM/tWaXd6j+xl48sdMibemnLMRGPuwxSxySEAdhGjnHtXyRrv7GPiW+/ad8HLokFz4n+GcsOnyXOtXuoB91siL56N8+9d+GKKgwBIuCMHHr/wAPvhfdj9iL4lfDnwTB/atlq/iTVNM0Ka6cMptjcJbC4ZuhWMxSvuHXy8gZIFfQb/DpNN/Z4Pwt8KXw02KPRv7Ft72RN7QoY/Kabb/E+CzAdC3XivJ/Dlx4S+BOtfFq4sIhaaB4S8NaLHGshy0siR3cgDN/FJI8qZPUs/vXAeAPEXj3RfDj2em2V7p3iHW2tr/xd4nNgbxfCtj5A+yW/lfx3Bj/AHzAgrD9oZ3Ug1r/AB58KBPhkZfHV3ceMLfwX4k0jWbTUdSWPzrvTLu4SGa1lMSIrDKvkgfMqx56V9dKAFwBgDtS0UUUUUUUUUUUUUUUV4tp9nY6T+2t4isNTtkkHibQbHV9OkkGAZ7JprWdV9WEdzCcejGuG/Zd8OyeAvjD8TfCKzQtpl+th4h0mKF9ywW8rXEPkj0ERhEXsEFex/FrQ28U+BbvwzeeGNU1fTL1ATNo11FFe2U6OHiniErIu5HVWBDZBUfKQTXnOi+Gvjd4/v8AT/DfxUkto/BtnNHc3MsdjFaXmtNCyvFHcIlzMsaF1VnWMAPtxkKSK931LV9M0aK3fU72K1W5uEtYTIceZK5wqL6kntV6iqmqQz3OjXVvbRWksskTIsd2paJ8jGHA5Knoa+cJPgn8Z7HTz4Z8LeM/7E8HNlRoUGvuywRk8wwztYm4iixkBFlyo4VgMV7p4D8MT+EPBNloMs9iYrWNYYLXT7X7PbWsaqAsUSlmYgY5Z2ZmJJ46Dpj0OK+aPCngzUfin8cvGmt+IdJMfgi38VfalW4GF1y4s4IrW3UKfvW0LxTSkniSVkAyIzlfhP4Sk0VNH8X2E2qT+JtQ8W6pp3i5jdSPb37eZdJI/lZMaqjwQlGUAhV2k8muq/aRjg1j4daJ8MrNF/tLxjrmn6XDHEBvW3hnW5uJMf3I4YXJPbcPWvax0paKKKKKKKKKKKKKKKK80+M/g7W9e8N6b4r8FpH/AMJn4Uuv7V0cOdoujtKz2bnsk8RaM9MNsPavKfhhrvhvWP2xrHxZ4Ta7i0rxd4JubqSzuSQ1newaipngKH7jK80pdezs5HDCvqGivJfGWua5o37S3g6HWtCgvvBN/bPbWt+LQyvpusFmEbO4zsSSJjGpI+8eozXp0WoJLrE+nC1u1aGNZDM8DLE27PCv0LDHIHTIq5RRRRXLfELS/FWsfDm+0nwVqEWnatcGKJLl5mgMcRkXztkio5jcxbwrBSVJBHIzXBW8ifBn4c2upeOta0XQ/DujL5Fhofh2GY/aZmztQtKzS3MrEnCADcxLuWPK2Phr4T8TeIPHVx8ZPiVYmw1q6tjZ6HoDsHGhWLEMVY9DcykK0jDoAqDgEV69RRRRRRRRRRRRRRRRRRXzj4/8HeG/hr+1r8PPixpdn/ZsHiDVLnQtcMbsIZLi7t/3ExT7qO8kKKzDG75c5IzX0cORmkZgqlmIAAySe1UDruifZEujq9h5DruSX7Qm1h6g5wRWJe/E74c6czC98d+G4XHWNtSh3/8AfIbP6Vnj4veC51Y6XJrWsMOg0rRL27DfRkiK/rXJ/Ef40+JPCnwm1vxlpPw7v7W30y2e4a78TzxWELbeiCNXeZnY/Kq7FyxHNel+Dta1HxH8P9F17V9El0S+v7KK5n02WQSNau6BjGWAGSM46D6CtysnxP4k0fwf4O1PxR4gvEtNM022e6uZ2/hRRk4HcnoB1JIA618yX3jD9o/wl8G9S+NOpeKvBljo+pA6s2geI9NuHl0eGVlS3gikhdTI5QxZRgPnZhXo/wALvhZq2oXGkfFL4xajP4h8dNbiW2t50EVnoQcZ8q2tx8qSAEK8p3OSCN2OvtVFFFFFFFFFFFFFFFFFFFcl8TPAOlfE74W6v4K1eSSCG/iAjuov9ZazKQ8Uyf7SOqsPXGO9cj8GfiRq2sC8+G/xFWOx+Inh1Fj1CHOE1ODpHqFv03xSDG7H3HyCBxXrRAIIIBB7Gvl7xB8Hrf4XfH2Xxr4d8K+HLvwF4iy2t2t5oQvzot0qkrcQJGN6RSHhwuVQncRt5X33w5qPgWXR2vvC954fazjUF5dNaERpn12fd+hrH8SfEzwLawPpUPjLzNTl+VLTQANQvifRYY1kIz0yVwPUda4G0+D03xH8baT4m+IOn6rDoGjXAvdM0PXNQa9ubicD5ZbkBjFEgzuEK72Zsb2AURj3vpQTivmn4geIdK+LOu3d/ql4Ivgt4GkbUtb1HrH4gvbc7ltov+etvCy5cjIkkwi5xkcxJ418S/FfV/Cnw2+IWmHRtWuvHVrq82jTAZ/sYWc2o2qNwN/zweU57PEwPavrwdKWiiiiiiiiiiiiiiiiiiiivPvif8J9L+I1tY6hb6ldeHvFekOZtG8SafgXNjIeoIPEkTdHib5WHoea53wn8W9Z0LxFa+APjdp1t4d8Ryv5Gn63CcaTrx7GCU/6qY94Hw2fu7gcD2Pgiue8RWeoLbOdF8MaJqzXPy3UV/cfZt4GMZIhk39+CK0dGsI7HSYo10qw02RgDJb2ODGregYIm767RWhXNeN/iB4O+HHhiTX/ABpr9npFivCtO3zzN/ciQZaR/wDZUE187fGzxB8TfHf7OXjLxdcxan8PfBVnpM81pYMfL1jWHK7YzcdfslvuZSYgTI4BDFQcHkvh7e6/8SPGvhH4XTaTdWnw8ktrDXrCNhthutI0xWhQOmMZnvfJmZevlmPPXn631jwH4V13xtoPi/UtKjfXdBeR9P1BCUliEiMjoSD8yMGOVbIzz15rpKKKKKKKKKKKKKKKKKKKKKKKy/EPhzQfFnhy60DxLpFnqumXSbJrS8iEkbj3B7jqD1B5GK8jl0P4o/Bg+d4JF78Q/A8f3vDd7c7tX01P+nO5kP8ApEYHSGU7+AFc9K6vwh8dPhb40idNM8W2NnqMJ2XOkas/2G+tXHVZIJdrgg8ZwR6E0zxh8ffg34Ds2n8S/EXQYHAJFrb3IurhvpDFuc/lXgvi/wDay8a+KoUsfg74NbSbS6ISHxF4nTDSZOAbezUlmJ6gucHj5SSAeo+CHwB1uTX4fir8b7i51/xgx8yyTVpBO9mM5Vin+rhbuI4xhOMktwvZftZpI37GHj9YfvDTgT9BNGT+ma9T0DTNM07w5pVrp1pDDb2llHbWqoo/dRBFART2GFXj2HpWrRRRRRRRRRRRRRRRRRRRRRRRRRX59/tI/B7VviB+2l4gh0nRZL+KTw/p+oXr20KzzxDc8AdIyQz/AOqAIU56Z4yRueAf2ZpZNKjGm+BYrGGLaVj1JGgmmYHKvcSum5sMN3lqpAxuKnCR19MfDX4L6L4HeLWtVlj1rxLsIa/aLZHb56rbxknYMcbiWcjq3JFem+ZGJhDvUSFSwTPOBxnH4iuM+MPhe48a/AHxl4Us4/Mu9S0a6t7ZcZzMYm8v/wAfC1yXwV+N/gnxr8EdC1W98RabpmqQ20dnqdhf3KW81tdRoFkVkcg4JG4HurD3Feu2t1bXtnHd2dxFcQSrujlicOrj1BHBH0qaiiiiiiiiiiiiiiiiiiiiiivPfHPxr+Hnw/1X+xNZ1mS6194xJDoOlW0l7fzbuEVYYgSCx4G7aD64rwfxd8U/jnrfxAbwzo8Ov+H/ABBPZC70/wAK+HLGzvGtY3YrFJq1/co8VuW2s2yMfKoAy5YY6T4BeAviBov7Q/jnxH8RvFVx4m1r+yNNsLzUTCsVuLk+ZO8FuqgDy4ozBzgZaQnAJr6WpruscbO7BVUZLMcAD3rm/CM0usx3XiuYMseosBYo3G20TPlNj1fLS/R1B+7XTV80ftPfCXwANCm+LsFhp9n4zsUW1slk0qDUItankIjgtJbWVSsrO5VVcYdOuSFxWpYfC/xv8J9M0vXfhlrOiWUtzHbRa34N1KRoNHu7twqvLZsik2crOT8qKUbIyoxmut8NfHPQpvFT+CPiLbxeBfGUblU0vUboGC/T+GWzuSqpOjDsMOpyGUEV6sCDRRRRRRRRRRRRRRRRRRVe+v7LTNOmv9SvILO0gUvLcXEgjjjUdSzMQAPc15DeftF6Bq95Jpnwm8M698TNQRjG0mhQiPTonHaS/l2wgf7pf6VXXwp8f/iCwbxp420/4d6NJ97SPBo+0X7Kf4ZL+ZcIw9Yo/wAavaP4F8NfDX4keEvDXhCyextr4ahqF/cPM8txqFxHFGivcTOS8rYmkI3EgdgMVl+B/F3hnw9+0l8XdI8TeINM0zVLrV7C4tYr65SAz2x02BI/L3kbgGSUYHcGvcIXhkjEsDI6P8wdCCG98jrUlc94q068162h8Pxqyafdn/iYzA4zAMboVxzmT7pPZC/fFal5qOl6PZiW/vrSxgQfenlWJVA92IAFcVr3x1+D/hvTJ7/VPiN4dWGAZkNveJcMp/u7Yyx3HHA6ntXK+DtE8Q/FX4hWHxZ8eaXc6RoemFn8JeGLtdssRYbTqF2na4ZTiOP/AJZKT/ESR1Wl3n/CwfiCms2hL+FvD8skdnMPuajfYMckqH+KKEF41bo0jOR/q1J6bxV4N8KeOPD8mh+L/D2na3p78m3voFlUH+8ufut6EYI9a8oT4H+M/AJMvwR+KGoaTZpynhjxQG1bTOOiRszCeBf91z9KX/henijwK6wfHH4aaj4dtV4bxPoDNq2kn/bkKL51uP8AfQ/WvX/D/iPQfFegW+ueGtZsdW024GYruymWaN/oykjI7jqO9adFFFFFFFFFFFFFFYHjXxloPw/8Bap4w8TXn2XS9NhM0zgZZuyoo/idmIVR3JAryXw58Orj4yXS+N/jfYi5RZFfTfAskpey0hCqun2qPgXF0VcMxcFU3bVXjNe5WllZ6fYxWVjaw21tCoSKCFAiIo6BVHAH0qeuF+JcF1YWej+N7C0ku5vDd4bye3hQvJNZvG0VyqKOWYRv5oUcs0Sgda5X4h+ErjUNd0z4weAtOsfE0p09bTU9EcxvD4g01j5qeWXynnxli8THhg7oSAwITwRefCfxReJcfC3U7Pwr4gtJVa90WKD7FcR4/wBZDd6e208jI3bQQQGVvX2TPHf8q8x17wn4c8u5134weMY7m2LkxW91fHTdNs0HRRGJFEjeskpYk9No+UeaRal8H9VvGs/gj8D9J+IGpBiv9rjTI4dKt2zyZNQnQh8dcQiQmu18OfB8Q6rb+OfjBrmna1qWm5ubLTbaEWmh6FgZLwQH7zgZ/fyktxwExWzcXGq/FdvsGlveaT4GI/0nUl3QXOtKf+WVt0aK3I+9Pwzg4jwD5leiWNjZ6Zplvp2nWsNpaW0awwW8CBEiRRhVVRwAAAABViiqGs6vpWhaJcarrV5DaWUK5kllPHJwFA6sSSAFGSSQACTivCfEHgTVPDL3Xxk+C/hq+8PatEftGpeE3Vbe38SW45fdbqSIbrbuMb4DluHHzcezeCfGWg/EDwBpXjHw1d/adL1KATwuRhl7MjDs6sCrDsVIrfooooooooooooorwLxgD8Wf2t9H+HpHneGPAkUXiPW4+qXGoSZFjbuPRF3TEHg8Zr1HwZI0mr+Lg3VNcdcen+j25H6EV1lFHWuO03wrf+EdYkPhWWJtBupjLNok52rau5y8lq/8CkksYSNuSSpTJDUfiD4V+EXii4gtfiRo3hu6uAubebVY0SVRn/llMcMp9lbNcr/wo74ILa5ivdXhtMf6qHxnqSQgf7ousAVn2ngb9lLwtqwuk0vwXe6mrfIbycavd7v9kSNLJn6DNeqaZ4mOpPHBovhnWPsi7VFzd232GJV9ll2yHjphMe9Jf+DLPXdZ+2eJrqXVraKTzLbTJQFtIiMbWaMf61x1zIWAPKqprpqKKa7rHGzuwVVGSScACuD8O2Z8ca5D481ZTJpsLE+HrJwdiR8j7aynrLIMlCfuRlcYLvXfY4xXgPgKNvhR+1d4j+GX+q8NeMYpPFPh9OiQXSkLfWyfUlJgowACfWvfqKKKKKKKKKKKKo61q1hoHhu/1zVJvJsbC3kuriTGdsaKWY4+gNec/AjwpqmjeA7/AMV+J7RrbxP4w1CXxBqkMnLWxlx5NtnqBFCI0x2YN61X1DVJ9J8f6/oke6J9R8SaNcxlTgmOWONX/A/YZQfbNetjkA0tFFRz28FzA0FzDHNE4wySKGUj3B4rnpPh14All82XwP4beTrvbTICfz2Vs6fpGl6Tb+Rpem2ljF/ctYViX8lAq5RRRVa9vrbT4I5rp9iyTRwLxnLyOEUfmwrlPHbS61Lp3gO0ZgdZLNfuhwY7CPHn89jIWSEd/wB6xH3a7KONIYViiRURQFVVGAAOgA9KdXlnxs8M3t9pfhrx1odpLca14O1mDVoo4E3Sz2pPlXkK9zugdyAOrIor1JeVGOlLRRRRRRRRRRRVbUNPstV0+Sw1G2jubaTG+KQZVsEEAjuMgcVZrhPFXhC81H4meGfEdgokihu4xqCEgYjiiuWiceuHnZcf7eexrux0oooooooooorj/HFlq19d6CtikjWkGpW1zchBnO24hwD3wAXb22VpaPpFxF4n1jXtQUC4umS2t1yG8u2iB2D6s7yuf95Qfu1vUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUV//Z"
+  };
+  const SKETCH_IMG_CACHE = {};
+  const SKETCH_LOAD_WAITERS = {};
+  function loadCachedSketch(url, cb) {
+    const resolved = INLINE_SKETCH_ALIASES[url] || url;
+    if (SKETCH_IMG_CACHE[url]) { if (cb) cb(SKETCH_IMG_CACHE[url]); return; }
+    if (SKETCH_IMG_CACHE[resolved]) { SKETCH_IMG_CACHE[url] = SKETCH_IMG_CACHE[resolved]; if (cb) cb(SKETCH_IMG_CACHE[url]); return; }
+    if (!SKETCH_LOAD_WAITERS[url]) {
+      SKETCH_LOAD_WAITERS[url] = [];
+      const im = new Image();
+      if (!resolved.startsWith('data:') && typeof location !== 'undefined' && location.protocol !== 'file:') {
+        im.crossOrigin = 'anonymous';
+      }
+      im.onload = () => {
+        SKETCH_IMG_CACHE[url] = im;
+        SKETCH_IMG_CACHE[resolved] = im;
+        const cbs = SKETCH_LOAD_WAITERS[url].splice(0);
+        cbs.forEach(fn => { try { fn(im); } catch (_) {} });
+      };
+      im.src = resolved;
+    }
+    if (cb) SKETCH_LOAD_WAITERS[url].push(cb);
+  }
+  loadCachedSketch('./packages/components/doc/assets/father_sketch.jpg');
+  loadCachedSketch('./packages/components/doc/assets/son_sketch.jpg');
+
+  const DEFAULT_INHERITANCE_SKETCH_CFG = {
+    stage: 'full',
+    exploded: true,
+    drillClass: null,
+    baseName: 'BaseClass',
+    baseIfcName: 'IBaseInterface',
+    childrenNames: ['DerivedClass_A', 'DerivedClass_B'],
+    activeIfc: 'IExtensionApiA',
+    lastExecMethod: '',
+    installedMap: {
+      IExtensionApiA: true,
+      IExtensionApiB: false
+    },
+    interfaces: [
+      {
+        id: 'IExtensionApiA',
+        colorHex: 0x34d399,
+        colorCss: '#34d399',
+        methods: [
+          {
+            id: 'open', name: 'open', ret: 'bool', params: 'mode', enabled: true, op: 'shoot_pointer', argDefault: 'READ_ONLY',
+            cppSnippet: 'bool BaseClass::open(int mode) {\n  handle_ = acquireBaseResource(mode);\n  return handle_ != nullptr; // 左翼指针锚点就绪\n}'
+          },
+          {
+            id: 'execute', name: 'execute', ret: 'int', params: 'task', enabled: true, op: 'override_dispatch', argDefault: 'TASK_01',
+            cppSnippet: 'int DerivedClass_A::execute(Task& t) override {\n  // 接口脉冲经金色导柱垂直分派至子类 override!\n  return dispatchImpl(t);\n}'
+          },
+          {
+            id: 'seek', name: 'seek', ret: 'bool', params: 'offset', enabled: true, op: 'seek_jump', argDefault: '64',
+            cppSnippet: 'return seekToOffset(offset); // 跳游标定位至目标偏移'
+          },
+          {
+            id: 'close', name: 'close', ret: 'void', params: '', enabled: true, op: 'retract_pointer', argDefault: '',
+            cppSnippet: 'handle_ = nullptr; // 句柄归零收回并解锁资源'
+          }
+        ]
+      },
+      {
+        id: 'IExtensionApiB',
+        colorHex: 0x38bdf8,
+        colorCss: '#38bdf8',
+        methods: [
+          {
+            id: 'readPayload', name: 'readPayload', ret: 'void*', params: '', enabled: true, op: 'fetch_packet', argDefault: '',
+            cppSnippet: 'return nextChunk(); // 从接口针脚连续泵入子类流水线'
+          },
+          {
+            id: 'getStatus', name: 'getStatus', ret: 'int', params: '', enabled: true, op: 'pulse_pin', argDefault: '',
+            cppSnippet: 'return state_.load(); // 原地针脚状态脉冲校验'
+          },
+          {
+            id: 'flush', name: 'flush', ret: 'void', params: '', enabled: true, op: 'retract_pointer', argDefault: '',
+            cppSnippet: 'resetBuffers(); // 清空队列并回收状态游标'
+          }
+        ]
+      }
+    ],
+    fatherImgUrl: './packages/components/doc/assets/father_sketch.jpg',
+    sonImgUrl: './packages/components/doc/assets/son_sketch.jpg'
+  };
+
+  const DEFAULT_INTERFACE_NUT_CFG = {
+    targetClassName: 'DataSource (接收方类)',
+    activeIfc: 'IEncodedPacketSource',
+    lastExecMethod: '',
+    installedMap: {
+      IDataSourceNavigator: true,
+      IEncodedPacketSource: true,
+      IRawFrameSource: false
+    },
+    interfaces: [
+      {
+        id: 'IDataSourceNavigator',
+        colorHex: 0x38bdf8,
+        colorCss: '#38bdf8',
+        methods: [
+          {
+            id: 'open', name: 'open', ret: 'bool', params: 'path', enabled: true, op: 'shoot_pointer', argDefault: '/data/demo.mp4',
+            cppSnippet: 'AVFormatContext* format_ctx_ = nullptr;\nif (avformat_open_input(&format_ctx_, path.c_str(), nullptr, nullptr) == 0) { /* mmap pointer -> 0x7F0A_8000 */ }'
+          },
+          {
+            id: 'close', name: 'close', ret: 'void', params: '', enabled: true, op: 'retract_pointer', argDefault: '',
+            cppSnippet: 'if (format_ctx_) { avformat_close_input(&format_ctx_); format_ctx_ = nullptr; } // 指针回缩归零'
+          },
+          {
+            id: 'seek', name: 'seek', ret: 'bool', params: 'idx', enabled: true, op: 'seek_jump', argDefault: '5',
+            cppSnippet: 'av_seek_frame(format_ctx_, video_stream_idx_, target_pts, AVSEEK_FLAG_BACKWARD); // 游标跳帧'
+          },
+          {
+            id: 'getTotalFrames', name: 'getTotalFrames', ret: 'size_t', params: '', enabled: true, op: 'pulse_pin', argDefault: '',
+            cppSnippet: 'return static_cast<size_t>(format_ctx_->streams[video_stream_idx_]->nb_frames);'
+          }
+        ]
+      },
+      {
+        id: 'IEncodedPacketSource',
+        colorHex: 0x34d399,
+        colorCss: '#34d399',
+        methods: [
+          {
+            id: 'acquireEncodedPacket', name: 'acquireEncodedPacket', ret: 'AVPacket*', params: '', enabled: true, op: 'fetch_packet', argDefault: '',
+            cppSnippet: 'AVPacket* pkt = packet_pool_.acquire();\nav_read_frame(format_ctx_, pkt);\nreturn pkt; // 零拷贝环形槽出队'
+          },
+          {
+            id: 'getCodecParameters', name: 'getCodecParameters', ret: 'AVCodecParameters*', params: '', enabled: true, op: 'pulse_pin', argDefault: '',
+            cppSnippet: 'return format_ctx_->streams[video_stream_idx_]->codecpar;'
+          },
+          {
+            id: 'getPacketRateFps', name: 'getPacketRateFps', ret: 'double', params: '', enabled: true, op: 'pulse_pin', argDefault: '',
+            cppSnippet: 'return av_q2d(format_ctx_->streams[video_stream_idx_]->avg_frame_rate);'
+          }
+        ]
+      },
+      {
+        id: 'IRawFrameSource',
+        colorHex: 0xf472b6,
+        colorCss: '#f472b6',
+        methods: [
+          {
+            id: 'readRawFrame', name: 'readRawFrame', ret: 'bool', params: 'AVFrame*', enabled: true, op: 'fetch_packet', argDefault: 'frame_0',
+            cppSnippet: 'return avcodec_receive_frame(codec_ctx_, out_frame) == 0; // YUV/RGB 裸帧直出'
+          },
+          {
+            id: 'getPixelFormat', name: 'getPixelFormat', ret: 'AVPixelFormat', params: '', enabled: true, op: 'pulse_pin', argDefault: '',
+            cppSnippet: 'return codec_ctx_->pix_fmt; // e.g. AV_PIX_FMT_NV12'
+          },
+          {
+            id: 'getRawBufferStride', name: 'getRawBufferStride', ret: 'int', params: '', enabled: true, op: 'pulse_pin', argDefault: '',
+            cppSnippet: 'return FFALIGN(codec_ctx_->width, 32);'
+          }
+        ]
+      }
+    ]
   };
 
   BUILDERS.T17_ConstraintFoldTemplate = BUILDERS.T17_ConfigPriorityCascade;
@@ -3008,7 +3962,9 @@
     { id: 'T23', group: 'exec', badge: '模板 T23 · 可滑动窗流水线', name: 'PipelineSlidingWindowTemplate<Stage, Window, Bucket>', zh: '多阶段流水线 · 可动态左右滑动窗口框 · HRD 水位漏桶模板', builder: 'T23_PipelineSlidingWindowTemplate', what: '上排阶段流水线，左下可左右滑移的序列框滑窗，右下动态水位漏桶。', when: '传入：{ stages[], windowStart, windowSize, bucketFillRatio }。', src: 'model_library_builders.js :: T23_PipelineSlidingWindowTemplate' },
     { id: 'T25', group: 'arch', badge: '模板 T25 · 命令字扇出表', name: 'CommandDispatchFanoutTemplate<Opcode, Fn>', zh: 'switch(cmd) / ioctl N 路操作码扇出路由表模板', builder: 'T25_CommandDispatchFanoutTemplate', what: '覆盖 ioctl / 驱动命令多路分支分发与返回值高亮。', when: '传入：{ entryName, activeCmdIdx, cases[] }。', src: 'model_library_builders.js :: T25_CommandDispatchFanoutTemplate' },
 
-    // ---- 本轮基于 components + vo 源码拆解重构的 6 大模块化积木审阅库 ----
+    // ---- 本轮基于 components + vo 源码拆解重构的 8 大模块化积木审阅库 ----
+    { id: 'T31', group: 'sdk_review', badge: '新增入库 T31 · 继承素描+双击内景', name: 'InheritanceSketchTemplate<BaseClass, DerivedClass, DrillInterior>', zh: '通用父类/子类素描关系图 + 左侧接口 ON/OFF + 双击进类内部展开 API', builder: 'T31_InheritanceSketchTemplate', what: '关系图外景维持干净纯粹（BaseClass 底盘长辈素描 + DerivedClass_A/B 儿子素描 + 右翼接口螺母，通用命名）；左侧栏展示接口 ON/OFF；双击任意 3D 类实体即可钻入该类内部空间展开已启用的接口 API 与指针/内存行为动画！', when: '传入：{ stage(full|parent|child|interface), exploded, drillClass(null|类), baseName, childrenNames[], installedMap, interfaces[] }。', src: 'model_library_builders.js :: T31_InheritanceSketchTemplate' },
+    { id: 'T30', group: 'sdk_review', badge: '新增入库 T30 · 接口螺母', name: 'InterfaceContractTemplate<MoldShelf, HexNutPlug, Pins>', zh: '独立纯虚接口螺母接插件模型（货架母体 -> 克隆飞跃 -> 1080度拧紧 -> 方法解锁）', builder: 'T30_InterfaceNutPlugTemplate', what: '将 C++ 接口抽离为货架上的独立 3D 带针脚六角螺母接插件；具体类实现/装入接口时，克隆体沿轨迹飞向接收方底座并高速旋转拧紧，右侧面板即刻点亮并解锁对应成员函数！', when: '传入：{ targetClassName, activeIfc, installedMap, interfaces[] }。', src: 'model_library_builders.js :: T30 + oop_relations_3d_lib.js' },
     { id: 'T26', group: 'sdk_review', badge: '新增提取 T26 · DataSource', name: 'DataSourceTemplate<Inputs[], Adapter, UnifiedIFace>', zh: '数据源独立模板（左: 多类型输入源 -> 中: 适配器 -> 右: 统一外部接口）', builder: 'T26_DataSourceTemplate', what: '直接提炼自 IDataSourceNavigator / IEncodedPacketSource / IRawFrameSource：左侧开关可选 MP4/H264、RTSP、单图、图片目录、Raw YUV/RGB、BufferPool；右侧输出统一打开/寻址/尺寸/抽包取帧接口。', when: '传入：{ activeIdx, enabledSources[], sources[] }。', src: 'packages/components/include/productionline/worker/datasource/*' },
     { id: 'T15', group: 'sdk_review', badge: '重做拆分 T15 · BuildGraph', name: 'BuildGraphTemplate<MultiWorkerConfig, Group, Connector>', zh: '可组装 BuildGraph 基础单元（替换原写死 CorePipeline，贴合 components 源码）', builder: 'T15_DataflowTopology', what: '彻底移除写死的 CorePipeline：严格按 GraphCompile.hpp / MultiWorkerConfig.hpp / Connector.hpp，支持由用户切换 SingleWorker / EncodeThenDecode / HwSwCompare(1:N共享) / SourceRefQuality / 2-Group级联(FromExistingBufferPool)。', when: '传入：{ preset, schedule, enableFrameSync, externalConsume }。', src: 'GraphCompile.hpp + MultiWorkerConfig.hpp + Connector.hpp' },
     { id: 'T27', group: 'sdk_review', badge: '新增提取 T27 · BufferPool', name: 'BufferPoolTemplate<BufferPoolType, Cap, HorizontalCuboids>', zh: '独立横向长方体 BufferPool（图4样式 · free_queue_ ⇄ filled_queue_ 双队列 API）', builder: 'T27_BufferPoolTemplate', what: '完全按图4采用横向平放长方体阵列（非竖柱）；直接提炼 BufferPool.hpp 的 BufferPoolType、池长度增减与实时 acquireFree / submitFilled / acquireFilled / releaseFilled API 推演。', when: '传入：{ poolName, poolType, capacity, slotStates[] }。', src: 'include/bufferpool/pool/base/BufferPool.hpp + BufferPool.cpp' },
@@ -3046,6 +4002,8 @@
     DEFAULT_BUFFERPOOL_CFG,
     DEFAULT_COMPARATOR_CFG,
     DEFAULT_DISPLAY_CFG,
+    DEFAULT_INTERFACE_NUT_CFG,
+    DEFAULT_INHERITANCE_SKETCH_CFG,
     renderEntry(id, parentGroup, addLabelFn, customParams) {
       const entry = CATALOG.find(x => x.id === id);
       if (!entry || !BUILDERS[entry.builder]) return null;

@@ -86,6 +86,25 @@
     }
     .stage-hud h2 { font-size: 12.5px; color: #f8fafc; font-family: ui-monospace, monospace; }
     .stage-hud span { font-size: 11px; color: var(--green); }
+    #t31-left-ifc-hud {
+      margin: 8px 10px 2px; flex-shrink: 0;
+      display: none; flex-direction: column; gap: 6px; padding: 9px 10px;
+      background: rgba(11, 22, 42, 0.96); border: 1.5px solid rgba(56, 189, 248, 0.55);
+      border-radius: 9px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .t31-lh-title { font-size: 10.5px; font-weight: 800; color: #7dd3fc; display: flex; flex-direction: column; gap: 2px; }
+    .t31-lh-badge { font-size: 9.5px; font-family: ui-monospace, monospace; font-weight: 800; white-space: nowrap; }
+    .t31-lh-sub { font-size: 9.5px; color: #94a3b8; font-family: ui-monospace, monospace; }
+    .t31-ifc-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 4px 6px; border-radius: 6px; background: rgba(15, 23, 42, 0.85); border: 1px solid #1e293b;
+    }
+    .t31-ifc-name { font-family: ui-monospace, monospace; font-size: 10.5px; font-weight: 700; overflow-wrap: anywhere; }
+    .t31-sw {
+      padding: 2px 7px; border-radius: 99px; font-size: 9.5px; font-weight: 800; cursor: pointer;
+      border: 1px solid #475569; background: #1e293b; color: #94a3b8; flex-shrink: 0;
+    }
+    .t31-sw.on { border-color: #10b981; background: rgba(16, 185, 129, 0.24); color: #6ee7b7; }
     .stage-bot-ctrl {
       position: absolute; right: 12px; bottom: 12px; z-index: 12;
       display: flex; gap: 5px; flex-wrap: wrap; align-items: center;
@@ -240,10 +259,10 @@
 <body class="mode-single">
   <div id="topbar">
     <div class="brand">
-      <span class="brand-tag">TEMPLATE CLASS LIBRARY · v5.0 · 26 套源码对齐积木</span>
-      <div>
-        <h1>3D 架构模板库（26 套模块化积木 · DataSource / BuildGraph / 横向BufferPool / Comparator / Display / 多进程kref+IPC）</h1>
-        <p>已淘汰 T11/T12，合并 T24 到多进程模型；新增 T26..T29 源码级 SDK 组件块 + 进程间 Pipe/Socket/SHM/FastDDS IPC 通道</p>
+      <span class="brand-tag">TEMPLATE CLASS LIBRARY · v5.2 · 28 套积木</span>
+      <div style="min-width:0;">
+        <h1 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">3D 架构模板库（28 套模块化源码级积木）</h1>
+        <p style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">新增 T31 父子顶面素描渐进继承 + T30 接口螺母 + T26..T29 SDK 组件 + T20 多进程 kref+IPC</p>
       </div>
     </div>
     <div class="top-ctrl">
@@ -256,16 +275,17 @@
   <div id="single-view">
     <div class="side-col">
       <div class="filter-box">
-        <input class="search-in" id="single-search" type="search" placeholder="搜索模板 (DataSource, BuildGraph, BufferPool, Display, IPC)..." />
+        <input class="search-in" id="single-search" type="search" placeholder="搜索模板 (Inheritance, T31, T30, Interface, DataSource)..." />
         <div class="chips" id="single-chips">
-          <button class="chip active" data-g="all">全部 (26 模板)</button>
-          <button class="chip" data-g="sdk_review" style="border-color:rgba(251,191,36,0.65);color:#fde047;">★ 本轮提取与重构 (6)</button>
+          <button class="chip active" data-g="all">全部 (28 模板)</button>
+          <button class="chip" data-g="sdk_review" style="border-color:rgba(251,191,36,0.65);color:#fde047;">★ 本轮提取与重构 (8)</button>
           <button class="chip" data-g="exec">执行/状态/滑窗 (4)</button>
           <button class="chip" data-g="container">链表/数组/内存/位图 (7)</button>
           <button class="chip" data-g="type">结构/位域/页表/编译 (4)</button>
           <button class="chip" data-g="arch">Shell/配置/权限/Cmd (5)</button>
         </div>
       </div>
+      <div id="t31-left-ifc-hud"></div>
       <div class="cat-list" id="cat-list"></div>
     </div>
 
@@ -323,7 +343,7 @@
         <button class="btn active" data-ag="exec_containers">图鉴 1 · 调用树 · 状态表 · 线程 · 链表 · 数组 · 哈希 · 树 · 环 (8)</button>
         <button class="btn" data-ag="mem_types">图鉴 2 · 等高内存 · Bitmap+DDR · Tab5结构体 · 32/64位域 · 页表 · 编译树 (6)</button>
         <button class="btn" data-ag="arch_sys">图鉴 3 · Shell终端 · 配置优先级 · 源码Diff · 跨特权墙 · 滑窗漏桶 · Cmd扇出 (6)</button>
-        <button class="btn" data-ag="sdk_review" style="border-color:rgba(251,191,36,0.65);color:#fde047;">★ 图鉴 4 · SDK 组件拆分 &amp; 多进程 kref+IPC 审阅 (6)</button>
+        <button class="btn" data-ag="sdk_review" style="border-color:rgba(251,191,36,0.65);color:#fde047;">★ 图鉴 4 · 继承素描 · 接口螺母 · SDK 组件 (8)</button>
       </div>
     </div>
     <div class="atlas-grid" id="atlas-grid"></div>
@@ -332,7 +352,7 @@
   <script src="./packages/topsbot-test-arch-3d/vendor/three.min.js"></script>
   <script src="./packages/topsbot-test-arch-3d/vendor/OrbitControls.js"></script>
   <script src="./packages/topsbot-test-arch-3d/assets/prefab_builders_kit.js"></script>
-  <script src="./model_library_builders.js"></script>
+  <script src="./model_library_builders.js?v=20261221m"></script>
   <script>
   (() => {
     'use strict';
@@ -355,6 +375,8 @@
       DEFAULT_BUFFERPOOL_CFG,
       DEFAULT_COMPARATOR_CFG,
       DEFAULT_DISPLAY_CFG,
+      DEFAULT_INTERFACE_NUT_CFG,
+      DEFAULT_INHERITANCE_SKETCH_CFG,
       renderEntry
     } = window.ModelLibrary3D;
 
@@ -377,6 +399,8 @@
     const livePoolCfg = JSON.parse(JSON.stringify(DEFAULT_BUFFERPOOL_CFG));
     const liveCmpCfg = JSON.parse(JSON.stringify(DEFAULT_COMPARATOR_CFG));
     const liveDispCfg = JSON.parse(JSON.stringify(DEFAULT_DISPLAY_CFG));
+    const liveInterfaceCfg = JSON.parse(JSON.stringify(DEFAULT_INTERFACE_NUT_CFG));
+    const liveInheritCfg = JSON.parse(JSON.stringify(DEFAULT_INHERITANCE_SKETCH_CFG));
     let demoPlayTimer = null;
 
     const ATLAS_GROUPS = {
@@ -399,10 +423,10 @@
         ids: ['T16', 'T17', 'T18', 'T19', 'T23', 'T25']
       },
       sdk_review: {
-        title: '★ 模板图鉴 4 · SDK 组件独立拆解 & 多进程 kref+IPC 统一模型审阅 (6)',
-        sub: 'T26 DataSource(多源->统一接口) | T15 BuildGraph(可组装) | T27 横向BufferPool | T28 Comparator | T29 VO Display | T20 多进程kref+IPC',
-        cols: 3,
-        ids: ['T26', 'T15', 'T27', 'T28', 'T29', 'T20']
+        title: '★ 模板图鉴 4 · 父子素描继承 · 接口螺母 · SDK 组件拆解 & 多进程审阅 (8)',
+        sub: 'T31 父子顶面素描 | T30 接口螺母 | T26 DataSource | T15 BuildGraph | T27 BufferPool | T28 Comparator | T29 Display | T20 IPC',
+        cols: 4,
+        ids: ['T31', 'T30', 'T26', 'T15', 'T27', 'T28', 'T29', 'T20']
       }
     };
 
@@ -1347,6 +1371,463 @@
           liveDispCfg.frontIdx = (liveDispCfg.frontIdx + 1) % liveDispCfg.fbPoolCount;
           loadModelInSingleStage('T29', true);
         });
+      } else if (entryId === 'T31' || entryId === 'T30') {
+        box.style.display = 'flex';
+        const isT31 = entryId === 'T31';
+        if (isT31 && !liveInheritCfg.drillClass) {
+          const stages = [
+            { k: 'full', lbl: '0.全貌' },
+            { k: 'parent', lbl: '1.父类' },
+            { k: 'child', lbl: '2.+子类' },
+            { k: 'interface', lbl: '3.+接口' }
+          ];
+          const clsTargets = [liveInheritCfg.baseName || 'BaseClass'].concat(liveInheritCfg.childrenNames || ['DerivedClass_A', 'DerivedClass_B']);
+          box.innerHTML = `
+            <div class="spec-lbl">父子继承顶面素描 · 分步关系渐进播放 (T31)</div>
+            <div class="pill-list">
+              ${stages.map(s => `<span class="st-pill ${liveInheritCfg.stage === s.k ? 'active' : ''}" data-t31st="${s.k}">${s.lbl}</span>`).join('')}
+            </div>
+            <div class="inst-row">
+              <button class="inst-btn" id="t31-play">${demoPlayTimer ? '停止顺序播放' : '▶ 自动播放 (全貌->父->子->接口)'}</button>
+              <button class="inst-btn sec" id="t31-exp">${liveInheritCfg.exploded ? '合体贴合' : '爆炸展开'}</button>
+              <button class="inst-btn sec" id="t31-replay-ifc">▶ 重播拧入</button>
+            </div>
+            <div class="spec-code">阶段:${escHtml(liveInheritCfg.stage)} | 父类:${escHtml(liveInheritCfg.baseName)}(父素描) | 子类:${escHtml((liveInheritCfg.childrenNames || []).join(' / '))}(子素描)</div>
+            <div class="spec-lbl" style="margin-top:4px;">双击 3D 类实体进入内部展开接口行为 (左侧切换 ON/OFF)</div>
+            <div class="pill-list">
+              ${clsTargets.map(cn => `<span class="st-pill green" data-t31-enter="${escHtml(cn)}" title="进入 ${escHtml(cn)} 内部空间">进入 ${escHtml(cn)}</span>`).join('')}
+            </div>
+          `;
+          box.querySelectorAll('[data-t31st]').forEach(el => el.addEventListener('click', () => {
+            if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+            liveInheritCfg.stage = el.dataset.t31st;
+            loadModelInSingleStage('T31', true);
+          }));
+          box.querySelector('#t31-exp').addEventListener('click', () => {
+            liveInheritCfg.exploded = !liveInheritCfg.exploded;
+            loadModelInSingleStage('T31', true);
+          });
+          box.querySelector('#t31-replay-ifc').addEventListener('click', () => {
+            if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+            liveInheritCfg.stage = 'interface';
+            loadModelInSingleStage('T31', true);
+          });
+          box.querySelector('#t31-play').addEventListener('click', () => {
+            if (demoPlayTimer) {
+              clearInterval(demoPlayTimer);
+              demoPlayTimer = null;
+              renderInstantiatorUI('T31');
+              return;
+            }
+            const ord = ['full', 'parent', 'child', 'interface'];
+            let si = 0;
+            liveInheritCfg.stage = ord[0];
+            liveInheritCfg.exploded = true;
+            loadModelInSingleStage('T31', true);
+            demoPlayTimer = setInterval(() => {
+              if (currentModelId !== 'T31' || liveInheritCfg.drillClass) { clearInterval(demoPlayTimer); demoPlayTimer = null; return; }
+              si = (si + 1) % ord.length;
+              liveInheritCfg.stage = ord[si];
+              loadModelInSingleStage('T31', true);
+            }, 2200);
+          });
+          box.querySelectorAll('[data-t31-enter]').forEach(el => el.addEventListener('click', () => {
+            if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+            liveInheritCfg.drillClass = el.dataset.t31Enter;
+            loadModelInSingleStage('T31', false);
+          }));
+          return;
+        }
+
+        const targetCfg = isT31 ? liveInheritCfg : liveInterfaceCfg;
+        if (!window._ifcToolStates) window._ifcToolStates = {};
+        if (!window._ifcToolStates[entryId]) {
+          window._ifcToolStates[entryId] = {
+            showImport: false,
+            showAddOp: false,
+            editKey: null,
+            trace: [],
+            lastSnippet: isT31
+              ? '// 类内部已挂载接口激活 -> 点击方法 [▶ 播放] 观察真实指针/内存/多态行为'
+              : '// 点击任意在位方法右侧 [播放]，查看接口调用链与 3D 针脚响应'
+          };
+        }
+        const tState = window._ifcToolStates[entryId];
+
+        let mountEl = box;
+        if (isT31) {
+          box.innerHTML = `
+            <div class="inst-row" style="justify-content:space-between;align-items:center;">
+              <span class="spec-lbl">类内部空间 · ${escHtml(liveInheritCfg.drillClass)}</span>
+              <button class="inst-btn warn" id="t31-exit-drill" style="padding:3px 8px;font-size:10px;">返回关系外景</button>
+            </div>
+            <div class="spec-code" style="color:#fde047;">当前钻入: ${escHtml(liveInheritCfg.drillClass)} | 左侧开关与外景接口保持同步</div>
+            <div id="t31-ifc-mount" style="display:flex;flex-direction:column;gap:6px;margin-top:4px;border-top:1px solid #1e293b;padding-top:6px;"></div>
+          `;
+          box.querySelector('#t31-exit-drill').addEventListener('click', () => {
+            liveInheritCfg.drillClass = null;
+            loadModelInSingleStage('T31', false);
+          });
+          mountEl = box.querySelector('#t31-ifc-mount');
+        }
+
+        const ifcs = targetCfg.interfaces || [];
+        if (!ifcs.some(x => x.id === targetCfg.activeIfc) && ifcs.length) {
+          targetCfg.activeIfc = ifcs[0].id;
+        }
+        const actId = targetCfg.activeIfc;
+        const isInst = !!targetCfg.installedMap[actId];
+        const mNorm = m => (typeof m === 'string'
+          ? { id: m.split('(')[0].trim(), name: m.split('(')[0].trim(), ret: 'void', params: '', enabled: true, op: isT31 ? 'override_dispatch' : 'pulse_pin', argDefault: '', cppSnippet: `${m};` }
+          : m);
+        const pluggedIfcs = ifcs.filter(x => !!targetCfg.installedMap[x.id]);
+        const primOpts = isT31 ? [
+          { op: 'override_dispatch', label: 'override_dispatch (经金色导柱分派至子类)' },
+          { op: 'shoot_pointer', label: 'shoot_pointer (基座总线指针就绪)' },
+          { op: 'seek_jump', label: 'seek_jump (跨基座高弧线跳变)' },
+          { op: 'fetch_packet', label: 'fetch_packet (接口->子类数据流转)' },
+          { op: 'retract_pointer', label: 'retract_pointer (资源回收归零)' },
+          { op: 'pulse_pin', label: 'pulse_pin (单针脚原地校验)' }
+        ] : [
+          { op: 'shoot_pointer', label: 'shoot_pointer (射出首地址指针)' },
+          { op: 'seek_jump', label: 'seek_jump (抛物线跳帧游标)' },
+          { op: 'fetch_packet', label: 'fetch_packet (抽包/取帧流转)' },
+          { op: 'retract_pointer', label: 'retract_pointer (指针归零nullptr)' },
+          { op: 'pulse_pin', label: 'pulse_pin (单针脚高亮校验)' }
+        ];
+        const sampleHpp = isT31
+          ? `class ICustomInterface {\npublic:\n  virtual bool onInit(int flags) = 0;\n  virtual int onDispatch(int code) = 0;\n  virtual void onRelease() = 0;\n};`
+          : `class IStreamAnalytics {\npublic:\n  virtual bool probeBitrate(int sec) = 0;\n  virtual int getDropFrameCount() = 0;\n  virtual void resetTelemetry() = 0;\n};`;
+
+        mountEl.innerHTML = `
+          <div class="spec-lbl">${isT31 ? '2. 挂载接口螺母 · 导入(.hpp/.json) · 预设切换' : '1. 接口螺母槽位 + 导入 (.hpp/.json) + 预设更换 (T30)'}</div>
+          <div class="inst-row" style="gap:4px;">
+            <button class="inst-btn sec" id="ifc-tog-import" style="flex:1;">导入接口(.hpp/.json)</button>
+            <button class="inst-btn sec" id="ifc-tog-addop" style="flex:1;">+ 新建方法针脚</button>
+          </div>
+          <div id="ifc-import-drawer" style="display:${tState.showImport ? 'flex' : 'none'};flex-direction:column;gap:5px;padding:6px;background:#071122;border:1px solid #38bdf8;border-radius:6px;">
+            <div class="inst-row" style="justify-content:space-between;">
+              <span style="font-size:10px;color:#7dd3fc;font-weight:700;">粘贴 C++ 接口或 JSON (支持多接口)</span>
+              <label class="inst-btn sec" style="padding:2px 6px;margin:0;cursor:pointer;">选文件<input type="file" id="ifc-file-in" accept=".hpp,.h,.json" style="display:none;" /></label>
+            </div>
+            <textarea id="ifc-import-txt" style="width:100%;min-height:64px;background:#020617;color:#a7f3d0;border:1px solid #334155;border-radius:4px;font-family:monospace;font-size:10px;padding:4px;">${escHtml(sampleHpp)}</textarea>
+            <div class="inst-row">
+              <button class="inst-btn" id="ifc-do-import">热插拔装入并解锁</button>
+              <button class="inst-btn sec" id="ifc-close-import">收起</button>
+            </div>
+          </div>
+          <div id="ifc-addop-drawer" style="display:${tState.showAddOp ? 'flex' : 'none'};flex-direction:column;gap:4px;padding:6px;background:#071122;border:1px solid #10b981;border-radius:6px;">
+            <div class="inst-row">
+              <input class="inst-in" id="ifc-newop-name" value="${isT31 ? 'onCustomHook' : 'rewindAndProbe'}" placeholder="方法名" />
+              <input class="inst-in" id="ifc-newop-ret" value="bool" placeholder="返回值" style="flex:0 0 60px;" />
+            </div>
+            <select class="inst-sel" id="ifc-newop-prim">${primOpts.map(p => `<option value="${p.op}">${p.label}</option>`).join('')}</select>
+            <div class="inst-row">
+              <button class="inst-btn" id="ifc-confirm-addop">插入当前选中接口</button>
+              <button class="inst-btn sec" id="ifc-cancel-addop">取消</button>
+            </div>
+          </div>
+          <div class="inst-row" style="gap:4px;">
+            <button class="inst-btn sec" id="ifc-preset-all" style="font-size:10px;">${isT31 ? '重置默认接口' : '重置3接口'}</button>
+            <button class="inst-btn sec" id="ifc-preset-min" style="font-size:10px;">${isT31 ? '极简2针契约' : '极简只读槽'}</button>
+            <button class="inst-btn sec" id="ifc-preset-raw" style="font-size:10px;">${isT31 ? '双接口全装' : '切为Raw裸帧'}</button>
+          </div>
+          <div class="pill-list">
+            ${ifcs.map(ifc => {
+              const on = !!targetCfg.installedMap[ifc.id];
+              return `<span class="st-pill ${ifc.id === actId ? 'active' : (on ? 'green' : 'gray')}" data-ifcid="${escHtml(ifc.id)}">${on ? '✓ ' : '× '}${escHtml(ifc.id)}${ifcs.length > 1 ? `<span class="st-del" data-delifc="${escHtml(ifc.id)}" title="移除此接口">×</span>` : ''}</span>`;
+            }).join('')}
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn" id="ifc-toggle-inst">${isInst ? '拧下拔除此接口螺母' : '克隆飞跃并拧入螺母'}</button>
+            <button class="inst-btn sec" id="ifc-replay">▶ 重播飞跃拧紧</button>
+          </div>
+          <div class="spec-lbl" style="margin-top:3px;">${isT31 ? '3. 接口 API 动画播放台 (单针热插拔 · 编排 · 多态脉冲)' : '2. 已装配接口方法播放台 (单针热插拔 · 编排 · 执行)'}</div>
+          <div id="t30-actions-list" style="display:flex;flex-direction:column;gap:5px;max-height:${isT31 ? '185px' : '210px'};overflow-y:auto;padding-right:2px;">
+            ${!pluggedIfcs.length ? '<div style="font-size:10.5px;color:#64748b;">未装入任何接口螺母，请先点击上方拧入或导入接口。</div>' : pluggedIfcs.map(ifc => `
+              <div style="border-left:3px solid ${escHtml(ifc.colorCss)};padding-left:6px;display:flex;flex-direction:column;gap:4px;">
+                <div style="font-size:10.5px;font-weight:800;color:${escHtml(ifc.colorCss)};">${escHtml(ifc.id)} (${(ifc.methods || []).map(mNorm).filter(m => m.enabled !== false).length} 针在位)</div>
+                ${(ifc.methods || []).map((rawM, mi) => {
+                  const m = mNorm(rawM);
+                  const on = m.enabled !== false;
+                  const key = `${ifc.id}::${m.name}`;
+                  const isEd = tState.editKey === key;
+                  return `
+                    <div style="background:#081224;border:1px solid ${targetCfg.lastExecMethod === key ? '#fde047' : '#1e293b'};border-radius:5px;padding:4px 6px;opacity:${on ? '1' : '0.45'};">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                        <span style="font-family:monospace;font-size:10px;color:#f8fafc;overflow-wrap:anywhere;">${escHtml(m.ret || 'void')} <b>${escHtml(m.name)}</b>(${escHtml(m.params || '')})</span>
+                        <div style="display:flex;gap:3px;flex-shrink:0;">
+                          <button class="inst-btn sec" data-pin-ifc="${escHtml(ifc.id)}" data-pin-idx="${mi}" style="padding:1px 5px;font-size:9.5px;${on ? 'border-color:#10b981;color:#6ee7b7;' : ''}">${on ? '在位' : '已拔'}</button>
+                          <button class="inst-btn sec" data-ed-ifc="${escHtml(ifc.id)}" data-ed-idx="${mi}" style="padding:1px 5px;font-size:9.5px;">编排</button>
+                          <button class="inst-btn" data-run-ifc="${escHtml(ifc.id)}" data-run-idx="${mi}" ${on ? '' : 'disabled'} style="padding:1px 6px;font-size:9.5px;">▶ 播放</button>
+                        </div>
+                      </div>
+                      ${isEd ? `
+                        <div class="inst-row" style="margin-top:4px;">
+                          <select class="inst-sel" data-prim-sel="${escHtml(key)}" style="font-size:10px;">
+                            ${primOpts.map(p => `<option value="${p.op}" ${m.op === p.op ? 'selected' : ''}>${p.label}</option>`).join('')}
+                          </select>
+                          <button class="inst-btn" data-save-ed="${escHtml(ifc.id)}" data-save-idx="${mi}" style="padding:2px 6px;font-size:9.5px;">保存</button>
+                        </div>
+                      ` : ''}
+                      ${m.argDefault ? `<input class="inst-in" data-arg-key="${escHtml(key)}" value="${escHtml(m.argDefault)}" style="margin-top:3px;font-size:10px;padding:2px 5px;" />` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `).join('')}
+          </div>
+          <div class="spec-code" style="max-height:72px;overflow-y:auto;white-space:pre-wrap;color:#a7f3d0;">${escHtml(tState.lastSnippet)}</div>
+          <div style="display:flex;flex-direction:column;gap:3px;max-height:60px;overflow-y:auto;">
+            ${tState.trace.map(tr => `<div style="font-family:monospace;font-size:9.5px;color:#cbd5e1;background:#061020;border-left:2px solid #38bdf8;padding:2px 5px;">${escHtml(tr)}</div>`).join('')}
+          </div>
+        `;
+
+        mountEl.querySelector('#ifc-tog-import').addEventListener('click', () => { tState.showImport = !tState.showImport; renderInstantiatorUI(entryId); });
+        mountEl.querySelector('#ifc-close-import').addEventListener('click', () => { tState.showImport = false; renderInstantiatorUI(entryId); });
+        mountEl.querySelector('#ifc-tog-addop').addEventListener('click', () => { tState.showAddOp = !tState.showAddOp; renderInstantiatorUI(entryId); });
+        mountEl.querySelector('#ifc-cancel-addop').addEventListener('click', () => { tState.showAddOp = false; renderInstantiatorUI(entryId); });
+
+        mountEl.querySelector('#ifc-file-in').addEventListener('change', ev => {
+          const f = ev.target.files && ev.target.files[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => { mountEl.querySelector('#ifc-import-txt').value = String(r.result || ''); };
+          r.readAsText(f);
+        });
+
+        mountEl.querySelector('#ifc-do-import').addEventListener('click', () => {
+          const raw = (mountEl.querySelector('#ifc-import-txt').value || '').trim();
+          if (!raw) return;
+          if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+          const palette = [
+            { hex: 0xfbbf24, css: '#fbbf24' },
+            { hex: 0xc084fc, css: '#c084fc' },
+            { hex: 0x38bdf8, css: '#38bdf8' },
+            { hex: 0x34d399, css: '#34d399' }
+          ];
+          const parsedList = [];
+          const defOp = isT31 ? 'override_dispatch' : 'pulse_pin';
+          try {
+            if (raw.startsWith('{') || raw.startsWith('[')) {
+              const obj = JSON.parse(raw);
+              const arr = Array.isArray(obj) ? obj : [obj];
+              arr.forEach((item, idx) => {
+                const c = palette[(ifcs.length + idx) % palette.length];
+                const nm = item.id || item.name || `ICustom_${ifcs.length + idx}`;
+                parsedList.push({
+                  id: nm, colorHex: item.colorHex || c.hex, colorCss: item.colorCss || c.css, plugged: true,
+                  methods: (item.methods || []).map(m => typeof m === 'string'
+                    ? { id: m.split('(')[0], name: m.split('(')[0], ret: 'void', params: '', enabled: true, op: defOp, argDefault: '', cppSnippet: `${nm}::${m};` }
+                    : m)
+                });
+              });
+            } else {
+              const clsM = raw.match(/(?:class|struct)\s+([A-Za-z_]\w*)/);
+              const nm = clsM ? clsM[1] : `ICustom_${ifcs.length}`;
+              const mMatches = [...raw.matchAll(/(?:virtual\s+)?([\w:<>\*& ]+?)\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(?:=\s*0)?\s*;/g)];
+              const c = palette[ifcs.length % palette.length];
+              const mList = mMatches.map((mm, idx) => ({
+                id: mm[2], name: mm[2], ret: mm[1].trim(), params: mm[3].trim(),
+                enabled: true, op: isT31 ? (idx === 0 ? 'shoot_pointer' : (idx === mMatches.length - 1 ? 'retract_pointer' : 'override_dispatch')) : 'pulse_pin',
+                argDefault: mm[3].trim() ? '0' : '',
+                cppSnippet: `${mm[1].trim()} ${nm}::${mm[2]}(${mm[3].trim()});`
+              }));
+              parsedList.push({ id: nm, colorHex: c.hex, colorCss: c.css, plugged: true, methods: mList.length ? mList : [{ id: 'exec', name: 'exec', ret: 'void', params: '', enabled: true, op: defOp, cppSnippet: `${nm}::exec();` }] });
+            }
+          } catch (e) {
+            tState.lastSnippet = '// 导入解析失败: ' + e.message;
+            renderInstantiatorUI(entryId);
+            return;
+          }
+          parsedList.forEach(np => {
+            const exIdx = targetCfg.interfaces.findIndex(x => x.id === np.id);
+            if (exIdx >= 0) targetCfg.interfaces[exIdx] = np;
+            else targetCfg.interfaces.push(np);
+            targetCfg.installedMap[np.id] = true;
+            targetCfg.activeIfc = np.id;
+          });
+          tState.showImport = false;
+          tState.lastSnippet = `// 已热插拔导入 ${parsedList.map(x => x.id).join(', ')} -> 右侧能力与 API 同步解锁`;
+          if (isT31) liveInheritCfg.stage = 'interface';
+          loadModelInSingleStage(entryId, true);
+          if (!isT31 && stageGroup.userData && typeof stageGroup.userData._triggerAnim === 'function') stageGroup.userData._triggerAnim(true);
+        });
+
+        mountEl.querySelector('#ifc-confirm-addop').addEventListener('click', () => {
+          const nm = (mountEl.querySelector('#ifc-newop-name').value || '').trim() || 'customOp';
+          const rt = (mountEl.querySelector('#ifc-newop-ret').value || '').trim() || 'bool';
+          const op = mountEl.querySelector('#ifc-newop-prim').value;
+          const targetIfc = targetCfg.interfaces.find(x => x.id === actId) || targetCfg.interfaces[0];
+          if (targetIfc) {
+            targetIfc.methods.push({
+              id: `${nm}_${targetIfc.methods.length}`, name: nm, ret: rt, params: '',
+              enabled: true, op, argDefault: '',
+              cppSnippet: `// 新建热插拔方法 (${op})\n${rt} ${targetIfc.id}::${nm}() override;`
+            });
+            targetCfg.installedMap[targetIfc.id] = true;
+            tState.showAddOp = false;
+            tState.lastSnippet = `// 已向 ${targetIfc.id} 插入新针脚 ${nm}()`;
+            if (isT31 && (liveInheritCfg.stage === 'parent' || liveInheritCfg.stage === 'child')) liveInheritCfg.stage = 'full';
+            loadModelInSingleStage(entryId, true);
+          }
+        });
+
+        mountEl.querySelector('#ifc-preset-all').addEventListener('click', () => {
+          if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+          if (isT31) {
+            const fresh = JSON.parse(JSON.stringify(DEFAULT_INHERITANCE_SKETCH_CFG));
+            liveInheritCfg.interfaces = fresh.interfaces;
+            liveInheritCfg.installedMap = fresh.installedMap;
+            liveInheritCfg.activeIfc = fresh.activeIfc;
+            liveInheritCfg.lastExecMethod = '';
+            liveInheritCfg.stage = 'full';
+            tState.lastSnippet = '// 已重置回通用默认接口 (IExtensionApiA + IExtensionApiB)';
+          } else {
+            Object.assign(liveInterfaceCfg, JSON.parse(JSON.stringify(DEFAULT_INTERFACE_NUT_CFG)));
+            tState.lastSnippet = '// 已重置回内置 3 接口';
+          }
+          loadModelInSingleStage(entryId, true);
+        });
+        mountEl.querySelector('#ifc-preset-min').addEventListener('click', () => {
+          if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+          if (isT31) {
+            liveInheritCfg.interfaces = [{
+              id: 'IMinimalContract', colorHex: 0xfbbf24, colorCss: '#fbbf24', plugged: true,
+              methods: [
+                { id: 'onInit', name: 'onInit', ret: 'bool', params: '', enabled: true, op: 'shoot_pointer', argDefault: '', cppSnippet: 'bool BaseClass::onInit() { return true; }' },
+                { id: 'onDispose', name: 'onDispose', ret: 'void', params: '', enabled: true, op: 'retract_pointer', argDefault: '', cppSnippet: 'void BaseClass::onDispose() { handle_ = nullptr; }' }
+              ]
+            }];
+            liveInheritCfg.installedMap = { IMinimalContract: true };
+            liveInheritCfg.activeIfc = 'IMinimalContract';
+            liveInheritCfg.lastExecMethod = '';
+            liveInheritCfg.stage = 'full';
+            tState.lastSnippet = '// 已切换为极简 2 针抽象契约 (IMinimalContract)';
+          } else {
+            liveInterfaceCfg.interfaces = [{
+              id: 'IReadOnlyLifecycle', colorHex: 0xfbbf24, colorCss: '#fbbf24', plugged: true,
+              methods: [
+                { id: 'open', name: 'open', ret: 'bool', params: '', enabled: true, op: 'shoot_pointer', argDefault: '', cppSnippet: 'return open(); // mmap 首地址' },
+                { id: 'close', name: 'close', ret: 'void', params: '', enabled: true, op: 'retract_pointer', argDefault: '', cppSnippet: 'close(); // 归零 nullptr' }
+              ]
+            }];
+            liveInterfaceCfg.installedMap = { IReadOnlyLifecycle: true };
+            liveInterfaceCfg.activeIfc = 'IReadOnlyLifecycle';
+            tState.lastSnippet = '// 已切换为极简 2 针只读生命周期接口 (IReadOnlyLifecycle)';
+          }
+          loadModelInSingleStage(entryId, true);
+        });
+        mountEl.querySelector('#ifc-preset-raw').addEventListener('click', () => {
+          if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+          if (isT31) {
+            const fresh = JSON.parse(JSON.stringify(DEFAULT_INHERITANCE_SKETCH_CFG));
+            liveInheritCfg.interfaces = fresh.interfaces;
+            liveInheritCfg.installedMap = { IExtensionApiA: true, IExtensionApiB: true };
+            liveInheritCfg.activeIfc = 'IExtensionApiB';
+            liveInheritCfg.stage = 'full';
+            tState.lastSnippet = '// 已同时拧入全部抽象扩展接口 (IExtensionApiA + IExtensionApiB)';
+          } else {
+            Object.assign(liveInterfaceCfg, JSON.parse(JSON.stringify(DEFAULT_INTERFACE_NUT_CFG)));
+            liveInterfaceCfg.installedMap = { IDataSourceNavigator: true, IEncodedPacketSource: false, IRawFrameSource: true };
+            liveInterfaceCfg.activeIfc = 'IRawFrameSource';
+            tState.lastSnippet = '// 已切换为 Raw 裸帧读取家族接口';
+          }
+          loadModelInSingleStage(entryId, true);
+        });
+
+        mountEl.querySelectorAll('[data-ifcid]').forEach(el => el.addEventListener('click', e => {
+          if (e.target.dataset.delifc) {
+            const did = e.target.dataset.delifc;
+            targetCfg.interfaces = targetCfg.interfaces.filter(x => x.id !== did);
+            delete targetCfg.installedMap[did];
+            loadModelInSingleStage(entryId, true);
+            return;
+          }
+          targetCfg.activeIfc = el.dataset.ifcid;
+          if (isT31 && (liveInheritCfg.stage === 'parent' || liveInheritCfg.stage === 'child')) liveInheritCfg.stage = 'full';
+          loadModelInSingleStage(entryId, true);
+        }));
+        mountEl.querySelector('#ifc-toggle-inst').addEventListener('click', () => {
+          if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+          const next = !targetCfg.installedMap[actId];
+          targetCfg.installedMap[actId] = next;
+          if (isT31) {
+            liveInheritCfg.stage = next ? 'interface' : 'full';
+            loadModelInSingleStage('T31', true);
+          } else {
+            loadModelInSingleStage('T30', true);
+            if (stageGroup.userData && typeof stageGroup.userData._triggerAnim === 'function') stageGroup.userData._triggerAnim(next);
+          }
+        });
+        mountEl.querySelector('#ifc-replay').addEventListener('click', () => {
+          if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+          targetCfg.installedMap[actId] = true;
+          if (isT31) {
+            liveInheritCfg.stage = 'interface';
+            loadModelInSingleStage('T31', true);
+          } else {
+            loadModelInSingleStage('T30', true);
+            if (stageGroup.userData && typeof stageGroup.userData._triggerAnim === 'function') stageGroup.userData._triggerAnim(true);
+          }
+        });
+
+        mountEl.querySelectorAll('[data-pin-ifc]').forEach(btn => btn.addEventListener('click', () => {
+          const ifc = targetCfg.interfaces.find(x => x.id === btn.dataset.pinIfc);
+          const mi = Number(btn.dataset.pinIdx);
+          if (!ifc || !ifc.methods[mi]) return;
+          if (typeof ifc.methods[mi] === 'string') ifc.methods[mi] = mNorm(ifc.methods[mi]);
+          ifc.methods[mi].enabled = (ifc.methods[mi].enabled === false);
+          targetCfg.activeIfc = ifc.id;
+          if (isT31 && (liveInheritCfg.stage === 'parent' || liveInheritCfg.stage === 'child')) liveInheritCfg.stage = 'full';
+          loadModelInSingleStage(entryId, true);
+        }));
+        mountEl.querySelectorAll('[data-ed-ifc]').forEach(btn => btn.addEventListener('click', () => {
+          const ifc = targetCfg.interfaces.find(x => x.id === btn.dataset.edIfc);
+          const m = ifc && mNorm(ifc.methods[Number(btn.dataset.edIdx)]);
+          if (!m) return;
+          const k = `${ifc.id}::${m.name}`;
+          tState.editKey = (tState.editKey === k) ? null : k;
+          renderInstantiatorUI(entryId);
+        }));
+        mountEl.querySelectorAll('[data-save-ed]').forEach(btn => btn.addEventListener('click', () => {
+          const ifc = targetCfg.interfaces.find(x => x.id === btn.dataset.saveEd);
+          const mi = Number(btn.dataset.saveIdx);
+          if (!ifc) return;
+          if (typeof ifc.methods[mi] === 'string') ifc.methods[mi] = mNorm(ifc.methods[mi]);
+          const k = `${ifc.id}::${ifc.methods[mi].name}`;
+          const sel = mountEl.querySelector(`[data-prim-sel="${CSS.escape(k)}"]`);
+          if (sel) ifc.methods[mi].op = sel.value;
+          tState.editKey = null;
+          tState.lastSnippet = `// 已编排 ${k}() 动作原语 -> ${ifc.methods[mi].op}`;
+          loadModelInSingleStage(entryId, true);
+        }));
+        mountEl.querySelectorAll('[data-run-ifc]').forEach(btn => btn.addEventListener('click', () => {
+          if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+          const ifc = targetCfg.interfaces.find(x => x.id === btn.dataset.runIfc);
+          const mi = Number(btn.dataset.runIdx);
+          const m = ifc && mNorm(ifc.methods[mi]);
+          if (!m) return;
+          const key = `${ifc.id}::${m.name}`;
+          const argEl = mountEl.querySelector(`[data-arg-key="${CSS.escape(key)}"]`);
+          const argVal = argEl ? argEl.value : '';
+          targetCfg.activeIfc = ifc.id;
+          targetCfg.lastExecMethod = key;
+          tState.lastSnippet = m.cppSnippet || `${m.ret} ${ifc.id}::${m.name}(${argVal}); // op=${m.op}`;
+          tState.trace.unshift(`[✓] ${ifc.id}::${m.name}(${argVal}) -> [${m.op}]`);
+          if (tState.trace.length > 6) tState.trace.pop();
+          if (isT31 && (liveInheritCfg.stage === 'parent' || liveInheritCfg.stage === 'child')) liveInheritCfg.stage = 'full';
+          loadModelInSingleStage(entryId, true);
+          if (isT31) {
+            if (stageGroup.userData && typeof stageGroup.userData._triggerInteriorAnim === 'function') {
+              stageGroup.userData._triggerInteriorAnim(ifc.id, m.name, m.op, argVal, mi);
+            }
+          } else {
+            if (stageGroup.userData && typeof stageGroup.userData._triggerMethodPulse === 'function') {
+              stageGroup.userData._triggerMethodPulse(ifc.id, m.name);
+            }
+          }
+        }));
       } else if (entryId === 'T25') {
         box.style.display = 'flex';
         box.innerHTML = `
@@ -1365,6 +1846,61 @@
       }
     }
 
+    function renderLeftT31IfcHud() {
+      const hud = document.getElementById('t31-left-ifc-hud');
+      if (!hud) return;
+      if (currentModelId !== 'T31' || currentView !== 'single') {
+        hud.style.display = 'none';
+        return;
+      }
+      hud.style.display = 'flex';
+      const ifcs = liveInheritCfg.interfaces || [];
+      const drill = liveInheritCfg.drillClass;
+      const clsTargets = [liveInheritCfg.baseName || 'BaseClass'].concat(liveInheritCfg.childrenNames || ['DerivedClass_A', 'DerivedClass_B']);
+      hud.innerHTML = `
+        <div class="t31-lh-title">
+          <span>类引用接口 (ON / OFF)</span>
+          <span class="t31-lh-badge" style="color:${drill ? '#fde047' : '#34d399'};">${drill ? '当前内景: ' + escHtml(drill) : '当前外景: 继承关系图'}</span>
+        </div>
+        <div class="t31-lh-sub">${drill ? '切换即同步装卸类内接口芯片与 API' : '与双击类内部状态保持完全一致'}</div>
+        ${ifcs.map(ifc => {
+          const isOn = !!liveInheritCfg.installedMap[ifc.id];
+          return `
+            <div class="t31-ifc-row">
+              <span class="t31-ifc-name" style="color:${escHtml(ifc.colorCss || '#e2e8f0')};">${escHtml(ifc.id)}</span>
+              <button class="t31-sw ${isOn ? 'on' : ''}" data-t31-sw="${escHtml(ifc.id)}">${isOn ? 'ON' : 'OFF'}</button>
+            </div>
+          `;
+        }).join('')}
+        ${drill
+          ? `<button class="inst-btn warn" id="t31-hud-exit" style="width:100%;font-size:10px;padding:4px 6px;">返回父子关系外景</button>`
+          : `<div class="t31-lh-sub" style="margin-top:2px;">双击 3D 类实体或点下方进入:</div>
+             <div style="display:flex;flex-wrap:wrap;gap:4px;">
+               ${clsTargets.map(cn => `<button class="inst-btn sec" data-t31-drill="${escHtml(cn)}" style="padding:2px 6px;font-size:9.5px;flex:1 1 auto;">${escHtml(cn)}</button>`).join('')}
+             </div>`
+        }
+      `;
+      hud.querySelectorAll('[data-t31-sw]').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.dataset.t31Sw;
+        const next = !liveInheritCfg.installedMap[id];
+        liveInheritCfg.installedMap[id] = next;
+        if (next) liveInheritCfg.activeIfc = id;
+        loadModelInSingleStage('T31', true);
+      }));
+      hud.querySelectorAll('[data-t31-drill]').forEach(btn => btn.addEventListener('click', () => {
+        if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+        liveInheritCfg.drillClass = btn.dataset.t31Drill;
+        loadModelInSingleStage('T31', false);
+      }));
+      const exitBtn = hud.querySelector('#t31-hud-exit');
+      if (exitBtn) {
+        exitBtn.addEventListener('click', () => {
+          liveInheritCfg.drillClass = null;
+          loadModelInSingleStage('T31', false);
+        });
+      }
+    }
+
     function updateSidebarSpec(entry) {
       document.getElementById('hud-title').textContent = entry.name;
       document.getElementById('hud-zh').textContent = entry.zh;
@@ -1378,6 +1914,7 @@
       document.getElementById('sp-when').textContent = entry.when;
       document.getElementById('sp-src').textContent = entry.src;
       renderInstantiatorUI(entry.id);
+      renderLeftT31IfcHud();
     }
 
     function loadModelInSingleStage(id, preserveCam) {
@@ -1410,6 +1947,8 @@
       else if (entry.id === 'T27') customParams = livePoolCfg;
       else if (entry.id === 'T28') customParams = liveCmpCfg;
       else if (entry.id === 'T29') customParams = liveDispCfg;
+      else if (entry.id === 'T30') customParams = liveInterfaceCfg;
+      else if (entry.id === 'T31') customParams = liveInheritCfg;
 
       renderEntry(entry.id, stageGroup, (mesh, text, colorHex) => stageLabels.push({ mesh, text, colorHex }), customParams);
 
@@ -1419,12 +1958,48 @@
       if (!preserveCam) {
         const r = hostEl.getBoundingClientRect();
         const pose = computeCameraPoseForGroup(stageGroup, Math.max(0.8, (r.width || 800) / Math.max(300, r.height || 550)), 35, stageLabels);
+        if (entry.id === 'T31') {
+          const dist = pose.pos.distanceTo(pose.target);
+          if (liveInheritCfg.drillClass) {
+            pose.pos.set(pose.target.x + dist * 0.02, pose.target.y + dist * 0.16, pose.target.z + dist * 0.98);
+          } else {
+            pose.pos.set(pose.target.x + dist * 0.04, pose.target.y + dist * 0.56, pose.target.z + dist * 0.86);
+          }
+        }
         camera.position.copy(pose.pos); controls.target.copy(pose.target); controls.update();
       }
       mountStageOverlays(entry.id);
       updateSidebarSpec(entry);
       renderCatalogList();
     }
+
+    const t31DblRay = new THREE.Raycaster();
+    const t31DblMouse = new THREE.Vector2();
+    hostEl.addEventListener('dblclick', ev => {
+      if (currentModelId !== 'T31' || currentView !== 'single') return;
+      const r = hostEl.getBoundingClientRect();
+      t31DblMouse.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+      t31DblMouse.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+      t31DblRay.setFromCamera(t31DblMouse, camera);
+      const hits = t31DblRay.intersectObjects(stageGroup.children, true);
+      let picked = null;
+      for (const h of hits) {
+        let cur = h.object;
+        while (cur) {
+          if (cur.userData && cur.userData._drillClass) { picked = cur.userData._drillClass; break; }
+          cur = cur.parent;
+        }
+        if (picked) break;
+      }
+      if (!liveInheritCfg.drillClass && picked) {
+        if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+        liveInheritCfg.drillClass = picked;
+        loadModelInSingleStage('T31', false);
+      } else if (liveInheritCfg.drillClass && !hits.length) {
+        liveInheritCfg.drillClass = null;
+        loadModelInSingleStage('T31', false);
+      }
+    });
 
     function renderCatalogList() {
       const listEl = document.getElementById('cat-list');
@@ -1474,6 +2049,10 @@
       else if (entry.id === 'T03') cp = DEFAULT_THREAD_CFG;
       else if (entry.id === 'T09') cp = DEFAULT_MEMORY_CFG;
       else if (entry.id === 'T13') cp = DEFAULT_BITFIELD_CFG;
+      else if (entry.id === 'T30') cp = DEFAULT_INTERFACE_NUT_CFG;
+      else if (entry.id === 'T31') cp = Object.assign({
+        _onSketchReady: () => { setTimeout(() => renderEntrySnapshotToCanvas(entry, canvasEl, thumbW, thumbH), 16); }
+      }, DEFAULT_INHERITANCE_SKETCH_CFG);
       renderEntry(entry.id, grp, (mesh, text, colorHex) => collected.push({ mesh, text, colorHex }), cp);
       const box = new THREE.Box3().setFromObject(grp);
       const gr = new THREE.GridHelper(40, 28, 0x1e3a5f, 0x0c1629);
@@ -1481,6 +2060,10 @@
       sc.add(gr);
       const cam = new THREE.PerspectiveCamera(34, thumbW / thumbH, 0.1, 400);
       const pose = computeCameraPoseForGroup(grp, thumbW / thumbH, 34, collected);
+      if (entry.id === 'T31') {
+        const dist = pose.pos.distanceTo(pose.target);
+        pose.pos.set(pose.target.x + dist * 0.04, pose.target.y + dist * 0.56, pose.target.z + dist * 0.86);
+      }
       cam.position.copy(pose.pos); cam.lookAt(pose.target);
       r.render(sc, cam);
       canvasEl.width = thumbW; canvasEl.height = thumbH;

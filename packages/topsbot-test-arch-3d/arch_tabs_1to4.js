@@ -1,10 +1,10 @@
 /* =========================================================================
- * arch_tabs_1to4.js — TopsBot Dec-8 Reviewed Target Implementation 3D Architecture
+ * arch_tabs_1to4.js — TopsBot ROS2 Test Base Implemented 3D Architecture
  * Uses standardized CodeExplainer3DPrefabs:
- *   Tab 1: 双仓解耦总架构 (components无ROS引擎 vs qa_ros2多型探针) & T0→T5 闭环 + 改造前后对照
+ *   Tab 1: 双仓解耦总架构 (components零rclcpp引擎 vs qa_ros2多型探针) & T0→T5 闭环 + 实装对照
  *   Tab 2: 多消息探针矩阵 (VfsTripleMatrix3D 契约 + XArrayDispatchRack3D 9种消息 + QoS条带)
- *   Tab 3: 会审 12+12 模块裁剪阵列 (ArrayCuboidRack3D 保留12模块 vs 豁免11模块 + 单包增量队列)
- *   Tab 4: 6大源码Bug与会审陷阱防线 (ChronoCallTree3D + DevtmpfsWoodTree3D 话题/文件运行时树)
+ *   Tab 3: 会审 12+12 模块裁剪阵列 (ArrayCuboidRack3D 12保留[175原子用例] vs 12豁免隔离 + 单包队列)
+ *   Tab 4: feat-ros2 遗留6大源码隐患与已落地工程防线 (ChronoCallTree3D + DevtmpfsWoodTree3D)
  * ========================================================================= */
 (function () {
   'use strict';
@@ -37,9 +37,9 @@
   let t4FocusIdx = 0;
 
   const TAB_CAMERAS = {
-    1: { pos: [1.5, -1.5, 62.0], target: [1.5, -1.5, 0] },
+    1: { pos: [0.0, -1.5, 68.0], target: [0.0, -1.5, 0] },
     2: { pos: [1.8, -1.5, 64.0], target: [1.8, -1.5, 0] },
-    3: { pos: [3.6, -1.5, 76.0], target: [3.6, -1.5, 0] },
+    3: { pos: [0.0, -2.5, 102.0], target: [0.0, -2.5, 0] },
     4: { pos: [1.8, -1.0, 56.0], target: [1.8, -1.0, 0] }
   };
 
@@ -189,12 +189,12 @@
   // ---------------- TAB 1: 双仓解耦总架构 & T0→T5 批跑闭环 ----------------
   function buildTab1() {
     const banner = document.getElementById('t14-seq-banner');
-    const stepLabels = ['T0: CLI --suite/--module', 'T1: Ros2Suite模块筛选', 'T2: 固定输入Pub启动', 'T3: 被测Node launch', 'T4: 探针+SysSnap采集', 'T5: 逆序killpg+JudgeRegistry'];
+    const stepLabels = ['T0: CLI 选项路由', 'T1: Suite筛175用例', 'T2: 固定激励 Pub', 'T3: SUT 启动拉起', 'T4: 探针+NPU采集', 'T5: 逆序+11策略'];
 
     const subTitleMap = {
-      target: 'Tab 1 · Target v1.0 全架构：components [PluginFactory #14 UTILITY / qa_cases+webui_server双挂] ↔ qa_ros2 ↔ /opt/tbros/humble',
-      contrast: 'Tab 1 · 对齐改造前后：feat-ros2 v0.1（无Suite/造CPU轮子/漏webui_server）→ Target v1.0（Ros2Suite+JudgeRegistry+SystemSnapshot NPU）',
-      single_pkg: 'Tab 1 · 单包补丁触发模式：qa_cases ros2 --module topsbot_webviz（跳过全局 --json 陷阱，走 --report summary.json）'
+      target: 'Tab 1 · 实装双仓架构：components [PluginFactory #14 UTILITY / qa_cases+webui_server双挂] ↔ qa_ros2 (12保留/175用例) ↔ /opt/tbros/humble',
+      contrast: 'Tab 1 · 重构对比：feat-ros2 v0.1（无Suite/造CPU轮子/丢参）→ 已落地实装（Ros2Suite + JudgeRegistry 11策略 + SystemSnapshot NPU）',
+      single_pkg: 'Tab 1 · 单包补丁触发模式：qa_cases --ros2 --module topsbot_webviz（避开 GlobalCliOptions --json，走 --report summary.json）'
     };
     banner.textContent = subTitleMap[t1Variant] || subTitleMap.target;
 
@@ -209,12 +209,12 @@
         title: lbl,
         structId: i <= 1 ? 'Ros2Suite' : (i === 4 ? 'SystemSnapshotCollector' : (i === 5 ? 'JudgeRegistry' : 'CaseRunner')),
         desc: [
-          'CLI11 解析 --suite rc1 / --module topsbot_webviz / --report；避开 GlobalCliOptions --json 全局拦截。',
-          'Ros2Suite（对齐 SysSuite 模式）过滤出 12 保留模块，跳过 11 豁免包，并按 Bitable 契约打印 Result: PASSED/FAILED。',
+          'CLI11 解析 --suite all / --module topsbot_webviz / --report；严格避开 GlobalCliOptions.cpp:71 全局独占 --json。',
+          'Ros2Suite（对齐 SysSuite 模式）过滤出 12 保留模块 175 条原子用例，隔离 12 豁免包，并按契约打印 Result: PASSED/FAILED。',
           'fork+setpgid 启动 qa_media_pub，按固定视频流/JPG序列/固定PCD/空帧 发流；无硬件摄像头依赖。',
           'source /opt/tbros/humble/setup.bash 后 ros2 launch 启动被测节点（如 topsbot_yolo / topsbot_webviz）。',
           '挂载 qa_topic_probe / qa_webviz_probe.py / srv / lerobot；CaseRunner 直接复用 libcomponents.la 的 perf::SystemSnapshotCollector 采集 CPU/Mem/NPU。',
-          '按 Probe → Launch → Pub 严格逆序 killpg；JudgeRegistry（仿 OpencvOpRegistry 策略表）判定并写 summary/junit/html。'
+          '按 Probe → Launch → Pub 严格逆序 killpg；JudgeRegistry（11 条显式注册策略）判定并写 summary/junit/html。'
         ][i],
         loc: 'components/test_cases/ros2/{Ros2Plugin,Ros2Suite,CaseRunner,JudgeRegistry}.cpp'
       },
@@ -222,13 +222,13 @@
     }));
 
     const callTree = PREFABS.buildCanonicalChronoCallTree3D(mainGroup, {
-      trunkX: -21.5,
+      trunkX: -24.5,
       theme: 'sdk',
       headerLabel: 'T0→T5 批跑执行链\n(ChronoCallTree)',
-      hdrDx: 3.2,
-      hdrY: 13.5,
-      yTop: 10.5,
-      yBot: -10.0,
+      hdrDx: 3.0,
+      hdrY: 13.8,
+      yTop: 11.2,
+      yBot: -7.0,
       steps: treeSteps,
       arcs: [
         { from: 0, to: 1, kind: 'direct', isLit: t1StepIdx <= 1 },
@@ -242,25 +242,25 @@
     // Zone 2 Top: components Engine Rack (XArrayDispatchRack3D)
     const engSlots = t1Variant === 'contrast'
       ? [
-          'v0.1: 单case → v1.0: Ros2Suite(仿SysSuite)',
-          'v0.1: 自写CPU读 → v1.0: 复用SystemSnapshot(NPU)',
-          'v0.1: 漏QoS/Pose → v1.0: JudgeRegistry策略表',
-          'v0.1: 单挂/误检 → v1.0: 双目标同挂+去rclcpp检查'
+          'v0.1: 单case → 实装: Ros2Suite(仿SysSuite)',
+          'v0.1: 自写CPU读 → 实装: 复用SystemSnapshot(NPU)',
+          'v0.1: 漏QoS/Pose → 实装: JudgeRegistry(11策略)',
+          'v0.1: 单挂/误检 → 实装: 双目标+零rclcpp检查'
         ]
       : [
           'Ros2Plugin (#14 UTILITY · 禁--json)',
-          'Ros2Suite (仿SysSuite · Result契约)',
+          'Ros2Suite (仿SysSuite · 175原子JSON)',
           'CaseRunner (PGID+复用SysSnap/NPU)',
-          'JudgeRegistry (仿OpencvOpRegistry表)'
+          'JudgeRegistry (11策略表 · 仿OpRegistry)'
         ];
 
     const engineRack = PREFABS.buildMatureXArrayRack3D(mainGroup, {
-      cx: -6.2, cy: 4.5, scale: 0.78,
+      cx: -5.4, cy: 5.0, scale: 0.70,
       state: {
-        hdrLabel: 'struct components::ros2\n(双目标共用 · 零rclcpp)',
+        hdrLabel: 'components::ros2\n(双目标共用 · 0 rclcpp)',
         title: 'components UTILITY 运行与判定层（qa_cases + webui_server 共用 PluginFactory）',
         desc: '遵循 components 现行设计：Thin Ros2Plugin + Ros2Suite(仿 SysSuite) + CaseRunner(复用 perf::SystemSnapshotCollector 与 log4cplus) + JudgeRegistry(仿 OpencvOpRegistry 显式策略注册表)。',
-        loc: 'components/test_cases/ros2/ & PluginFactory.cpp:82',
+        loc: 'components/test_cases/ros2/ & PluginFactory.cpp:85',
         slots: engSlots,
         litIdx: t1StepIdx <= 1 ? (t1StepIdx === 0 ? 0 : 1) : (t1StepIdx === 5 ? 3 : 2)
       }
@@ -268,8 +268,8 @@
 
     // Zone 2 Bottom: Fixtures & Test Data Strip (LinkedList1DStrip3D)
     const fixRail = PREFABS.buildMatureLinkedList1D3D(mainGroup, {
-      cx: -5.8, cy: -14.8, scale: 0.48,
-      headX: -14.0,
+      cx: -6.8, cy: -15.2, scale: 0.44,
+      headX: -12.5,
       hideLockBar: true,
       nodeIdPrefix: 't1_fix',
       state: {
@@ -286,7 +286,7 @@
       }
     }, addLabel);
 
-    // Zone 3 Top: qa_ros2 Probe Layer (XArrayDispatchRack3D)
+    // Zone 3 Top: qa_ros2 Probe Layer (XArrayDispatchRack3D) — shifted left so label clears #tab1-shell-card
     const probeSlots = t1Variant === 'single_pkg'
       ? [
           'qa_media_pub: 推 /tbmem_img',
@@ -302,7 +302,7 @@
         ];
 
     const probeRack = PREFABS.buildMatureXArrayRack3D(mainGroup, {
-      cx: 8.0, cy: 4.5, scale: 0.76,
+      cx: 4.5, cy: 5.0, scale: 0.66,
       state: {
         hdrLabel: 'qa_ros2::ProbeAdapters\n(依赖 rclcpp)',
         title: 'topsbot_ws/tools/packages/qa_ros2 (多协议测试探针层)',
@@ -313,19 +313,19 @@
       }
     }, addLabel);
 
-    // Zone 3 Bottom: SUT Layer (XArrayDispatchRack3D compact)
+    // Zone 3 Bottom: SUT Layer (XArrayDispatchRack3D compact) — shifted left so label clears #tab1-shell-card
     const sutRack = PREFABS.buildMatureXArrayRack3D(mainGroup, {
-      cx: 9.2, cy: -9.8, scale: 0.65,
+      cx: 5.2, cy: -8.5, scale: 0.58,
       state: {
-        hdrLabel: 'SUT (/opt/tbros/humble · 12模块)',
-        title: '被测 ROS2 系统 (12 个保留模块)',
-        desc: '通过 ros2 launch 启动：usb_cam / cv / codec / yolo(新) / mobilenet / segformer / ppocr / kp / centerpoint / ai_infer / webviz / lerobot(py)。',
-        loc: '/opt/tbros/humble/ & lerobot_tools/',
+        hdrLabel: 'SUT (/opt/tbros/humble · 12保留模块)',
+        title: '被测 ROS2 系统 (12 个保留模块 · 175 原子用例)',
+        desc: '通过 ros2 launch / py 启动：usb_cam(25) / cv(19) / codec(10) / yolo(30) / mobilenet(10) / segformer(10) / ppocr(8) / keypoints(28) / centerpoint(8) / ai_infer(6) / webviz(19) / lerobot(2)。',
+        loc: '/opt/tbros/humble/ & qa_ros2/cases/',
         slots: [
-          'usb_cam(30Hz) + cv + codec',
-          'topsbot_yolo(Pose)+ai_infer',
-          'seg + ppocr(1Hz) + pcd',
-          'webviz(:9090)+lerobot'
+          'usb_cam(25)+cv(19)+codec(10)',
+          'yolo(30)+mobilenet+segformer',
+          'ppocr+keypoints(28)+pcd',
+          'ai_infer+webviz(19)+lerobot(2)'
         ],
         litIdx: t1StepIdx === 3 ? 1 : -1
       }
@@ -340,28 +340,28 @@
     // Pure Linux Shell tree
     const shellSections = t1Variant === 'single_pkg'
       ? [
-          { header: '/usr/lib/qa_ros2/', lines: ['+ cases/topsbot_webviz/ws_single_ch.json', '+ cases/topsbot_webviz/ws_yolo_overlay.json', '  cases/topsbot_yolo/ (本轮跳过)'] },
+          { header: '/usr/lib/qa_ros2/', lines: ['+ cases/topsbot_webviz/ (19 JSON)', '+ cases/topsbot_webviz/ws_yolo_overlay.json', '  cases/topsbot_yolo/ (本轮跳过)'] },
           { header: '/tmp/qa_runs/', lines: ['+ webviz_patch_01/launch.log', '+ webviz_patch_01/webviz_probe.log', '+ webviz_patch_01/summary.json'] },
           { header: '/proc/', lines: ['~ /proc/stat (CPU peak)', '~ /proc/meminfo (MemAvailable)'] }
         ]
       : [
-          { header: '/usr/lib/qa_ros2/', lines: ['+ cases/ (12保留模块原子JSON)', '~ qa_topic_probe (9消息+QoS)', '+ scripts/qa_webviz_probe.py'] },
+          { header: '/usr/lib/qa_ros2/', lines: ['+ cases/ (12保留模块 · 175原子JSON)', '~ qa_topic_probe (9消息+QoS)', '+ scripts/qa_webviz_probe.py'] },
           { header: '/dev/', lines: ['/dev/video0 (30fps USB 相机)', '/dev/shm/fastrtps_* (零拷贝段)'] },
           { header: '/tmp/qa_runs/', lines: ['+ rc1_run/summary.json', '+ rc1_run/junit.xml', '+ rc1_run/report.html'] }
         ];
-    renderShellTree(1, t1Variant === 'single_pkg' ? '单包触发:--module' : 'Target v1.0', shellSections);
+    renderShellTree(1, t1Variant === 'single_pkg' ? '单包触发:--module' : '12模块/175用例', shellSections);
 
-    // Code overlay matching current beat
+    // Code overlay matching current beat (real implemented code lines)
     const codeSnips = [
-      [{ t: '// T0: qa_cases ros2 CLI11 参数入口 (避开 GlobalCliOptions --json)', hl: false }, { t: 'app.add_option("--module,-m", module_filter_);', hl: true }, { t: 'app.add_option("--report,-r", report_path_); // 不可注册 --json', hl: true }],
-      [{ t: '// T1: Ros2Suite (仿 SysSuite) 按 12 保留模块过滤', hl: false }, { t: 'cases = discoverAndFilter(case_dir, module, suite, tag);', hl: true }, { t: '// 自动跳过 11 个会审豁免模块，末尾打印 Result: PASSED/FAILED', hl: false }],
-      [{ t: '// T2: 固定输入发布 (不依赖真机硬件)', hl: false }, { t: 'spawn(pub, {"qa_media_pub", "--ros-args", "-p", "mode:=video", "-p", "topic:=/tbmem_img"});', hl: true }],
-      [{ t: '// T3: 独立进程组拉起被测 ROS2 节点', hl: false }, { t: 'setpgid(0, 0); // 防 ros2 launch 残留孤儿', hl: true }, { t: 'exec ros2 launch topsbot_yolo yolo.launch.py', hl: false }],
-      [{ t: '// T4: 挂载 4 类探针 + 复用 perf::SystemSnapshotCollector 采样 NPU', hl: false }, { t: 'sys_snap_.begin(); // CPU/Mem + EA65xx NPU core_loading + vip_freq', hl: true }, { t: 'qa_webviz_probe.py --ws ws://127.0.0.1:9090 --duration 30 --min-fps 30', hl: false }],
-      [{ t: '// T5: Sub -> Launch -> Pub 逆序清理 + JudgeRegistry 查表判定', hl: false }, { t: 'stopChild(sub); stopChild(launch); stopChild(pub);', hl: true }, { t: 'JudgeRegistry::instance().judgeAll(measure, criterion, rows);', hl: true }]
+      [{ t: '// T0: Ros2Plugin.cpp:40,55 CLI11 参数注册 (禁注册 --json)', hl: false }, { t: 'app.add_option("--module,-m", module_filter_);', hl: true }, { t: 'app.add_option("--report,-r", report_path_); // GlobalCliOptions.cpp:71 独占--json', hl: true }],
+      [{ t: '// T1: Ros2Suite.cpp:131 按 12 保留模块过滤 175 条原子用例', hl: false }, { t: 'const auto cases = discoverAndFilter(config_);', hl: true }, { t: '// exemptModules() 隔离 12 豁免模块，末尾打印 Result: PASSED/FAILED', hl: false }],
+      [{ t: '// T2: qa_media_pub.cpp 确定性激励发流 (零硬件相机/雷达依赖)', hl: false }, { t: 'spawn(pub_child, "pub", pub_env_, pub_cmd_, pub_log_);', hl: true }],
+      [{ t: '// T3: CaseRunner.cpp:566 fork 后双端 setpgid 独立进程组拉起 SUT', hl: false }, { t: '::setpgid(0, 0); ::setpgid(pid, pid); // 防 ros2 launch 残留孤儿', hl: true }],
+      [{ t: '// T4: 探针采集 + 复用 perf::SystemSnapshotCollector 采样 NPU', hl: false }, { t: 'sys_collector.begin(true); // viplite core_loading + vip_freq + CPU/Mem', hl: true }, { t: 'qa_webviz_probe.py --ws-url ws://127.0.0.1:9090 --min-fps 30', hl: false }],
+      [{ t: '// T5: 严格逆序 stopChild (Sub->Launch->Pub) + JudgeRegistry 11 策略', hl: false }, { t: 'stopChild(sub, 2); stopChild(launch, 2); stopChild(pub, 2);', hl: true }, { t: 'auto rows = JudgeRegistry::instance().evaluateAll(strategy_names, ctx);', hl: true }]
     ];
-    updateOverlayAndCode(true, 'Target Architecture Beat', stepLabels[t1StepIdx], ['T0', 'T1', 'T2', 'T3', 'T4', 'T5'], t1StepIdx, codeSnips[t1StepIdx],
-      '点击顶部 [▶ 播放] 或步骤按钮，对照观察 components 引擎层、qa_ros2 探针层与 SUT 节点如何按 1 块/步联动。');
+    updateOverlayAndCode(true, '已实现双仓调用流 (T0→T5)', stepLabels[t1StepIdx], ['T0', 'T1', 'T2', 'T3', 'T4', 'T5'], t1StepIdx, codeSnips[t1StepIdx],
+      '点击顶部 [▶ 播放] 或步骤按钮，对照观察 components 零 rclcpp 控制层、qa_ros2 探针层与 175 原子用例链路联动。');
   }
 
   // ---------------- TAB 2: 探针统一协议与多消息分发 ----------------
@@ -472,46 +472,46 @@
   // ---------------- TAB 3: 会审 12+12 模块裁剪矩阵 & 单包增量队列 ----------------
   function buildTab3() {
     const banner = document.getElementById('t14-seq-banner');
-    banner.textContent = 'Tab 3 · Dec-8 会审 24 模块（381 条）完整落地方位：左阵列[12 个待实现] vs 右阵列[11 个豁免裁撤 + 1 待定]';
+    banner.textContent = 'Tab 3 · Dec-8 会审 24 模块完整落地方位：左阵列[12 个已实现保留模块 · 175 原子用例] vs 右阵列[12 个豁免/裁撤隔离包]';
 
     const showKeep = t3Filter === 'all' || t3Filter === 'keep' || t3Filter === 'single';
     const showDrop = t3Filter === 'all' || t3Filter === 'drop';
 
     const keepItems = [
-      { label: '#1 usb_cam\n30fps+WebViz', lit: t3Filter === 'single' ? false : true, structId: 'QaWebVizProbe', desc: '采购30fps相机；按实采支持格式精简；用WebViz浏览器FPS作门禁。' },
-      { label: '#5 topsbot_cv\nDemo子集', lit: false, desc: '仅覆盖当前已集成接口；独立PP多YUV待后续需要再扩展。' },
-      { label: '#6 codec\n硬编解码(10)', lit: false, desc: '自研核心包，保留 DMABUF 零拷贝与持帧契约测试。' },
-      { label: '#7 yolo (新)\nPose17+视频', lit: true, structId: 'TbPerceptionTargets', desc: '替代旧 topsbot_yolo_det；加在线/离线Pose、空场心跳、不验算法精度。' },
-      { label: '#8 mobilenet\n固定分类校验', lit: false, desc: '不卡算法精度本身，验证分类接口与异常处理。' },
-      { label: '#9 segformer\n禁720p枚举', lit: false, desc: '改写“硬件预处理引擎 vs CPU”；720p 定性为非法枚举拒收健壮性测试。' },
-      { label: '#10 ppocr\n门禁 >=1Hz', lit: false, desc: '研发实测 5Hz 过严，调整为平均帧率 >= 1Hz。' },
-      { label: '#11 kp_nodes\nface/gest/mp', lit: false, desc: '保留视觉关键点节点输入输出测试（注意被砍的是 #17 hand_det WebUI）。' },
-      { label: '#12 pointcld\n固定>=2Hz', lit: false, desc: '无需真雷达，用固定点云即可测且新版本需发。' },
-      { label: '#13 ai_infer\n多核+空/det', lit: false, desc: '支撑 YOLO/Seg/Cls/OCR 调度与空 /detections 防占位校验。' },
-      { label: '#16 webviz\n:9090单跑 ★', lit: t3Filter === 'single', structId: 'WebFrameMessage', desc: '支持 --module topsbot_webviz 单包补丁触发 + WS :9090 FPS 采样。' },
-      { label: '#23 LeRobot\nEnv依赖跑通', lit: false, desc: '不接真臂硬件，每版发完校验 Python 环境与依赖可运行即可。' }
+      { label: '#1 cam (25)\n30fps+WS', lit: t3Filter === 'single' ? false : true, structId: 'QaWebVizProbe', desc: 'topsbot_usb_cam 共25条原子JSON（含USBCAM-RAW-YUYV / SW-YUYV2RGB / IO-MMAP）；按实采30fps与WebViz门禁验证。' },
+      { label: '#5 cv (19)\n已集成算子', lit: false, desc: 'topsbot_cv 共19条原子JSON（含已补回的 CV-OP-1080P-RESIZE 与 CV-OP-720P-CROP）。' },
+      { label: '#6 codec (10)\n硬编解码', lit: false, desc: 'topsbot_codec 共10条原子JSON：自研核心包，保留 DMABUF 零拷贝与持帧契约测试。' },
+      { label: '#7 yolo (30)\nPose17+空场', lit: true, structId: 'TbPerceptionTargets', desc: 'topsbot_yolo 共30条原子JSON：替代旧 topsbot_yolo_det；含在线/离线 Pose17、空场心跳，不验算法精度。' },
+      { label: '#8 cls (10)\n固定分类', lit: false, desc: 'topsbot_mobilenet_cls 共10条原子JSON：不卡算法精度本身，验证分类接口与异常处理。' },
+      { label: '#9 seg (10)\n720p拒收', lit: false, desc: 'topsbot_segformer 共10条原子JSON：验证非法枚举 tb_img_profile:=720p 的非零干净退出健壮性测试（expect_nonzero_clean_exit=true）。' },
+      { label: '#10 ocr (8)\n>=1Hz', lit: false, desc: 'topsbot_ppocr 共8条原子JSON：会审口径下平均帧率 >= 1Hz。' },
+      { label: '#11 kp (28)\nface/gest', lit: false, desc: 'topsbot_keypoints 共28条原子JSON：保留视觉关键点节点输入输出测试。' },
+      { label: '#12 pcd (8)\n固定>=2Hz', lit: false, desc: 'topsbot_centerpoint 共8条原子JSON：无需真雷达，用固定点云即可测且新版本需发。' },
+      { label: '#13 infer (6)\n多核+空帧', lit: false, desc: 'topsbot_ai_infer 共6条原子JSON：支撑 YOLO/Seg/Cls/OCR 调度与空 /detections 防占位校验。' },
+      { label: '#16 webviz(19)\n:9090 ★', lit: t3Filter === 'single', structId: 'WebFrameMessage', desc: 'topsbot_webviz 共19条原子JSON：支持 --module topsbot_webviz 单包补丁触发 + WS :9090 FPS 采样。' },
+      { label: '#23 LeRobot(2)\n0-ROS Env', lit: false, desc: 'topsbot_lerobot 共2条原子JSON（LEROBOT-01/02）：无真机机械臂，校验 Python 依赖导入与 CLI 入口存活。' }
     ];
 
     const dropItems = [
-      { label: '#2 3D深度\n豁免:原厂外设', populated: false, desc: '无全套昂贵硬件且属原厂包；场景组手工按文档验证可用。' },
-      { label: '#3 雷达2D/3D\n临港自测', populated: false, desc: '评论 #19：测试资源不足，临港自己测试。' },
-      { label: '#4 IMU串口\n豁免:不单测', populated: false, desc: '评论 #20：不用测试。' },
-      { label: '#14 语音ASR\n豁免:需麦', populated: false, desc: '付海旭会中建议+AI纪要列入豁免；可再核对是否留纯离线PCM。' },
-      { label: '#17 hand_UI\n裁撤:淡化', populated: false, desc: '评论 #5：这个包可以不测了，后续淡化其作用。' },
-      { label: '#18 fastdds\n被零拷贝覆盖', populated: false, desc: '评论 #22 + 会中：前方零拷贝已覆盖，其余属开源中间件。' },
-      { label: '#19 Gazebo\n裁撤:不仿真', populated: false, desc: '评论 #23：不用测。' },
-      { label: '#20 SO-101\n裁撤:未上传', populated: false, desc: '评论 #24 + 会中：未上线、未调试。' },
-      { label: '#21 Bench\n裁撤:研发工具', populated: false, desc: '评论 #25 + 会中：不进发版包，研发自己测性能用。' },
-      { label: '#22 Motor\n裁撤:研发自验', populated: false, desc: '评论 #26 + 会中：外设驱动，白龙龙等研发自行验证。' },
-      { label: '#24 ModelZoo\n裁撤:标准SDK', populated: false, desc: '评论 #28 + 会中：属标准 SDK 范畴。' },
-      { label: '#15 gesture\n待定:随Gazebo', populated: false, desc: '未批注；因 Gazebo 已砍，建议二选一：只测/cmd_vel或一并裁撤。' }
+      { label: '#2 3D深度\n豁免:外设', populated: false, desc: 'orbbec_berxel_3d：无全套硬件且属原厂包；场景组手工按文档验证。' },
+      { label: '#3 雷达\n临港自测', populated: false, desc: 'lidar_2d_3d · 评论 #19：测试资源不足，临港自己测试。' },
+      { label: '#4 IMU\n免单测', populated: false, desc: 'yesense_imu · 评论 #20：不用测试。' },
+      { label: '#14 语音ASR\n需麦克风', populated: false, desc: 'topsbot_whisper_asr：会中决议豁免（需真实麦克风外设）。' },
+      { label: '#17 handUI\n淡化裁撤', populated: false, desc: 'topsbot_hand_det_mediapipe · 评论 #5：该包淡化并裁撤。' },
+      { label: '#18 fastdds\n已覆盖', populated: false, desc: 'topsbot_fastdds · 评论 #22：前方零拷贝已覆盖，其余属开源 RMW。' },
+      { label: '#19 Gazebo\n不仿真', populated: false, desc: 'gazebo_sim · 评论 #23：不做 Gazebo 仿真。' },
+      { label: '#20 SO-101\n未上线', populated: false, desc: 'so101_moveit · 评论 #24：未上线、未调试。' },
+      { label: '#21 Bench\n研发自测', populated: false, desc: 'topsbot_ros_benchmark · 评论 #25：不进发版包的研发自测工具。' },
+      { label: '#22 Motor\n研发自验', populated: false, desc: 'topsbot_motor · 评论 #26：外设驱动由研发自行验证。' },
+      { label: '#24 Zoo\n标准SDK', populated: false, desc: 'modelzoo_sdk · 评论 #28：属标准 SDK 范畴。' },
+      { label: '#15 gesture\n无仓隔离', populated: false, desc: 'topsbot_gesture_ctrl：源码核查无独立仓库且依赖已裁撤 Gazebo，计入 skipped_modules.json #12。' }
     ];
 
     if (showKeep) {
       PREFABS.buildMatureArrayCuboidRack3D(mainGroup, {
-        cx: showDrop ? -13.0 : 0.0,
-        cy: 10.6,
-        scale: 0.44,
+        cx: showDrop ? -15.2 : 0.0,
+        cy: 13.0,
+        scale: 0.64,
         nodeIdPrefix: 't3_keepA_',
         state: {
           cols: 2,
@@ -524,9 +524,9 @@
         }
       }, addLabel);
       PREFABS.buildMatureArrayCuboidRack3D(mainGroup, {
-        cx: showDrop ? -13.0 : 0.0,
-        cy: -2.2,
-        scale: 0.44,
+        cx: showDrop ? -15.2 : 0.0,
+        cy: -4.4,
+        scale: 0.64,
         nodeIdPrefix: 't3_keepB_',
         state: {
           cols: 2,
@@ -542,9 +542,9 @@
 
     if (showDrop) {
       PREFABS.buildMatureArrayCuboidRack3D(mainGroup, {
-        cx: showKeep ? 6.6 : 0.0,
-        cy: 10.6,
-        scale: 0.44,
+        cx: showKeep ? 8.2 : 0.0,
+        cy: 13.0,
+        scale: 0.64,
         nodeIdPrefix: 't3_dropA_',
         state: {
           cols: 2,
@@ -557,16 +557,16 @@
         }
       }, addLabel);
       PREFABS.buildMatureArrayCuboidRack3D(mainGroup, {
-        cx: showKeep ? 6.6 : 0.0,
-        cy: -2.2,
-        scale: 0.44,
+        cx: showKeep ? 8.2 : 0.0,
+        cy: -4.4,
+        scale: 0.64,
         nodeIdPrefix: 't3_dropB_',
         state: {
           cols: 2,
           arrayName: 'DROP_SW_BOT',
           cType: 'SkippedModule',
           bound: 6,
-          headerLabel: 'DROP[6..11] 仿真/Bench/Motor/RVV/待定',
+          headerLabel: 'DROP[6..11] 仿真/Bench/Motor/Zoo/无仓',
           litIdx: -1,
           elements: dropItems.slice(6, 12)
         }
@@ -575,91 +575,90 @@
 
     // Bottom: Single-Package / Suite Execution Queue
     PREFABS.buildMatureLinkedList1D3D(mainGroup, {
-      cx: -3.2, cy: -15.6, scale: 0.48,
+      cx: -3.2, cy: -20.2, scale: 0.46,
       headX: -12.0,
       hideLockBar: true,
       nodeIdPrefix: 't3_q',
       state: {
         listName: 'run_queue',
-        hdrLabel: 'Ros2Suite 调度队列 (--suite rc1 全跑12 | --module webviz 单包)',
+        hdrLabel: 'Ros2Suite 调度队列 (--suite all 全跑12 | --module webviz 单包)',
         headLabel: 'FILTER',
         nodes: t3Queue,
         litIdx: t3LitIdx
       }
     }, addLabel);
 
-    renderShellTree(3, '12 KEEP / 11 DROP', [
-      { header: '/usr/lib/qa_ros2/cases/', lines: ['+ topsbot_usb_cam/ (30fps+实际格式)', '+ topsbot_yolo/ (替代yolo_det+Pose)', '+ topsbot_webviz/ (支持--module单跑)', '- moveit_so101/ (未上线不生成)', '- ros_benchmark/ (自用工具不生成)'] },
-      { header: '/tmp/qa_runs/', lines: ['+ skipped_exempt.json (11模块豁免说明)'] }
+    renderShellTree(3, '12 KEEP (175) / 12 EXEMPT', [
+      { header: '/usr/lib/qa_ros2/cases/', lines: ['+ topsbot_yolo/ (30 · Pose17+空场)', '+ topsbot_usb_cam/ (25 · 30fps+MMAP)', '+ topsbot_webviz/ (19 · --module单跑)', '- skipped_modules.json (12豁免隔离)'] },
+      { header: '/tmp/qa_runs/', lines: ['+ rc1_summary.json (12保留结果+12豁免声明)'] }
     ]);
     updateOverlayAndCode(false);
   }
 
-  // ---------------- TAB 4: 6大源码Bug与会审陷阱防线 ----------------
+  // ---------------- TAB 4: feat-ros2 6大源码隐患与已落地工程防线 ----------------
   function buildTab4() {
     const banner = document.getElementById('t14-seq-banner');
-    banner.textContent = 'Tab 4 · 动笔写代码前必修的 6 大真实源码缺陷与会审避坑清单（点击左侧分支切换定位）';
+    banner.textContent = 'Tab 4 · feat-ros2 遗留 6 大源码隐患与已落地工程防线（对比 Before Bug → After 实装修复）';
 
     const bugs = [
       {
-        lbl: '1. CaseRunner L261/281\n非string参数静默丢弃',
-        loc: 'components@feat-ros2 CaseRunner.cpp:261,281',
-        desc: '原代码 if(!it.value().is_string()) continue; 会直接跳过 JSON 里的 int/double/bool 参数（如 rate_hz: 30），导致节点用到默认值而不报错！新代码必须统一 stringify(is_number/is_boolean)。',
+        lbl: '1. jsonScalarToString\n非string参数已修复',
+        loc: 'Ros2Types.hpp:89 · CaseRunner.cpp',
+        desc: 'Before: feat-ros2 L261/281 对 !is_string() 直接 continue 丢掉 int/bool（如 rate_hz: 30）。After: Ros2Types.hpp jsonScalarToString() 统一转字符串传入 --ros-args -p k:=v。',
         code: [
-          { t: '// [原 Bug] CaseRunner.cpp:261 & 281', hl: false },
-          { t: 'if (!it.value().is_string()) { continue; } // 整数/布尔全丢失!', hl: true },
-          { t: '// [修复目标] 统一转字符串传入 --ros-args -p k:=v', hl: false },
-          { t: 'params.emplace_back(it.key(), jsonScalarToString(it.value()));', hl: true }
+          { t: '// [Before Bug] if (!it.value().is_string()) continue; -> rate_hz丢失', hl: false },
+          { t: '// [After Fixed] components/test_cases/ros2/Ros2Types.hpp:89', hl: true },
+          { t: 'inline std::string jsonScalarToString(const nlohmann::json& val);', hl: true }
         ]
       },
       {
-        lbl: '2. CaseRunner L328\nQoS与msg_type未透传',
-        loc: 'components@feat-ros2 CaseRunner.cpp:328',
-        desc: '原 buildCommands() 只向订阅探针传 topic/log_path/timeout_sec，完全没传递 subscriber.qos_* 和 msg_type，也仅支持 sensor_msgs/Image。新代码须完整透传并分型调度。',
+        lbl: '2. QoS与msg_type全透传\n9类IDL动态分发',
+        loc: 'CaseRunner.cpp:327 · qa_topic_probe.cpp:348',
+        desc: 'Before: CaseRunner L328 漏传 subscriber QoS/msg_type 且探针仅认 Image。After: buildSubscriberCommand() 完整透传 depth/reliability/durability + subscribePrimary() 分派 9 类消息。',
         code: [
-          { t: '// [原缺陷] CaseRunner.cpp:328-334 漏传 qos & msg_type', hl: false },
-          { t: 'sub_cmd_.push_back("topic:=" + ...); sub_cmd_.push_back("timeout_sec:=...");', hl: true },
-          { t: '// [修复目标] 透传 msg_type + qos_depth/reliability/durability', hl: false },
-          { t: 'appendRosParams(sub_cmd_, subscriber_);', hl: true }
+          { t: '// [Before] 写死 sensor_msgs/Image + 默认 depth=10', hl: false },
+          { t: '// [After] CaseRunner.cpp:327 -> qa_topic_probe.cpp:348', hl: true },
+          { t: 'bool subscribePrimary(const string& topic, const string& mtype, const rclcpp::QoS& qos);', hl: true }
         ]
       },
       {
-        lbl: '3. 帧率门禁陷阱\nWebViz FPS vs topic hz',
-        loc: 'Dec-8 会议 00:12:59 · 评论 #7/#18',
-        desc: 'ros2 topic hz CLI 逐帧拷贝+解压导致大图像实测 FPS 明显偏低！会审拍板：以浏览器 WebViz 预览 FPS (>=30fps) 作门禁，由 qa_webviz_probe.py 直连 :9090 收 WebFrameMessage。',
+        lbl: '3. WebViz :9090 真FPS\n替代 ros2 topic hz',
+        loc: 'qa_webviz_probe.py · WebvizFpsJudge',
+        desc: 'ros2 topic hz CLI 逐帧拷贝+解压导致大图像假低帧率。已实装 qa_webviz_probe.py 自实现 RFC6455 AsyncWebSocket 直连 :9090 解包 WebFrameMessage 实测 ws_preview_fps >= 30.0。',
         code: [
-          { t: '// [禁止] ros2 topic hz /tbmem_img -> 全量 memory copy 导致假低帧率', hl: false },
-          { t: '// [正确] qa_webviz_probe.py 直连 :9090 解析 WebFrameMessage.image.jpeg', hl: true },
-          { t: 'assert measure["ws_preview_fps"] >= 30.0 # 新购30fps USB摄像头标准', hl: true }
+          { t: '// [规避陷阱] ros2 topic hz /tbmem_img 触发全量 memory copy', hl: false },
+          { t: '// [已实装] qa_webviz_probe.py:161 解析 WebFrameMessage.image.jpeg', hl: true },
+          { t: 'ws_preview_fps >= 30.0 // WebvizFpsJudge (JudgeRegistry.cpp:403)', hl: true }
         ]
       },
       {
-        lbl: '4. YOLO替代+空场契约\nyolo_det -> topsbot_yolo',
-        loc: 'topsbot_yolo · 评论 #6/#12/#21',
-        desc: '旧包 topsbot_yolo_det 已废弃；新包 topsbot_yolo 需测在线/离线 Pose、COCO-17 关键点数、有人↔无人切换不卡顿且空场仍按帧发 targets=[]，用固定视频即可，不校验算法精度。',
+        lbl: '4. YOLO替代+空场契约\nPose17+header心跳',
+        loc: 'qa_topic_probe.cpp:295 · JudgeRegistry.cpp:319',
+        desc: '已使用 topsbot_yolo (30 条用例) 替代废弃 topsbot_yolo_det；PoseContractJudge 校验 COCO-17 关键点数、FNV-1a 防死图哈希与空场无人时 header.stamp 心跳（targets=[] 不断流）。',
         code: [
-          { t: '// topsbot_yolo 契约校验（JudgeRegistry["pose_contract"]）', hl: false },
-          { t: 'expect(targets_nonempty_frame.points[0].point.size() == 17);', hl: true },
-          { t: 'expect(empty_scene_frame.header.stamp_advances && targets.empty());', hl: true }
+          { t: '// PoseContractJudge::evaluate (JudgeRegistry.cpp:323)', hl: false },
+          { t: 'ctx.measure["min_keypoints"] >= 17; // COCO-17 完整关键点', hl: true },
+          { t: 'ctx.measure["empty_scene_heartbeat_ok"] == true; // 空场不断流', hl: true }
         ]
       },
       {
         lbl: '5. SegFormer 720p与\nPP-OCR 1Hz阈值口径',
-        loc: 'segformer_visualizer_node.cpp:68 · 评论 #14/#15',
-        desc: 'SegFormer 能处理 720p 图但 tb_img_profile 枚举只认 480p/540p/1080p，因此传 tb_img_profile:=720p 属于负例健壮性测试（应拒收防崩溃）；PP-OCR 原 >=5Hz 过严，调整为 >=1Hz。',
+        loc: 'segformer_rob_01_reject_720p.json · OcrRateJudge',
+        desc: 'SegFormer 仅枚举 480p/540p/1080p，传入 720p 为合法负例（criterion 设 expect_nonzero_clean_exit:true, expect_result:"PASS"，即干净拒收不崩即过）；PP-OCR 按会审口径下调至 >= 1Hz。',
         code: [
-          { t: '// segformer: expect_result="FAIL" 或 error_regex="invalid.*720p"', hl: true },
-          { t: '// ppocr: criterion.min_fps = 1.0 (由 5Hz 下调为 1Hz)', hl: true }
+          { t: '// segformer_rob_01_reject_720p.json:24,58-59 (干净非零退出算 PASS)', hl: false },
+          { t: '"expect_result": "PASS", "expect_nonzero_clean_exit": true', hl: true },
+          { t: '// OcrRateJudge (JudgeRegistry.cpp:489): avg_fps >= 1.0 Hz', hl: true }
         ]
       },
       {
-        lbl: '6. 双目标与CLI陷阱\nwebui_server/--json/NPU',
-        loc: 'Makefile.am + GlobalCliOptions.cpp + SystemSnapshot.hpp',
-        desc: '1) feat-ros2 误让 check-sysroot 要求链 rclcpp，且 PluginFactory 被 qa_cases+webui_server 共用，ros2/*.cpp 必须双挂载；2) GlobalCliOptions 始终拦截 --json，Ros2Plugin 须用 --report；3) 复用 perf::SystemSnapshotCollector 采样 NPU，禁重造 readCpuTimes。',
+        lbl: '6. 双目标/禁--json与\n复用SysSnap(NPU)',
+        loc: 'Makefile.am:131,180 · GlobalCliOptions.cpp:71',
+        desc: '1) Makefile.am 同步挂载 ros2/*.cpp 至 qa_cases 与 webui_server，check-sysroot 无误报；2) 避开 GlobalCliOptions 全局 --json，改用 --report/-r；3) CaseRunner 直接复用 perf::SystemSnapshotCollector 采样 NPU。',
         code: [
-          { t: '// 1. Makefile.am: qa_cases_SOURCES 与 webui_server_SOURCES 双挂 ros2/*.cpp', hl: true },
-          { t: '// 2. GlobalCliOptions.cpp:93 拦截 --json -> 改用 app.add_option("--report,-r")', hl: true },
-          { t: 'perf::SystemSnapshotCollector snap; // 复用 NPU core_loading + CPU/Mem', hl: true }
+          { t: '// Makefile.am:131,180 qa_cases 与 webui_server 共挂 6 个 ros2/*.cpp', hl: false },
+          { t: 'app.add_option("--report,-r", report_path_); // GlobalCliOptions.cpp:71 独占 --json', hl: true },
+          { t: 'perf::SystemSnapshotCollector sys_collector; // NPU busy% + vip_freq', hl: true }
         ]
       }
     ];

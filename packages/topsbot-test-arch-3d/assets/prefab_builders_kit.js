@@ -1172,12 +1172,12 @@
           box-shadow: 0 0 10px rgba(56, 189, 248, 0.32);
         }
         .label-3d.t4-layer-tag.xa-node-tag {
-          max-width: calc(250px * var(--lbl-zoom, 1)) !important;
-          font-size: calc(6.3px * var(--lbl-zoom, 1)) !important;
-          line-height: 1.08 !important;
+          max-width: calc(265px * var(--lbl-zoom, 1)) !important;
+          font-size: calc(6.2px * var(--lbl-zoom, 1)) !important;
+          line-height: 1.12 !important;
           padding: calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)) !important;
-          white-space: nowrap !important;
-          text-align: center !important;
+          white-space: pre-line !important;
+          text-align: left !important;
           transform: translate(-50%, -50%) !important;
           background: rgba(24, 15, 48, 0.96) !important;
           border-color: #a78bfa !important;
@@ -1220,16 +1220,16 @@
       ? ['cmd[0]: ATTACH', 'cmd[1]: ALLOC 40VA', 'cmd[2]: vm_mmap', 'cmd[3]: COMMIT WLFE']
       : (isPhys
         ? [
-          'slots[0]: void * → carveout_heap_backing *\n= backing  // key = paddr>>PAGE_SHIFT',
-          'slots[1]: void * → carveout_heap_backing *\n= backing  // key = paddr>>PAGE_SHIFT',
-          'slots[2]: void * = NULL\n// xa_node.slots[] 空槽位 (未 xa_store)',
-          'slots[3]: void * = NULL\n// xa_node.slots[] 空槽位 (未 xa_store)'
+          'slots[0] = (void *)backing;\n// void * → struct carveout_heap_backing * (paddr>>PAGE_SHIFT)',
+          'slots[1] = (void *)backing;\n// void * → struct carveout_heap_backing * (paddr>>PAGE_SHIFT)',
+          'slots[2] = NULL;\n// void * 空槽位 (尚未 xa_store)',
+          'slots[3] = NULL;\n// void * 空槽位 (尚未 xa_store)'
         ]
         : [
-          'slots[0]: void * → struct dma_heap *\n= &carveout_heap  // "carveout-heap"',
-          'slots[1]: void * → struct dma_heap *\n= &cacheable_heap  // "...-cacheable"',
-          'slots[2]: void * → struct dma_heap *\n= &system_heap  // "system"',
-          'slots[3]: void * → struct dma_heap *\n= &cma_heap  // "linux,cma"'
+          'slots[0] = (void *)&carveout_heap;\n// 原类型 void *, 实存 struct dma_heap * ("carveout-heap")',
+          'slots[1] = (void *)&cacheable_heap;\n// 原类型 void *, 实存 struct dma_heap * ("...-cacheable")',
+          'slots[2] = (void *)&system_heap;\n// 原类型 void *, 实存 struct dma_heap * ("system")',
+          'slots[3] = (void *)&cma_heap;\n// 原类型 void *, 实存 struct dma_heap * ("linux,cma")'
         ]));
     const opsNames = isRealXArray
       ? rawOps.map(s => String(s).replace(/\bXA\[(\d+)\]/g, 'slots[$1]'))
@@ -1303,11 +1303,11 @@
     const structDefTxt =
       `spinlock_t xa_lock;   // 并发锁\n` +
       `gfp_t      xa_flags;  // ${isPhys ? '0' : 'XA_FLAGS_ALLOC'}\n` +
-      `void __rcu *xa_head;  // ${hasNode ? '= &xa_node ↓' : '= NULL (空树)'}`;
+      `void __rcu *xa_head;  // ${hasNode ? '指向下方 struct xa_node 实例' : 'NULL (空树)'}`;
     addLabelFn(structBack, structDefTxt, 't4-cell xa-struct-field' + (hasNode ? ' active-field' : ''), {
       title: `struct xarray ${varName} 真实定义 (include/linux/xarray.h:296-301)`,
       structId: 'xarray',
-      desc: '1) DMA-Heap 里的 dma_heap_minors 是 struct xarray 结构体变量，而非 C 数组。\n2) 它精确包含 3 个成员：spinlock_t xa_lock; gfp_t xa_flags; void __rcu *xa_head;。\n3) xa_alloc()/xa_store() 分配 radix 节点 struct xa_node 并让 *xa_head 指向它；节点内部成员 void __rcu *slots[64] 才是真正的 void * 指针数组！',
+      desc: '1) DMA-Heap 里的 dma_heap_minors 是 struct xarray 结构体变量，而非 C 数组。\n2) 它精确包含 3 个成员：spinlock_t xa_lock; gfp_t xa_flags; void __rcu *xa_head;。\n3) xa_alloc()/xa_store() 分配 radix 节点 struct xa_node 并让 xa_head 指向它；节点内部成员 void __rcu *slots[64] 才是真正的 void * 指针数组！',
       loc: 'include/linux/xarray.h:296-301,1158-1174 · dma-heap.c:56,409'
     }, { nodeId: 't7_xa_struct_inner', noLeader: true });
 
@@ -1325,12 +1325,12 @@
     g.add(nodeHdr);
     addLabelFn(nodeHdr,
       hasNode
-        ? 'struct xa_node (*xa_head) · void __rcu *slots[64]'
-        : 'struct xa_node *xa_node = NULL (含 *slots[64])',
+        ? 'struct xa_node { void __rcu *slots[64]; };\n// 由上方 xa_head 指针指向的内部节点'
+        : 'struct xa_node *node = NULL;\n// 空树: xa_head == NULL, 尚无 slots[64]',
       't4-layer-tag xa-node-tag', {
-        title: 'struct xa_node 内部节点及其真实指针数组 void *slots[64]',
+        title: 'struct xa_node 内部节点及其真实指针数组 void __rcu *slots[64]',
         structId: 'xa_node',
-        desc: 'struct xa_node 定义于 include/linux/xarray.h:1158-1174，由 xa_alloc()/xa_store() 按需 slab 分配并挂在 xa_head 下。节点内的 void __rcu *slots[XA_CHUNK_SIZE] (64 槽) 才是存储 void * (struct dma_heap *) 的 C 数组实体！',
+        desc: 'struct xa_node 定义于 include/linux/xarray.h:1158-1174，由 xa_alloc()/xa_store() 按需 slab 分配并由 xa_head 指向。节点内的 void __rcu *slots[XA_CHUNK_SIZE] (64 槽) 才是存储 void * (struct dma_heap *) 的 C 数组实体！',
         loc: 'include/linux/xarray.h:1146,1158-1174 · lib/xarray.c:677'
       }, { nodeId: 't7_xa_node_hdr', noLeader: true });
 
@@ -1359,7 +1359,7 @@
       if (lit || (filled && i === 0)) activeSlot = b;
       const txt = filled
         ? opsNames[i]
-        : `slots[${i}]: void * = NULL\n// xa_node->slots[${i}] 空槽位`;
+        : `slots[${i}] = NULL;\n// 原类型 void *, 空槽位 (尚未写入)`;
       const cls = 't1-xa-slot ' + (lit ? 'chain-lit' : (filled ? '' : 'dim-field'));
       addLabelFn(b, txt, cls, {
         title: `${varName}.xa_head -> struct xa_node -> slots[${i}]`,
@@ -5070,6 +5070,30 @@
       head.position.set(W * 0.38, 0, 0);
       g.add(cage, arrow, head);
       spec = { topY: H * 0.52, botY: -H * 0.52, frontZ: D * 0.52, pw: 3.1 };
+    } else if (glyphKind === 'lock_gate') {
+      const col = colorHex || 0xf59e0b;
+      const body = mkBox(1.55, 1.15, 1.05, 0x78350f, col);
+      body.position.set(0, -0.18, 0);
+      const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.13, 10, 22, Math.PI), mkMat(0xfde047, 0.25));
+      shackle.position.set(0, 0.40, 0);
+      const keyCore = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.16, 12), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      keyCore.rotation.x = Math.PI / 2;
+      keyCore.position.set(0, -0.18, 0);
+      g.add(body, shackle, keyCore);
+      spec = { topY: 1.05, botY: -0.78, frontZ: 0.65, pw: 2.55 };
+    } else if (glyphKind === 'state_node') {
+      const col = colorHex || 0x0284c7;
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.38, 0.42, 8), mkMat(0x0f172a, 0.14));
+      ped.position.set(0, -0.45, 0);
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.08, 8, 24), new THREE.MeshBasicMaterial({ color: col }));
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, -0.22, 0);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.96, 0.68, 8), mkMat(col, 0.28));
+      core.position.set(0, 0.14, 0);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: o.gemColor || col }));
+      gem.position.set(0, 0.82, 0);
+      g.add(ped, collar, core, gem);
+      spec = { topY: 1.15, botY: -0.70, frontZ: 1.25, pw: 2.65 };
     } else {
       const col = colorHex || 0x059669;
       const diskBase = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.56, 0.45, 8), mkMat(col, 0.14));
@@ -5260,6 +5284,24 @@
       if (b.meta) mesh.userData.meta = b.meta;
     });
 
+    // 1b. Optional Control-vs-Data Plane Dividers (Dimension F: Zero-Copy Domain Split)
+    (o.planes || []).forEach(pl => {
+      const pw = pl.width || 28;
+      const pd = pl.depth || 12;
+      const pCol = pl.colorHex !== undefined ? pl.colorHex : 0x38bdf8;
+      const slab = makeEdgesBox(pw, 0.12, pd, pCol, pCol, 0.14, 0.18);
+      slab.position.set(pl.x || 0, pl.y || 0, pl.z || 0);
+      root.add(slab);
+      const ax = pl.labelX !== undefined ? pl.labelX : ((pl.x || 0) - pw * 0.36);
+      const ay = pl.labelY !== undefined ? pl.labelY : (pl.y || 0);
+      const az = pl.labelZ !== undefined ? pl.labelZ : ((pl.z || 0) - pd * 0.45);
+      emitLabel(pl.id || 'plane', null, pl.title || 'Plane Boundary', pl.sub || '', 'zone-label', {
+        isZone: true,
+        anchorWorldDirect: new THREE.Vector3(ax, ay, az),
+        labelWorld: new THREE.Vector3(ax, ay + 1.15, az)
+      });
+    });
+
     // 2. External Physical / Protocol Sources
     (o.sources || []).forEach(s => {
       const isOn = s.active !== false;
@@ -5379,8 +5421,100 @@
     };
   }
 
+  // =====================================================================
+  // M18: ConcurrencyLockSwimlane3D — Orthogonal Dimension A
+  // Renders parallel OS Thread / IRQ Swimlanes, Lock-Order & Condvar Gates,
+  // and Barrier synchronization edges without code-line clutter.
+  // =====================================================================
+  function buildMatureConcurrencyLockSwimlane3D(parentGroup, cfg, registerLabelFn) {
+    const o = cfg || {};
+    const swimlanes = Array.isArray(o.swimlanes) ? o.swimlanes : [];
+    const roles = [];
+    const planes = [];
+    const laneLen = o.laneWidth || 30;
+
+    swimlanes.forEach(lane => {
+      const lCol = lane.colorHex !== undefined ? lane.colorHex : 0x38bdf8;
+      const w = lane.width || laneLen;
+      const cx = lane.cx !== undefined ? lane.cx : 0;
+      const y = lane.y || 0;
+      const z = lane.z || 0;
+      const d = lane.depth || 3.4;
+      planes.push({
+        id: lane.id,
+        x: cx,
+        y,
+        z,
+        width: w,
+        depth: d,
+        title: `🧵 ${lane.title}`,
+        sub: lane.sub || '',
+        colorHex: lCol,
+        labelX: cx - w * 0.5 - 1.2,
+        labelY: y + 0.1,
+        labelZ: z
+      });
+    });
+
+    (o.nodes || []).forEach(n => roles.push(n));
+    (o.locks || []).forEach(lk => {
+      roles.push(Object.assign({
+        glyphKind: 'lock_gate',
+        colorHex: lk.colorHex !== undefined ? lk.colorHex : 0xf59e0b,
+        labelSide: lk.labelSide !== undefined ? lk.labelSide : 1,
+        size: [2.4, 1.8, 1.8]
+      }, lk));
+    });
+
+    return buildMatureDataflowRoleTopology3D(parentGroup, {
+      boundaries: [],
+      planes,
+      sources: [],
+      roles,
+      pipes: o.pipes || []
+    }, registerLabelFn);
+  }
+
+  // =====================================================================
+  // M19: LifecycleStateMachine3D — Orthogonal Dimension B + E
+  // Renders Entity Lifecycle States + Ownership Custody Plaques +
+  // Happy / Backpressure-Retry / Fault-Teardown transition arcs.
+  // =====================================================================
+  function buildMatureLifecycleStateMachine3D(parentGroup, cfg, registerLabelFn) {
+    const o = cfg || {};
+    const stateColors = {
+      normal: 0x0284c7,
+      ready: 0x10b981,
+      wait: 0xf59e0b,
+      fault: 0xf43f5e,
+      terminal: 0x64748b
+    };
+    const roles = (o.states || []).map(st => {
+      const col = st.colorHex !== undefined ? st.colorHex : (stateColors[st.stateKind] || 0x0284c7);
+      return {
+        id: st.id,
+        glyphKind: 'state_node',
+        title: st.title,
+        sub: st.owner ? `Owner: ${st.owner}` : (st.sub || ''),
+        pos: st.pos,
+        size: [2.8, 1.9, 2.8],
+        colorHex: col,
+        gemColor: col,
+        labelSide: st.labelSide !== undefined ? st.labelSide : 1,
+        active: st.active !== false
+      };
+    });
+
+    return buildMatureDataflowRoleTopology3D(parentGroup, {
+      boundaries: o.boundaries || [],
+      sources: [],
+      roles,
+      pipes: o.transitions || o.pipes || []
+    }, registerLabelFn);
+  }
+
   global.CodeExplainer3DPrefabs = {
-    version: 'v43',
+    version: 'v44',
     models: [
       'ChronoCallTree3D',
       'DevtmpfsWoodTree3D',
@@ -5401,7 +5535,9 @@
       'ArrayTableStack3D',
       'ArrayCuboidRack3D',
       'KernelObjectLedger3D',
-      'DataflowRoleTopology3D'
+      'DataflowRoleTopology3D',
+      'ConcurrencyLockSwimlane3D',
+      'LifecycleStateMachine3D'
     ],
     makeEdgesBox: makeEdgesBox,
     fmtHex4: fmtHex4,
@@ -5434,6 +5570,8 @@
     buildDataflowBoundaryBox3D: buildDataflowBoundaryBox3D,
     buildDataflowPipe3D: buildDataflowPipe3D,
     buildMatureDataflowRoleTopology3D: buildMatureDataflowRoleTopology3D,
+    buildMatureConcurrencyLockSwimlane3D: buildMatureConcurrencyLockSwimlane3D,
+    buildMatureLifecycleStateMachine3D: buildMatureLifecycleStateMachine3D,
     renderKernelStateShellHtml: renderKernelStateShellHtml,
     mountKernelTreeShell: mountKernelTreeShell,
     computeSafeShellBounds: computeSafeShellBounds,

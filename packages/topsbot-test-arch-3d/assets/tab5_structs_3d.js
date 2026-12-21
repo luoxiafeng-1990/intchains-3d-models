@@ -89,7 +89,7 @@
     const n = t5Towers.length;
     if (focusColIdx === -1) {
       const midX = (t5Towers[0].worldX + t5Towers[n - 1].worldX) * 0.5;
-      const zAll = n === 1 ? 24.5 : n === 2 ? 32.0 : n === 3 ? 40.5 : Math.max(54.0, 10.0 + n * 14.5);
+      const zAll = n === 1 ? 24.5 : n === 2 ? 32.0 : Math.max(45.5, 11 + n * 10.8);
       t5Camera.position.set(midX, 0.3, zAll);
       t5Controls.target.set(midX, 0.0, 0.0);
       t5Controls.update();
@@ -160,7 +160,7 @@
     clearT5Scene();
 
     const towerW = 7.6, towerH = 11.4, towerD = 0.9;
-    const colStep = t5Chain.length >= 4 ? 13.4 : 11.2;
+    const colStep = 9.4;
     const centerShift = ((t5Chain.length - 1) * colStep) * 0.5;
 
     t5Chain.forEach((node, colIdx) => {

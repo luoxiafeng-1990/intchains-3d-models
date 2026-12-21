@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>DMA-Heap 全仓 3D 架构调用全景 × ModelLibrary3D × 结构体递归塔</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: #0b1322;
+      --card: #111c30;
+      --border: #1e3150;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --amber: #fbbf24;
+      --green: #34d399;
+      --rose: #fb7185;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", "WenQuanYi Micro Hei", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    body { display: flex; flex-direction: column; }
+
+    /* ================= HEADER (1:1 dma_heap_3d.html) ================= */
+    header {
+      height: 46px; flex-shrink: 0;
+      padding: 0 12px;
+      background: linear-gradient(90deg, #071020, #0c1730);
+      border-bottom: 1px solid #1e3a5f;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .hdr-title { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .hdr-title .pill-main {
+      background: linear-gradient(135deg, #0284c7, #06b6d4); color: #fff;
+      font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; white-space: nowrap;
+    }
+    .hdr-title h1 { font-size: 12.2px; font-weight: 800; color: #f8fafc; white-space: nowrap; }
+    .tab-bar { display: flex; gap: 3px; flex: 1; justify-content: center; overflow-x: auto; padding: 2px 0; }
+    .tab-btn {
+      padding: 4px 6.5px; border-radius: 6px; font-size: 10px; font-weight: 700;
+      background: #0f172a; border: 1px solid #273d5e; color: #94a3b8;
+      cursor: pointer; white-space: nowrap; transition: all 0.15s;
+    }
+    .tab-btn:hover { border-color: var(--accent); color: #e2e8f0; }
+    .tab-btn.active { background: #0c2d48; border-color: var(--accent); color: #f0f9ff; box-shadow: 0 0 12px rgba(56, 189, 248, 0.28); }
+    .hdr-links { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .hdr-btn {
+      padding: 4px 8px; border-radius: 6px; font-size: 10.6px; font-weight: 700;
+      background: #0f172a; border: 1px solid #334155; color: #e2e8f0;
+      text-decoration: none; cursor: pointer; white-space: nowrap; transition: all 0.15s;
+    }
+    .hdr-btn:hover { border-color: var(--accent); color: #fff; }
+    .hdr-btn.hl { background: rgba(251, 191, 36, 0.14); border-color: var(--amber); color: #fef3c7; }
+
+    /* ================= 3-COLUMN WORKSPACE (1:1 dma_heap_3d.html) ================= */
+    #app {
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: 300px 1fr 375px;
+      position: relative;
+      transition: grid-template-columns 0.18s ease;
+    }
+    #app.left-collapsed { grid-template-columns: 0px 1fr 375px; }
+    #app.right-collapsed { grid-template-columns: 300px 1fr 0px; }
+    #app.left-collapsed.right-collapsed { grid-template-columns: 0px 1fr 0px; }
+
+    aside.sidebar {
+      background: var(--panel); overflow-y: auto; overflow-x: hidden;
+      padding: 10px; display: flex; flex-direction: column; gap: 9px;
+      min-width: 0;
+    }
+    aside.sidebar.left { border-right: 1px solid var(--border); }
+    aside.sidebar.right { border-left: 1px solid var(--border); }
+    #app.left-collapsed aside.sidebar.left { padding: 0; border-right: none; overflow: hidden; opacity: 0; pointer-events: none; }
+    #app.right-collapsed aside.sidebar.right { padding: 0; border-left: none; overflow: hidden; opacity: 0; pointer-events: none; }
+
+    .brand-card {
+      padding: 9px 11px; border-radius: 9px;
+      background: linear-gradient(145deg, rgba(14, 165, 233, 0.12), rgba(15, 23, 42, 0.94));
+      border: 1px solid #264873;
+    }
+    .brand-card h2 { font-size: 13px; color: #f8fafc; margin-bottom: 4px; font-weight: 800; }
+    .brand-card p { font-size: 11px; line-height: 1.45; color: #cbd5e1; }
+    .sched-pill {
+      display: inline-block; margin-top: 5px; font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.45); color: #7dd3fc;
+    }
+
+    .sec-title {
+      font-size: 10.5px; font-weight: 800; color: var(--accent); letter-spacing: 0.35px;
+      margin-bottom: 5px; text-transform: uppercase;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 9px;
+      padding: 9px 10px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .macro-line { font-size: 10.8px; line-height: 1.45; color: #cbd5e1; }
+    .macro-line b { font-weight: 800; }
+    .kv-box {
+      display: grid; grid-template-columns: 1fr; gap: 5px;
+    }
+    .kv-item {
+      background: rgba(6, 11, 22, 0.88); border: 1px solid #1e293b;
+      border-left: 3px solid var(--accent); border-radius: 6px;
+      padding: 5px 7px; font-size: 10.8px; line-height: 1.4;
+    }
+    .kv-item.amber { border-left-color: var(--amber); }
+    .kv-item.green { border-left-color: var(--green); }
+    .kv-item.rose { border-left-color: var(--rose); }
+    .kv-item .k { display: block; font-size: 9.5px; color: var(--muted); font-weight: 700; margin-bottom: 1px; }
+
+    .logic-card {
+      background: rgba(8, 15, 29, 0.9); border: 1px solid #1e293b; border-radius: 6px;
+      padding: 6px 8px; font-size: 10.8px; line-height: 1.46; color: #dbeafe;
+    }
+    .caller-item {
+      background: rgba(7, 13, 25, 0.92); border: 1px solid #1e3150; border-radius: 6px;
+      padding: 5px 7px; font-size: 10.3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #a5f3fc; line-height: 1.38; cursor: pointer; transition: all 0.14s;
+    }
+    .caller-item:hover { border-color: var(--amber); color: #fef08a; background: rgba(30, 27, 15, 0.72); }
+
+    .struct-pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .struct-pick-btn {
+      padding: 5px 6px; border-radius: 6px; border: 1px solid #264873;
+      background: #0a1426; color: #cbd5e1; font-size: 10.2px; font-weight: 700;
+      font-family: ui-monospace, monospace; text-align: left; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: all 0.14s;
+    }
+    .struct-pick-btn:hover { border-color: var(--amber); color: #fde047; }
+    .struct-pick-btn.active { background: #1e293b; border-color: var(--amber); color: #fde047; box-shadow: 0 0 8px rgba(251, 191, 36, 0.25); }
+
+    button.ctrl-btn {
+      width: 100%; padding: 6px 9px; border-radius: 7px;
+      border: 1px solid #284266; background: #0f1b30; color: #e2e8f0;
+      font-size: 11px; font-weight: 700; cursor: pointer; text-align: left; transition: all 0.14s;
+    }
+    button.ctrl-btn:hover { border-color: var(--accent); background: #132846; }
+    button.ctrl-btn.primary { background: linear-gradient(135deg, #0369a1, #0284c7); border-color: #38bdf8; color: #fff; text-align: center; }
+    button.ctrl-btn.sync { background: linear-gradient(135deg, #5b21b6, #7c3aed); border-color: #a78bfa; color: #fff; text-align: center; }
+    button.ctrl-btn.active-on { background: #0f2f28; border-color: var(--green); color: #a7f3d0; }
+    .btn-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+    /* ================= RIGHT INSPECTOR (1:1 dma_heap_3d.html) ================= */
+    .inspect-title { font-size: 13.5px; font-weight: 800; color: #f8fafc; line-height: 1.35; }
+    .pill {
+      display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px;
+      font-weight: 700; margin: 2px 4px 2px 0;
+    }
+    .pill.blue { background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.55); color: #7dd3fc; }
+    .pill.amber { background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.55); color: #fde68a; }
+    .pill.green { background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.55); color: #a7f3d0; }
+    .pill.rose { background: rgba(251, 113, 133, 0.16); border: 1px solid rgba(251, 113, 133, 0.55); color: #fecdd3; }
+    .inspect-desc { font-size: 11.4px; line-height: 1.5; color: #cbd5e1; white-space: pre-line; }
+
+    .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 9px; font-size: 10.6px; }
+    .kv .k { color: #7dd3fc; font-family: ui-monospace, monospace; font-weight: 700; }
+    .kv .v { color: #e2e8f0; font-family: ui-monospace, monospace; word-break: break-all; }
+    #inspect-loc { font-size: 10.8px; font-family: ui-monospace, monospace; color: var(--green); font-weight: 700; word-break: break-all; }
+    #inspect-code {
+      background: #060b16; border: 1px solid #1e293b; border-radius: 6px;
+      padding: 7px 9px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px; line-height: 1.48; color: #bae6fd;
+      white-space: pre-wrap; overflow-x: auto; max-height: 240px; overflow-y: auto;
+    }
+
+    /* ================= CENTER 3D VIEWPORT ================= */
+    #stage {
+      position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #0c1931 0%, #050a14 82%);
+    }
+    #stage-canvas-host { position: absolute; inset: 0; }
+    #stage-overlay-canvas { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+    #leader-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+    #label-layer { position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none; }
+    #struct-layer { position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none; }
+    #shell-layer { position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none; }
+
+    /* Collapsible Sidebar Edge Handles */
+    .edge-toggle {
+      position: absolute; top: 50%; transform: translateY(-50%); z-index: 28;
+      width: 20px; height: 64px; padding: 0;
+      border-radius: 0 8px 8px 0;
+      background: rgba(15, 23, 42, 0.94); border: 1px solid #334155; color: var(--accent);
+      cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    }
+    .edge-toggle:hover { border-color: var(--amber); color: var(--amber); }
+    .edge-toggle.left { left: 0; border-left: none; }
+    .edge-toggle.right { right: 0; border-right: none; border-radius: 8px 0 0 8px; }
+
+    /* Top HUD & Timeline Banner (1:1 dma_heap_3d.html) */
+    .hud-top {
+      position: absolute; top: 6px; left: 22px; right: 22px; z-index: 16;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: nowrap;
+      pointer-events: none;
+    }
+    .legend {
+      pointer-events: auto; display: flex; gap: 8px; flex-wrap: nowrap; align-items: center;
+      padding: 3.5px 9px; border-radius: 7px; overflow: hidden;
+      background: rgba(8, 15, 30, 0.90); border: 1px solid #243b5e;
+      font-size: 10px; color: #cbd5e1; backdrop-filter: blur(8px); white-space: nowrap;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .legend .dot { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+    .hint-pill {
+      pointer-events: auto; display: flex; align-items: center; gap: 5px;
+      padding: 3.5px 9px; border-radius: 7px; white-space: nowrap;
+      background: rgba(8, 15, 30, 0.90); border: 1px solid #243b5e;
+      font-size: 9.8px; color: #94a3b8; backdrop-filter: blur(8px);
+    }
+
+    .seq-banner {
+      position: absolute; top: 34px; left: 50%; transform: translateX(-50%); z-index: 16;
+      width: calc(100% - 44px); max-width: 960px;
+      background: rgba(8, 15, 30, 0.92); border: 1px solid #243b5e; border-radius: 8px;
+      padding: 4px 9px; display: flex; flex-direction: column; gap: 3px;
+      backdrop-filter: blur(8px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .tl-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .tl-btn {
+      padding: 3px 8px; border-radius: 5px; font-size: 10.6px; font-weight: 700;
+      border: 1px solid #0284c7; background: #0c4a6e; color: #f0f9ff; cursor: pointer;
+    }
+    .tl-btn:hover { background: #0284c7; }
+    .tl-btn.subtle { background: #0f172a; border-color: #334155; color: #cbd5e1; }
+    .tl-btn.subtle.active { border-color: var(--amber); color: #fde047; background: rgba(120, 53, 15, 0.45); }
+    .seq-chip {
+      padding: 2.5px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      background: #0f172a; border: 1px solid #334155; color: #94a3b8; cursor: pointer; white-space: nowrap;
+    }
+    .seq-chip.done { border-color: rgba(16, 185, 129, 0.55); color: #a7f3d0; }
+    .seq-chip.active { background: #0c2d48; border-color: #fde047; color: #fef08a; box-shadow: 0 0 10px rgba(251, 191, 36, 0.45); }
+    .tl-caption { font-size: 10.8px; color: #cbd5e1; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .st-row-strip {
+      display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+      border-top: 1px dashed rgba(51, 65, 85, 0.7); padding-top: 4px;
+    }
+    .st-pill-btn {
+      padding: 2px 7px; border-radius: 5px; font-size: 10px; font-weight: 700;
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #2b4570; color: #94a3b8; cursor: pointer;
+    }
+    .st-pill-btn:hover { border-color: var(--accent); color: #f8fafc; }
+    .st-pill-btn.active { border-color: var(--amber); background: rgba(120, 53, 15, 0.52); color: #fde047; }
+
+    /* ================= VECTOR DOM 3D LABELS (1:1 dma_heap_3d.html) ================= */
+    .label-3d {
+      position: absolute; transform: translate(-50%, -100%);
+      font-size: calc(10.2px * var(--lbl-zoom, 1));
+      font-family: "Noto Sans CJK SC", ui-monospace, monospace; color: #f8fafc;
+      background: rgba(10, 18, 34, 0.93); border: 1px solid rgba(56, 189, 248, 0.65);
+      border-radius: 5px;
+      padding: calc(2px * var(--lbl-zoom, 1)) calc(6px * var(--lbl-zoom, 1));
+      white-space: nowrap; pointer-events: auto; cursor: pointer; user-select: none;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.58);
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    .label-3d:hover { border-color: #fbbf24; z-index: 20; }
+    .label-3d.tree-row {
+      transform: translate(12px, -50%);
+      text-align: left;
+      border-left: 3px solid rgba(56, 189, 248, 0.95);
+      font-size: calc(8.4px * var(--lbl-zoom, 1));
+      padding: calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1));
+      max-width: 195px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .label-3d.tree-active-now {
+      border-color: #fde047 !important; border-left: 4px solid #fde047 !important;
+      background: rgba(120, 53, 15, 0.96) !important; color: #fef08a !important;
+      font-weight: 800; box-shadow: 0 0 14px rgba(251, 191, 36, 0.62); z-index: 18;
+    }
+    .label-3d.tree-done { border-left: 3px solid #10b981 !important; color: #a7f3d0; }
+    .label-3d.zone-hdr {
+      transform: translate(-50%, -100%); font-weight: 800;
+      border-color: var(--amber); color: #fef3c7; background: rgba(12, 22, 42, 0.95);
+      font-size: calc(10.6px * var(--lbl-zoom, 1));
+    }
+    .label-3d.conduit-badge {
+      transform: translate(-50%, -50%); font-weight: 800;
+      border-radius: 999px; background: rgba(8, 15, 29, 0.95);
+      font-size: calc(10px * var(--lbl-zoom, 1));
+    }
+    .label-3d.mech-pill {
+      transform: translate(-50%, -50%);
+      font-size: calc(9.2px * var(--lbl-zoom, 1));
+      border-color: rgba(56, 189, 248, 0.72); color: #e0f2fe;
+      max-width: 240px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .label-3d.chain-lit {
+      border-color: #fbbf24 !important; color: #fef08a !important;
+      background: rgba(45, 28, 8, 0.96) !important; box-shadow: 0 0 14px rgba(251, 191, 36, 0.65); z-index: 19;
+    }
+
+    /* ================= 3D STRUCT TOWER DOM CARDS (1:1 Tab 5 .t4-struct-card) ================= */
+    .t4-struct-card {
+      position: absolute; pointer-events: auto;
+      display: flex; flex-direction: column;
+      background: rgba(8, 15, 30, 0.95); border: 1.5px solid #38bdf8;
+      border-radius: 8px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.8), 0 0 16px rgba(56, 189, 248, 0.2);
+      backdrop-filter: blur(8px); overflow: hidden;
+      transform: translate(-50%, -50%);
+    }
+    .t4-struct-card.is-child { border-color: #fbbf24; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.82), 0 0 18px rgba(251, 191, 36, 0.24); }
+    .t4-sc-head {
+      padding: 4px 7px; background: rgba(15, 23, 42, 0.98);
+      border-bottom: 1px solid #1e3a5f; cursor: move; user-select: none;
+    }
+    .t4-sc-title-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .t4-sc-name { font-family: ui-monospace, monospace; font-size: 10.6px; font-weight: 800; color: #7dd3fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t4-struct-card.is-child .t4-sc-name { color: #fde047; }
+    .t4-sc-loc-inline { font-family: ui-monospace, monospace; font-size: 8.6px; color: #34d399; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+    .t4-sc-close {
+      background: rgba(244, 63, 94, 0.18); border: 1px solid rgba(244, 63, 94, 0.55);
+      color: #fda4af; border-radius: 4px; padding: 0 5px; font-size: 10px; cursor: pointer;
+    }
+    .t4-sc-colhdr {
+      display: grid; grid-template-columns: minmax(86px, 46%) 1fr; gap: 4px;
+      padding: 2px 5px; background: rgba(14, 116, 144, 0.25);
+      border-bottom: 1px solid #1e3a5f; font-family: ui-monospace, monospace;
+      font-size: 8.4px; font-weight: 800; color: #7dd3fc;
+    }
+    .t4-sc-fields {
+      flex: 1; overflow-y: auto; padding: 2.5px 3.5px; display: flex; flex-direction: column; gap: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8.6px;
+    }
+    .t4-sf-row {
+      padding: 2px 4px; border-radius: 4px; border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.86);
+      display: grid; grid-template-columns: minmax(86px, 46%) 1fr; gap: 4px; align-items: center;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .t4-sf-row:hover { border-color: #38bdf8; background: rgba(14, 165, 233, 0.18); }
+    .t4-sf-row.has-sub { border-left: 3px solid #fbbf24; background: rgba(120, 53, 15, 0.34); }
+    .t4-sf-row.is-expanded { border-color: #fde047; background: rgba(120, 53, 15, 0.62); }
+    .t4-sf-col1 { color: #e2e8f0; border-right: 1px dashed rgba(51, 65, 85, 0.85); padding-right: 4px; overflow-wrap: break-word; }
+    .t4-sf-val { color: #a7f3d0; font-size: 8.6px; overflow-wrap: break-word; }
+    .t4-sf-row.has-sub .t4-sf-val { color: #fde047; font-weight: 700; }
+
+    /* ================= 3D OS SHELL CARD (1:1 dma_heap_3d.html .t4-shell-card) ================= */
+    .t4-shell-card {
+      position: absolute; pointer-events: auto;
+      display: flex; flex-direction: column;
+      background: rgba(3, 10, 18, 0.96); border: 2px solid #22c55e;
+      border-radius: 10px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85), 0 0 22px rgba(34, 197, 94, 0.22);
+      transform: translate(-50%, -50%); overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .t4-sh-head {
+      padding: 6px 10px; background: rgba(10, 25, 42, 0.98);
+      border-bottom: 1px solid #14532d; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      cursor: move; user-select: none;
+    }
+    .t4-sh-title { font-size: 11.2px; font-weight: 800; color: #86efac; white-space: nowrap; }
+    .t4-sh-badge {
+      font-size: 9.8px; padding: 1px 7px; border-radius: 999px; font-weight: 700;
+      background: rgba(34, 197, 94, 0.18); border: 1px solid #22c55e; color: #bbf7d0; white-space: nowrap;
+    }
+    .t4-sh-badge.diff-mod { background: rgba(245, 158, 11, 0.2); border-color: #fbbf24; color: #fef08a; }
+    .t4-sh-badge.diff-del { background: rgba(244, 63, 94, 0.2); border-color: #fb7185; color: #fecdd3; }
+    .t4-tree-body {
+      flex: 1; overflow-y: auto; padding: 7px 9px; font-size: 10.6px; line-height: 1.44; color: #cbd5e1;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .t4-tree-toggle-all { padding: 1px 6px; font-size: 10px; border-radius: 4px; border: 1px solid #1e3a5f; background: #0f172a; color: #7dd3fc; cursor: pointer; }
+    .t4-tree-dir { display: flex; align-items: center; gap: 4px; padding: 2px 5px; border-radius: 4px; cursor: pointer; color: #93c5fd; font-weight: 700; white-space: nowrap; }
+    .t4-tree-dir:hover { background: rgba(56, 189, 248, 0.16); }
+    .t4-tree-dir.has-add { color: #86efac; background: rgba(21, 128, 61, 0.30); border-left: 3px solid #4ade80; }
+    .t4-tree-dir.has-mod { color: #fde047; background: rgba(146, 64, 14, 0.30); border-left: 3px solid #fbbf24; }
+    .t4-tree-dir.has-del { color: #fecdd3; background: rgba(159, 18, 57, 0.34); border-left: 3px solid #f43f5e; }
+    .t4-tree-guide { color: #475569; white-space: pre; flex-shrink: 0; }
+    .t4-tree-cnt { margin-left: auto; font-size: 9.5px; color: #64748b; padding: 0 3px; }
+    .t4-tree-file { display: flex; align-items: center; gap: 4px; padding: 2px 5px; border-radius: 4px; }
+    .t4-sh-add { color: #bbf7d0; background: rgba(21, 128, 61, 0.56); border-left: 3px solid #4ade80; font-weight: 700; }
+    .t4-sh-mod { color: #fef08a; background: rgba(146, 64, 14, 0.58); border-left: 3px solid #fbbf24; font-weight: 700; }
+    .t4-sh-del { color: #fecdd3; background: rgba(159, 18, 57, 0.58); border-left: 3px solid #f43f5e; font-weight: 700; }
+    .t4-sh-del .t4-tree-ftext { text-decoration: line-through; }
+
+    /* ================= COLLAPSIBLE BOTTOM SOURCE DOCK (1:1 Tab 7) ================= */
+    #code-dock {
+      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 18;
+      width: min(94%, 920px);
+      background: rgba(6, 11, 22, 0.94); border: 1px solid #2b4c7e; border-radius: 9px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    #code-dock.collapsed #code-dock-body { display: none; }
+    .dock-head {
+      padding: 5px 10px; background: rgba(12, 22, 42, 0.96);
+      border-bottom: 1px solid #1e3a5f;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .dock-path { font-family: ui-monospace, monospace; font-size: 10.6px; color: var(--amber); font-weight: 700; }
+    .dock-func { font-family: ui-monospace, monospace; font-size: 10.6px; color: var(--accent); font-weight: 800; }
+    .dock-vars { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    .var-chip {
+      padding: 1.5px 6px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 9.8px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.45); color: #a7f3d0;
+    }
+    .dock-toggle {
+      padding: 2px 8px; border-radius: 4px; border: 1px solid #334155;
+      background: #0f172a; color: #cbd5e1; font-size: 10.2px; cursor: pointer;
+    }
+    .dock-toggle:hover { border-color: var(--accent); color: #fff; }
+    #code-dock-body {
+      padding: 6px 10px; max-height: 145px; overflow-y: auto;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.2px; line-height: 1.42;
+    }
+    .dock-col {
+      background: rgba(10, 18, 34, 0.78); border: 1px solid #1e293b; border-radius: 6px;
+      padding: 5px 8px; white-space: pre; tab-size: 2; color: #bae6fd; overflow-x: auto;
+    }
+    .dock-col-hdr { font-size: 9.6px; font-weight: 800; color: var(--green); margin-bottom: 3px; display: block; }
+
+    /* ================= HOVER TOOLTIP & STATUS BADGE ================= */
+    #tooltip {
+      position: fixed; z-index: 50; display: none; pointer-events: none; max-width: 340px;
+      background: rgba(6, 12, 24, 0.96); border: 1.5px solid var(--amber); border-radius: 8px;
+      padding: 8px 10px; font-size: 11px; line-height: 1.42; color: #e2e8f0;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8);
+    }
+    #tooltip .tt-t { font-weight: 800; color: #fef08a; margin-bottom: 3px; font-family: ui-monospace, monospace; }
+    #engine-badge {
+      position: absolute; bottom: 8px; left: 22px; z-index: 12;
+      padding: 3px 8px; border-radius: 5px; font-size: 9.8px;
+      background: rgba(8, 15, 29, 0.82); border: 1px solid #1e3150; color: #94a3b8;
+      pointer-events: none;
+    }
+
+    /* ================= INVENTORY MODAL ================= */
+    #inventory-modal {
+      position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center;
+      background: rgba(2, 6, 16, 0.85); backdrop-filter: blur(6px); padding: 24px;
+    }
+    #inventory-modal.open { display: flex; }
+    .inv-box {
+      width: min(1240px, 95vw); max-height: 86vh; background: #0a1222;
+      border: 1px solid #38bdf8; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .inv-head {
+      padding: 12px 16px; background: #0f172a; border-bottom: 1px solid #1e293b;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .inv-head h3 { font-size: 14px; color: #f8fafc; }
+    .inv-body { overflow: auto; padding: 12px 16px; }
+    table.inv-table { width: 100%; border-collapse: collapse; font-size: 11.4px; }
+    table.inv-table th {
+      text-align: left; padding: 8px; background: #0f1c32; color: #7dd3fc;
+      border-bottom: 1px solid #264873; position: sticky; top: 0;
+    }
+    table.inv-table td { padding: 7px 8px; border-bottom: 1px solid #16233b; vertical-align: top; line-height: 1.44; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hdr-title">
+      <span class="pill-main">DMA-Heap 全景 3D</span>
+      <h1>L1→L5 架构全景</h1>
+    </div>
+    <div class="tab-bar" id="scenario-tabs"></div>
+    <div class="hdr-links">
+      <button class="hdr-btn hl" id="btn-inventory">全库 12 包总账</button>
+      <a class="hdr-btn" href="../model_library_3d.html?view=atlas">模型库(26模板)</a>
+      <a class="hdr-btn" href="./dma_heap_3d.html">原核架构 7 视图</a>
+      <a class="hdr-btn" href="./index.html">&lt;- 首页</a>
+    </div>
+  </header>
+
+  <div id="app">
+    <!-- LEFT SIDEBAR (300px, exact dma_heap_3d style) -->
+    <aside class="sidebar left">
+      <div class="brand-card">
+        <h2 id="left-sc-title">全项目调用全景</h2>
+        <p id="left-sc-desc">L1->L5 垂直架构视角，完整对照用户态 caller 到内核 carveout / gen_pool 与 Real C Structs。</p>
+        <span class="sched-pill" id="sched-badge">内核态 + 用户态全栈</span>
+      </div>
+
+      <div>
+        <div class="sec-title">0. 宏观分层对照 (L1 -&gt; L5)</div>
+        <div class="card" id="macro-layers-card">
+          <div class="macro-line"><b style="color:#d97706;">L1/L2</b>：左区 <code style="color:#7dd3fc;">T01</code> 时序调用树 (随滚轮向量缩放)</div>
+          <div class="macro-line"><b style="color:#38bdf8;">L3/L4</b>：中左 <code style="color:#7dd3fc;">ModelLibrary3D</code> 核内机制实体</div>
+          <div class="macro-line"><b style="color:#fbbf24;">Struct</b>：中右 <code style="color:#fde047;">T10</code> 3D 结构体塔 (点击指针递归展开)</div>
+          <div class="macro-line"><b style="color:#22c55e;">L5 OS</b>：远右 <code style="color:#86efac;">T16</code> Live 文件树 (/dev /sys /proc)</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">1. 本场景调用需求 &amp; 驱动核心逻辑</div>
+        <div class="card">
+          <div class="kv-box" id="summary-kv"></div>
+          <div id="driver-logic" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">2. 本拍关联 C 结构体 (点击在 3D 展开)</div>
+        <div class="card">
+          <div class="struct-pick-grid" id="struct-pick-grid"></div>
+          <div style="font-size:10px;color:#94a3b8;line-height:1.35;">点击任意结构体即挂载为 Zone 3 3D 主塔；点击卡片中带 <span style="color:#fde047;">▸</span> 的嵌套成员可在右侧递归展开子结构体。</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">3. 真实仓库源码落点 &amp; 视图控制</div>
+        <div class="card">
+          <div id="caller-list" style="display:flex;flex-direction:column;gap:4px;"></div>
+          <div class="btn-row-2" style="margin-top:4px;">
+            <button class="ctrl-btn active-on" id="btn-toggle-labels">浮标: 开</button>
+            <button class="ctrl-btn active-on" id="btn-toggle-structs">结构体塔: 开</button>
+          </div>
+          <div class="btn-row-2">
+            <button class="ctrl-btn active-on" id="btn-toggle-shell">3D Shell: 开</button>
+            <button class="ctrl-btn" id="btn-toggle-dock">源码面板: 开</button>
+          </div>
+          <button class="ctrl-btn" id="btn-drag-mode">拖拽 3D 区域模式: 关</button>
+          <button class="ctrl-btn primary" id="btn-reset-cam">重置全览 3D 视角</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER 3D STAGE -->
+    <main id="stage">
+      <div id="stage-canvas-host"></div>
+      <canvas id="stage-overlay-canvas"></canvas>
+      <svg id="leader-svg"></svg>
+      <div id="label-layer"></div>
+      <div id="struct-layer"></div>
+      <div id="shell-layer"></div>
+
+      <button class="edge-toggle left" id="btn-edge-left" title="折叠/展开左侧控制面板">◀</button>
+      <button class="edge-toggle right" id="btn-edge-right" title="折叠/展开右侧详情面板">▶</button>
+
+      <div class="hud-top">
+        <div class="legend">
+          <span><i class="dot" style="background:#d97706;"></i>L1→L4 调用树(T01)</span>
+          <span><i class="dot" style="background:#38bdf8;"></i>机制实体(ModelLib)</span>
+          <span><i class="dot" style="background:#fbbf24;"></i>C 结构体塔(T10)</span>
+          <span><i class="dot" style="background:#22c55e;"></i>Live Shell(T16)</span>
+          <span><i class="dot" style="background:#a78bfa;"></i>因果流管线</span>
+        </div>
+        <div class="hint-pill">
+          <span id="chain-status-text">滚轮放大文字同步缩放 · 点击 3D 节点更新右栏</span>
+          <span id="engine-badge" style="position:static;border:none;padding:1px 6px;background:rgba(14,165,233,0.14);color:#7dd3fc;">WebGL</span>
+        </div>
+      </div>
+
+      <div class="seq-banner">
+        <div class="tl-row">
+          <span style="color:#94a3b8;font-weight:800;font-size:10.5px;">时序演进:</span>
+          <button id="btn-tl-reset" class="tl-btn subtle">⏮ 从 B1</button>
+          <button id="btn-tl-play" class="tl-btn">▶ 播放全程</button>
+          <button id="btn-tl-prev" class="tl-btn subtle">◀</button>
+          <button id="btn-tl-next" class="tl-btn subtle">▶</button>
+          <span id="beat-chips-host" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
+          <button id="btn-mode-hero" class="tl-btn subtle active">🌐 4区协同</button>
+          <button id="btn-mode-pano" class="tl-btn subtle">🗂 6站阶梯</button>
+        </div>
+        <div id="timeline-caption" class="tl-caption">就绪。</div>
+        <div class="st-row-strip" id="station-strip"></div>
+      </div>
+
+      <!-- COLLAPSIBLE BOTTOM SOURCE & VARS DOCK -->
+      <div id="code-dock">
+        <div class="dock-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="dock-path" id="dock-path">drivers/dma-buf/dma-heap.c</span>
+            <span class="dock-func" id="dock-func">dma_heap_ioctl()</span>
+            <div class="dock-vars" id="dock-vars"></div>
+          </div>
+          <button class="dock-toggle" id="btn-dock-collapse">▾ 收起源码</button>
+        </div>
+        <div id="code-dock-body">
+          <div class="dock-col"><span class="dock-col-hdr" id="dock-u-hdr">L1/L2 用户态真实调用</span><div id="dock-u-code"></div></div>
+          <div class="dock-col"><span class="dock-col-hdr" id="dock-k-hdr">L3/L4 内核真实源码 (drivers/dma-buf/)</span><div id="dock-k-code"></div></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT INSPECTOR (375px, 1:1 dma_heap_3d.html) -->
+    <aside class="sidebar right">
+      <div>
+        <div class="sec-title">选中节点 / 链路高亮 / 本拍解析</div>
+        <div class="card">
+          <div id="inspect-header" class="inspect-title">本拍焦点节点</div>
+          <div id="inspect-pills"></div>
+          <p id="inspect-desc" class="inspect-desc">点击左侧结构体、3D 节点或底部节拍即可实时联动高亮。</p>
+          <div class="btn-row-2">
+            <button class="ctrl-btn sync" id="btn-focus-struct">🧱 聚焦 3D 结构体</button>
+            <button class="ctrl-btn primary" id="btn-focus-mech">🎯 聚焦机制模型</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">内核 &amp; 业务 C 结构体真实字段 &amp; 链路</div>
+        <div class="card">
+          <div id="inspect-kv" class="kv"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">真实仓内源码定位与同步片段</div>
+        <div class="card">
+          <div id="inspect-loc">drivers/dma-buf/dma-heap.c</div>
+          <pre id="inspect-code">// 选择节拍或节点查看 C 源码...</pre>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">触发入口 -&gt; 持有链 -&gt; 释放回收闭环</div>
+        <div class="card">
+          <div id="inspect-triggers" class="inspect-desc" style="font-size:10.8px;"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="tooltip"></div>
+
+  <div id="inventory-modal">
+    <div class="inv-box">
+      <div class="inv-head">
+        <h3>全仓库 DMA-Heap / Carveout 真实调用总账（已核对源码）</h3>
+        <button class="hdr-btn" id="btn-close-inv">✕ 关闭</button>
+      </div>
+      <div class="inv-body">
+        <table class="inv-table">
+          <thead>
+            <tr>
+              <th>业务模块包</th>
+              <th>核心源文件</th>
+              <th>open 的设备节点</th>
+              <th>ioctl 申请大小与策略</th>
+              <th>驱动与链路大逻辑</th>
+              <th>释放时机</th>
+            </tr>
+          </thead>
+          <tbody id="inv-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./vendor/prefab_builders_kit.js"></script>
+  <script src="./vendor/model_library_builders.js"></script>
+  <script src="./project_structs_data.js"></script>
+  <script src="./tab7_func_sources.js"></script>
+  <script src="./dma_heap_scenarios_data.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    const DATA = window.DMA_HEAP_SCENARIOS_DATA;
+    const MLIB = window.ModelLibrary3D;
+    const PREFABS = window.CodeExplainer3DPrefabs || {};
+    const STRUCT_DB = window.PROJECT_STRUCT_DB || {};
+    const FUNC_DB = window.TAB7_FUNC_SOURCES || {};
+    if (!DATA || !DATA.scenarios) {
+      document.getElementById('inspect-desc').textContent = '数据文件 dma_heap_scenarios_data.js 未加载。';
+      return;
+    }
+
+    const SCENARIOS = DATA.scenarios;
+    const scenarioKeys = Object.keys(SCENARIOS);
+
+    const state = {
+      scenario: scenarioKeys[0],
+      beatIdx: 0,
+      playing: false,
+      lastTick: performance.now(),
+      viewMode: 'hero', // 'hero' (4-Zone Full Scale) | 'panorama' (6-station stepped) | 'single' (1 station close-up)
+      focusZone2StationId: null, // override Zone 2 station if clicked
+      showLabels: true,
+      showStructs: true,
+      showShell: true,
+      dragMode: false,
+      userCameraDirty: false,
+      hasWebGL: false,
+      lastError: '',
+      structChain: [], // [{ structId, parentCol, parentFieldIdx, parentFieldFrac }]
+      selectedMeta: null
+    };
+
+    const appEl = document.getElementById('app');
+    const stageEl = document.getElementById('stage');
+    const hostEl = document.getElementById('stage-canvas-host');
+    const ovCanvas = document.getElementById('stage-overlay-canvas');
+    const ovCtx = ovCanvas.getContext('2d');
+    const leaderSvg = document.getElementById('leader-svg');
+    const labelLayer = document.getElementById('label-layer');
+    const structLayer = document.getElementById('struct-layer');
+    const shellLayer = document.getElementById('shell-layer');
+    const tooltipEl = document.getElementById('tooltip');
+
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    function fieldDeclHtml(f) {
+      if (f && f.decl) return esc(String(f.decl));
+      const t = String((f && f.type) || ''), n = String((f && f.name) || '');
+      if (/\(\*[A-Za-z_]/.test(t) && t.indexOf(n) >= 0) return esc(t);
+      if (/\[[^\]]*\]$/.test(n)) return esc(t + ' ' + n);
+      return esc(t + (/[*\s]$/.test(t) ? '' : ' ') + n);
+    }
+
+    let scene = null, camera = null, renderer = null, controls = null, grid = null, stageGroup = null;
+    let labels = [];        // DOM .label-3d bindings: { mesh, worldPos?, el, lineEl, dotEl, anchorCfg, cls, onClick }
+    let structTowers = [];  // [{ colIdx, worldX, towerW, towerH, towerD, cardEl, structId, userDx, userDy, tG }]
+    let shellRec = null;    // { mesh, w, h, d, cardEl }
+    let stationTicks = [];
+    let pipeParticles = [];
+    let interactables = []; // THREE objects with userData._meta
+    let cameraGoal = null;
+    let swOrbit = { target: new THREE.Vector3(2, 2, 0), theta: 0.08, phi: 1.40, radius: 74, dragging: false, lastX: 0, lastY: 0 };
+    let lastFrameMs = performance.now();
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    function forwardWheelToCanvas(el) {
+      if (!el) return;
+      el.addEventListener('wheel', ev => {
+        const scroller = ev.target.closest('.t4-sc-fields, .t4-tree-body');
+        if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) {
+          const atTop = scroller.scrollTop <= 0 && ev.deltaY < 0;
+          const atBot = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2 && ev.deltaY > 0;
+          if (!atTop && !atBot) return;
+        }
+        const targetEl = state.hasWebGL && renderer ? renderer.domElement : ovCanvas;
+        if (!targetEl) return;
+        ev.preventDefault();
+        try {
+          targetEl.dispatchEvent(new WheelEvent('wheel', {
+            deltaX: ev.deltaX, deltaY: ev.deltaY, deltaMode: ev.deltaMode,
+            clientX: ev.clientX, clientY: ev.clientY, ctrlKey: ev.ctrlKey,
+            bubbles: true, cancelable: true
+          }));
+        } catch (_) {}
+      }, { passive: false });
+    }
+
+    function initSceneAndCamera() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050a14);
+      scene.add(new THREE.AmbientLight(0xffffff, 1.38));
+      scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.92));
+      const d1 = new THREE.DirectionalLight(0xffffff, 1.05);
+      d1.position.set(16, 26, 40);
+      const d2 = new THREE.DirectionalLight(0x7dd3fc, 0.52);
+      d2.position.set(-22, -12, 32);
+      scene.add(d1, d2);
+
+      grid = new THREE.GridHelper(160, 64, 0x1e3a5f, 0x0b1528);
+      grid.position.y = -9.2;
+      scene.add(grid);
+
+      camera = new THREE.PerspectiveCamera(35, 1.5, 0.2, 600);
+      camera.position.set(4, 6.5, 76);
+      stageGroup = new THREE.Group();
+      scene.add(stageGroup);
+
+      // WebGL safe init (include failIfMajorPerformanceCaveat: false for SwiftShader & Linux VMs)
+      const glCanvas = document.createElement('canvas');
+      let rawCtx = null;
+      const trials = [
+        ['webgl2', { antialias: true, alpha: false, failIfMajorPerformanceCaveat: false }],
+        ['webgl', { antialias: true, alpha: false, failIfMajorPerformanceCaveat: false }],
+        ['webgl', { antialias: false, failIfMajorPerformanceCaveat: false }],
+        ['experimental-webgl', { antialias: false }]
+      ];
+      for (const [kind, attrs] of trials) {
+        try { rawCtx = glCanvas.getContext(kind, attrs); if (rawCtx) break; } catch (_) {}
+      }
+      if (rawCtx) {
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas: glCanvas, context: rawCtx, antialias: true, alpha: false });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          hostEl.appendChild(renderer.domElement);
+          state.hasWebGL = true;
+          if (typeof THREE.OrbitControls === 'function') {
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.08;
+            controls.minDistance = 12;
+            controls.maxDistance = 260;
+            controls.addEventListener('start', () => { state.userCameraDirty = true; cameraGoal = null; });
+          }
+          renderer.domElement.addEventListener('wheel', () => { state.userCameraDirty = true; cameraGoal = null; }, { passive: true });
+          const rel = () => { try { renderer.dispose(); } catch (_) {} };
+          window.addEventListener('pagehide', rel, { once: true });
+        } catch (err) {
+          state.hasWebGL = false;
+          state.lastError = String(err.message || err);
+        }
+      } else {
+        state.lastError = 'Software3D';
+      }
+      ovCanvas.style.pointerEvents = state.hasWebGL ? 'none' : 'auto';
+      if (hostEl) hostEl.style.display = state.hasWebGL ? 'block' : 'none';
+      if (ovCanvas && !state.hasWebGL) {
+        ovCanvas.addEventListener('pointerdown', e => {
+          swOrbit.dragging = true; swOrbit.lastX = e.clientX; swOrbit.lastY = e.clientY;
+          state.userCameraDirty = true; cameraGoal = null;
+          try { ovCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+        ovCanvas.addEventListener('pointermove', e => {
+          if (!swOrbit.dragging) return;
+          swOrbit.theta -= (e.clientX - swOrbit.lastX) * 0.007;
+          swOrbit.phi = Math.max(0.25, Math.min(Math.PI * 0.48, swOrbit.phi - (e.clientY - swOrbit.lastY) * 0.006));
+          swOrbit.lastX = e.clientX; swOrbit.lastY = e.clientY;
+          applySwOrbitToCamera();
+        });
+        ovCanvas.addEventListener('pointerup', e => { swOrbit.dragging = false; try { ovCanvas.releasePointerCapture(e.pointerId); } catch (_) {} });
+        ovCanvas.addEventListener('wheel', e => {
+          e.preventDefault(); state.userCameraDirty = true; cameraGoal = null;
+          swOrbit.radius = Math.max(12, Math.min(220, swOrbit.radius * (e.deltaY > 0 ? 1.08 : 0.92)));
+          applySwOrbitToCamera();
+        }, { passive: false });
+      }
+    }
+
+    function applySwOrbitToCamera() {
+      if (!camera) return;
+      const sinP = Math.sin(swOrbit.phi);
+      camera.position.set(
+        swOrbit.target.x + swOrbit.radius * sinP * Math.sin(swOrbit.theta),
+        swOrbit.target.y + swOrbit.radius * Math.cos(swOrbit.phi),
+        swOrbit.target.z + swOrbit.radius * sinP * Math.cos(swOrbit.theta)
+      );
+      camera.lookAt(swOrbit.target);
+    }
+
+    function disposeGroup(g) {
+      if (!g) return;
+      g.traverse(obj => {
+        if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+        if (obj.material) {
+          const ms = Array.isArray(obj.material) ? obj.material : [obj.material];
+          ms.forEach(m => { if (m.map && typeof m.map.dispose === 'function') m.map.dispose(); if (typeof m.dispose === 'function') m.dispose(); });
+        }
+      });
+    }
+
+    function createLabel(meshOrPos, text, opts = {}) {
+      const el = document.createElement('div');
+      el.className = 'label-3d ' + (opts.cls || '');
+      el.textContent = text;
+      if (opts.title) el.title = opts.title;
+      forwardWheelToCanvas(el);
+      if (typeof opts.onClick === 'function') {
+        el.addEventListener('click', ev => { ev.stopPropagation(); opts.onClick(el); });
+      }
+      labelLayer.appendChild(el);
+
+      let lineEl = null, dotEl = null;
+      if (opts.tether !== false) {
+        lineEl = document.createElementNS(SVG_NS, 'line');
+        lineEl.setAttribute('stroke', opts.lineColor || 'rgba(56, 189, 248, 0.65)');
+        lineEl.setAttribute('stroke-width', '1.25');
+        dotEl = document.createElementNS(SVG_NS, 'circle');
+        dotEl.setAttribute('r', '2.6');
+        dotEl.setAttribute('fill', opts.dotColor || '#38bdf8');
+        leaderSvg.appendChild(lineEl);
+        leaderSvg.appendChild(dotEl);
+      }
+
+      const isObj = Boolean(meshOrPos && meshOrPos.isObject3D);
+      const wPos = (!isObj && meshOrPos && meshOrPos._worldPos) ? meshOrPos._worldPos.clone() : ((!isObj && meshOrPos && typeof meshOrPos.x === 'number') ? meshOrPos : null);
+      const rec = {
+        mesh: isObj ? meshOrPos : null,
+        worldPos: wPos,
+        el, lineEl, dotEl,
+        dx: opts.dx || 0, dy: opts.dy || 0, yOffset: opts.yOffset || 0,
+        anchorCfg: opts.anchorCfg || { ax: 0, ay: 0, az: 0, attach: 'bottom' },
+        meta: opts.meta || null
+      };
+      labels.push(rec);
+      return rec;
+    }
+
+    function normalizeModelLibraryMeshes(innerGroup) {
+      const unboxed = [];
+      const maxAniso = (state.hasWebGL && renderer && renderer.capabilities)
+        ? Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4) : 4;
+      innerGroup.traverse(obj => {
+        if ((obj.isLineSegments || obj.isLine) && obj.material) {
+          const lm = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          if (lm && lm.transparent && (lm.opacity === undefined || lm.opacity >= 0.78)) {
+            lm.transparent = false; lm.opacity = 1.0; lm.depthWrite = true;
+          }
+        }
+        if (obj.isMesh && obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          let mainMat = null;
+          mats.forEach(mat => {
+            if (!mat.map && mat.transparent && (mat.opacity === undefined || mat.opacity >= 0.78)) {
+              mat.transparent = false; mat.opacity = 1.0; mat.depthWrite = true; obj.renderOrder = 0;
+            } else if (!mat.map && mat.transparent && mat.opacity < 0.78) {
+              mat.depthWrite = false; obj.renderOrder = 1;
+            }
+            if (mat.map) {
+              if (mat.opacity === undefined || mat.opacity >= 0.94) {
+                mat.transparent = false; mat.alphaTest = 0; mat.depthWrite = true; obj.renderOrder = 0;
+              } else {
+                mat.depthWrite = false; obj.renderOrder = 2;
+              }
+              mat.polygonOffset = true; mat.polygonOffsetFactor = -3; mat.polygonOffsetUnits = -6;
+              mat.map.generateMipmaps = true;
+              mat.map.minFilter = THREE.LinearMipmapLinearFilter;
+              mat.map.magFilter = THREE.LinearFilter;
+              mat.map.anisotropy = maxAniso;
+              mat.map.needsUpdate = true;
+            }
+            if (!mainMat) mainMat = mat;
+          });
+          if (obj.geometry && obj.geometry.type === 'PlaneGeometry' && mainMat && mainMat.map) {
+            const nrm = new THREE.Vector3(0, 0, 0.085).applyEuler(obj.rotation);
+            obj.position.add(nrm);
+            const sibBoxes = (obj.parent ? obj.parent.children : []).filter(c => c !== obj && c.isMesh && c.geometry && c.geometry.type === 'BoxGeometry');
+            if (!sibBoxes.length && obj.geometry.parameters) unboxed.push(obj);
+          }
+        }
+      });
+      unboxed.forEach(sign => {
+        const pw = (sign.geometry.parameters && sign.geometry.parameters.width) || 4;
+        const ph = (sign.geometry.parameters && sign.geometry.parameters.height) || 1;
+        const bk = new THREE.Mesh(
+          new THREE.BoxGeometry(pw + 0.16, ph + 0.14, 0.16),
+          new THREE.MeshPhongMaterial({ color: 0x07101f, shininess: 28 })
+        );
+        bk.position.copy(sign.position).add(new THREE.Vector3(0, 0, -0.11).applyEuler(sign.rotation));
+        bk.rotation.copy(sign.rotation);
+        const rim = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(pw + 0.18, ph + 0.16, 0.17)),
+          new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+        );
+        rim.position.copy(bk.position); rim.rotation.copy(bk.rotation);
+        sign.parent.add(bk, rim);
+      });
+    }
+
+    // ---------- INSPECTOR SYNC (1:1 dma_heap_3d.html Right Sidebar + Bottom Dock) ----------
+    function setInspector(meta) {
+      if (!meta) return;
+      state.selectedMeta = meta;
+      document.getElementById('inspect-header').textContent = meta.title || '节点详情';
+      const pillsEl = document.getElementById('inspect-pills');
+      pillsEl.innerHTML = (meta.pills || []).map(([cls, txt]) => `<span class="pill ${esc(cls)}">${esc(txt)}</span>`).join('');
+      document.getElementById('inspect-desc').textContent = meta.desc || '';
+
+      const kvEl = document.getElementById('inspect-kv');
+      const kvEntries = Object.entries(meta.kv || {});
+      kvEl.innerHTML = kvEntries.length
+        ? kvEntries.map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join('')
+        : '<div class="k">状态</div><div class="v">已关联当前节拍上下文</div>';
+
+      document.getElementById('inspect-loc').textContent = meta.loc || 'drivers/dma-buf/dma-heap.c';
+      document.getElementById('inspect-code').textContent = meta.code || '// 暂无源码片段';
+      document.getElementById('inspect-triggers').textContent = meta.triggers || '';
+    }
+
+    function updateRightAndDockForBeat() {
+      const sc = SCENARIOS[state.scenario];
+      const beat = sc.beats[state.beatIdx] || sc.beats[0];
+      const fRec = FUNC_DB[beat.funcKey] || null;
+      const st0 = sc.stations[0];
+      const p0 = st0 ? Object.assign({}, st0.baseParams || {}, (st0.paramsByBeat && st0.paramsByBeat[state.beatIdx]) || {}) : {};
+      const actIdx = Math.min(((p0.steps || []).length || 1) - 1, Math.max(0, p0.activeStep || 0));
+      const actStep = (p0.steps && p0.steps[actIdx]) || null;
+
+      // Update Bottom Source Dock
+      document.getElementById('dock-path').textContent = (beat.userspaceRef || '') + '  ==>  ' + (fRec ? `${fRec.file}:${Math.abs(fRec.line || 0)}-${fRec.endLine || ''}` : '');
+      document.getElementById('dock-func').textContent = fRec ? (fRec.sig ? fRec.sig.split('(')[0] + '()' : beat.funcKey) : beat.title;
+      const varsHost = document.getElementById('dock-vars');
+      const varsObj = (actStep && actStep.vars) || {};
+      varsHost.innerHTML = Object.entries(varsObj).map(([k, v]) => `<span class="var-chip">${esc(k)}=${esc(v)}</span>`).join('');
+      document.getElementById('dock-u-hdr').textContent = 'L1/L2 用户态真实源码 · ' + (beat.userspaceRef || '');
+      document.getElementById('dock-u-code').textContent = beat.userspaceCode || (actStep && actStep.codeLine) || '// user caller';
+      document.getElementById('dock-k-hdr').textContent = 'L3/L4 内核真实源码 · ' + (fRec ? `${fRec.file}:${Math.abs(fRec.line || 0)}` : '');
+      const kSnippetLines = (fRec && Array.isArray(fRec.lines))
+        ? fRec.lines.slice(0, 14).map(([ln, txt]) => `${String(ln).padStart(4, ' ')} | ${String(txt).replace(/\t/g, '  ')}`).join('\n')
+        : ((actStep && actStep.codeLine) || '// kernel source');
+      document.getElementById('dock-k-code').textContent = kSnippetLines;
+
+      const combinedCode = `/* [L1/L2 用户态] ${beat.userspaceRef || ''} */\n${beat.userspaceCode || ''}\n\n/* [L3/L4 内核] ${fRec ? fRec.file : ''} */\n${kSnippetLines}`;
+
+      setInspector({
+        title: `${sc.tabLabel} · ${beat.title}`,
+        pills: [
+          ['blue', sc.sched || '全栈链路'],
+          ['amber', (beat.structIds || [])[0] ? `struct ${beat.structIds[0]}` : '结构体就绪'],
+          ['green', beat.shell && beat.shell.badge ? beat.shell.badge : 'Live OS']
+        ],
+        desc: beat.logic || '',
+        kv: Object.assign({}, varsObj, beat.kv || {}),
+        loc: `${beat.userspaceRef || ''}\n→ ${fRec ? fRec.file + (fRec.line ? ':' + Math.abs(fRec.line) : '') : ''}`,
+        code: combinedCode,
+        triggers: `入口: ${sc.summary.who}\n设备: ${sc.summary.openNode}\n释放: ${sc.summary.releaseWhen}`
+      });
+    }
+
+    // ---------- BUILD ZONE 1: T01 VERTICAL CHRONO CALL TREE (VECTOR DOM LABELS) ----------
+    function buildZone1CallTree(sc, beat, beatIdx, zoneX) {
+      const st0 = sc.stations[0];
+      const p0 = st0 ? Object.assign({}, st0.baseParams || {}, (st0.paramsByBeat && st0.paramsByBeat[beatIdx]) || {}) : {};
+      const steps = p0.steps || [];
+      const actIdx = Math.min(steps.length - 1, Math.max(0, Number(p0.activeStep) || 0));
+
+      const g = new THREE.Group();
+      g.position.set(zoneX, 1.0, 0);
+      stageGroup.add(g);
+
+      let treeRes = null;
+      if (typeof PREFABS.buildCanonicalChronoCallTree3D === 'function') {
+        const mapped = steps.map((st, idx) => ({
+          lbl: st.lbl,
+          depth: Number(st.depth) || 0,
+          done: idx < actIdx,
+          isDone: idx < actIdx,
+          active: idx === actIdx,
+          isActive: idx === actIdx,
+          id: 'step_' + idx
+        }));
+        treeRes = PREFABS.buildCanonicalChronoCallTree3D(g, {
+          trunkX: -4.2,
+          yTop: 6.2,
+          yBot: -5.6,
+          stepPitch: 2.8,
+          minTrunkH: 13.0,
+          steps: mapped,
+          headerLabel: `[01 · T01] ${st0 ? st0.role : 'L1→L4 调用树'}`,
+          activeIdx: actIdx,
+          baseCol: 0x38bdf8,
+          actCol: 0xfbbf24,
+          doneCol: 0x10b981
+        }, (mesh, text, cls) => {
+          // Capture crisp vector DOM tree-row cards!
+          const m = String(text || '');
+          const isHeader = cls && cls.includes('t4-layer-tag');
+          if (isHeader) return;
+          createLabel(mesh, m.length > 34 ? m.slice(0, 32) + '…' : m, {
+            cls: 'tree-row' + (cls && cls.includes('active') ? ' tree-active-now' : (cls && cls.includes('done') ? ' tree-done' : '')),
+            dx: 10,
+            dy: 0,
+            lineColor: cls && cls.includes('active') ? '#fde047' : 'rgba(56, 189, 248, 0.65)',
+            dotColor: cls && cls.includes('active') ? '#fde047' : '#38bdf8',
+            anchorCfg: { ax: 0, ay: 0, az: 0.2, attach: 'left' },
+            onClick: () => {
+              const foundIdx = steps.findIndex(s => s.lbl === m || m.includes(s.lbl));
+              const stepObj = steps[foundIdx >= 0 ? foundIdx : actIdx];
+              if (!stepObj) return;
+              setInspector({
+                title: `T01 调用步骤 · ${stepObj.lbl}`,
+                pills: [['blue', `depth=${stepObj.depth}`], ['amber', 'L1→L4 时序树']],
+                desc: `当前调用树选中语句：\n${stepObj.codeLine || stepObj.lbl}`,
+                kv: stepObj.vars || {},
+                loc: sc.callers && sc.callers[0] ? sc.callers[0] : 'dma-heap',
+                code: stepObj.codeLine || stepObj.lbl,
+                triggers: '点击任意调用台阶都会把实参变量表同步到右侧细节卡。'
+              });
+            }
+          });
+        });
+      }
+
+      // Header badge at top of Zone 1 chassis
+      const hdrAnchor = new THREE.Object3D();
+      hdrAnchor.position.set(0, 7.6, 0.4);
+      g.add(hdrAnchor);
+      createLabel(hdrAnchor, `01 · T01 L1→L4 时序调用树`, {
+        cls: 'zone-hdr', dy: -4,
+        lineColor: '#fbbf24', dotColor: '#fbbf24',
+        anchorCfg: { ax: 0, ay: -0.4, az: 0, attach: 'bottom' }
+      });
+      return g;
+    }
+
+    // ---------- BUILD ZONE 2: PRIMARY MODELLIBRARY3D MECHANISM (1.0x FULL SCALE) ----------
+    function buildZone2Mechanism(sc, beat, beatIdx, zoneX, targetStId) {
+      const candidates = (sc.stations || []).filter(s => s.id !== 'st0' && s.id !== 'st5');
+      let st = targetStId ? sc.stations.find(s => s.id === targetStId) : null;
+      if (!st) {
+        const pref = (beat.heroStations || []).find(id => id !== 'st0' && id !== 'st5');
+        st = candidates.find(s => s.id === pref) || candidates[0] || sc.stations[0];
+      }
+      if (!st) return null;
+
+      const wrap = new THREE.Group();
+      wrap.position.set(zoneX, 0.2, 0);
+      stageGroup.add(wrap);
+
+      const inner = new THREE.Group();
+      const params = Object.assign({}, st.baseParams || {}, (st.paramsByBeat && st.paramsByBeat[beatIdx]) || {});
+      const collectedLabels = [];
+      if (MLIB && typeof MLIB.renderEntry === 'function') {
+        try {
+          MLIB.renderEntry(st.modelId, inner, (mesh, text, colorHex) => {
+            collectedLabels.push({ mesh, text, colorHex });
+          }, params);
+        } catch (err) {
+          state.lastError = String(err.message || err);
+        }
+      }
+      normalizeModelLibraryMeshes(inner);
+
+      inner.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(inner);
+      let visW = 16, visH = 11, visD = 6;
+      if (!box.isEmpty()) {
+        const sz = new THREE.Vector3(), ct = new THREE.Vector3();
+        box.getSize(sz); box.getCenter(ct);
+        const maxW = state.viewMode === 'single' ? 26.0 : 19.5;
+        const maxH = state.viewMode === 'single' ? 16.5 : 13.5;
+        const scale = Math.min(state.viewMode === 'single' ? 1.25 : 1.05, maxW / Math.max(1, sz.x), maxH / Math.max(1, sz.y));
+        inner.scale.setScalar(scale);
+        inner.position.set(-ct.x * scale, -box.min.y * scale - 4.8, -ct.z * scale);
+        visW = sz.x * scale; visH = sz.y * scale; visD = Math.max(5.0, sz.z * scale);
+      }
+
+      // Clean sleek low base rim (NO ugly tall tilted pedestals!)
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(14, visW + 1.8), 0.36, Math.max(7.2, visD + 1.8)),
+        new THREE.MeshStandardMaterial({ color: 0x0c192d, emissive: 0x0284c7, emissiveIntensity: 0.16, roughness: 0.5 })
+      );
+      base.position.set(0, -5.05, 0);
+      base.add(new THREE.LineSegments(
+        new THREE.EdgesGeometry(base.geometry),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+      ));
+      wrap.add(base, inner);
+
+      // Attach click-inspectable metadata on all inner meshes (reading _plaqueLines!)
+      inner.traverse(ch => {
+        if (ch.isMesh) {
+          ch.userData._meta = {
+            title: `[${st.stepNo} · ${st.modelId}] ${st.role}`,
+            pills: [['blue', st.modelId], ['amber', beat.title.split(' ')[0]]],
+            desc: (ch.userData._plaqueLines && ch.userData._plaqueLines.length)
+              ? `点击卡片内容：\n${ch.userData._plaqueLines.join('\n')}`
+              : (beat.logic || st.role),
+            kv: Object.assign({ 'ModelLibrary3D': st.modelId, '机制角色': st.role }, beat.kv || {}),
+            loc: beat.userspaceRef || 'drivers/dma-buf/',
+            code: beat.userspaceCode || '',
+            triggers: `场景动作：${beat.short || ''}`
+          };
+          interactables.push(ch);
+        }
+      });
+
+      if (inner.userData && typeof inner.userData._onTick === 'function') {
+        stationTicks.push(inner.userData._onTick);
+      }
+
+      // Crisp vector header badge cleanly positioned above Zone 2
+      const hdrAnchor = new THREE.Object3D();
+      hdrAnchor.position.set(0, Math.max(7.2, visH - 3.6), 0.5);
+      wrap.add(hdrAnchor);
+      createLabel(hdrAnchor, `[站${st.stepNo} · ${st.modelId}] ${st.role}`, {
+        cls: 'zone-hdr', dy: -8, lineColor: '#38bdf8', dotColor: '#38bdf8',
+        anchorCfg: { ax: 0, ay: -0.4, az: 0, attach: 'bottom' }
+      });
+
+      if (state.viewMode === 'single') {
+        const seenTxt = new Set();
+        let extraCnt = 0;
+        collectedLabels.forEach(cl => {
+          const cleanTxt = String(cl.text || '').replace(/\s+/g, ' ').trim();
+          if (!cleanTxt || seenTxt.has(cleanTxt) || extraCnt >= 5) return;
+          seenTxt.add(cleanTxt);
+          extraCnt++;
+          const colCss = '#' + ((cl.colorHex || 0x38bdf8) >>> 0).toString(16).padStart(6, '0');
+          createLabel(cl.mesh, cleanTxt.length > 34 ? cleanTxt.slice(0, 32) + '…' : cleanTxt, {
+            cls: 'mech-pill', dy: -16 - (extraCnt % 2) * 14,
+            lineColor: colCss, dotColor: colCss,
+            anchorCfg: { ax: 0, ay: 0, az: 0, attach: 'bottom' }
+          });
+        });
+      }
+
+      return { group: wrap, st, visW, visH };
+    }
+
+    // ---------- BUILD ZONE 3: T10 3D C STRUCT TOWER + .t4-struct-card RECURSIVE CHAIN ----------
+    function buildZone3StructTowers(beat, startX) {
+      structLayer.innerHTML = '';
+      structTowers = [];
+      if (!state.showStructs) return { rightEdgeX: startX };
+      if (!state.structChain.length) {
+        const rootId = (beat.structIds && beat.structIds[0]) || 'dma_heap_allocation_data';
+        if (STRUCT_DB[rootId]) {
+          state.structChain = [{ structId: rootId, parentCol: -1, parentFieldIdx: -1, parentFieldFrac: 0.3 }];
+        }
+      }
+
+      const colStepX = 11.4;
+      const g = new THREE.Group();
+      stageGroup.add(g);
+
+      state.structChain.forEach((node, colIdx) => {
+        const def = STRUCT_DB[node.structId];
+        if (!def) return;
+        const tx = startX + colIdx * colStepX;
+        const isRoot = colIdx === 0;
+        const towerW = 8.4, towerD = 1.6;
+        const towerH = Math.min(16.8, Math.max(8.2, 3.6 + def.fields.length * 0.72));
+        const borderCol = isRoot ? 0x38bdf8 : 0xfbbf24;
+        const tG = new THREE.Group();
+        tG.position.set(tx, 1.0, 0);
+        g.add(tG);
+
+        const bodyGeom = new THREE.BoxGeometry(towerW, towerH, towerD);
+        const box = new THREE.Mesh(
+          bodyGeom,
+          new THREE.MeshStandardMaterial({ color: 0x081427, emissive: borderCol, emissiveIntensity: 0.14, transparent: true, opacity: 0.58 })
+        );
+        box.add(new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeom), new THREE.LineBasicMaterial({ color: borderCol })));
+        tG.add(box);
+
+        const cap = new THREE.Mesh(
+          new THREE.BoxGeometry(towerW + 0.16, 0.34, towerD + 0.16),
+          new THREE.MeshStandardMaterial({ color: borderCol, emissive: borderCol, emissiveIntensity: 0.48 })
+        );
+        cap.position.set(0, towerH * 0.5 + 0.17, 0);
+        tG.add(cap);
+
+        // 3D field slice bricks along tower left spine (matching Tab 5!)
+        const activeNext = state.structChain[colIdx + 1];
+        def.fields.slice(0, 18).forEach((f, fi) => {
+          const frac = (fi + 0.5) / Math.min(18, def.fields.length);
+          const by = towerH * 0.42 - frac * (towerH * 0.84);
+          const hasSub = Boolean(f.sub && STRUCT_DB[f.sub]);
+          const brick = new THREE.Mesh(
+            new THREE.BoxGeometry(0.45, 0.38, 0.45),
+            new THREE.MeshStandardMaterial({
+              color: hasSub ? 0xfbbf24 : (f.key ? 0x34d399 : 0x38bdf8),
+              emissive: hasSub ? 0xf59e0b : 0x0284c7,
+              emissiveIntensity: 0.45
+            })
+          );
+          brick.position.set(-towerW * 0.5 - 0.35, by, towerD * 0.2);
+          tG.add(brick);
+        });
+
+        // DOM 3D-projected 2-column Struct Member Card (1:1 Tab 5)
+        const card = document.createElement('div');
+        card.className = 't4-struct-card' + (isRoot ? '' : ' is-child');
+        const fieldsHtml = def.fields.map((f, fi) => {
+          const hasSub = Boolean(f.sub && STRUCT_DB[f.sub]);
+          const isExp = Boolean(activeNext && activeNext.parentCol === colIdx && activeNext.parentFieldIdx === fi);
+          const runtimeOv = (beat.kv && beat.kv[`${node.structId}.${f.name}`]) || f.val || '';
+          return `<div class="t4-sf-row${hasSub ? ' has-sub' : ''}${isExp ? ' is-expanded' : ''}" data-fi="${fi}" data-sub="${esc(f.sub || '')}">
+            <div class="t4-sf-col1">${fi + 1}. ${fieldDeclHtml(f)}${hasSub ? ' <span style="color:#fde047;">▸</span>' : ''}</div>
+            <div class="t4-sf-val">${esc(runtimeOv)}</div>
+          </div>`;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="t4-sc-head" title="拖拽微调 · 点击带▸字段展开子结构体">
+            <div class="t4-sc-title-row">
+              <span class="t4-sc-name">${esc(def.name)}</span>
+              <span class="t4-sc-loc-inline">${esc(def.loc)}</span>
+              ${colIdx > 0 ? `<button class="t4-sc-close" title="收起此子结构体">✕</button>` : ''}
+            </div>
+          </div>
+          <div class="t4-sc-colhdr"><span>列1 · 成员声明</span><span>列2 · 含义与运行值</span></div>
+          <div class="t4-sc-fields">${fieldsHtml}</div>
+        `;
+        forwardWheelToCanvas(card);
+
+        card.querySelectorAll('.t4-sf-row').forEach(r => {
+          r.addEventListener('click', ev => {
+            ev.stopPropagation();
+            const fi = Number(r.dataset.fi);
+            const f = def.fields[fi];
+            const subId = r.dataset.sub;
+            if (!f) return;
+            setInspector({
+              title: `${def.name.split(' ')[1] || node.structId}.${f.name}`,
+              pills: [['blue', f.type], [subId && STRUCT_DB[subId] ? 'amber' : 'green', subId && STRUCT_DB[subId] ? `已递归展开 -> struct ${subId}` : '结构体成员']],
+              desc: `${f.val || ''}\n\n所属结构体说明：${def.role}`,
+              kv: { '声明': f.decl || `${f.type} ${f.name}`, '源码位置': def.loc },
+              loc: def.loc,
+              code: `${f.decl || (f.type + ' ' + f.name)}; /* ${f.val || ''} */`,
+              triggers: subId && STRUCT_DB[subId] ? `点击可在 Zone 3 右侧展开/收起 struct ${subId} 3D 塔` : '当前字段为标量或叶子成员'
+            });
+            if (subId && STRUCT_DB[subId]) {
+              const same = activeNext && activeNext.parentCol === colIdx && activeNext.parentFieldIdx === fi;
+              if (same) {
+                state.structChain = state.structChain.slice(0, colIdx + 1);
+              } else {
+                const frac = (fi + 0.5) / Math.max(1, def.fields.length);
+                state.structChain = state.structChain.slice(0, colIdx + 1);
+                state.structChain.push({ structId: subId, parentCol: colIdx, parentFieldIdx: fi, parentFieldFrac: frac });
+                state.userCameraDirty = false;
+              }
+              beat._userPickedStruct = true;
+              mountScene(false);
+            }
+          });
+        });
+
+        const closeBtn = card.querySelector('.t4-sc-close');
+        if (closeBtn) {
+          closeBtn.addEventListener('click', ev => {
+            ev.stopPropagation();
+            state.structChain = state.structChain.slice(0, colIdx);
+            mountScene(false);
+          });
+        }
+
+        const twRec = { colIdx, worldX: tx, worldY: 1.0, towerW, towerH, towerD, cardEl: card, structId: node.structId, userDx: 0, userDy: 0, tG };
+        card.querySelector('.t4-sc-head').addEventListener('pointerdown', ev => {
+          if (ev.target.tagName === 'BUTTON') return;
+          ev.preventDefault();
+          const sx = ev.clientX, sy = ev.clientY, bx = twRec.userDx, by = twRec.userDy;
+          const mv = me => { twRec.userDx = bx + (me.clientX - sx); twRec.userDy = by + (me.clientY - sy); };
+          const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+          window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+        });
+
+        structLayer.appendChild(card);
+        structTowers.push(twRec);
+
+        // 3D Gold Pointer Tube linking parent -> child struct tower!
+        if (colIdx > 0) {
+          const prev = structTowers[colIdx - 1];
+          const py = prev.worldY + prev.towerH * 0.42 - (node.parentFieldFrac || 0.3) * (prev.towerH * 0.84);
+          const p0 = new THREE.Vector3(prev.worldX + prev.towerW * 0.5, py, 0.4);
+          const p1 = new THREE.Vector3((prev.worldX + tx) * 0.5, (py + 2.2) * 0.5, 2.2);
+          const p2 = new THREE.Vector3(tx - towerW * 0.5, 2.2, 0.4);
+          const pipe = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, p1, p2]), 22, 0.08, 8, false),
+            new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.78 })
+          );
+          g.add(pipe);
+        }
+      });
+
+      if (structTowers.length) {
+        const hdr = new THREE.Object3D();
+        hdr.position.set(startX, 1.0 + structTowers[0].towerH * 0.5 + 1.8, 0.5);
+        stageGroup.add(hdr);
+        createLabel(hdr, `T10 · 3D 结构体塔 (点击▸展开子结构)`, {
+          cls: 'zone-hdr', dy: -8, lineColor: '#fbbf24', dotColor: '#fbbf24',
+          anchorCfg: { ax: 0, ay: -0.4, az: 0, attach: 'bottom' }
+        });
+      }
+
+      return { rightEdgeX: startX + Math.max(0, state.structChain.length - 1) * colStepX + 5.5 };
+    }
+
+    // ---------- BUILD ZONE 4: T16 FULL-SIZE LIVE KERNEL STATE SHELL MONITOR ----------
+    function buildZone4OsShell(sc, beat, zoneX) {
+      shellLayer.innerHTML = '';
+      shellRec = null;
+      if (!state.showShell) return null;
+
+      const W = 12.2, H = 18.2, D = 0.72;
+      const g = new THREE.Group();
+      g.position.set(zoneX, 1.2, 0);
+      stageGroup.add(g);
+
+      const geom = new THREE.BoxGeometry(W, H, D);
+      const mon = new THREE.Mesh(
+        geom,
+        new THREE.MeshStandardMaterial({ color: 0x051411, emissive: 0x10b981, emissiveIntensity: 0.16, transparent: true, opacity: 0.65 })
+      );
+      mon.add(new THREE.LineSegments(new THREE.EdgesGeometry(geom), new THREE.LineBasicMaterial({ color: 0x22c55e })));
+      const stand = new THREE.Mesh(
+        new THREE.BoxGeometry(W * 0.6, 0.45, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x22c55e, emissiveIntensity: 0.25 })
+      );
+      stand.position.set(0, -H * 0.5 - 0.35, 0);
+      stand.add(new THREE.LineSegments(new THREE.EdgesGeometry(stand.geometry), new THREE.LineBasicMaterial({ color: 0x34d399 })));
+      g.add(mon, stand);
+
+      const hdr = new THREE.Object3D();
+      hdr.position.set(0, H * 0.5 + 1.1, 0.4);
+      g.add(hdr);
+      createLabel(hdr, `06 · T16 Live Linux 文件树`, {
+        cls: 'zone-hdr', dy: -6, lineColor: '#22c55e', dotColor: '#22c55e',
+        anchorCfg: { ax: 0, ay: -0.4, az: 0, attach: 'bottom' }
+      });
+
+      const card = document.createElement('div');
+      card.className = 't4-shell-card';
+      forwardWheelToCanvas(card);
+      shellLayer.appendChild(card);
+
+      const sh = beat.shell || {};
+      const renderTree = () => {
+        if (typeof PREFABS.renderKernelStateShellHtml === 'function') {
+          card.innerHTML = PREFABS.renderKernelStateShellHtml({
+            title: 'Linux 文件树',
+            shellKey: 'sc-' + state.scenario + '-' + state.beatIdx,
+            badge: sh.badge || '实时态',
+            badgeCls: sh.diffKind === 'del' ? 'diff-del' : (sh.diffKind === 'mod' ? 'diff-mod' : ''),
+            escHtml: esc,
+            sections: [
+              { header: '/dev/', lines: sh.dev || [] },
+              { header: '/sys/', lines: sh.sys || [] },
+              { header: '/proc/', lines: sh.proc || [] }
+            ]
+          });
+          if (PREFABS.mountKernelTreeShell) PREFABS.mountKernelTreeShell(card, renderTree);
+        }
+      };
+      renderTree();
+
+      shellRec = { mesh: mon, w: W, h: H, d: D, cardEl: card };
+      return g;
+    }
+
+    // ---------- CAUSAL ARCS BETWEEN ZONES ----------
+    function addConduitArc(p0, p1, colorHex, labelTxt) {
+      const mid = new THREE.Vector3((p0.x + p1.x) * 0.5, Math.max(p0.y, p1.y) + 8.6, Math.max(p0.z, p1.z) + 1.8);
+      const curve = new THREE.CatmullRomCurve3([p0, mid, p1]);
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 28, 0.11, 8, false),
+        new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.62 })
+      );
+      stageGroup.add(tube);
+
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: colorHex, emissiveIntensity: 1.0 })
+      );
+      stageGroup.add(orb);
+      pipeParticles.push({ mesh: orb, curve, speed: 0.42, phase: Math.random() });
+
+      if (labelTxt) {
+        const badgeAnchor = new THREE.Object3D();
+        badgeAnchor.position.copy(curve.getPointAt(0.5));
+        stageGroup.add(badgeAnchor);
+        const colCss = '#' + (colorHex >>> 0).toString(16).padStart(6, '0');
+        createLabel(badgeAnchor, labelTxt, {
+          cls: 'conduit-badge', dy: -10, lineColor: colCss, dotColor: colCss,
+          anchorCfg: { ax: 0, ay: 0, az: 0, attach: 'bottom' }
+        });
+      }
+    }
+
+    // ---------- MOUNT SCENE (4-ZONE HERO | 6-STATION PANORAMA) ----------
+    function mountScene(immediateCam) {
+      if (!scene || !stageGroup || !camera) return;
+      const sc = SCENARIOS[state.scenario];
+      const beat = sc.beats[state.beatIdx] || sc.beats[0];
+
+      scene.remove(stageGroup);
+      disposeGroup(stageGroup);
+      stageGroup = new THREE.Group();
+      scene.add(stageGroup);
+
+      leaderSvg.innerHTML = '';
+      labelLayer.innerHTML = '';
+      structLayer.innerHTML = '';
+      shellLayer.innerHTML = '';
+      labels = [];
+      structTowers = [];
+      shellRec = null;
+      stationTicks = [];
+      pipeParticles = [];
+      interactables = [];
+
+      // Ensure Beat default structIds root matches when switching scenario/beat
+      if (!state.structChain.length || !beat._userPickedStruct) {
+        const rootId = (beat.structIds && beat.structIds[0]) || 'dma_heap_allocation_data';
+        state.structChain = STRUCT_DB[rootId] ? [{ structId: rootId, parentCol: -1, parentFieldIdx: -1, parentFieldFrac: 0.3 }] : [];
+      }
+
+      if (state.viewMode === 'panorama') {
+        const cols = 3;
+        const gapX = 24.5, gapZ = 18.0;
+        (sc.stations || []).forEach((st, idx) => {
+          const r = Math.floor(idx / cols), c = idx % cols;
+          const px = (c - 1) * gapX;
+          const pz = r === 0 ? -9.0 : 9.0;
+          const py = r === 0 ? 7.5 : -2.0;
+          const wrap = new THREE.Group();
+          wrap.position.set(px, py, pz);
+          stageGroup.add(wrap);
+          const inner = new THREE.Group();
+          const params = Object.assign({}, st.baseParams || {}, (st.paramsByBeat && st.paramsByBeat[state.beatIdx]) || {});
+          if (MLIB && typeof MLIB.renderEntry === 'function') {
+            MLIB.renderEntry(st.modelId, inner, () => {}, params);
+          }
+          normalizeModelLibraryMeshes(inner);
+          inner.updateMatrixWorld(true);
+          const b = new THREE.Box3().setFromObject(inner);
+          if (!b.isEmpty()) {
+            const sz = new THREE.Vector3(), ct = new THREE.Vector3();
+            b.getSize(sz); b.getCenter(ct);
+            const s = Math.min(0.88, 17.5 / Math.max(1, sz.x), 11.0 / Math.max(1, sz.y));
+            inner.scale.setScalar(s);
+            inner.position.set(-ct.x * s, -b.min.y * s, -ct.z * s);
+          }
+          wrap.add(inner);
+          const hdr = new THREE.Object3D();
+          hdr.position.set(0, 9.2, 0.4);
+          wrap.add(hdr);
+          createLabel(hdr, `[${st.stepNo} · ${st.modelId}] ${st.role}`, {
+            cls: 'zone-hdr', lineColor: '#38bdf8', dotColor: '#38bdf8',
+            anchorCfg: { ax: 0, ay: -0.4, az: 0, attach: 'bottom' },
+            onClick: () => {
+              state.focusZone2StationId = st.id;
+              state.viewMode = 'hero';
+              mountScene(true);
+            }
+          });
+        });
+        if (!state.userCameraDirty) {
+          const tgt = new THREE.Vector3(0, 4.5, 0), pos = new THREE.Vector3(0, 14, 72);
+          applyCamGoal(pos, tgt, immediateCam);
+        }
+      } else {
+        // 4-ZONE COORDINATION (Tight Cinematic Framing Matching dma_heap_3d.html)
+        const X1 = -26.5, X2 = -6.0, X3 = +13.5;
+        buildZone1CallTree(sc, beat, state.beatIdx, X1);
+        const z2 = buildZone2Mechanism(sc, beat, state.beatIdx, X2, state.focusZone2StationId);
+        const z3 = buildZone3StructTowers(beat, X3);
+        const X4 = Math.max(32.5, (z3 ? z3.rightEdgeX : 19) + 14.5);
+        buildZone4OsShell(sc, beat, X4);
+
+        addConduitArc(new THREE.Vector3(X1 + 4.4, 4.4, 0.3), new THREE.Vector3(X2 - 7.8, 4.2, 0.3), 0x38bdf8, `① ${beat.title.split(' ')[0]} 下传`);
+        addConduitArc(new THREE.Vector3(X2 + 7.8, 4.2, 0.3), new THREE.Vector3(X3 - 4.3, 4.6, 0.3), 0xfbbf24, '② 结构体实例化');
+        if (state.showShell) {
+          addConduitArc(new THREE.Vector3((z3 ? z3.rightEdgeX : X3 + 4.3), 4.6, 0.3), new THREE.Vector3(X4 - 6.1, 4.8, 0.3), 0x22c55e, '③ OS 节点映出');
+        }
+
+        if (!state.userCameraDirty) {
+          if (state.structChain.length >= 2) {
+            // Focus smoothly on Zone 3 Struct Tower + expanded child struct!
+            const lastX = X3 + (state.structChain.length - 1) * 11.4;
+            const cx = (X3 + lastX) * 0.5;
+            applyCamGoal(new THREE.Vector3(cx, 2.0, 48), new THREE.Vector3(cx, 0.9, 0), immediateCam);
+          } else {
+            const cx = (X1 + X4) * 0.5;
+            const span = (X4 - X1) + 12.0;
+            const aspect = Math.max(0.90, stageEl.clientWidth / Math.max(1, stageEl.clientHeight));
+            const tanHalfFov = Math.tan((35 * Math.PI / 180) * 0.5);
+            const dist = Math.max(76, span / (2 * tanHalfFov * aspect * 0.95));
+            applyCamGoal(new THREE.Vector3(cx, 4.6, dist), new THREE.Vector3(cx, 0.5, 0), immediateCam);
+          }
+        }
+      }
+
+      syncChromeForBeat();
+      updateRightAndDockForBeat();
+    }
+
+    function applyCamGoal(pos, tgt, immediate) {
+      if (immediate) {
+        camera.position.copy(pos);
+        if (controls) { controls.target.copy(tgt); controls.update(); }
+        else { swOrbit.target.copy(tgt); swOrbit.radius = pos.distanceTo(tgt); camera.lookAt(tgt); }
+        cameraGoal = null;
+      } else {
+        cameraGoal = { pos, target: tgt };
+      }
+    }
+
+    // ---------- PROJECTION LOOP (--lbl-zoom + .t4-struct-card + .t4-shell-card) ----------
+    const _pv = new THREE.Vector3(), _ap = new THREE.Vector3();
+    function syncAllDomOverlays() {
+      if (!camera) return;
+      const w = stageEl.clientWidth, h = stageEl.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      // Smooth dynamic typography zoom proportional to camera distance (matching dma_heap_3d.html!)
+      const targetVec = controls ? controls.target : swOrbit.target;
+      const dist = camera.position.distanceTo(targetVec);
+      const zoomFactor = Math.max(0.88, Math.min(2.25, Math.pow(108.0 / Math.max(18.0, dist), 0.72)));
+      labelLayer.style.setProperty('--lbl-zoom', zoomFactor.toFixed(3));
+
+      labelLayer.style.display = state.showLabels ? 'block' : 'none';
+      leaderSvg.style.display = state.showLabels ? 'block' : 'none';
+
+      if (state.showLabels) {
+        const banEl = document.querySelector('.seq-banner');
+        const stRect = stageEl.getBoundingClientRect();
+        const banRect = banEl ? banEl.getBoundingClientRect() : null;
+        const minLabelTop = banRect ? Math.max(106, Math.round(banRect.bottom - stRect.top + 10)) : 124;
+        for (const l of labels) {
+          if (l.mesh) l.mesh.getWorldPosition(_pv);
+          else if (l.worldPos) _pv.copy(l.worldPos);
+          else continue;
+          if (!Number.isFinite(_pv.x) || !Number.isFinite(_pv.y) || !Number.isFinite(_pv.z)) continue;
+          _pv.y += (l.yOffset || 0);
+          _pv.project(camera);
+          if (_pv.z > 1 || _pv.z < -1 || !Number.isFinite(_pv.x) || !Number.isFinite(_pv.y)) {
+            l.el.style.display = 'none';
+            if (l.lineEl) l.lineEl.style.display = 'none';
+            if (l.dotEl) l.dotEl.style.display = 'none';
+            continue;
+          }
+          const sx = (_pv.x * 0.5 + 0.5) * w + (l.dx || 0);
+          const sy = (-_pv.y * 0.5 + 0.5) * h + (l.dy || 0);
+          if (sy < minLabelTop || sy > h - 14 || sx < 8 || sx > w - 8) {
+            l.el.style.display = 'none';
+            if (l.lineEl) l.lineEl.style.display = 'none';
+            if (l.dotEl) l.dotEl.style.display = 'none';
+            continue;
+          }
+          l.el.style.display = 'block';
+          l.el.style.left = Math.round(sx) + 'px';
+          l.el.style.top = Math.round(sy) + 'px';
+
+          if (l.lineEl && l.dotEl) {
+            if (l.mesh) l.mesh.getWorldPosition(_ap);
+            else _ap.copy(l.worldPos);
+            _ap.x += (l.anchorCfg && l.anchorCfg.ax) || 0;
+            _ap.y += (l.anchorCfg && l.anchorCfg.ay) || 0;
+            _ap.z += (l.anchorCfg && l.anchorCfg.az) || 0;
+            _ap.project(camera);
+            const ax = (_ap.x * 0.5 + 0.5) * w;
+            const ay = (-_ap.y * 0.5 + 0.5) * h;
+            if (Number.isFinite(ax) && Number.isFinite(ay)) {
+              l.lineEl.style.display = 'block';
+              l.dotEl.style.display = 'block';
+              l.lineEl.setAttribute('x1', ax.toFixed(1));
+              l.lineEl.setAttribute('y1', ay.toFixed(1));
+              l.lineEl.setAttribute('x2', sx.toFixed(1));
+              l.lineEl.setAttribute('y2', sy.toFixed(1));
+              l.dotEl.setAttribute('cx', ax.toFixed(1));
+              l.dotEl.setAttribute('cy', ay.toFixed(1));
+            }
+          }
+        }
+      }
+
+      // Project Zone 3 Struct Cards 1:1 onto their 3D towers!
+      const dockEl = document.getElementById('code-dock');
+      const dockOpen = dockEl && !dockEl.classList.contains('collapsed');
+      const maxBot = dockOpen ? Math.max(260, h - (dockEl.offsetHeight || 150) - 18) : (h - 14);
+      const pLT = new THREE.Vector3(), pRB = new THREE.Vector3(), pC = new THREE.Vector3();
+      let maxStructRightEdge = 0;
+      structTowers.forEach(tw => {
+        const zf = tw.towerD * 0.5 + 0.06;
+        pLT.set(tw.worldX - tw.towerW * 0.5, tw.worldY + tw.towerH * 0.5, zf).project(camera);
+        pRB.set(tw.worldX + tw.towerW * 0.5, tw.worldY - tw.towerH * 0.5, zf).project(camera);
+        pC.set(tw.worldX, tw.worldY, zf).project(camera);
+        if (pC.z > 1 || pC.z < -1) { tw.cardEl.style.display = 'none'; return; }
+        const projW = Math.abs((pRB.x - pLT.x) * 0.5 * w);
+        const projH = Math.abs((pLT.y - pRB.y) * 0.5 * h);
+        const cw = Math.max(182, Math.min(320, Math.round(projW * 1.15 || 190)));
+        const ch = Math.max(195, Math.min(maxBot - 115, Math.round(projH * 1.08 || 255)));
+        const cx = (pC.x * 0.5 + 0.5) * w + tw.userDx;
+        const cy = Math.max(118 + ch * 0.5, Math.min(maxBot - ch * 0.5, (-pC.y * 0.5 + 0.5) * h + tw.userDy));
+        tw.cardEl.style.display = 'flex';
+        tw.cardEl.style.zIndex = String(Math.round((1.5 - pC.z) * 100));
+        tw.cardEl.style.left = Math.round(cx) + 'px';
+        tw.cardEl.style.top = Math.round(cy) + 'px';
+        tw.cardEl.style.width = cw + 'px';
+        tw.cardEl.style.height = ch + 'px';
+        const actualW = Math.max(cw, tw.cardEl.offsetWidth || cw);
+        maxStructRightEdge = Math.max(maxStructRightEdge, cx + actualW * 0.5);
+      });
+
+      // Project Zone 4 Live Linux OS Shell Card onto 3D Terminal Monitor!
+      if (shellRec && state.showShell) {
+        const wp = new THREE.Vector3();
+        shellRec.mesh.getWorldPosition(wp);
+        pLT.set(wp.x - shellRec.w * 0.5, wp.y + shellRec.h * 0.5, wp.z + shellRec.d * 0.5 + 0.05).project(camera);
+        pRB.set(wp.x + shellRec.w * 0.5, wp.y - shellRec.h * 0.5, wp.z + shellRec.d * 0.5 + 0.05).project(camera);
+        pC.set(wp.x, wp.y, wp.z + shellRec.d * 0.5 + 0.05).project(camera);
+        if (pC.z > 1 || pC.z < -1) { shellRec.cardEl.style.display = 'none'; return; }
+        const rawW = Math.abs((pRB.x - pLT.x) * 0.5 * w);
+        const rawH = Math.abs((pLT.y - pRB.y) * 0.5 * h);
+        const cw = Math.max(192, Math.min(290, Math.round(rawW || 205)));
+        const ch = Math.max(205, Math.min(maxBot - 115, Math.round(rawH || 290)));
+        const rawCx = (pC.x * 0.5 + 0.5) * w;
+        const gapFromStruct = maxStructRightEdge > 0 ? (maxStructRightEdge + cw * 0.5 + 14) : (cw * 0.5 + 8);
+        const cx = (state.structChain.length >= 2) ? rawCx : Math.max(gapFromStruct, Math.min(w - cw * 0.5 - 6, rawCx));
+        if (cx - cw * 0.5 > w + 20) { shellRec.cardEl.style.display = 'none'; return; }
+        const cy = Math.max(118 + ch * 0.5, Math.min(maxBot - ch * 0.5, (-pC.y * 0.5 + 0.5) * h));
+        shellRec.cardEl.style.display = 'flex';
+        shellRec.cardEl.style.zIndex = String(Math.round((1.5 - pC.z) * 100));
+        shellRec.cardEl.style.left = Math.round(cx) + 'px';
+        shellRec.cardEl.style.top = Math.round(cy) + 'px';
+        shellRec.cardEl.style.width = cw + 'px';
+        shellRec.cardEl.style.height = ch + 'px';
+      }
+    }
+
+    // Minimal clean Software3D fallback renderer if WebGL is absent
+    const _sv0 = new THREE.Vector3(), _sv1 = new THREE.Vector3(), _sv2 = new THREE.Vector3(), _smv = new THREE.Matrix4();
+    function renderSoftware3D(ctx, w, h) {
+      ctx.fillStyle = '#050a14';
+      ctx.fillRect(0, 0, w, h);
+      scene.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      const camInv = camera.matrixWorldInverse, proj = camera.projectionMatrix, NEAR = -0.35;
+      const toSc = v => { const n = v.clone().applyMatrix4(proj); return { x: (n.x * 0.5 + 0.5) * w, y: (-n.y * 0.5 + 0.5) * h }; };
+      const items = [];
+      scene.traverse(obj => {
+        if (!obj.visible || obj === grid) return;
+        _smv.multiplyMatrices(camInv, obj.matrixWorld);
+        if (obj.isLineSegments || obj.isLine) {
+          const pos = obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position;
+          if (!pos) return;
+          const col = (obj.material && obj.material.color) || new THREE.Color(0x38bdf8);
+          const css = `rgb(${Math.round(col.r * 255)},${Math.round(col.g * 255)},${Math.round(col.b * 255)})`;
+          for (let i = 0; i + 1 < pos.count; i += obj.isLineSegments ? 2 : 1) {
+            _sv0.fromBufferAttribute(pos, i).applyMatrix4(_smv);
+            _sv1.fromBufferAttribute(pos, i + 1).applyMatrix4(_smv);
+            if (_sv0.z > NEAR || _sv1.z > NEAR) continue;
+            const s0 = toSc(_sv0), s1 = toSc(_sv1);
+            items.push({ kind: 'line', d: (_sv0.z + _sv1.z) * 0.5 + 0.1, x0: s0.x, y0: s0.y, x1: s1.x, y1: s1.y, css });
+          }
+        } else if (obj.isMesh && obj.geometry) {
+          const pos = obj.geometry.attributes && obj.geometry.attributes.position;
+          if (!pos) return;
+          const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          if (!mat || mat.visible === false) return;
+          const col = mat.color || new THREE.Color(0x1e3a5f);
+          const op = mat.transparent ? (mat.opacity || 0.5) : 0.92;
+          const css = `rgba(${Math.round(col.r * 210)},${Math.round(col.g * 210)},${Math.round(col.b * 210)},${op})`;
+          const idx = obj.geometry.index;
+          const nTri = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+          for (let ti = 0; ti < nTri; ti++) {
+            const a = idx ? idx.getX(ti * 3) : ti * 3;
+            const b = idx ? idx.getX(ti * 3 + 1) : ti * 3 + 1;
+            const c = idx ? idx.getX(ti * 3 + 2) : ti * 3 + 2;
+            _sv0.fromBufferAttribute(pos, a).applyMatrix4(_smv);
+            _sv1.fromBufferAttribute(pos, b).applyMatrix4(_smv);
+            _sv2.fromBufferAttribute(pos, c).applyMatrix4(_smv);
+            if (_sv0.z > NEAR || _sv1.z > NEAR || _sv2.z > NEAR) continue;
+            const s0 = toSc(_sv0), s1 = toSc(_sv1), s2 = toSc(_sv2);
+            items.push({ kind: 'tri', d: (_sv0.z + _sv1.z + _sv2.z) / 3, s0, s1, s2, css });
+          }
+        }
+      });
+      items.sort((a, b) => a.d - b.d);
+      for (const it of items) {
+        if (it.kind === 'line') {
+          ctx.strokeStyle = it.css; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(it.x0, it.y0); ctx.lineTo(it.x1, it.y1); ctx.stroke();
+        } else {
+          ctx.fillStyle = it.css;
+          ctx.beginPath(); ctx.moveTo(it.s0.x, it.s0.y); ctx.lineTo(it.s1.x, it.s1.y); ctx.lineTo(it.s2.x, it.s2.y); ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+
+    function syncChromeForBeat() {
+      const sc = SCENARIOS[state.scenario];
+      const beat = sc.beats[state.beatIdx] || sc.beats[0];
+      document.getElementById('left-sc-title').textContent = sc.tabLabel;
+      document.getElementById('left-sc-desc').textContent = `${sc.summary.who} · ${sc.summary.openNode}`;
+      document.getElementById('sched-badge').textContent = sc.sched;
+      document.getElementById('timeline-caption').textContent = beat.logic || '';
+      document.getElementById('summary-kv').innerHTML = `
+        <div class="kv-item"><span class="k">谁在调用</span>${esc(sc.summary.who)}</div>
+        <div class="kv-item amber"><span class="k">open 的设备节点</span>${esc(sc.summary.openNode)}</div>
+        <div class="kv-item green"><span class="k">ioctl 分配策略</span>${esc(sc.summary.allocSize)}</div>
+        <div class="kv-item rose"><span class="k">释放归还闭环</span>${esc(sc.summary.releaseWhen)}</div>
+      `;
+      const dlEl = document.getElementById('driver-logic');
+      dlEl.innerHTML = (sc.driverBigLogic || []).map(t => `<div class="logic-card">${esc(t)}</div>`).join('');
+
+      const clEl = document.getElementById('caller-list');
+      clEl.innerHTML = (sc.callers || []).map(c => `<div class="caller-item">${esc(c)}</div>`).join('');
+
+      // Beat Struct pickers (Left sidebar Section 2)
+      const sids = Array.from(new Set([].concat(beat.structIds || [], ['dma_heap_allocation_data', 'dma_heap', 'carveout_heap_priv', 'carveout_heap_backing', 'carveout_heap_view', 'gen_pool', 'dma_buf', 'file'])));
+      const pickHost = document.getElementById('struct-pick-grid');
+      const curRoot = state.structChain[0] ? state.structChain[0].structId : '';
+      pickHost.innerHTML = sids.filter(id => STRUCT_DB[id]).slice(0, 8).map(id =>
+        `<button class="struct-pick-btn${id === curRoot ? ' active' : ''}" data-spick="${esc(id)}">${esc(id)}</button>`
+      ).join('');
+      pickHost.querySelectorAll('.struct-pick-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          const sid = b.dataset.spick;
+          state.structChain = [{ structId: sid, parentCol: -1, parentFieldIdx: -1, parentFieldFrac: 0.3 }];
+          beat._userPickedStruct = true;
+          mountScene(false);
+        });
+      });
+
+      // Scenario Top Tabs (concise short pill titles matching Tab 1..Tab 7 fit)
+      const tabsEl = document.getElementById('scenario-tabs');
+      tabsEl.innerHTML = '';
+      scenarioKeys.forEach(k => {
+        const b = document.createElement('button');
+        b.className = 'tab-btn' + (k === state.scenario ? ' active' : '');
+        b.dataset.sc = k;
+        b.textContent = SCENARIOS[k].tabLabel.replace(' · 全栈上下调用->驱动总览', '·全栈总览').replace(' Pipeline+NPU', '+NPU').replace(' · 为什么不用 system/cma', '·对比');
+        b.addEventListener('click', () => {
+          state.scenario = k;
+          state.beatIdx = 0;
+          state.focusZone2StationId = null;
+          state.userCameraDirty = false;
+          state.structChain = [];
+          (SCENARIOS[k].beats || []).forEach(bt => { bt._userPickedStruct = false; });
+          mountScene(true);
+        });
+        tabsEl.appendChild(b);
+      });
+
+      // Timeline Beat Chips
+      const bcEl = document.getElementById('beat-chips-host');
+      bcEl.innerHTML = (sc.beats || []).map((b, i) =>
+        `<span class="seq-chip${i === state.beatIdx ? ' active' : (i < state.beatIdx ? ' done' : '')}" data-beat="${i}">${esc(b.title.split('·')[0].trim())}</span>`
+      ).join('');
+      bcEl.querySelectorAll('.seq-chip').forEach(ch => {
+        ch.addEventListener('click', () => {
+          state.beatIdx = Number(ch.dataset.beat);
+          state.playing = false;
+          state.focusZone2StationId = null;
+          state.structChain = [];
+          (sc.beats || []).forEach(bt => { bt._userPickedStruct = false; });
+          mountScene(false);
+        });
+      });
+
+      // Station Strip (01 T01 .. 06 T16)
+      const stHost = document.getElementById('station-strip');
+      stHost.innerHTML = `<span style="font-size:10px;color:#94a3b8;font-weight:700;">Zone 2 工位切换:</span>` +
+        (sc.stations || []).map(st => {
+          const isCur = (state.focusZone2StationId ? st.id === state.focusZone2StationId : ((beat.heroStations || [])[1] === st.id));
+          return `<button class="st-pill-btn${isCur ? ' active' : ''}" data-stid="${esc(st.id)}">${esc(st.stepNo)} ${esc(st.modelId)}</button>`;
+        }).join('');
+      stHost.querySelectorAll('.st-pill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.focusZone2StationId = btn.dataset.stid;
+          state.viewMode = 'hero';
+          mountScene(false);
+        });
+      });
+
+      const engBadge = document.getElementById('engine-badge');
+      if (engBadge) {
+        engBadge.textContent = `${state.hasWebGL ? 'WebGL' : 'Software3D'} · ${state.viewMode === 'hero' ? '4区联动' : '6站全景'}`;
+      }
+    }
+
+    function syncViewportSize() {
+      const r = stageEl.getBoundingClientRect();
+      const w = Math.max(320, Math.floor(r.width));
+      const h = Math.max(240, Math.floor(r.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (renderer) {
+        renderer.setSize(w, h, false);
+        renderer.domElement.style.width = w + 'px';
+        renderer.domElement.style.height = h + 'px';
+      }
+      ovCanvas.width = w * dpr; ovCanvas.height = h * dpr;
+      ovCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameMs) * 0.001));
+      lastFrameMs = now;
+
+      if (state.playing && now - state.lastTick > 4200) {
+        const beats = SCENARIOS[state.scenario].beats || [];
+        beats.forEach(bt => { bt._userPickedStruct = false; });
+        state.beatIdx = (state.beatIdx + 1) % beats.length;
+        state.structChain = [];
+        state.focusZone2StationId = null;
+        state.lastTick = now;
+        mountScene(false);
+      }
+
+      if (stageGroup && camera) {
+        stationTicks.forEach(fn => { try { fn(dt); } catch (_) {} });
+        pipeParticles.forEach(pp => {
+          pp.phase = (pp.phase + dt * pp.speed) % 1;
+          pp.mesh.position.copy(pp.curve.getPointAt(pp.phase));
+        });
+        if (cameraGoal && !state.userCameraDirty) {
+          const k = 1 - Math.exp(-dt * 8.0);
+          camera.position.lerp(cameraGoal.pos, k);
+          if (controls) {
+            controls.target.lerp(cameraGoal.target, k);
+            if (camera.position.distanceTo(cameraGoal.pos) < 0.08) {
+              camera.position.copy(cameraGoal.pos);
+              controls.target.copy(cameraGoal.target);
+              cameraGoal = null;
+            }
+          }
+        }
+        if (state.hasWebGL && renderer) {
+          if (controls) controls.update();
+          renderer.render(scene, camera);
+        } else {
+          renderSoftware3D(ovCtx, stageEl.clientWidth, stageEl.clientHeight);
+        }
+        syncAllDomOverlays();
+      }
+    }
+
+    // Raycast click & hover on 3D Zone 2 meshes
+    stageEl.addEventListener('pointermove', ev => {
+      if (!interactables.length || !camera) return;
+      const r = stageEl.getBoundingClientRect();
+      pointerNDC.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+      pointerNDC.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(interactables, false);
+      if (hits.length && hits[0].object.userData._meta) {
+        const m = hits[0].object.userData._meta;
+        tooltipEl.innerHTML = `<div class="tt-t">${esc(m.title)}</div><div>${esc(String(m.desc).slice(0, 140))}</div>`;
+        tooltipEl.style.left = Math.min(window.innerWidth - 360, ev.clientX + 14) + 'px';
+        tooltipEl.style.top = Math.min(window.innerHeight - 140, ev.clientY + 14) + 'px';
+        tooltipEl.style.display = 'block';
+      } else {
+        tooltipEl.style.display = 'none';
+      }
+    });
+    stageEl.addEventListener('click', ev => {
+      if (!interactables.length || !camera) return;
+      const r = stageEl.getBoundingClientRect();
+      pointerNDC.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+      pointerNDC.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(interactables, false);
+      if (hits.length && hits[0].object.userData._meta) {
+        setInspector(hits[0].object.userData._meta);
+      }
+    });
+
+    // Controls Wiring
+    document.getElementById('btn-edge-left').addEventListener('click', () => {
+      appEl.classList.toggle('left-collapsed');
+      document.getElementById('btn-edge-left').textContent = appEl.classList.contains('left-collapsed') ? '▶' : '◀';
+      setTimeout(syncViewportSize, 200);
+    });
+    document.getElementById('btn-edge-right').addEventListener('click', () => {
+      appEl.classList.toggle('right-collapsed');
+      document.getElementById('btn-edge-right').textContent = appEl.classList.contains('right-collapsed') ? '◀' : '▶';
+      setTimeout(syncViewportSize, 200);
+    });
+    document.getElementById('btn-tl-reset').addEventListener('click', () => {
+      (SCENARIOS[state.scenario].beats || []).forEach(bt => { bt._userPickedStruct = false; });
+      state.beatIdx = 0; state.playing = false; state.structChain = []; state.focusZone2StationId = null; mountScene(false);
+    });
+    document.getElementById('btn-tl-prev').addEventListener('click', () => {
+      const beats = SCENARIOS[state.scenario].beats || [];
+      beats.forEach(bt => { bt._userPickedStruct = false; });
+      const n = beats.length;
+      state.beatIdx = (state.beatIdx - 1 + n) % n; state.playing = false; state.structChain = []; state.focusZone2StationId = null; mountScene(false);
+    });
+    document.getElementById('btn-tl-next').addEventListener('click', () => {
+      const beats = SCENARIOS[state.scenario].beats || [];
+      beats.forEach(bt => { bt._userPickedStruct = false; });
+      const n = beats.length;
+      state.beatIdx = (state.beatIdx + 1) % n; state.playing = false; state.structChain = []; state.focusZone2StationId = null; mountScene(false);
+    });
+    document.getElementById('btn-tl-play').addEventListener('click', ev => {
+      state.playing = !state.playing; state.lastTick = performance.now();
+      ev.target.textContent = state.playing ? '⏸ 暂停' : '▶ 播放全程';
+    });
+    document.getElementById('btn-mode-hero').addEventListener('click', () => {
+      state.viewMode = 'hero'; state.userCameraDirty = false;
+      document.getElementById('btn-mode-hero').classList.add('active');
+      document.getElementById('btn-mode-pano').classList.remove('active');
+      mountScene(true);
+    });
+    document.getElementById('btn-mode-pano').addEventListener('click', () => {
+      state.viewMode = 'panorama'; state.userCameraDirty = false;
+      document.getElementById('btn-mode-pano').classList.add('active');
+      document.getElementById('btn-mode-hero').classList.remove('active');
+      mountScene(true);
+    });
+    document.getElementById('btn-toggle-labels').addEventListener('click', ev => {
+      state.showLabels = !state.showLabels;
+      ev.target.textContent = '浮标: ' + (state.showLabels ? '开' : '关');
+      ev.target.classList.toggle('active-on', state.showLabels);
+    });
+    document.getElementById('btn-toggle-structs').addEventListener('click', ev => {
+      state.showStructs = !state.showStructs;
+      ev.target.textContent = '结构体塔: ' + (state.showStructs ? '开' : '关');
+      ev.target.classList.toggle('active-on', state.showStructs);
+      mountScene(false);
+    });
+    document.getElementById('btn-toggle-shell').addEventListener('click', ev => {
+      state.showShell = !state.showShell;
+      ev.target.textContent = '3D Shell: ' + (state.showShell ? '开' : '关');
+      ev.target.classList.toggle('active-on', state.showShell);
+      mountScene(false);
+    });
+    const dockEl = document.getElementById('code-dock');
+    const syncDockBtn = () => {
+      const col = dockEl.classList.contains('collapsed');
+      document.getElementById('btn-dock-collapse').textContent = col ? '▴ 展开源码' : '▾ 收起源码';
+      document.getElementById('btn-toggle-dock').textContent = '源码面板: ' + (col ? '关' : '开');
+      document.getElementById('btn-toggle-dock').classList.toggle('active-on', !col);
+    };
+    document.getElementById('btn-dock-collapse').addEventListener('click', () => { dockEl.classList.toggle('collapsed'); syncDockBtn(); });
+    document.getElementById('btn-toggle-dock').addEventListener('click', () => { dockEl.classList.toggle('collapsed'); syncDockBtn(); });
+    // Expose drag-mode button nicely
+    document.getElementById('btn-drag-mode').addEventListener('click', ev => {
+      state.dragMode = !state.dragMode;
+      ev.target.textContent = '拖拽 3D 区域模式: ' + (state.dragMode ? '开 (卡片标题可直接拖)' : '关');
+      ev.target.classList.toggle('active-on', state.dragMode);
+    });
+    document.getElementById('btn-reset-cam').addEventListener('click', () => { state.userCameraDirty = false; mountScene(true); });
+    document.getElementById('btn-focus-struct').addEventListener('click', () => {
+      if (!structTowers.length) return;
+      const tw = structTowers[structTowers.length - 1];
+      state.userCameraDirty = false;
+      applyCamGoal(new THREE.Vector3(tw.worldX, 1.5, 29), new THREE.Vector3(tw.worldX, 1.0, 0), false);
+    });
+    document.getElementById('btn-focus-mech').addEventListener('click', () => {
+      state.userCameraDirty = false;
+      applyCamGoal(new THREE.Vector3(-6.0, 2.2, 34), new THREE.Vector3(-6.0, 0.5, 0), false);
+    });
+
+    // Inventory Modal
+    const tbody = document.getElementById('inv-tbody');
+    tbody.innerHTML = (DATA.callerInventory || []).map(r =>
+      `<tr><td><b>${esc(r.pkg)}</b></td><td><code>${esc(r.file)}</code></td><td>${esc(r.node)}</td><td>${esc(r.size)}</td><td>${esc(r.logic)}</td><td>${esc(r.release)}</td></tr>`
+    ).join('');
+    document.getElementById('btn-inventory').addEventListener('click', () => document.getElementById('inventory-modal').classList.add('open'));
+    document.getElementById('btn-close-inv').addEventListener('click', () => document.getElementById('inventory-modal').classList.remove('open'));
+
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => syncViewportSize()).observe(stageEl);
+    }
+    window.addEventListener('resize', syncViewportSize);
+
+    // Expose verification hook for Playwright automated checks
+    window.__SCENARIOS_3D_STATE__ = () => ({
+      scenario: state.scenario,
+      beatIdx: state.beatIdx,
+      viewMode: state.viewMode,
+      hasWebGL: state.hasWebGL,
+      lastError: state.lastError,
+      labels: labels.length,
+      structChain: state.structChain.map(s => s.structId),
+      structCardsVisible: structTowers.filter(t => t.cardEl.style.display !== 'none').length,
+      shellVisible: Boolean(shellRec && shellRec.cardEl.style.display !== 'none'),
+      lblZoom: labelLayer.style.getPropertyValue('--lbl-zoom'),
+      camPos: camera ? [Number(camera.position.x.toFixed(1)), Number(camera.position.y.toFixed(1)), Number(camera.position.z.toFixed(1))] : []
+    });
+
+    initSceneAndCamera();
+    syncViewportSize();
+    mountScene(true);
+    animate();
+  })();
+  </script>
+</body>
+</html>

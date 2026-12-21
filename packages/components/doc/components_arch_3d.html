@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Components C++ 类与抽象接口 3D 架构工作台 (Dataflow × ClassRole3D × Concurrency × Lifecycle × StructTower × CodeWorkbench)</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: #0b1322;
+      --panel-2: #0f172a;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --purple: #a78bfa;
+      --red: #f43f5e;
+      --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 12px;
+    }
+
+    #top-header {
+      min-height: 44px; background: linear-gradient(90deg, #070f1d, #0d192d); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; gap: 6px; z-index: 60;
+    }
+    #brand { display: flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; }
+    #brand .b-title { font-weight: 800; font-size: 12.5px; color: #f8fafc; }
+    #brand .b-badge { font-size: 9.5px; background: rgba(56,189,248,.16); color: var(--blue); border: 1px solid rgba(56,189,248,.38); padding: 1.5px 6px; border-radius: 99px; font-weight: 700; }
+    #top-tab-bar { display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; flex-wrap: wrap; padding: 1px 0; }
+    .top-tab-btn {
+      background: rgba(15,23,42,.88); color: #94a3b8; border: 1px solid #334155; border-radius: 6px;
+      padding: 3.5px 7px; font-size: 10.2px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: all .15s; flex-shrink: 0;
+    }
+    .top-tab-btn:hover { color: #e2e8f0; border-color: var(--blue); }
+    .top-tab-btn.active { background: linear-gradient(135deg, rgba(14,165,233,.32), rgba(16,185,129,.22)); color: #fff; border-color: var(--blue); box-shadow: 0 0 12px rgba(56,189,248,.24); }
+    #top-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; }
+    .hdr-btn {
+      background: rgba(30,41,59,.85); color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 4px 9px;
+      font-size: 11px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .hdr-btn:hover { border-color: var(--blue); color: #fff; }
+
+    #main-wrap { display: flex; width: 100%; height: calc(100vh - 46px); position: relative; }
+    #left-panel {
+      width: 286px; min-width: 240px; max-width: 340px; background: var(--panel); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden; transition: width .18s; z-index: 20;
+    }
+    #left-panel.collapsed { width: 0 !important; min-width: 0 !important; border-right: none; overflow: hidden; }
+    .left-tab-pane { display: none; flex-direction: column; height: 100%; overflow-y: auto; padding: 10px; gap: 8px; }
+    .left-tab-pane.active { display: flex; }
+
+    #canvas-wrap { flex: 1; position: relative; overflow: hidden; background: var(--bg); }
+    .stage-pane { position: absolute; inset: 0; display: none; overflow: hidden; }
+    .stage-pane.active { display: block; }
+    .gl-host, .gl-host > canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+    svg.leader-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+    .label-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
+
+    #right-panel {
+      width: 320px; min-width: 260px; background: var(--panel); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow-y: auto; padding: 10px; gap: 8px; z-index: 20; transition: width .18s;
+    }
+    #right-panel.collapsed { width: 0 !important; min-width: 0 !important; padding: 0 !important; border-left: none; overflow: hidden; }
+
+    .sec-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .sec-title { font-size: 11px; font-weight: 800; color: var(--blue); display: flex; align-items: center; justify-content: space-between; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip-btn {
+      background: #132036; color: #cbd5e1; border: 1px solid #334155; border-radius: 6px;
+      padding: 4px 8px; font-size: 10.8px; font-weight: 600; cursor: pointer; transition: all .14s;
+    }
+    .chip-btn:hover { border-color: var(--blue); color: #fff; }
+    .chip-btn.active { background: rgba(56,189,248,.24); border-color: var(--blue); color: #fff; }
+    .chip-btn.green { border-color: rgba(16,185,129,.5); color: #6ee7b7; background: rgba(6,78,59,.32); }
+    .chip-btn.amber { border-color: rgba(245,158,11,.5); color: #fcd34d; background: rgba(120,53,15,.32); }
+    .chip-btn.purple { border-color: rgba(167,139,250,.5); color: #ddd6fe; background: rgba(76,29,149,.32); }
+    .log-box { background: #040812; border: 1px solid #1e293b; border-radius: 6px; padding: 6px; font-family: var(--mono); font-size: 10px; max-height: 112px; overflow-y: auto; color: #94a3b8; }
+    .log-line { padding: 2px 0; border-bottom: 1px dashed rgba(51,65,85,.4); }
+
+    .seq-banner {
+      position: absolute; top: 8px; left: 10px; right: 10px; z-index: 15;
+      background: rgba(9,16,32,.92); border: 1px solid rgba(56,189,248,.38); border-radius: 8px;
+      padding: 6px 12px; font-size: 11.5px; font-weight: 700; color: #e0f2fe; backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+
+    /* Dataflow / ClassRole3D Tethered Labels */
+    .node-label {
+      position: absolute; transform: translate(-50%, -100%);
+      background: rgba(11, 17, 32, 0.94); border: 1px solid rgba(148, 163, 184, 0.48);
+      border-radius: 6px; padding: calc(2.5px * var(--lbl-zoom, 1)) calc(7px * var(--lbl-zoom, 1));
+      font-size: calc(10px * var(--lbl-zoom, 1)); font-weight: 700; color: #f8fafc;
+      white-space: nowrap; pointer-events: auto; cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0,0,0,.68);
+    }
+    .node-label:hover { border-color: #38bdf8; z-index: 30; }
+    .node-label.focused { border-color: #fbbf24; background: rgba(120,53,15,.95); color: #fef08a; box-shadow: 0 0 14px rgba(251,191,36,.55); z-index: 25; }
+    .node-label.iface-label { border-color: #38bdf8; background: rgba(8,47,73,.92); color: #e0f2fe; }
+    .node-label.concrete-label { border-color: #34d399; background: rgba(6,78,59,.92); color: #ecfdf5; }
+    .node-label.standby-label { border-style: dashed; border-color: #64748b; background: rgba(15,23,42,.82); color: #94a3b8; }
+    .node-label.zone-label { background: rgba(88,28,135,.88); border-color: rgba(192,132,252,.85); color: #f3e8ff; }
+    .node-label.pool-label { background: rgba(120,53,15,.90); border-color: rgba(245,158,11,.82); color: #fef3c7; }
+    .node-label .sub { display: block; font-size: calc(8.4px * var(--lbl-zoom, 1)); font-weight: 400; color: #94a3b8; }
+    .node-label.focused .sub { color: #fde68a; }
+
+    /* ClassRole3D Legend & Bottom Control Strip */
+    #t1-bottom-bar {
+      position: absolute; bottom: 8px; left: 10px; right: 10px; z-index: 16;
+      background: rgba(9,16,32,.93); border: 1px solid rgba(56,189,248,.32); border-radius: 8px;
+      padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: #cbd5e1; }
+    .lg-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+    /* Dataflow Stage Controls */
+    #df-bottom-bar {
+      position: absolute; bottom: 8px; left: 10px; right: 10px; z-index: 16;
+      background: rgba(15,23,42,.94); border: 1px solid rgba(56,189,248,.28); border-radius: 10px;
+      padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .beat-steps { display: flex; gap: 5px; flex: 1; overflow-x: auto; }
+    .beat-pill { flex: 1; min-width: 110px; background: rgba(30,41,59,.78); border: 1px solid rgba(148,163,184,.2); border-radius: 7px; padding: 4px 7px; font-size: 10px; cursor: pointer; }
+    .beat-pill.active { background: rgba(251,191,36,.16); border-color: #fbbf24; color: #fef08a; }
+    .beat-pill .b-idx { font-weight: 700; color: #38bdf8; margin-right: 3px; }
+    #graph-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tab-btn { background: #132036; color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 4px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; }
+    .tab-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .pill-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pill { font-size: 10px; padding: 2px 6px; border-radius: 5px; border: 1px solid #334155; cursor: pointer; background: #0f172a; color: #cbd5e1; }
+    .pill.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .pill.green { background: rgba(16,185,129,.22); color: #6ee7b7; border-color: #10b981; }
+    .pill.blue, .pill.cyan { background: rgba(56,189,248,.2); color: #7dd3fc; border-color: #38bdf8; }
+    .pill.amber { background: rgba(245,158,11,.22); color: #fcd34d; border-color: #f59e0b; }
+    .pill.purple { background: rgba(167,139,250,.22); color: #ddd6fe; border-color: #a78bfa; }
+    .truth-box { background: rgba(2,6,23,.85); border-left: 3px solid #f59e0b; padding: 6px 8px; border-radius: 0 6px 6px 0; font-size: 10.5px; line-height: 1.42; color: #cbd5e1; }
+    .cli-box, .graph-struct-box { background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 6px 8px; font-family: var(--mono); font-size: 9.5px; color: #7dd3fc; white-space: pre-wrap; }
+
+    /* Shared Struct2ColCard3D & Tab 5/7 CSS (matching tab5_structs_3d.js & tab7_workbench_3d.js) */
+    #t5-struct-layer, #t7-struct-layer { position: absolute; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
+    .t4-struct-card {
+      position: absolute; pointer-events: auto; display: flex; flex-direction: column; gap: 2px;
+      background: rgba(8,15,30,.95); border: 1.5px solid #38bdf8; border-radius: 9px; padding: 0 0 10px 0;
+      box-shadow: 0 12px 30px rgba(0,0,0,.75); backdrop-filter: blur(8px); overflow: hidden;
+      transform: translate(-50%, -50%); transform-origin: center center;
+    }
+    .t4-struct-card.t5-struct-card { min-width: 170px; min-height: 196px; }
+    .t4-struct-card.is-child { border-color: #fbbf24; }
+    .t4-sc-head { padding: 4px 7px; background: rgba(15,23,42,.98); border-bottom: 1px solid #1e3a5f; cursor: move; user-select: none; }
+    .t4-sc-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 5px; }
+    .t4-sc-name { font-family: var(--mono); font-size: 10.6px; font-weight: 800; color: #7dd3fc; }
+    .t4-struct-card.is-child .t4-sc-name { color: #fde047; }
+    .t4-sc-actions { display: contents; }
+    .t4-sc-loc-inline { flex: 0 0 100%; font-family: var(--mono); font-size: 8.3px; color: #34d399; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t4-sc-close, .t4-sc-expand-btn { padding: 1px 5px; font-size: 9.5px; border-radius: 4px; border: 1px solid #475569; background: #0f172a; color: #cbd5e1; cursor: pointer; }
+    .t4-sc-colhdr { display: grid; grid-template-columns: minmax(98px, 44%) 1fr; gap: 6px; padding: 2.5px 7px; background: rgba(14,116,144,.22); border-bottom: 1px solid #1e3a5f; font-family: var(--mono); font-size: 8.6px; font-weight: 800; color: #7dd3fc; }
+    .t4-sc-fields { flex: 1; overflow-y: auto; padding: 3px 4px 12px 4px; display: flex; flex-direction: column; gap: 1.5px; font-family: var(--mono); font-size: 9px; }
+    .t4-sf-row { padding: 2px 5px; border-radius: 4px; border: 1px solid #1e293b; background: rgba(15,23,42,.78); display: grid; grid-template-columns: minmax(98px, 44%) 1fr; gap: 6px; align-items: start; cursor: pointer; }
+    .t4-sf-row:hover { border-color: #38bdf8; }
+    .t4-sf-row.has-sub { border-left: 3px solid #fbbf24; }
+    .t4-sf-row.is-expanded { border-color: #fde047; background: rgba(120,53,15,.68); }
+    .t4-sf-row.is-key { border-left: 3px solid #34d399; }
+    .t4-sf-col1 { border-right: 1px dashed rgba(51,65,85,.78); padding-right: 5px; overflow-wrap: break-word; }
+    .t4-sf-decl { color: #e2e8f0; }
+    .t4-sf-subarrow { margin-left: 4px; padding: 0 3px; border-radius: 3px; background: rgba(251,191,36,.2); color: #fde047; font-size: 8.5px; font-weight: 800; }
+    .t4-sf-val { font-size: 8.5px; color: #a7f3d0; line-height: 1.22; overflow-wrap: break-word; }
+    .t4-sc-resize-grip { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 45%, #38bdf8 50%); }
+    .t4-sc-resize-r { position: absolute; top: 24px; right: 0; width: 5px; bottom: 16px; cursor: ew-resize; }
+    .t4-sc-resize-b { position: absolute; left: 10px; right: 16px; bottom: 0; height: 5px; cursor: ns-resize; }
+    .t5-cat-btn { background: #132036; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 3px 7px; font-size: 10px; cursor: pointer; }
+    .t5-cat-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .t5-pick-btn { width: 100%; text-align: left; background: #0f172a; color: #cbd5e1; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 7px; font-size: 10.2px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px; }
+    .t5-pick-btn > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .t5-pick-btn > span:last-child { flex-shrink: 0; white-space: nowrap; }
+    .t5-pick-btn.active, .t5-pick-btn:hover { border-color: var(--blue); background: rgba(56,189,248,.14); color: #fff; }
+    #t5-status-bar { position: absolute; left: 10px; bottom: 10px; right: 10px; z-index: 15; background: rgba(6,11,22,.92); border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; gap: 10px; }
+    #t5-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    #t5-breadcrumb button, #t5-breadcrumb .tl-btn { background: #132036 !important; color: #e2e8f0 !important; border: 1px solid #38bdf8; border-radius: 5px; padding: 2px 7px; font-size: 10px; font-weight: 700; cursor: pointer; }
+
+    /* Tab 7 (FileFunctionWorkbench3D) Styles */
+    .label-3d { position: absolute; transform: translate(-50%, -50%); white-space: pre-wrap; text-align: center; font-family: var(--mono); font-size: 10px; border-radius: 5px; user-select: none; }
+    .t4-layer-tag { background: rgba(15,23,42,.92); color: #7dd3fc; border: 1px solid rgba(56,189,248,.48); padding: 1px 6px; font-weight: 800; font-size: 8.8px; }
+    .t4-cell { background: #091020; color: #cbd5e1; border: 1px solid #334155; padding: 2px 5px; font-size: 8.8px; }
+    .t4-box { background: #0f172a; color: #e2e8f0; border: 1px solid #475569; padding: 1px 4px; font-weight: 700; font-size: 8.2px; }
+    #tab7-stage .label-3d.tree-row { transform: translate(6px, -50%) !important; text-align: left !important; max-width: calc(140px * var(--lbl-zoom, 1)); padding: 2px 5px; font-size: calc(8px * var(--lbl-zoom, 1)); background: rgba(9,16,32,.94); border: 1px solid #334155; border-left: 3px solid #38bdf8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #tab7-stage .label-3d.tree-row.tree-active-now { border-color: #fde047 !important; border-left: 4px solid #fde047 !important; background: rgba(120,53,15,.96) !important; color: #fef08a !important; font-weight: 700; }
+    #tab7-stage .label-3d.tree-row.tree-done { border-left: 3px solid #10b981 !important; color: #a7f3d0; }
+    #tab7-stage .tree-row.tree-user { transform: translate(calc(-100% - 6px), -50%) !important; text-align: right !important; border-color: #c084fc; background: rgba(76,29,149,.92); color: #f3e8ff; }
+    #t7-top-hud { position: absolute; top: 8px; left: 10px; right: 245px; z-index: 15; display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+    #t7-top-hud > * { position: static !important; pointer-events: auto; }
+    #t7-usercall-strip { background: rgba(9,16,32,.92); border: 1px solid #334155; border-radius: 7px; padding: 4px 8px; display: none; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 10.5px; }
+    #t7-tl-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .tl-beat-chip, .seq-chip.tl-chip { background: #132036; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 2px 7px; font-size: 10px; cursor: pointer; font-weight: 600; }
+    .tl-beat-chip.active, .seq-chip.tl-chip.active { background: #0ea5e9; color: #fff; border-color: #38bdf8; }
+    #t7-shell-layer { position: absolute; inset: 0; pointer-events: none; z-index: 11; overflow: hidden; }
+    #t7-shell-card { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; background: rgba(6,11,22,.95); border: 1px solid #334155; border-radius: 8px; padding: 7px; font-family: var(--mono); font-size: 9.6px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+    .t4-sh-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 3px; cursor: grab; }
+    .t4-sh-title { font-weight: 800; color: #38bdf8; font-size: 9.8px; }
+    .t4-sh-badge { font-size: 8.6px; padding: 1px 4px; border-radius: 4px; background: #132036; border: 1px solid #334155; }
+    .t4-sh-add { color: #bbf7d0 !important; background: rgba(21,128,61,.5); border-left: 3px solid #4ade80; padding: 1px 4px; border-radius: 3px; }
+    .t4-sh-mod { color: #fef08a !important; background: rgba(146,64,14,.5); border-left: 3px solid #fbbf24; padding: 1px 4px; border-radius: 3px; }
+    .t4-sh-del { color: #fecdd3 !important; background: rgba(159,18,57,.5); border-left: 3px solid #f43f5e; padding: 1px 4px; text-decoration: line-through; }
+    #t7-live-params-card { position: absolute; transform: translate(-50%, -50%); z-index: 17; display: none; flex-direction: column; gap: 3px; background: rgba(6,11,22,.96); border: 1.5px solid #f59e0b; border-radius: 8px; padding: 4px 7px; pointer-events: auto; overflow: hidden; }
+    .t7-lp-head { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; font-weight: 700; color: #fde68a; border-bottom: 1px solid #1e293b; padding-bottom: 2px; cursor: grab; flex-shrink: 0; }
+    .t7-lp-main { display: flex; gap: 6px; flex: 1; min-height: 0; align-items: stretch; }
+    .t7-lp-grid { display: flex; gap: 5px; overflow-x: auto; flex: 1 1 0; min-width: 0; }
+    .t7-lp-col { flex: 1 1 0; min-width: 110px; background: #0b1322; border: 1px solid #334155; border-radius: 5px; padding: 3px 6px; overflow-y: auto; }
+    #t7-code-overlay { position: absolute; left: 10px; right: 245px; bottom: 8px; z-index: 18; background: rgba(6,11,22,.96); border: 1px solid rgba(56,189,248,.48); border-radius: 8px; padding: 5px 9px; display: flex; flex-direction: column; gap: 3px; max-height: 158px; }
+    #t7-code-overlay.expanded { max-height: 360px; }
+    #t7-code-lines { font-family: var(--mono); font-size: 10.2px; background: #030712; border: 1px solid #1e293b; border-radius: 6px; padding: 4px 8px; max-height: 76px; overflow-y: auto; line-height: 1.34; color: #cbd5e1; }
+    #t7-code-overlay.expanded #t7-code-lines { max-height: 240px; }
+    .tl-cl { white-space: pre; padding: 1px 4px; border-radius: 3px; }
+    .tl-cl.hl { background: rgba(245,158,11,.22); color: #fde68a; font-weight: 700; }
+    .tl-cl .ln { display: inline-block; min-width: 36px; margin-right: 8px; color: #64748b; text-align: right; user-select: none; }
+    .t7-beat-btn { background: #132036; color: #94a3b8; border: 1px solid #334155; border-radius: 5px; padding: 2px 7px; font-size: 10px; cursor: pointer; font-weight: 600; }
+    .t7-beat-btn.active { background: #0ea5e9; color: #fff; border-color: #38bdf8; }
+    #tab7-left-controls { flex: 1 1 0; min-height: 0; overflow: hidden; }
+    .t7-acc-sec { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; }
+    .t7-acc-sec.open { flex: var(--t7-flex, 1) 1 0; min-height: 84px; }
+    .t7-acc-sec.collapsed .t7-acc-body { display: none; }
+    .t7-acc-hdr { display: flex; align-items: center; justify-content: space-between; padding: 4px 7px; margin: 0 0 3px; border-radius: 5px; cursor: pointer; background: rgba(15,23,42,.92); border: 1px solid #1e3a5f; }
+    .t7-acc-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 6px 7px; gap: 5px; }
+    .t7-vsc-box { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; font-family: var(--mono); font-size: 9.8px; }
+    .t7-file-row, .t7-out-row { padding: 3px 6px; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 9.8px; border: 1px solid transparent; display: flex; justify-content: space-between; align-items: center; gap: 4px; white-space: nowrap; }
+    .t7-out-fn, .t7-fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .t7-out-meta, .t7-fcnt { flex-shrink: 0; font-size: 8.8px; color: #94a3b8; }
+    .t7-file-row.active, .t7-out-row.active { border-color: var(--blue); background: rgba(56,189,248,.22); color: #fff; font-weight: 700; }
+    .t7-dir-row { display: flex; align-items: center; gap: 3px; padding: 2px 5px; border-radius: 4px; background: rgba(15,23,42,.52); color: #93c5fd; cursor: pointer; font-weight: 700; }
+    .t7-out-ghdr { font-size: 10px; font-weight: 800; color: var(--amber); margin: 4px 0 2px; cursor: pointer; display: flex; justify-content: space-between; }
+
+    /* Right Inspector */
+    #insp-title, #insp-file { overflow-wrap: anywhere; word-break: normal; }
+    #insp-code { background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 7px; font-family: var(--mono); font-size: 10px; color: #a7f3d0; max-height: 220px; overflow: auto; white-space: pre; line-height: 1.42; }
+    .insp-list { list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 10.8px; color: #cbd5e1; max-height: 210px; overflow-y: auto; }
+    .insp-list li { padding: 2px 5px; border-radius: 4px; background: rgba(15,23,42,.65); border: 1px solid #1e293b; font-family: var(--mono); font-size: 9.8px; }
+    .insp-list li.pure { border-left: 3px solid #fbbf24; color: #fef08a; }
+    .insp-list li.ov { border-left: 3px solid #34d399; color: #a7f3d0; }
+
+    #tooltip {
+      position: fixed; display: none; z-index: 120; max-width: 380px; background: rgba(6,11,22,.97);
+      border: 1px solid var(--blue); border-radius: 8px; padding: 9px 11px; color: var(--text); font-size: 11px; pointer-events: none;
+    }
+    #tooltip.pinned { pointer-events: auto !important; border-color: #fbbf24 !important; }
+  </style>
+</head>
+<body>
+  <header id="top-header">
+    <div id="brand">
+      <span class="b-title">Components C++ 3D</span>
+      <span class="b-badge">libclang AST</span>
+    </div>
+    <nav id="top-tab-bar">
+      <button class="top-tab-btn" id="btn-tab-0" onclick="switchArchTab(0)">Tab0 宏观数据流</button>
+      <button class="top-tab-btn active" id="btn-tab-1" onclick="switchArchTab(1)">Tab1 类与抽象契约</button>
+      <button class="top-tab-btn" id="btn-tab-2" onclick="switchArchTab(2)">Tab2 并发锁序</button>
+      <button class="top-tab-btn" id="btn-tab-3" onclick="switchArchTab(3)">Tab3 状态机</button>
+      <button class="top-tab-btn" id="btn-tab-4" onclick="switchArchTab(4)">Tab4 成员3D塔</button>
+      <button class="top-tab-btn" id="btn-tab-5" onclick="switchArchTab(5)">Tab5 代码逻辑台</button>
+    </nav>
+    <div id="top-actions">
+      <button class="hdr-btn" onclick="document.getElementById('left-panel').classList.toggle('collapsed')">◧ 左栏</button>
+      <button class="hdr-btn" onclick="document.getElementById('right-panel').classList.toggle('collapsed')">◨ 右栏</button>
+      <a class="hdr-btn" href="./components_graph_3d.html">🌊 原9图数据流版</a>
+    </div>
+  </header>
+
+  <main id="main-wrap">
+    <!-- LEFT SIDEBAR -->
+    <aside id="left-panel">
+      <!-- Tab 0 / 2 / 3 Left Controls (Dataflow / Concurrency / Lifecycle) -->
+      <div id="tab-df-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>🌊 宏观拓扑视图</span><span class="pill blue" id="sched-badge">RunOne</span></div>
+          <div id="graph-tabs"></div>
+        </div>
+        <div id="df-matrices"></div>
+        <div id="df-taxonomies"></div>
+        <div class="sec-card">
+          <div class="sec-title"><span>🧭 核心逻辑核对</span></div>
+          <div class="truth-box" id="truth-box"></div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-title"><span>🧱 BuildGraph 数据结构</span></div>
+          <div class="graph-struct-box" id="graph-struct-box"></div>
+          <div class="cli-box" id="cli-example"></div>
+        </div>
+      </div>
+
+      <!-- Tab 1 Left Controls (ClassRole3D) -->
+      <div id="tab1-left-controls" class="left-tab-pane active">
+        <div class="sec-card">
+          <div class="sec-title"><span>📐 C++ 角色架构切面 (视角)</span></div>
+          <div class="btn-row">
+            <button class="chip-btn active" data-crpreset="datasource_poly">1. DataSource 多态插槽</button>
+            <button class="chip-btn" data-crpreset="worker_connector">2. Worker + Connector</button>
+            <button class="chip-btn" data-crpreset="vendor_hal">3. HAL Vendor 契约</button>
+            <button class="chip-btn" data-crpreset="full_panorama">4. 全架构角色全景</button>
+          </div>
+          <p id="t1-preset-summary" style="font-size:10.5px;color:#94a3b8;line-height:1.4;"></p>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-title"><span>🔌 多态卡扣热切换 (Runtime Binding)</span></div>
+          <button class="chip-btn amber" id="btn-swap-packet">切换 IEncodedPacketSource: FromBuffer</button>
+          <button class="chip-btn green" id="btn-swap-raw">切换 IRawFrameSource: FromBuffer</button>
+          <div class="btn-row">
+            <button class="chip-btn" id="btn-cr-pins">📌 VTable 针脚: 开</button>
+            <button class="chip-btn" id="btn-cr-reset">🎯 复位相机</button>
+          </div>
+        </div>
+
+        <div class="sec-card" style="flex:1;min-height:0;">
+          <div class="sec-title"><span>🏛 抽象接口与核心类目录 (30)</span></div>
+          <div id="t1-class-list" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:3px;"></div>
+        </div>
+      </div>
+
+      <!-- Tab 4 Left Controls (tab5_structs_3d.js contract) -->
+      <div id="tab4-left-controls" class="left-tab-pane">
+        <div class="sec-card">
+          <div class="sec-title"><span>🧱 C++ 类成员变量 3D 递归塔</span></div>
+          <input id="t5-struct-search" type="text" placeholder="搜索类 / 成员字段..." style="width:100%;padding:5px 8px;border-radius:6px;border:1px solid #334155;background:#040812;color:#e2e8f0;font-size:11px;" />
+          <div id="t5-cat-bar" class="btn-row"></div>
+          <div id="t5-preset-chains" class="btn-row"></div>
+          <div class="btn-row">
+            <button class="chip-btn" id="btn-t5-overview">🔭 全景</button>
+            <button class="chip-btn" id="btn-t5-reset-cam">↺ 复位</button>
+            <button class="chip-btn" id="btn-t5-trim-root">✂ 仅保留根</button>
+          </div>
+        </div>
+        <div id="t5-struct-list" style="flex:1;overflow-y:auto;"></div>
+        <div id="t5-log" class="log-box"></div>
+      </div>
+
+      <!-- Tab 5 Left Controls (tab7_workbench_3d.js contract) -->
+      <div id="tab7-left-controls" class="left-tab-pane">
+        <section class="t7-acc-sec open" data-t7sec="explorer" style="--t7-flex: 1.0;">
+          <div class="sec-title t7-acc-hdr"><span class="t7-acc-hdr-l"><i class="t7-acc-caret">▾</i>📁 C++ 源文件</span><button type="button" class="t7-acc-solo" data-t7solo="explorer">⤢</button></div>
+          <div class="sec-card t7-acc-body"><div id="t7-vsc-explorer" class="t7-vsc-box"></div></div>
+        </section>
+        <section class="t7-acc-sec open" data-t7sec="outline" style="--t7-flex: 1.3;">
+          <div class="sec-title t7-acc-hdr"><span class="t7-acc-hdr-l"><i class="t7-acc-caret">▾</i>🧩 类方法大纲</span><button type="button" class="t7-acc-solo" data-t7solo="outline">⤢</button></div>
+          <div class="sec-card t7-acc-body"><div id="t7-vsc-outline" class="t7-vsc-box outline"></div></div>
+        </section>
+        <section class="t7-acc-sec open" data-t7sec="mounts" style="--t7-flex: 0.65;">
+          <div class="sec-title t7-acc-hdr"><span class="t7-acc-hdr-l"><i class="t7-acc-caret">▾</i>🔗 挂载原语 &amp; 日志</span><button type="button" class="t7-acc-solo" data-t7solo="mounts">⤢</button></div>
+          <div class="sec-card t7-acc-body">
+            <div id="t7-mounted-pills" class="btn-row" style="flex-shrink:0;"></div>
+            <div id="t7-log" class="log-box" style="flex:1 1 0;min-height:42px;max-height:none;"></div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- CENTER 3D STAGE -->
+    <section id="canvas-wrap">
+      <!-- Shared Stage for Tab 0 / 2 / 3 (dataflow_role_topology_3d.js) -->
+      <div id="stage-df" class="stage-pane">
+        <div id="canvas-container" class="gl-host"></div>
+        <svg id="leader-svg" class="leader-svg"></svg>
+        <div id="labels-layer" class="label-layer"></div>
+        <div id="df-bottom-bar">
+          <div class="btn-row" style="flex-shrink:0;">
+            <button class="chip-btn active" id="btn-play">⏸ 暂停</button>
+            <button class="chip-btn" id="btn-labels">🏷️ 浮标: 开</button>
+            <button class="chip-btn" id="btn-reset-cam">🎯 重置视角</button>
+          </div>
+          <div class="beat-steps" id="beat-steps"></div>
+        </div>
+      </div>
+
+      <!-- Tab 1 Stage (ClassRole3D) -->
+      <div id="stage-class" class="stage-pane active">
+        <div id="t1-canvas-host" class="gl-host"></div>
+        <svg id="t1-leader-svg" class="leader-svg"></svg>
+        <div id="t1-label-layer" class="label-layer"></div>
+        <div id="t1-seq-banner" class="seq-banner">ClassRole3D · DataSource 抽象接口与多态插槽</div>
+        <div id="t1-bottom-bar">
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+            <span class="legend-item"><i class="lg-dot" style="background:#38bdf8;"></i>抽象接口底座 (Base / Interface)</span>
+            <span class="legend-item"><i class="lg-dot" style="background:#fbbf24;"></i>纯虚接口针脚 (=0)</span>
+            <span class="legend-item"><i class="lg-dot" style="background:#10b981;"></i>已插入实现体 / override 针脚</span>
+            <span class="legend-item"><i class="lg-dot" style="background:#64748b;border:1px dashed #cbd5e1;"></i>可替换待命多态实现 (点击切换)</span>
+            <span class="legend-item"><i class="lg-dot" style="background:#a78bfa;"></i>HAS-A 组合导管 (只接抽象接口)</span>
+          </div>
+          <span style="font-size:10.5px;color:#7dd3fc;">单击底座/类/针脚看源码 · 点击待命插卡实时多态替换</span>
+        </div>
+      </div>
+
+      <!-- Tab 4 Stage (tab5_structs_3d.js) -->
+      <div id="tab5-stage" class="stage-pane">
+        <div id="t5-canvas-host" class="gl-host"></div>
+        <div id="t5-struct-layer"></div>
+        <div id="t5-status-bar">
+          <span id="t5-breadcrumb"></span>
+          <span id="t5-status-text" style="color:#94a3b8;">点击标有 ▸ 的智能指针/组合字段向右递归展开目标类</span>
+        </div>
+      </div>
+
+      <!-- Tab 5 Stage (tab7_workbench_3d.js) -->
+      <div id="tab7-stage" class="stage-pane">
+        <div id="t7-canvas-host" class="gl-host"></div>
+        <svg id="t7-leader-svg" class="leader-svg"></svg>
+        <div id="t7-label-layer" class="label-layer"></div>
+        <div id="t7-top-hud">
+          <div id="t7-seq-banner" class="seq-banner">Tab 5 · C++ 类方法调用链与实时成员状态推演台</div>
+          <div id="t7-usercall-strip"></div>
+          <div id="t7-tl-bar">
+            <button class="chip-btn" id="btn-t7-play">▶ 播放</button>
+            <button class="chip-btn" id="btn-t7-prev">◀</button>
+            <button class="chip-btn" id="btn-t7-next">▶</button>
+            <button class="chip-btn" id="btn-t7-reset">↺</button>
+            <button class="chip-btn" id="btn-t7-reset-cam">📷 相机</button>
+            <button class="chip-btn" id="btn-t7-drag-mode">✋ 拖3D模型</button>
+            <div id="t7-tl-chips" class="btn-row"></div>
+          </div>
+        </div>
+        <div id="t7-caption" style="display:none;"></div>
+        <div id="t7-shell-layer">
+          <div id="t7-shell-card"></div>
+          <div id="t7-genpool-card" style="display:none;"></div>
+        </div>
+        <div id="t7-struct-layer"></div>
+        <div id="t7-live-params-card"></div>
+        <div id="t7-code-overlay">
+          <div class="tl-code-hdr tl-code-head">
+            <span>📄 <b id="t7-code-path" style="color:#38bdf8;">file</b> · <b id="t7-code-func" style="color:#fbbf24;">func</b></span>
+            <div style="display:flex;gap:4px;">
+              <button class="chip-btn" id="btn-t7-code-expand">⤢ 展开</button>
+              <button class="chip-btn" id="btn-t7-code-close">✕</button>
+            </div>
+          </div>
+          <div id="t7-beat-bar" class="tl-beat-bar"></div>
+          <div id="t7-sig-strip" style="font-family:var(--mono);font-size:10.5px;color:#a7f3d0;"></div>
+          <div id="t7-param-strip"></div>
+          <div id="t7-code-lines"></div>
+          <div id="t7-code-note" style="font-size:11px;color:#cbd5e1;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT INSPECTOR -->
+    <aside id="right-panel">
+      <div class="sec-card">
+        <div class="sec-title"><span>🔍 角色契约与源码检查器</span><button class="chip-btn" onclick="bridgeUnpin()">取消钉住</button></div>
+        <div id="insp-title" style="font-weight:800;font-size:13px;color:#fff;">IEncodedPacketSource</div>
+        <div id="insp-role" style="font-size:10.5px;color:#fbbf24;font-weight:700;">abstract_interface</div>
+        <div id="insp-file" style="font-family:var(--mono);font-size:10px;color:#38bdf8;overflow-wrap:anywhere;">include/productionline/worker/datasource/encodeddata/IEncodedPacketSource.hpp:293</div>
+        <div id="insp-desc" style="font-size:11px;color:#cbd5e1;line-height:1.45;">编码数据包数据源抽象接口：解耦物理文件/RTSP 与共享 BufferPool，使 FFmpegDecodeWorker 不感知底层数据源差异。</div>
+        <div id="insp-actions" class="btn-row"></div>
+        <ul id="insp-list" class="insp-list"></ul>
+        <pre id="insp-code">// 点击左侧底座、上层插卡或前方 VTable 针脚查看 C++ 声明与源码定位</pre>
+      </div>
+    </aside>
+  </main>
+
+  <div id="tooltip"></div>
+
+  <script>
+    window.DATAFLOW_TOPOLOGY_MANUAL_MOUNT = true;
+  </script>
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./components_arch_data.js"></script>
+
+  <script>
+    (function () {
+      const tooltipEl = document.getElementById('tooltip');
+      const ttPin = { active: false, key: null };
+      const escHtml = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      function unpinTooltip() {
+        ttPin.active = false; ttPin.key = null;
+        if (tooltipEl) { tooltipEl.classList.remove('pinned'); tooltipEl.style.display = 'none'; }
+      }
+      function togglePinTooltip(key, renderFn) {
+        if (ttPin.active && ttPin.key === key) { unpinTooltip(); return; }
+        ttPin.active = true; ttPin.key = key;
+        if (renderFn) renderFn();
+        if (tooltipEl) { tooltipEl.classList.add('pinned'); tooltipEl.style.display = 'block'; }
+      }
+      function isObjVisible(obj) {
+        let cur = obj;
+        while (cur) { if (cur.visible === false) return false; cur = cur.parent; }
+        return true;
+      }
+      function inspectMeta(meta) {
+        if (!meta) return;
+        document.getElementById('insp-title').textContent = meta.title || '节点信息';
+        document.getElementById('insp-role').textContent = (meta.pills || []).map(p => p[1]).join(' · ') || 'C++ AST';
+        document.getElementById('insp-file').textContent = meta.loc || '';
+        document.getElementById('insp-desc').textContent = meta.desc || '';
+        document.getElementById('insp-code').textContent = meta.code || '// (无附加片段)';
+        const ul = document.getElementById('insp-list');
+        if (ul) {
+          ul.innerHTML = Object.entries(meta.kv || {}).map(([k, v]) => `<li><b>${escHtml(k)}:</b> ${escHtml(v)}</li>`).join('');
+        }
+        const act = document.getElementById('insp-actions');
+        act.innerHTML = '';
+        if (meta.structId && window.PROJECT_STRUCT_DB && window.PROJECT_STRUCT_DB[meta.structId]) {
+          const btn = document.createElement('button');
+          btn.className = 'chip-btn active';
+          btn.textContent = `🧱 在 Tab 4 展开 ${meta.structId}`;
+          btn.onclick = () => {
+            window.switchArchTab(4);
+            if (window._t5OpenStructChain) window._t5OpenStructChain([meta.structId]);
+          };
+          act.appendChild(btn);
+        }
+      }
+      function attachStructCardResize(cardEl, twRec, getBounds) {
+        if (!cardEl || !twRec || cardEl._t5ResizeWired) return;
+        cardEl._t5ResizeWired = true;
+        const head = cardEl.querySelector('.t4-sc-head');
+        const grip = cardEl.querySelector('.t4-sc-resize-grip');
+        const edgeR = cardEl.querySelector('.t4-sc-resize-r');
+        const edgeB = cardEl.querySelector('.t4-sc-resize-b');
+        const expBtn = cardEl.querySelector('.t4-sc-expand-btn');
+        const startOp = (ev, mode) => {
+          if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+          ev.preventDefault(); ev.stopPropagation();
+          const sx = ev.clientX, sy = ev.clientY;
+          const sw = twRec.userW || cardEl.offsetWidth || 290;
+          const sh = twRec.userH || cardEl.offsetHeight || 380;
+          const sdx = twRec.userDx || 0, sdy = twRec.userDy || 0;
+          const startWorld = { x: twRec.worldX || 0, y: twRec.worldY || 0 };
+          const onMove = mv => {
+            const dx = mv.clientX - sx, dy = mv.clientY - sy;
+            const zK = twRec.lastZoomK || 1;
+            const vp = typeof getBounds === 'function' ? (getBounds() || {}) : {};
+            if (mode === 'move') {
+              if (typeof twRec.onDragWorld === 'function') twRec.onDragWorld(dx, dy, startWorld);
+              else { twRec.userDx = sdx + dx; twRec.userDy = sdy + dy; }
+              return;
+            }
+            if (mode === 'r' || mode === 'both') twRec.userW = Math.max(195, Math.min((vp.w || 800) - 20, sw + dx / zK));
+            if (mode === 'b' || mode === 'both') twRec.userH = Math.max(196, Math.min((vp.h || 700) - 120, sh + dy / zK));
+          };
+          const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        };
+        if (head) head.addEventListener('pointerdown', ev => startOp(ev, 'move'));
+        if (grip) grip.addEventListener('pointerdown', ev => startOp(ev, 'both'));
+        if (edgeR) edgeR.addEventListener('pointerdown', ev => startOp(ev, 'r'));
+        if (edgeB) edgeB.addEventListener('pointerdown', ev => startOp(ev, 'b'));
+        if (expBtn) expBtn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if (twRec.userW) { twRec.userW = null; twRec.userH = null; expBtn.textContent = '⤢'; }
+          else { twRec.userW = 420; twRec.userH = 520; expBtn.textContent = '↺'; }
+        });
+      }
+      window.bridgeUnpin = unpinTooltip;
+      window.CODE_EXPLAINER_3D_BRIDGE = window.DMA_HEAP_3D_BRIDGE = {
+        inspectMeta, escHtml, isObjVisible, tooltipEl, attachStructCardResize, ttPin, togglePinTooltip, unpinTooltip
+      };
+    })();
+  </script>
+
+  <script src="./assets/prefab_builders_kit.js"></script>
+  <script src="./assets/dataflow_role_topology_3d.js"></script>
+  <script src="./assets/cpp_class_role_3d.js"></script>
+  <script src="./assets/tab5_structs_3d.js"></script>
+  <script src="./assets/tab7_workbench_3d.js"></script>
+  <script src="./assets/arch3d_codegen_bridge.js"></script>
+
+  <script>
+    (function () {
+      const CLASS_TO_WORKBENCH = {
+        FFmpegDecodeWorker: 'ffmpeg_decode_worker_cpp',
+        WorkerBase: 'ffmpeg_decode_worker_cpp',
+        EncodedPacketSourceFromBuffer: 'encoded_packet_source_buffer_cpp',
+        IEncodedPacketSource: 'encoded_packet_source_buffer_cpp',
+        IDataSourceNavigator: 'encoded_packet_source_buffer_cpp',
+        EncodedPacketSourceFromFile: 'encoded_packet_source_file_cpp',
+        Connector: 'connector_cpp'
+      };
+
+      let curTab = 1;
+      let classRoleCtrl = null;
+      let dfCtrl = null;
+
+      function inspectCppClassOrPin(rec, pinInfo) {
+        if (!rec) return;
+        const titleEl = document.getElementById('insp-title');
+        const roleEl = document.getElementById('insp-role');
+        const fileEl = document.getElementById('insp-file');
+        const descEl = document.getElementById('insp-desc');
+        const actEl = document.getElementById('insp-actions');
+        const listEl = document.getElementById('insp-list');
+        const codeEl = document.getElementById('insp-code');
+
+        if (pinInfo && pinInfo.method) {
+          const m = pinInfo.method;
+          titleEl.textContent = `${rec.id}::${m.name}()`;
+          roleEl.textContent = m.pure ? 'PURE VIRTUAL CONTRACT (= 0)' : (pinInfo.isOverride ? 'OVERRIDE IMPLEMENTATION' : 'VIRTUAL METHOD');
+          fileEl.textContent = `${rec.loc.split(':')[0]}:${m.line}`;
+          descEl.textContent = m.pure
+            ? `基类 ${rec.id} 定义的强制契约端口：派生类必须插满并实现此接口，宿主类通过基类指针多态调用。`
+            : `类 ${rec.id} 的${pinInfo.isOverride ? '多态重写实现' : '默认虚函数实现'}。`;
+          codeEl.textContent = `${rec.cppDecl} {\n  // Line ${m.line}\n  ${m.sig};\n};`;
+        } else {
+          titleEl.textContent = rec.cppDecl;
+          roleEl.textContent = `${rec.kind} · ${rec.pureCount} pure(=0) · ${rec.fieldCount} fields`;
+          fileEl.textContent = rec.loc;
+          descEl.textContent = rec.roleTitle;
+          const lines = [`${rec.cppDecl} {`];
+          (rec.methods || []).slice(0, 8).forEach(m => lines.push(`  ${m.sig};`));
+          if ((rec.methods || []).length > 8) lines.push(`  // ... (+${rec.methods.length - 8} methods)`);
+          (rec.fields || []).slice(0, 6).forEach(f => lines.push(`  ${f.decl};`));
+          lines.push('};');
+          codeEl.textContent = lines.join('\n');
+        }
+
+        // Member / Contract list
+        const items = [];
+        (rec.inherits || []).forEach(b => items.push(`<li class="pure">⬆ 继承自 ${b.baseId}</li>`));
+        (rec.methods || []).slice(0, 10).forEach(m => {
+          const cls = m.pure ? 'pure' : (m.override ? 'ov' : '');
+          items.push(`<li class="${cls}">${m.pure ? '[=0]' : (m.override ? '[override]' : '[fn]')} ${m.sig}</li>`);
+        });
+        (rec.fields || []).slice(0, 8).forEach(f => {
+          items.push(`<li>[member] ${f.decl}</li>`);
+        });
+        listEl.innerHTML = items.join('');
+
+        // Cross-tab jump buttons!
+        actEl.innerHTML = '';
+        if (window.PROJECT_STRUCT_DB && window.PROJECT_STRUCT_DB[rec.id]) {
+          const b1 = document.createElement('button');
+          b1.className = 'chip-btn active';
+          b1.textContent = `🧱 Tab 4 展开 ${rec.id} 成员塔`;
+          b1.onclick = () => {
+            window.switchArchTab(4);
+            if (window._t5OpenStructChain) window._t5OpenStructChain([rec.id]);
+          };
+          actEl.appendChild(b1);
+        }
+        const wbId = CLASS_TO_WORKBENCH[rec.id];
+        if (wbId) {
+          const b2 = document.createElement('button');
+          b2.className = 'chip-btn green';
+          b2.textContent = '⚙ Tab 5 推演方法代码逻辑';
+          b2.onclick = () => {
+            window.switchArchTab(5);
+            if (window._t7SelectFile) window._t7SelectFile(wbId);
+          };
+          actEl.appendChild(b2);
+        }
+        if (rec.dataflowRoleId) {
+          const b3 = document.createElement('button');
+          b3.className = 'chip-btn purple';
+          b3.textContent = '🌊 Tab 0 定位宏观数据流';
+          b3.onclick = () => {
+            window.switchArchTab(0);
+            if (dfCtrl) dfCtrl.selectNode(rec.dataflowRoleId);
+          };
+          actEl.appendChild(b3);
+        }
+      }
+
+      function populateClassList() {
+        const host = document.getElementById('t1-class-list');
+        if (!host || !window.COMPONENTS_CLASS_ROLES) return;
+        const order = [
+          'IDataSourceNavigator', 'IEncodedPacketSource', 'EncodedPacketSourceFromBuffer', 'EncodedPacketSourceFromFile',
+          'IRawFrameSource', 'RawFrameSourceFromBuffer', 'RawFrameSourceFromFile',
+          'WorkerBase', 'FFmpegDecodeWorker', 'FFmpegEncodeWorker', 'FfmpegPacketRecorderWorker',
+          'Connector', 'BufferPool', 'IBufferPoolBuilder', 'IBufferConsumer', 'MultiWorkerProductionLine',
+          'IDecoderVendorExtension', 'IEncoderVendorExtension', 'IMemoryProvider', 'IDisplayDevice'
+        ];
+        const allIds = order.filter(id => window.COMPONENTS_CLASS_ROLES[id]);
+        host.innerHTML = allIds.map(id => {
+          const r = window.COMPONENTS_CLASS_ROLES[id];
+          const badge = r.kind === 'abstract_interface' ? '🟦接口' : (r.kind === 'abstract_base' ? '🟪基类' : '🟩实现');
+          return `<button class="t5-pick-btn" data-crid="${id}"><span>${badge} ${id}</span><span style="color:#94a3b8;font-size:9px;">${r.pureCount ? r.pureCount + '=0' : r.fieldCount + '成员'}</span></button>`;
+        }).join('');
+        host.querySelectorAll('[data-crid]').forEach(btn => {
+          btn.onclick = () => {
+            host.querySelectorAll('[data-crid]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            if (classRoleCtrl) classRoleCtrl.focusClass(btn.dataset.crid);
+          };
+        });
+      }
+
+      function ensureDataflowMounted() {
+        if (dfCtrl || typeof window.mountDataflowRoleTopology3D !== 'function') return;
+        dfCtrl = window.mountDataflowRoleTopology3D({ initialGraph: 'HwSwCompare', autoplay: false });
+        // Wrap selectNode to append cross-tab jump into Tab 1 C++ Class
+        if (dfCtrl) {
+          const origSelect = dfCtrl.selectNode;
+          dfCtrl.selectNode = function (nodeId) {
+            origSelect(nodeId);
+            const info = window.DATAFLOW_TOPOLOGY_DATA && window.DATAFLOW_TOPOLOGY_DATA.nodeInfo && window.DATAFLOW_TOPOLOGY_DATA.nodeInfo[nodeId];
+            if (info && info.cppClassId) {
+              const act = document.getElementById('insp-actions');
+              if (act) {
+                act.innerHTML = '';
+                const b = document.createElement('button');
+                b.className = 'chip-btn active';
+                b.textContent = `🧩 查看 C++ 类 ${info.cppClassId}`;
+                b.onclick = () => {
+                  window.switchArchTab(1);
+                  if (classRoleCtrl) classRoleCtrl.focusClass(info.cppClassId);
+                };
+                act.appendChild(b);
+              }
+            }
+          };
+        }
+      }
+
+      window.switchArchTab = window.switchSceneTab = function (n) {
+        curTab = n;
+        window.CODE_EXPLAINER_3D_BRIDGE.unpinTooltip();
+        for (let i = 0; i <= 5; i++) {
+          const btn = document.getElementById('btn-tab-' + i);
+          if (btn) btn.classList.toggle('active', i === n);
+        }
+
+        const isDf = (n === 0 || n === 2 || n === 3);
+        document.getElementById('stage-df').classList.toggle('active', isDf);
+        document.getElementById('stage-class').classList.toggle('active', n === 1);
+        document.getElementById('tab5-stage').classList.toggle('active', n === 4);
+        document.getElementById('tab7-stage').classList.toggle('active', n === 5);
+
+        document.getElementById('tab-df-left-controls').classList.toggle('active', isDf);
+        document.getElementById('tab1-left-controls').classList.toggle('active', n === 1);
+        document.getElementById('tab4-left-controls').classList.toggle('active', n === 4);
+        document.getElementById('tab7-left-controls').classList.toggle('active', n === 5);
+
+        if (isDf) {
+          ensureDataflowMounted();
+          if (dfCtrl) {
+            if (n === 0) dfCtrl.setGraph('HwSwCompare');
+            else if (n === 2) dfCtrl.setGraph('ConcurrencyLocks');
+            else if (n === 3) dfCtrl.setGraph('LifecycleFSM');
+          }
+          window.dispatchEvent(new Event('resize'));
+        } else if (n === 1) {
+          if (classRoleCtrl) classRoleCtrl.syncSize();
+        } else if (n === 4) {
+          if (window._initTab5IfNeeded) window._initTab5IfNeeded();
+          if (!window._t5BootedChain) {
+            window._t5BootedChain = true;
+            if (window._t5OpenStructChain) window._t5OpenStructChain(['FFmpegDecodeWorker', 'IEncodedPacketSource']);
+          }
+          if (window._t5SyncSize) window._t5SyncSize();
+        } else if (n === 5) {
+          if (window._initTab7IfNeeded) window._initTab7IfNeeded();
+          if (window._t7SyncSize) window._t7SyncSize();
+        }
+      };
+
+      // Boot Tab 1 ClassRole3D immediately
+      classRoleCtrl = window.mountCppClassRole3D({
+        initialPreset: 'datasource_poly',
+        onInspectClass: inspectCppClassOrPin
+      });
+      populateClassList();
+
+      document.querySelectorAll('[data-crpreset]').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('[data-crpreset]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          if (classRoleCtrl) classRoleCtrl.setPreset(btn.dataset.crpreset);
+        };
+      });
+      document.getElementById('btn-swap-packet').onclick = function () {
+        if (!classRoleCtrl) return;
+        const next = classRoleCtrl.togglePacketBinding();
+        this.textContent = `切换 IEncodedPacketSource: ${next === 'EncodedPacketSourceFromBuffer' ? 'FromBuffer' : 'FromFile'}`;
+      };
+      document.getElementById('btn-swap-raw').onclick = function () {
+        if (!classRoleCtrl) return;
+        const next = classRoleCtrl.toggleRawBinding();
+        this.textContent = `切换 IRawFrameSource: ${next === 'RawFrameSourceFromBuffer' ? 'FromBuffer' : 'FromFile'}`;
+      };
+      document.getElementById('btn-cr-pins').onclick = function () {
+        if (!classRoleCtrl) return;
+        const on = classRoleCtrl.togglePins();
+        this.textContent = on ? '📌 VTable 针脚: 开' : '📌 VTable 针脚: 关';
+      };
+      document.getElementById('btn-cr-reset').onclick = () => {
+        if (classRoleCtrl) classRoleCtrl.resetCamera();
+      };
+
+      // Wire Tab 4 presets
+      const t5PresetsHost = document.getElementById('t5-preset-chains');
+      if (t5PresetsHost && window.PROJECT_STRUCT_PRESETS) {
+        t5PresetsHost.innerHTML = window.PROJECT_STRUCT_PRESETS.map(p =>
+          `<button class="chip-btn" data-t5chain="${p.chain.join(',')}">${window.CODE_EXPLAINER_3D_BRIDGE.escHtml(p.label)}</button>`
+        ).join('');
+      }
+
+      window.addEventListener('resize', () => {
+        if (curTab === 1 && classRoleCtrl) classRoleCtrl.syncSize();
+        else if (curTab === 4 && window._t5SyncSize) window._t5SyncSize();
+        else if (curTab === 5 && window._t7SyncSize) window._t7SyncSize();
+      });
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        if (curTab === 1 && classRoleCtrl) classRoleCtrl.tickFrame(now);
+        else if (curTab === 4 && window._t5TickFrame) window._t5TickFrame();
+        else if (curTab === 5 && window._t7TickFrame) window._t7TickFrame();
+      }
+      requestAnimationFrame(animate);
+
+      const qp = new URLSearchParams(window.location.search || '');
+      const tParam = qp.get('tab');
+      if (tParam !== null) {
+        const ti = Math.max(0, Math.min(5, parseInt(tParam, 10) || 0));
+        window.switchArchTab(ti);
+      }
+    })();
+  </script>
+</body>
+</html>

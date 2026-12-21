@@ -91,7 +91,7 @@ function fieldDeclHtml(f) {
   let t7RefCamZ = 108.0;
   let t7ExpandedDeps = [];
   let t7LastBeatSig = '';
-  let t7TemporalInfo = null;
+  let t7TemporalInfo = { bayFirstBeat: {}, bayOrd: {}, curOrdMap: {}, totalBeats: 1, beatIdx: 0, isLookupFlow: false };
   let t7DownPt = { x: 0, y: 0 };
   const t7DragPlane = new THREE.Plane();
   const t7DragHit = new THREE.Vector3();
@@ -432,9 +432,8 @@ function fieldDeclHtml(f) {
         padding: 1.5px 5.5px !important;
         border-radius: 999px !important;
         white-space: nowrap !important;
-        max-width: clamp(118px, calc(126px * var(--lbl-zoom, 1)), 176px) !important;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        max-width: clamp(160px, calc(190px * var(--lbl-zoom, 1)), 280px) !important;
+        overflow: visible;
         background: rgba(7, 15, 30, 0.96) !important;
         border: 1.2px solid #fbbf24 !important;
         color: #fef08a !important;
@@ -495,6 +494,61 @@ function fieldDeclHtml(f) {
         border-color: #fbbf24;
         color: #fef08a;
       }
+      #tab7-stage .label-3d.t4-layer-tag.xa-tag {
+        max-width: calc(250px * var(--lbl-zoom, 1)) !important;
+        white-space: pre-line !important;
+        text-align: left !important;
+        font-size: calc(7.1px * var(--lbl-zoom, 1)) !important;
+      }
+      #tab7-stage .label-3d.t4-layer-tag.xa-struct-tag {
+        max-width: calc(260px * var(--lbl-zoom, 1)) !important;
+        font-size: calc(6.7px * var(--lbl-zoom, 1)) !important;
+        line-height: 1.12 !important;
+        padding: calc(1.5px * var(--lbl-zoom, 1)) calc(4.5px * var(--lbl-zoom, 1)) !important;
+        white-space: pre-line !important;
+        text-align: left !important;
+        background: rgba(8, 22, 42, 0.96) !important;
+        border-color: #38bdf8 !important;
+        color: #bae6fd !important;
+      }
+      #tab7-stage .label-3d.t4-cell.xa-struct-field {
+        max-width: calc(250px * var(--lbl-zoom, 1)) !important;
+        font-size: calc(5.8px * var(--lbl-zoom, 1)) !important;
+        line-height: 1.12 !important;
+        padding: calc(2px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)) !important;
+        white-space: pre !important;
+        text-align: left !important;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+        background: rgba(10, 20, 38, 0.96) !important;
+        border-color: #38bdf8 !important;
+        color: #e0f2fe !important;
+      }
+      #tab7-stage .label-3d.t4-cell.xa-struct-field.active-field {
+        border-color: #38bdf8 !important;
+        color: #e0f2fe !important;
+        background: rgba(10, 28, 52, 0.96) !important;
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.32);
+      }
+      #tab7-stage .label-3d.t4-layer-tag.xa-node-tag {
+        max-width: calc(265px * var(--lbl-zoom, 1)) !important;
+        font-size: calc(6.3px * var(--lbl-zoom, 1)) !important;
+        line-height: 1.08 !important;
+        padding: calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)) !important;
+        white-space: pre-line !important;
+        text-align: left !important;
+        transform: translate(-50%, -50%) !important;
+        background: rgba(24, 15, 48, 0.96) !important;
+        border-color: #a78bfa !important;
+        color: #e9d5ff !important;
+      }
+      #tab7-stage .label-3d.t1-xa-slot {
+        max-width: calc(235px * var(--lbl-zoom, 1)) !important;
+        white-space: pre-line !important;
+        text-align: left !important;
+        line-height: 1.08 !important;
+        font-size: calc(6.0px * var(--lbl-zoom, 1)) !important;
+        padding: calc(1px * var(--lbl-zoom, 1)) calc(3.5px * var(--lbl-zoom, 1)) !important;
+      }
     `;
     document.head.appendChild(st);
   }
@@ -503,10 +557,16 @@ function fieldDeclHtml(f) {
     const st = (beat && beat.modelState) || {};
     if (st.vfs && st.vfs.stage === 'fops_swapped') return true;
     const lbl = String((beat && beat.label) || '');
-    return /\b(open|chrdev_open|lookup|ioctl|alloc|mmap|wait|decode)\b/i.test(lbl);
+    return /\b(open|chrdev_open|lookup|ioctl|alloc|mmap)\b/i.test(lbl);
   }
 
   function getCausalOrderForBeat(beat) {
+    const st = (beat && beat.modelState) || {};
+    const mnts = Array.isArray(beat && beat.mounts) ? beat.mounts : [];
+    const isPhysXa = !!((st.xa && st.xa.prefix === 'PHYS_XA') || (st.xarray && st.xarray.prefix === 'PHYS_XA'));
+    if (isPhysXa && (st.genpool || mnts.includes('genpool'))) {
+      return ['genpool', 'vfs', 'chrdevs', 'cdev_map', 'xarray', 'array_table', 'array', 'procfs_sys', 'devtmpfs_tree', 'anon', 'list'];
+    }
     return isBeatLookupFlow(beat)
       ? ['vfs', 'chrdevs', 'cdev_map', 'xarray', 'array_table', 'array', 'genpool', 'procfs_sys', 'devtmpfs_tree', 'anon', 'list']
       : ['chrdevs', 'xarray', 'cdev_map', 'genpool', 'procfs_sys', 'devtmpfs_tree', 'vfs', 'array_table', 'array', 'anon', 'list'];
@@ -567,7 +627,7 @@ function fieldDeclHtml(f) {
           curSeq += 1;
           curOrdMap[k] = curSeq;
           if (isBeatLookupFlow(b) && k === 'cdev_map' && present.vfs && st.vfs && st.vfs.stage === 'fops_swapped') {
-            curSeq += 1;
+            curSeq += 1; // match return replace_fops hop number
           }
         }
       });
@@ -649,6 +709,7 @@ function fieldDeclHtml(f) {
     sp.pA.getWorldPosition(wp1);
     sp.pB.getWorldPosition(wp2);
     if (wp1.distanceToSquared(wp2) < 0.04) return;
+    // Strict linear back-plane CurvePath (zero CatmullRom overshoot): exits back (-0.32) -> back plane -> target back (-0.32)
     const zBack = (sp.zBow !== undefined && sp.zBow < 0) ? sp.zBow : -1.35;
     const p1Dock = new THREE.Vector3(wp1.x, wp1.y, Math.min(wp1.z, -0.32));
     const b1 = new THREE.Vector3(wp1.x, wp1.y, zBack);
@@ -658,17 +719,16 @@ function fieldDeclHtml(f) {
     if (p1Dock.distanceToSquared(b1) > 1e-4) curve.add(new THREE.LineCurve3(p1Dock, b1));
     if (b1.distanceToSquared(b2) > 1e-4) curve.add(new THREE.LineCurve3(b1, b2));
     if (b2.distanceToSquared(p2Dock) > 1e-4) curve.add(new THREE.LineCurve3(b2, p2Dock));
+    const mat = new THREE.MeshStandardMaterial({
+      color: sp.colHex, emissive: sp.colHex,
+      emissiveIntensity: sp.role === 'param' ? 0.34 : 0.60,
+      transparent: true, opacity: sp.role === 'param' ? 0.66 : 0.92
+    });
     const r = sp.radius || 0.055;
-    const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 28, r, 8, false),
-      new THREE.MeshStandardMaterial({
-        color: sp.colHex, emissive: sp.colHex,
-        emissiveIntensity: sp.role === 'param' ? 0.34 : 0.60,
-        transparent: true, opacity: sp.role === 'param' ? 0.66 : 0.92
-      })
-    );
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, r, 8, false), mat);
     t7PipeGroup.add(tube);
 
+    // Directional 3D ConeGeometry arrowhead along visible main span (b1 -> b2) or entry dock
     const mainDir = new THREE.Vector3().subVectors(b2, b1);
     const mainLen = mainDir.length();
     if (mainLen > 2.2) {
@@ -692,6 +752,7 @@ function fieldDeclHtml(f) {
       t7PipeGroup.add(cone);
     }
 
+    // Attach live-updating numbered temporal pipe badge cleanly in inter-bay air gap
     if (sp.badgeText) {
       if (!sp._initWp1) {
         sp._initWp1 = wp1.clone();
@@ -1364,7 +1425,7 @@ function fieldDeclHtml(f) {
         .split(/[\s(<\n]/)[0]
         .trim();
       for (let p = i - 1; p >= 0; p--) {
-        if (beatFuncKeys[p] === fk) return undefined;
+        if (beatFuncKeys[p] === fk) return undefined; // resolved in pass 2 to match caller depth
       }
       if (cleanFn && cleanFn !== 'return') {
         for (let p = i - 1; p >= 0; p--) {
@@ -2026,8 +2087,6 @@ function fieldDeclHtml(f) {
     const chain = getCurChain();
     const beat = chain && chain.beats && chain.beats[curBeatIdx];
     if (!chain || !beat) return;
-    ensureT7TemporalCss();
-    computeBeatTemporalOrder(chain, curBeatIdx);
     applyBeatStageMetrics(chain, beat);
     clearSceneGroups();
     const { activeLeafMesh } = buildLeftChronoCallTree(chain, curBeatIdx);
@@ -2875,7 +2934,11 @@ function fieldDeclHtml(f) {
         return { key: 'cdev_map', inMesh: cdevIn, outMesh: cdevOut, verb: (isLookup && builtRefs.vfs) ? 'kobj_lookup 查 cdev' : 'cdev_add 插 probes[M]', col: 0x38bdf8 };
       }
       if (key === 'xarray' && builtRefs.xarray) {
-        return { key: 'xarray', inMesh: builtRefs.xarray.activeSlotMesh, outMesh: builtRefs.xarray.activeSlotMesh, verb: isLookup ? '二级查 XArray 槽位' : 'xa_alloc 占次设备索引', col: 0xa78bfa };
+        const isPhysXa = !!((st.xa && st.xa.prefix === 'PHYS_XA') || (st.xarray && st.xarray.prefix === 'PHYS_XA'));
+        const xVerb = isPhysXa
+          ? (isLookup ? '扫描 carveout_phys_map' : 'xa_store 写入物理反查')
+          : (isLookup ? 'xa_load 按 minor 查堆' : 'xa_alloc 写入 slots[minor]');
+        return { key: 'xarray', inMesh: builtRefs.xarray.activeSlotMesh, outMesh: builtRefs.xarray.activeSlotMesh, verb: xVerb, col: 0xa78bfa };
       }
       if (key === 'array_table' && builtRefs.array_table) {
         return { key: 'array_table', inMesh: builtRefs.array_table.focusMesh, outMesh: builtRefs.array_table.focusMesh, verb: isLookup ? '查表索引槽' : '写入表槽位', col: 0x38bdf8 };
@@ -2933,14 +2996,15 @@ function fieldDeclHtml(f) {
       const lnB = t7MiddleLanes && t7MiddleLanes[kB];
       const lnA = t7MiddleLanes && t7MiddleLanes[kA];
       if (kA === 'zone1' && lnB) {
-        const z1RightEst = T7_TREE_X + 35.0;
+        const z1RightEst = T7_TREE_X + 38.0;
         const lnBLeft = lnB.cx - (lnB.hw || 12.0);
         const xGap = lnBLeft > z1RightEst ? (z1RightEst + lnBLeft) * 0.5 : (lnBLeft - 4.0);
-        const yPos = kB === 'genpool' ? 14.0 : ((lnB.cy || 0) * 0.45);
-        return { x: Math.max(T7_TREE_X + 38.0, xGap), y: yPos + (yOff || 0) };
+        const yPos = kB === 'genpool' ? 14.0 : ((kB === 'chrdevs' || kB === 'cdev_map') ? -12.6 : ((lnB.cy || 0) * 0.45));
+        return { x: Math.max(T7_TREE_X + 41.0, xGap), y: yPos + (yOff || 0) };
       }
       if (lnA && lnB) {
         if (Math.abs(lnA.cx - lnB.cx) < 2.5) {
+          // Stacked vertical pair inside same column -> sit cleanly in open horizontal gap y=0
           return { x: lnA.cx, y: 0.0 + (yOff || 0) };
         }
         const edgeRight = lnA.cx + (lnA.hw || 12.0);
@@ -2949,6 +3013,8 @@ function fieldDeclHtml(f) {
         let midY = (lnA.cy + lnB.cy) * 0.5;
         if (yOff !== undefined && yOff !== 0) {
           midY = (yOff > 0) ? 14.8 : -12.6;
+        } else if (kA === 'chrdevs' || kB === 'cdev_map' || kA === 'cdev_map') {
+          midY = -12.6;
         } else if (lnA.cy < -10 && lnB.cy > -8) {
           midY = lnB.cy + 1.5;
         } else if (lnA.cy > 10 && lnB.cy < 8) {
@@ -2960,7 +3026,7 @@ function fieldDeclHtml(f) {
         const edgeRight = lnA.cx + (lnA.hw || 12.0);
         const edgeLeft = T7_STRUCT_X - 15.0;
         const gapX = edgeLeft > edgeRight ? (edgeRight + edgeLeft) * 0.5 : (edgeRight + 3.8);
-        return { x: gapX, y: (lnA.cy || 0) * 0.55 + (yOff || 0) };
+        return { x: gapX, y: -13.2 + (yOff || 0) };
       }
       return null;
     };
@@ -2981,7 +3047,7 @@ function fieldDeclHtml(f) {
         prevOutMesh.getWorldPosition(wpA);
         step.inMesh.getWorldPosition(wpB);
         if (step.key === 'shell') {
-          fixedMid = { x: (wpA.x + wpB.x) * 0.5, y: wpB.y + 1.5 };
+          fixedMid = { x: (wpA.x + wpB.x) * 0.5, y: -14.2 };
         }
       }
       makeArchedBridgePipe(prevOutMesh, step.inMesh, colUse, isPrimaryFirst ? 0.060 : 0.054, -1.45, {
@@ -2989,7 +3055,7 @@ function fieldDeclHtml(f) {
         badge: `${toCircNum(pipeOrd++)} ${step.verb}`,
         fixedMidPos: fixedMid,
         midT: isPrimaryFirst ? 0.72 : (isBidirectionalVfsCdev ? 0.42 : 0.50),
-        clampMinX: isPrimaryFirst ? (T7_TREE_X + 24.0) : undefined,
+        clampMinX: isPrimaryFirst ? (T7_TREE_X + 36.0) : undefined,
         midYOff: isBidirectionalVfsCdev ? 2.6 : 0.0
       });
       if (isBidirectionalVfsCdev) {
@@ -3103,6 +3169,8 @@ function fieldDeclHtml(f) {
 
     const inspectEntries = [];
     const colHtmlParts = [];
+
+    // 1. Caller / Current Function Params (Structs & Variables)
     (chainData.callerParams || []).forEach(p => {
       const ms = resolveParamMembers(p);
       const isSt = !!(ms.length || p.structId);
@@ -3114,7 +3182,8 @@ function fieldDeclHtml(f) {
         desc: p.note || `${fnDisplay} 入参 (${isSt ? '结构体' : '标量/指针'}) 与当前拍实测值`,
         params: ms.length ? [p] : null,
         kv: { '参数声明': `${p.type} ${p.name}`, '当前运行值': p.val || '', ...(p.note ? { '用途说明': p.note } : {}) },
-        structId: p.structId || null, loc: locStr
+        structId: p.structId || null,
+        loc: locStr
       });
       const mHtml = ms.length
         ? `<div class="t7-lp-mems">${ms.slice(0, 10).map(m =>
@@ -3127,24 +3196,33 @@ function fieldDeclHtml(f) {
         ${mHtml}
       </div>`);
     });
+
+    // 2. Highlighted Line Callee Arguments (`alloc_chrdev_region`, `xa_alloc`, `cdev_add`, `device_create`, etc.)
     (chainData.calleeCalls || []).forEach(c => {
       const idx = inspectEntries.length;
-      const argParams = c.args.map(a => ({ name: a.paramName, type: a.type || 'arg', val: a.val, structId: a.structId || null, members: a.members || [] }));
+      const argParams = c.args.map(a => ({
+        name: a.paramName, type: a.type || 'arg', val: a.val, structId: a.structId || null, members: a.members || []
+      }));
       inspectEntries.push({
         title: `调用实参: ${c.fn}()`,
         pills: [['purple', '高亮行下级调用'], ...(c.loc ? [['blue', c.loc]] : [])],
         desc: c.note || c.sig || `${c.fn}() 调用传入实参及解析值`,
         params: argParams,
         kv: Object.fromEntries(c.args.map(a => [`${a.paramName} (${a.type || 'arg'})`, a.val])),
-        structId: (c.args.find(a => a.structId) || {}).structId || null, loc: c.loc || ''
+        structId: (c.args.find(a => a.structId) || {}).structId || null,
+        loc: c.loc || ''
       });
-      const argsHtml = c.args.map(a => `<div class="t7-lp-mrow"><span class="t7-lp-mk">${escHtml(a.paramName)}${a.structId ? '📦' : ''}</span><span class="t7-lp-mv" title="${escHtml(a.type + ': ' + a.val)}">${escHtml(a.val)}</span></div>`).join('');
+      const argsHtml = c.args.map(a =>
+        `<div class="t7-lp-mrow"><span class="t7-lp-mk">${escHtml(a.paramName)}${a.structId ? '📦' : ''}</span><span class="t7-lp-mv" title="${escHtml(a.type + ': ' + a.val)}">${escHtml(a.val)}</span></div>`
+      ).join('');
       colHtmlParts.push(`<div class="t7-lp-col" data-lpidx="${idx}" title="高亮行调用实参 · 单击右栏 / 双击固定">
         <div class="t7-lp-sig-top"><span class="t7-lp-kind is-call">调 ${escHtml(c.fn)}() 实参</span></div>
         <div class="t7-lp-sig"><span class="tp">${escHtml(c.args.length)}个实参</span> <span class="nm">${escHtml(c.fn)}</span></div>
         <div class="t7-lp-mems">${argsHtml}</div>
       </div>`);
     });
+
+    // 3. Active Runtime Structs Touched in Beat (`modelState.structs`)
     (chainData.runtimeStructs || []).forEach(rs => {
       const idx = inspectEntries.length;
       inspectEntries.push({
@@ -3153,16 +3231,21 @@ function fieldDeclHtml(f) {
         desc: `当前步读写的 ${rs.title} 成员字段实时值`,
         params: [{ name: rs.structId, type: rs.title, val: `${rs.members.length} 成员`, structId: rs.structId, members: rs.members }],
         kv: Object.fromEntries(rs.members.slice(0, 8).map(m => [`.${m[0]} (${m[1]})`, m[2]])),
-        structId: rs.structId, loc: rs.loc || ''
+        structId: rs.structId,
+        loc: rs.loc || ''
       });
       const ovKeys = Object.keys(rs.overrides || {}).length;
-      const mHtml = rs.members.slice(0, 8).map(m => `<div class="t7-lp-mrow"><span class="t7-lp-mk">.${escHtml(m[0])}</span><span class="t7-lp-mv" title="${escHtml(m[1] + ': ' + m[2])}">${escHtml(m[2] || m[1])}</span></div>`).join('');
+      const mHtml = rs.members.slice(0, 8).map(m =>
+        `<div class="t7-lp-mrow"><span class="t7-lp-mk">.${escHtml(m[0])}</span><span class="t7-lp-mv" title="${escHtml(m[1] + ': ' + m[2])}">${escHtml(m[2] || m[1])}</span></div>`
+      ).join('');
       colHtmlParts.push(`<div class="t7-lp-col" data-lpidx="${idx}" title="单击同步结构体 · 双击查看全成员">
         <div class="t7-lp-sig-top"><span class="t7-lp-kind is-struct">结构体${ovKeys ? '·已写' + ovKeys + '字段' : ''}</span></div>
         <div class="t7-lp-sig"><span class="tp">struct</span> <span class="nm">${escHtml(rs.structId)}</span></div>
         <div class="t7-lp-mems">${mHtml}</div>
       </div>`);
     });
+
+    // 4. Scalar / Pointer Variables & Constants on Active Lines (`ret`, `minor`, `dma_heap_devt`, `DEVNAME`, `NUM_HEAP_MINORS`, ...)
     if (chainData.activeVars && chainData.activeVars.length) {
       const idx = inspectEntries.length;
       inspectEntries.push({
@@ -3172,23 +3255,32 @@ function fieldDeclHtml(f) {
         kv: Object.fromEntries(chainData.activeVars.map(v => [`${v.sym} (${v.type || 'var'})`, `${v.val}${v.loc ? ' [' + v.loc + ']' : ''}`])),
         loc: srcRec ? `${srcRec.file}:${srcRec.line}-${srcRec.endLine}` : ''
       });
-      const vRows = chainData.activeVars.map(v => `<div class="t7-lp-mrow"><span class="t7-lp-mk">${escHtml(v.sym)}</span><span class="t7-lp-mv" title="${escHtml((v.type || '') + ' = ' + (v.val || ''))}">${escHtml(v.val || v.type)}</span></div>`).join('');
+      const vRows = chainData.activeVars.map(v =>
+        `<div class="t7-lp-mrow"><span class="t7-lp-mk">${escHtml(v.sym)}</span><span class="t7-lp-mv" title="${escHtml((v.type || '') + ' = ' + (v.val || ''))}">${escHtml(v.val || v.type)}</span></div>`
+      ).join('');
       colHtmlParts.push(`<div class="t7-lp-col" data-lpidx="${idx}" title="高亮语句内变量与宏定义实值 · 双击固定">
         <div class="t7-lp-sig-top"><span class="t7-lp-kind is-vars-bag">变量 · 宏 (${chainData.activeVars.length})</span></div>
         <div class="t7-lp-sig"><span class="nm">${escHtml(fnDisplay)} 上下文变量</span></div>
         <div class="t7-lp-mems">${vRows}</div>
       </div>`);
     }
-    const colsHtml = colHtmlParts.length ? colHtmlParts.join('') : `<div class="t7-lp-col"><div class="t7-lp-sig"><span class="tp">(void)</span> <span class="nm">${escHtml(fnDisplay)}</span> — 无入参且无局部/调用变量</div></div>`;
+
+    const colsHtml = colHtmlParts.length
+      ? colHtmlParts.join('')
+      : `<div class="t7-lp-col"><div class="t7-lp-sig"><span class="tp">(void)</span> <span class="nm">${escHtml(fnDisplay)}</span> — 无入参且无局部/调用变量</div></div>`;
+
     const cSummary = chainData.chainSummary || [];
     const activeNodeIdxNow = beat && beat.activeNodeIdx !== undefined ? beat.activeNodeIdx : 0;
     const chainBarHtml = cSummary.length > 1
-      ? `<div class="t7-lp-chainbar" title="调用链各环节参数概览 (结构体/变量 · 点击跳步)">${cSummary.map(cs => {
+      ? `<div class="t7-lp-chainbar" title="调用链各环节参数概览 (结构体S / 变量V · 点击跳步)">${cSummary.map(cs => {
           const shortNm = cs.label.replace(/^[A-Z]:\s*/, '').replace(/\s*\(.*/, '').slice(0, 18);
-          const svTag = (cs.structCount || cs.varCount) ? `${cs.structCount ? cs.structCount + '构' : ''}${cs.structCount && cs.varCount ? '+' : ''}${cs.varCount ? cs.varCount + '变' : ''}` : 'void';
+          const svTag = (cs.structCount || cs.varCount)
+            ? `${cs.structCount ? cs.structCount + '构' : ''}${cs.structCount && cs.varCount ? '+' : ''}${cs.varCount ? cs.varCount + '变' : ''}`
+            : 'void';
           return `<span class="t7-lp-cnode${cs.nodeIdx === activeNodeIdxNow ? ' active' : ''}" data-cni="${cs.nodeIdx}" title="${escHtml(cs.label + ' · ' + svTag)}">${escHtml(shortNm)}(${svTag})</span>`;
         }).join('')}</div>`
       : '';
+
     const voidSuffix = (chainData.hasVoidCaller && !chainData.callerParams.length) ? ' (void)' : '';
     const subSummary = `${chainData.callerParams.length}入参 · ${chainData.calleeCalls.length}调用 · ${chainData.runtimeStructs.length}结构体 · ${(chainData.activeVars || []).length}变量`;
 
@@ -3213,18 +3305,30 @@ function fieldDeclHtml(f) {
       if (cs && bridge.tooltipEl) {
         el.addEventListener('pointerenter', ev => {
           if (bridge.ttPin && bridge.ttPin.pinned) return;
-          window._showT7Tooltip({ title: `链节点参数: ${cs.label}`, pills: [['blue', `${cs.structCount} 结构体`], ['green', `${cs.varCount} 变量`]], desc: cs.params.length ? '该调用链环节的参数与成员实值' : '此入口签名为 (void)', params: cs.params, loc: srcRec ? `${srcRec.file}:${srcRec.line}` : '' }, ev, false, false);
+          window._showT7Tooltip({
+            title: `链节点参数: ${cs.label}`,
+            pills: [['blue', `${cs.structCount} 结构体`], ['green', `${cs.varCount} 变量`]],
+            desc: cs.params.length ? '该调用链环节的参数与成员实值 (单击跳至该步)' : '此入口函数签名为 (void)，详见下级调用与全局变量卡片',
+            params: cs.params,
+            loc: srcRec ? `${srcRec.file}:${srcRec.line}` : ''
+          }, ev, false, false);
         });
-        el.addEventListener('pointerleave', () => { if (!(bridge.ttPin && bridge.ttPin.pinned) && bridge.tooltipEl) bridge.tooltipEl.style.display = 'none'; });
+        el.addEventListener('pointerleave', () => {
+          if (!(bridge.ttPin && bridge.ttPin.pinned) && bridge.tooltipEl) bridge.tooltipEl.style.display = 'none';
+        });
       }
     });
+
     card.querySelectorAll('.t7-lp-col[data-lpidx]').forEach(el => {
       const meta = inspectEntries[parseInt(el.dataset.lpidx, 10)];
       if (!meta) return;
       el.addEventListener('click', ev => {
         ev.stopPropagation();
         if (t7ClickTimer) clearTimeout(t7ClickTimer);
-        t7ClickTimer = setTimeout(() => { t7ClickTimer = null; inspectMeta(meta, null); }, 185);
+        t7ClickTimer = setTimeout(() => {
+          t7ClickTimer = null;
+          inspectMeta(meta, null);
+        }, 185);
       });
       if (bridge.tooltipEl) {
         el.addEventListener('dblclick', ev => {
@@ -3417,7 +3521,7 @@ function fieldDeclHtml(f) {
       const boxRect = codeLinesEl.getBoundingClientRect();
       const rowRect = firstHl.getBoundingClientRect();
       const relTop = (rowRect.top - boxRect.top) + codeLinesEl.scrollTop;
-      codeLinesEl.scrollTop = relTop <= 28 ? 0 : Math.max(0, Math.round(relTop - 22));
+      codeLinesEl.scrollTop = Math.max(0, relTop - Math.round(codeLinesEl.clientHeight * 0.35));
     } else {
       codeLinesEl.scrollTop = 0;
     }
@@ -3471,26 +3575,26 @@ function fieldDeclHtml(f) {
     T7_SHELL_Y = 0.5;
 
     // 1. Left origin + call-tree columns (tighter non-overlapping horizontal gaps so models fill viewport!)
-    T7_TREE_X = -24.0;
+    T7_TREE_X = -34.0;
     let minWorldX = T7_TREE_X - 8.5;
     if (hasSo) {
-      T7_SOLIST_CX = T7_TREE_X - 16.5;
-      T7_UTREE_X = T7_SOLIST_CX - 19.5;
+      T7_SOLIST_CX = T7_TREE_X - 24.5;
+      T7_UTREE_X = T7_SOLIST_CX - 46.5;
       T7_KTRIG_X = T7_UTREE_X;
-      minWorldX = T7_UTREE_X - 9.0;
+      minWorldX = T7_UTREE_X - 13.5;
     } else if (hasAppOnly || hasKTrig) {
-      T7_UTREE_X = T7_TREE_X - 28.0;
-      T7_SOLIST_CX = T7_TREE_X - 16.5;
-      T7_KTRIG_X = T7_TREE_X - 28.0;
-      minWorldX = T7_KTRIG_X - 10.0;
+      T7_UTREE_X = T7_TREE_X - 42.0;
+      T7_SOLIST_CX = T7_TREE_X - 24.5;
+      T7_KTRIG_X = T7_TREE_X - 42.0;
+      minWorldX = T7_KTRIG_X - 13.5;
     } else {
-      T7_UTREE_X = T7_TREE_X - 22.0;
-      T7_SOLIST_CX = T7_TREE_X - 16.5;
-      T7_KTRIG_X = T7_TREE_X - 22.0;
+      T7_UTREE_X = T7_TREE_X - 31.0;
+      T7_SOLIST_CX = T7_TREE_X - 24.5;
+      T7_KTRIG_X = T7_TREE_X - 31.0;
     }
 
-    // 2. Chronological left-to-right causal middle grid: 1 mount centered; >=2 pack in causal order
-    let xCur = T7_TREE_X + (isThreePool ? 46.0 : (isMultiPool ? 42.0 : (hasChrdevs ? 50.0 : 40.0)));
+    // 2. Chronological left-to-right causal middle grid (so every arrow advances Left->Right, Top->Bot with zero backwards crossovers!)
+    let xCur = T7_TREE_X + (isThreePool ? 46.0 : (isMultiPool ? 42.0 : (isGpBitmapStage ? 52.0 : (hasXa ? 48.0 : (hasChrdevs ? 50.0 : 40.0)))));
     t7MiddleLanes = {};
     const midSpecByKey = {
       genpool: { key: 'genpool', hw: isSgMode ? 12.0 : (isThreePool ? 35.0 : 33.0), cySingle: isSgMode ? 1.5 : (isMultiPool ? 5.6 : 2.2) },
@@ -3499,15 +3603,15 @@ function fieldDeclHtml(f) {
       cdev_map: { key: 'cdev_map', hw: 14.0 },
       procfs_sys: { key: 'procfs_sys', hw: 15.5 },
       devtmpfs_tree: { key: 'devtmpfs_tree', hw: 11.5 },
-      xarray: { key: 'xarray', hw: 14.5 },
       list: { key: 'list', hw: 21.5 },
+      xarray: { key: 'xarray', hw: 17.5 },
       array_table: { key: 'array_table', hw: 15.0 },
       array: { key: 'array', hw: 15.0 },
       anon: { key: 'anon', hw: 18.0 }
     };
     const isPresentMid = {
       genpool: hasGenPool, vfs: hasVfs, chrdevs: hasChrdevs, cdev_map: hasCdev,
-      procfs_sys: hasProcfs, devtmpfs_tree: hasWood, xarray: hasXa, list: hasList,
+      procfs_sys: hasProcfs, devtmpfs_tree: hasWood, list: hasList, xarray: hasXa,
       array_table: hasArr && !((st.array || mounts.includes('array')) && !st.arrayTable),
       array: hasArr && !!((st.array || mounts.includes('array')) && !st.arrayTable),
       anon: hasAnon
@@ -3518,22 +3622,16 @@ function fieldDeclHtml(f) {
     });
 
     let hasTwoRowMid = false;
-    if (activeMid.length <= 1) {
+    const hasTallGenpoolPair = activeMid.length === 3 && (activeMid[0].key === 'genpool' || activeMid[1].key === 'genpool') && !hasXa;
+    const midGutter = hasXa ? 9.5 : 7.5;
+    if (activeMid.length <= 2 || hasTallGenpoolPair) {
       activeMid.forEach(item => {
         const cx = xCur + item.hw;
         t7MiddleLanes[item.key] = { cx, cy: item.cySingle !== undefined ? item.cySingle : 1.8, hw: item.hw };
-        xCur = cx + item.hw + 6.5;
+        xCur = cx + item.hw + midGutter;
       });
-    } else if (activeMid.length === 2 && !hasGenPool) {
-      hasTwoRowMid = true;
-      const topItem = activeMid[0];
-      const botItem = activeMid[1];
-      const colHw = Math.max(topItem.hw, botItem.hw);
-      const colCx = xCur + colHw;
-      t7MiddleLanes[topItem.key] = { cx: colCx, cy: 19.0, hw: colHw };
-      t7MiddleLanes[botItem.key] = { cx: colCx, cy: -19.5, hw: colHw };
-      xCur = colCx + colHw + 6.5;
     } else if (activeMid.length === 3 && activeMid[2].key === 'vfs') {
+      // Creation flow ending at VFS (e.g. procfs -> devtmpfs -> vfs): keep [0,1] stacked cleanly left, tall VFS centered right!
       hasTwoRowMid = true;
       const topItem = activeMid[0];
       const botItem = activeMid[1];
@@ -3541,28 +3639,30 @@ function fieldDeclHtml(f) {
       const colCx = xCur + colHw;
       t7MiddleLanes[topItem.key] = { cx: colCx, cy: 18.5, hw: colHw };
       t7MiddleLanes[botItem.key] = { cx: colCx, cy: -19.5, hw: colHw };
-      xCur = colCx + colHw + 7.5;
+      xCur = colCx + colHw + midGutter;
       const vfsItem = activeMid[2];
       const cxV = xCur + vfsItem.hw;
       t7MiddleLanes[vfsItem.key] = { cx: cxV, cy: 2.0, hw: vfsItem.hw };
-      xCur = cxV + vfsItem.hw + 7.5;
+      xCur = cxV + vfsItem.hw + midGutter;
     } else {
       hasTwoRowMid = true;
       const first = activeMid[0];
       const cx0 = xCur + first.hw;
       t7MiddleLanes[first.key] = { cx: cx0, cy: first.cySingle !== undefined ? first.cySingle : 2.0, hw: first.hw };
-      xCur = cx0 + first.hw + 7.5;
+      xCur = cx0 + first.hw + midGutter;
       const rest = activeMid.slice(1);
       for (let i = 0; i < rest.length; i += 2) {
         const topItem = rest[i];
         const botItem = rest[i + 1];
         const colHw = Math.max(topItem.hw, botItem ? botItem.hw : 0);
         const colCx = xCur + colHw;
-        t7MiddleLanes[topItem.key] = { cx: colCx, cy: botItem ? 18.5 : (topItem.cySingle !== undefined ? topItem.cySingle : 2.0), hw: colHw };
+        const topCy = botItem ? ((topItem.key === 'xarray') ? 24.0 : 18.5) : (topItem.cySingle !== undefined ? topItem.cySingle : 2.0);
+        t7MiddleLanes[topItem.key] = { cx: colCx, cy: topCy, hw: colHw };
         if (botItem) {
-          t7MiddleLanes[botItem.key] = { cx: colCx, cy: -19.5, hw: colHw };
+          const botCy = (topItem.key === 'xarray' && botItem.key === 'anon') ? -25.0 : -19.5;
+          t7MiddleLanes[botItem.key] = { cx: colCx, cy: botCy, hw: colHw };
         }
-        xCur = colCx + colHw + 7.5;
+        xCur = colCx + colHw + midGutter;
       }
     }
 
@@ -3573,34 +3673,34 @@ function fieldDeclHtml(f) {
     // 3. Dedicated Struct column cleanly clear of middle lanes & XArray
     let structRightX = xCur;
     if (hasStruct) {
-      T7_STRUCT_X = xCur + (activeMid.length === 0 ? 22.0 : 14.5);
+      T7_STRUCT_X = xCur + (activeMid.length === 0 ? 27.0 : 19.5);
       if (hasExpList) {
         const dispCnt = expListPre[0]._listDispCount || expListPre.length;
         const lm = getT7ListLayoutMetrics(dispCnt);
-        structRightX = T7_STRUCT_X + lm.firstOffset + (dispCnt - 1) * lm.nodeStep + 18.0;
+        structRightX = T7_STRUCT_X + lm.firstOffset + (dispCnt - 1) * lm.nodeStep + 20.0;
       } else if (expDepth > 0) {
         structRightX = T7_STRUCT_X + expDepth * 47.0 + 18.0;
       } else {
-        structRightX = T7_STRUCT_X + 15.5;
+        structRightX = T7_STRUCT_X + 18.5;
       }
     } else {
-      T7_STRUCT_X = xCur + 14.0;
+      T7_STRUCT_X = xCur + 15.0;
     }
 
     // 4. Far-right LiveKernelStateShell3D & Bottom ActiveParamsRack3D
-    T7_SHELL_X = structRightX + 14.5;
-    const maxWorldX = T7_SHELL_X + 10.5;
+    T7_SHELL_X = structRightX + 17.5;
+    const maxWorldX = T7_SHELL_X + 11.5;
 
     T7_PARAMS_W = Math.max(54.0, Math.min(82.0, Math.max(54.0, xCur - T7_TREE_X)));
     T7_PARAMS_CX = (T7_TREE_X + Math.max(T7_TREE_X + 36.0, xCur)) * 0.5;
     const hasMultiStruct = hasStruct && !hasExpList && expSpecsPre.filter(s => s._parentCol === undefined).length >= 2;
-    const hasLowMid = hasTwoRowMid || hasCdev || hasArr || hasChrdevs || hasMultiStruct;
+    const hasLowMid = hasTwoRowMid || hasCdev || hasArr || hasChrdevs || hasXa || hasMultiStruct;
     T7_PARAMS_CY = isGpBitmapStage
-      ? (isThreePool ? -56.0 : (hasTwoRowMid ? -47.0 : -36.5))
+      ? (isThreePool ? -56.0 : (hasTwoRowMid ? (hasXa ? -51.0 : -47.0) : -36.5))
       : (hasTwoRowMid ? -44.5 : (hasLowMid ? -34.0 : -26.0));
-    const midBotY = isGpBitmapStage ? (isThreePool ? -40.0 : -30.0) : (hasTwoRowMid ? -29.0 : (hasLowMid ? -18.0 : -14.0));
+    const midBotY = isGpBitmapStage ? (isThreePool ? -40.0 : (hasTwoRowMid && hasXa ? -34.0 : -30.0)) : (hasTwoRowMid ? -29.0 : (hasLowMid ? -18.0 : -14.0));
     const minY = Math.min(midBotY, T7_PARAMS_CY - 12.0);
-    const maxY = hasTwoRowMid ? 34.0 : 28.0;
+    const maxY = hasTwoRowMid ? (hasXa ? 47.0 : 34.0) : 28.0;
 
     t7ComputedSpan = { minX: minWorldX, maxX: maxWorldX, minY, maxY, hasTwoRowMid, hasExpList, expDepth, isThreePool, isMultiChunk, isGpBitmapStage };
   }
@@ -3684,12 +3784,16 @@ function fieldDeclHtml(f) {
       : null;
     const beatVarKv = {};
     if (beatArgsVars) {
-      (beatArgsVars.calleeCalls || []).forEach(c => { beatVarKv[`下级调用 ${c.fn}()`] = c.args.map(a => `${a.paramName}=${a.val}`).join('; '); });
+      (beatArgsVars.calleeCalls || []).forEach(c => {
+        beatVarKv[`下级调用 ${c.fn}()`] = c.args.map(a => `${a.paramName}=${a.val}`).join('; ');
+      });
       (beatArgsVars.runtimeStructs || []).forEach(rs => {
         const ovS = Object.entries(rs.overrides || {}).map(([k, v]) => `.${k}=${v}`).join(', ');
         if (ovS) beatVarKv[`结构体 struct ${rs.structId}`] = `{ ${ovS} }`;
       });
-      (beatArgsVars.activeVars || []).slice(0, 6).forEach(v => { beatVarKv[`变量 ${v.sym}`] = `${v.type || ''} = ${v.val}`; });
+      (beatArgsVars.activeVars || []).slice(0, 6).forEach(v => {
+        beatVarKv[`变量 ${v.sym}`] = `${v.type || ''} = ${v.val}`;
+      });
     }
     const kvParamsList = (beatArgsVars && ((beatArgsVars.calleeCalls || []).length || (beatArgsVars.runtimeStructs || []).length || (beatArgsVars.activeVars || []).length))
       ? beatArgsVars.callerParams
@@ -4426,7 +4530,7 @@ function fieldDeclHtml(f) {
     const refZ = Math.max(80.0, t7RefCamZ || 108.0);
     const baseFit = Math.max(0.68, Math.min(1.0, 120.0 / Math.max(80.0, refZ)));
     const zoomRatio = refZ / Math.max(18.0, t7Dist);
-    const t7Zoom = zoomRatio <= 1.03 ? baseFit : Math.min(2.10, baseFit * Math.pow(zoomRatio, 0.78));
+    const t7Zoom = zoomRatio <= 1.03 ? baseFit : Math.min(2.25, baseFit * Math.pow(zoomRatio, 0.78));
     t7Layer.style.setProperty('--lbl-zoom', t7Zoom.toFixed(3));
     for (let i = t7Beams.length - 1; i >= 0; i--) {
       const b = t7Beams[i];

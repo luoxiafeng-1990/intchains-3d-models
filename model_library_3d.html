@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通用 3D 模型模板库 v5 · 26 套模块化积木 · DataSource / BuildGraph / 横向BufferPool / 天平Comparator / VO Display / 多进程IPC+kref</title>
+  <style>
+    :root {
+      --bg: #060b16;
+      --panel: #0c1425;
+      --card: #101b31;
+      --border: #1e3252;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --purple: #c084fc;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    }
+    body.mode-single { overflow: hidden; }
+    body.mode-atlas { overflow-y: auto; }
+
+    #topbar {
+      height: 54px; padding: 0 16px;
+      background: rgba(9, 16, 31, 0.96);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      position: relative; z-index: 40;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-tag {
+      background: linear-gradient(135deg, #0284c7, #7c3aed);
+      color: #fff; font-weight: 800; font-size: 11px; padding: 3px 9px;
+      border-radius: 6px; white-space: nowrap;
+    }
+    .brand h1 { font-size: 15px; color: #f8fafc; white-space: nowrap; }
+    .brand p { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-ctrl { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .btn, .nav-a {
+      background: #13213b; color: #cbd5e1; border: 1px solid #2b4570;
+      border-radius: 7px; padding: 5px 10px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; text-decoration: none; white-space: nowrap; transition: all 0.14s;
+    }
+    .btn:hover, .nav-a:hover { border-color: var(--accent); color: #fff; }
+    .btn.active { background: linear-gradient(135deg, #0284c7, #4f46e5); border-color: #7dd3fc; color: #fff; }
+
+    #single-view { display: grid; grid-template-columns: 310px 1fr 390px; height: calc(100vh - 54px); }
+    body.mode-atlas #single-view { display: none; }
+    .side-col { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+    .side-col.right { border-right: none; border-left: 1px solid var(--border); padding: 11px; gap: 9px; overflow-y: auto; }
+    .filter-box { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .search-in { width: 100%; background: #060b16; color: var(--text); border: 1px solid #284166; border-radius: 7px; padding: 7px 10px; font-size: 12px; outline: none; }
+    .search-in:focus { border-color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip { font-size: 10.5px; padding: 3px 8px; border-radius: 99px; cursor: pointer; background: #111d34; color: var(--muted); border: 1px solid #223556; }
+    .chip.active { background: rgba(56, 189, 248, 0.18); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+    .cat-list { flex: 1; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .cat-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; cursor: pointer; transition: all 0.14s; }
+    .cat-item:hover { border-color: var(--accent); background: #152542; }
+    .cat-item.active { border-color: var(--amber); background: rgba(251, 191, 36, 0.10); }
+    .ci-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; flex-wrap: wrap; }
+    .ci-name { font-family: ui-monospace, monospace; font-size: 10.5px; font-weight: 700; color: #f8fafc; overflow-wrap: break-word; word-break: normal; }
+    .ci-badge { font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 99px; white-space: nowrap; border: 1px solid #334155; color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+    .ci-badge.new { color: var(--amber); border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.12); }
+    .ci-zh { font-size: 11px; color: #cbd5e1; }
+
+    #stage-wrap { position: relative; width: 100%; height: 100%; background: radial-gradient(circle at 50% 45%, #0c1730 0%, #050914 85%); overflow: hidden; }
+    #stage-canvas-host { width: 100%; height: 100%; cursor: grab; }
+    #stage-canvas-host.pan-mode { cursor: move; }
+    #stage-overlay-canvas { position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100%; z-index: 6; }
+    #stage-html-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
+
+    .stage-hud {
+      position: absolute; left: 12px; top: 10px; z-index: 12;
+      background: rgba(9, 16, 31, 0.88); border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 8px; padding: 6px 11px; backdrop-filter: blur(8px);
+      display: flex; align-items: center; gap: 9px; max-width: calc(100% - 24px); flex-wrap: wrap;
+    }
+    .stage-hud h2 { font-size: 12.5px; color: #f8fafc; font-family: ui-monospace, monospace; }
+    .stage-hud span { font-size: 11px; color: var(--green); }
+    .stage-bot-ctrl {
+      position: absolute; right: 12px; bottom: 12px; z-index: 12;
+      display: flex; gap: 5px; flex-wrap: wrap; align-items: center;
+      background: rgba(8, 15, 30, 0.82); padding: 5px 8px; border-radius: 9px; border: 1px solid #1e3252;
+    }
+    .scale-pill { font-size: 11px; font-family: ui-monospace, monospace; color: #fde047; padding: 0 4px; min-width: 40px; text-align: center; }
+
+    /* Authentic DMA-Heap Tab-5 Struct Cards + Shell Terminal CSS */
+    .t4-struct-card {
+      position: absolute; pointer-events: auto;
+      display: flex; flex-direction: column;
+      background: rgba(8, 15, 30, 0.95); border: 1.5px solid #38bdf8;
+      border-radius: 8px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.78), 0 0 14px rgba(56, 189, 248, 0.2);
+      backdrop-filter: blur(8px); overflow: hidden;
+      transform: translate(-50%, -50%);
+    }
+    .t4-struct-card.is-child { border-color: #fbbf24; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.78), 0 0 14px rgba(251, 191, 36, 0.22); }
+    .t4-sc-head {
+      padding: 4px 7px; background: rgba(15, 23, 42, 0.98);
+      border-bottom: 1px solid #1e3a5f; cursor: move; user-select: none;
+    }
+    .t4-sc-title-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+    .t4-sc-name { font-family: ui-monospace, monospace; font-size: 10.5px; font-weight: 800; color: #7dd3fc; }
+    .t4-struct-card.is-child .t4-sc-name { color: #fde047; }
+    .t4-sc-loc-inline { font-family: ui-monospace, monospace; font-size: 8.6px; color: #34d399; }
+    .t4-sc-colhdr {
+      display: grid; grid-template-columns: minmax(105px, 47%) 1fr; gap: 5px;
+      padding: 3px 6px; background: rgba(14, 116, 144, 0.24);
+      border-bottom: 1px solid #1e3a5f; font-family: ui-monospace, monospace;
+      font-size: 9px; font-weight: 800; color: #7dd3fc;
+    }
+    .t4-sc-fields {
+      flex: 1; overflow-y: auto; padding: 3px 4px; display: flex; flex-direction: column; gap: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.2px;
+    }
+    .t4-sf-row {
+      padding: 3px 5px; border-radius: 4px; border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.82);
+      display: grid; grid-template-columns: minmax(105px, 47%) 1fr; gap: 5px; align-items: center;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .t4-sf-row:hover { border-color: #38bdf8; background: rgba(14, 165, 233, 0.16); }
+    .t4-sf-row.has-sub { border-left: 3px solid #fbbf24; background: rgba(120, 53, 15, 0.35); }
+    .t4-sf-col1 { color: #e2e8f0; border-right: 1px dashed rgba(51, 65, 85, 0.85); padding-right: 4px; overflow-wrap: break-word; }
+    .t4-sf-val { color: #a7f3d0; font-size: 8.8px; overflow-wrap: break-word; }
+    .t4-sf-row.has-sub .t4-sf-val { color: #fde047; font-weight: 700; }
+
+    .t4-shell-card {
+      position: absolute; pointer-events: auto;
+      display: flex; flex-direction: column;
+      background: rgba(3, 10, 18, 0.97); border: 2px solid #22c55e;
+      border-radius: 10px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85), 0 0 22px rgba(34, 197, 94, 0.22);
+      transform: translate(-50%, -50%); overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .t4-sh-head {
+      padding: 8px 12px; background: rgba(10, 25, 42, 0.98);
+      border-bottom: 1px solid #14532d; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: move; user-select: none;
+    }
+    .t4-sh-title { font-size: 12.5px; font-weight: 800; color: #86efac; }
+    .t4-sh-badge {
+      font-size: 10.5px; padding: 1px 7px; border-radius: 999px; font-weight: 700;
+      background: rgba(34, 197, 94, 0.18); border: 1px solid #22c55e; color: #bbf7d0; white-space: nowrap;
+    }
+    .t4-tree-body {
+      flex: 1; overflow-y: auto; padding: 9px 11px; font-size: 12px; line-height: 1.48; color: #cbd5e1;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .t4-tree-toggle-all {
+      padding: 1px 7px; font-size: 11px; border-radius: 4px; border: 1px solid #1e3a5f;
+      background: rgba(15, 23, 42, 0.95); color: #7dd3fc; cursor: pointer;
+    }
+    .t4-tree-dir {
+      display: flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 4px;
+      cursor: pointer; user-select: none; color: #93c5fd; font-weight: 700; white-space: nowrap;
+    }
+    .t4-tree-dir:hover { background: rgba(56, 189, 248, 0.16); }
+    .t4-tree-dir.has-add { color: #86efac; background: rgba(21, 128, 61, 0.30); border-left: 3px solid #4ade80; }
+    .t4-tree-dir.has-mod { color: #fde047; background: rgba(146, 64, 14, 0.30); border-left: 3px solid #fbbf24; }
+    .t4-tree-dir.has-del { color: #fecdd3; background: rgba(159, 18, 57, 0.34); border-left: 3px solid #f43f5e; }
+    .t4-tree-guide { color: #475569; white-space: pre; flex-shrink: 0; }
+    .t4-tree-cnt { margin-left: auto; font-size: 10px; color: #64748b; padding: 0 4px; }
+    .t4-tree-file { display: flex; align-items: center; gap: 5px; padding: 2.5px 6px; border-radius: 4px; }
+    .t4-sh-add { color: #bbf7d0; background: rgba(21, 128, 61, 0.56); border-left: 3px solid #4ade80; font-weight: 700; }
+    .t4-sh-mod { color: #fef08a; background: rgba(146, 64, 14, 0.58); border-left: 3px solid #fbbf24; font-weight: 700; }
+    .t4-sh-del { color: #fecdd3; background: rgba(159, 18, 57, 0.58); border-left: 3px solid #f43f5e; font-weight: 700; }
+    .t4-sh-del .t4-tree-ftext { text-decoration: line-through; }
+
+    .spec-box { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 10px 11px; display: flex; flex-direction: column; gap: 6px; }
+    .spec-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px; color: var(--accent); text-transform: uppercase; }
+    .spec-title { font-size: 12.8px; font-weight: 800; color: #f8fafc; font-family: ui-monospace, monospace; overflow-wrap: break-word; word-break: normal; }
+    .spec-sub { font-size: 11.8px; color: var(--amber); font-weight: 700; }
+    .spec-p { font-size: 11.8px; line-height: 1.48; color: #cbd5e1; }
+    .spec-code { font-family: ui-monospace, monospace; font-size: 10.5px; color: #7dd3fc; background: #060b16; padding: 6px 8px; border-radius: 6px; border: 1px solid #1e293b; overflow-wrap: break-word; white-space: pre-wrap; }
+
+    .inst-box { border-color: rgba(251, 191, 36, 0.48); background: rgba(16, 27, 49, 0.96); }
+    .inst-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    .inst-in, .inst-sel {
+      flex: 1 1 88px; min-width: 0; background: #060b16; color: #f8fafc;
+      border: 1px solid #2b4570; border-radius: 6px; padding: 5px 7px; font-size: 11px;
+    }
+    .inst-btn {
+      background: #0284c7; color: #fff; border: 1px solid #7dd3fc; border-radius: 6px;
+      padding: 5px 8px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .inst-btn.sec { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+    .inst-btn.sec.active { background: #059669; border-color: #34d399; color: #fff; }
+    .inst-btn.warn { background: #991b1b; border-color: #fb7185; }
+    .pill-list { display: flex; flex-wrap: wrap; gap: 5px; }
+    .st-pill {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-family: ui-monospace, monospace;
+      padding: 3px 7px; border-radius: 99px; background: #0b1426; border: 1px solid #334155; color: #e2e8f0; cursor: pointer;
+    }
+    .st-pill.active { border-color: var(--amber); background: rgba(251, 191, 36, 0.2); color: var(--amber); font-weight: 800; }
+    .st-pill.green { border-color: #34d399; background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .st-pill.gray { border-color: #64748b; background: rgba(71, 85, 105, 0.24); color: #cbd5e1; }
+    .st-del { color: var(--rose); font-weight: 800; padding-left: 3px; cursor: pointer; }
+
+    /* Atlas View */
+    #atlas-view { display: none; max-width: 1960px; margin: 0 auto; padding: 14px 18px 26px; }
+    body.mode-atlas #atlas-view { display: block; }
+    .atlas-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 12px; padding: 10px 14px;
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.14), rgba(124, 58, 237, 0.10));
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px;
+    }
+    .atlas-header h2 { font-size: 16px; color: #f8fafc; }
+    .atlas-header p { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+    .atlas-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .atlas-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .atlas-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .atlas-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .tile {
+      background: var(--card); border: 1.5px solid var(--border); border-radius: 10px;
+      overflow: hidden; display: flex; flex-direction: column; cursor: pointer; transition: border-color 0.15s;
+    }
+    .tile:hover { border-color: var(--accent); }
+    .tile-head { padding: 8px 11px; background: #0b1426; border-bottom: 1px solid #1d2f4e; display: flex; flex-direction: column; gap: 3px; }
+    .tile-head-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .tile-name { font-family: ui-monospace, monospace; font-size: 11.4px; font-weight: 800; color: #f8fafc; overflow-wrap: break-word; }
+    .tile-zh { font-size: 11px; color: #7dd3fc; }
+    .tile-canvas-wrap { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #050a14; }
+    .tile-canvas { width: 100%; height: 100%; display: block; }
+    .tile-foot { padding: 9px 11px; display: flex; flex-direction: column; gap: 4px; background: #0c1629; flex: 1; }
+    .tile-what { font-size: 11.2px; color: #e2e8f0; line-height: 1.4; }
+    .tile-what b { color: var(--green); }
+    .tile-when { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
+  </style>
+</head>
+<body class="mode-single">
+  <div id="topbar">
+    <div class="brand">
+      <span class="brand-tag">TEMPLATE CLASS LIBRARY · v5.0 · 26 套源码对齐积木</span>
+      <div>
+        <h1>3D 架构模板库（26 套模块化积木 · DataSource / BuildGraph / 横向BufferPool / Comparator / Display / 多进程kref+IPC）</h1>
+        <p>已淘汰 T11/T12，合并 T24 到多进程模型；新增 T26..T29 源码级 SDK 组件块 + 进程间 Pipe/Socket/SHM/FastDDS IPC 通道</p>
+      </div>
+    </div>
+    <div class="top-ctrl">
+      <button class="btn active" id="btn-mode-single">单模板交互 &amp; 编辑</button>
+      <button class="btn" id="btn-mode-atlas">纯模板 3D 图鉴总览</button>
+      <a class="nav-a" href="./index.html">返回总入口</a>
+    </div>
+  </div>
+
+  <div id="single-view">
+    <div class="side-col">
+      <div class="filter-box">
+        <input class="search-in" id="single-search" type="search" placeholder="搜索模板 (DataSource, BuildGraph, BufferPool, Display, IPC)..." />
+        <div class="chips" id="single-chips">
+          <button class="chip active" data-g="all">全部 (26 模板)</button>
+          <button class="chip" data-g="sdk_review" style="border-color:rgba(251,191,36,0.65);color:#fde047;">★ 本轮提取与重构 (6)</button>
+          <button class="chip" data-g="exec">执行/状态/滑窗 (4)</button>
+          <button class="chip" data-g="container">链表/数组/内存/位图 (7)</button>
+          <button class="chip" data-g="type">结构/位域/页表/编译 (4)</button>
+          <button class="chip" data-g="arch">Shell/配置/权限/Cmd (5)</button>
+        </div>
+      </div>
+      <div class="cat-list" id="cat-list"></div>
+    </div>
+
+    <div id="stage-wrap">
+      <div id="stage-canvas-host"></div>
+      <canvas id="stage-overlay-canvas"></canvas>
+      <div id="stage-html-layer"></div>
+      <div class="stage-hud">
+        <span class="ci-badge" id="hud-badge">T02</span>
+        <h2 id="hud-title">StateMachineTemplate</h2>
+        <span id="hud-zh">1列多行状态机</span>
+      </div>
+      <div class="stage-bot-ctrl">
+        <button class="btn" id="btn-drag-mode" title="切换鼠标左键功能：旋转视角 ↔ 整体拖拽平移（右键也可拖拽）">🖱️ 左键: 旋转</button>
+        <button class="btn" id="btn-scale-down" title="整体缩小模型尺寸">➖ 缩小</button>
+        <span class="scale-pill" id="lbl-scale">100%</span>
+        <button class="btn" id="btn-scale-up" title="整体放大模型尺寸">➕ 放大</button>
+        <button class="btn" id="btn-toggle-rot">⟳ 自动转: 关</button>
+        <button class="btn" id="btn-reset-view">🎯 复位</button>
+        <button class="btn" id="btn-toggle-lbl">🏷️ 标注: 开</button>
+      </div>
+    </div>
+
+    <div class="side-col right">
+      <div class="spec-box">
+        <div class="spec-lbl">抽象模板定义 (Template / Base Class)</div>
+        <div class="spec-title" id="sp-name"></div>
+        <div class="spec-sub" id="sp-zh"></div>
+      </div>
+
+      <div class="spec-box inst-box" id="instantiator-box" style="display:none;"></div>
+
+      <div class="spec-box">
+        <div class="spec-lbl">📌 模板语义 &amp; 源码逻辑对应关系</div>
+        <p class="spec-p" id="sp-what"></p>
+      </div>
+      <div class="spec-box">
+        <div class="spec-lbl">🧩 调用者/用户如何交互编辑</div>
+        <p class="spec-p" id="sp-when"></p>
+      </div>
+      <div class="spec-box">
+        <div class="spec-lbl">📂 底层构建器与落位文件</div>
+        <div class="spec-code" id="sp-src"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="atlas-view">
+    <div class="atlas-header">
+      <div>
+        <h2 id="atlas-title">3D 抽象模型模板库总览</h2>
+        <p id="atlas-sub">所有模板均与 C/C++/系统源码 1:1 逻辑对应；点击任意卡片进入右侧交互编辑台</p>
+      </div>
+      <div class="atlas-tabs" id="atlas-tabs">
+        <button class="btn active" data-ag="exec_containers">图鉴 1 · 调用树 · 状态表 · 线程 · 链表 · 数组 · 哈希 · 树 · 环 (8)</button>
+        <button class="btn" data-ag="mem_types">图鉴 2 · 等高内存 · Bitmap+DDR · Tab5结构体 · 32/64位域 · 页表 · 编译树 (6)</button>
+        <button class="btn" data-ag="arch_sys">图鉴 3 · Shell终端 · 配置优先级 · 源码Diff · 跨特权墙 · 滑窗漏桶 · Cmd扇出 (6)</button>
+        <button class="btn" data-ag="sdk_review" style="border-color:rgba(251,191,36,0.65);color:#fde047;">★ 图鉴 4 · SDK 组件拆分 &amp; 多进程 kref+IPC 审阅 (6)</button>
+      </div>
+    </div>
+    <div class="atlas-grid" id="atlas-grid"></div>
+  </div>
+
+  <script src="./packages/topsbot-test-arch-3d/vendor/three.min.js"></script>
+  <script src="./packages/topsbot-test-arch-3d/vendor/OrbitControls.js"></script>
+  <script src="./packages/topsbot-test-arch-3d/assets/prefab_builders_kit.js"></script>
+  <script src="./model_library_builders.js"></script>
+  <script>
+  (() => {
+    'use strict';
+    const {
+      CATALOG,
+      DEFAULT_CALLTREE_CFG,
+      DEFAULT_STATE_MACHINE_CFG,
+      DEFAULT_THREAD_CFG,
+      DEFAULT_LINKEDLIST_CFG,
+      DEFAULT_RINGBUFFER_CFG,
+      DEFAULT_MEMORY_CFG,
+      DEFAULT_BITFIELD_CFG,
+      DEFAULT_CONCURRENCY_CFG,
+      DEFAULT_BITMAP_POOL_CFG,
+      DEFAULT_RADIX_XARRAY_CFG,
+      DEFAULT_PIPELINE_WINDOW_CFG,
+      DEFAULT_CMD_FANOUT_CFG,
+      DEFAULT_BUILD_GRAPH_CFG,
+      DEFAULT_DATASOURCE_CFG,
+      DEFAULT_BUFFERPOOL_CFG,
+      DEFAULT_COMPARATOR_CFG,
+      DEFAULT_DISPLAY_CFG,
+      renderEntry
+    } = window.ModelLibrary3D;
+
+    const escHtml = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const liveCallTreeCfg = JSON.parse(JSON.stringify(DEFAULT_CALLTREE_CFG));
+    const liveFsmCfg = JSON.parse(JSON.stringify(DEFAULT_STATE_MACHINE_CFG));
+    const liveThreadCfg = JSON.parse(JSON.stringify(DEFAULT_THREAD_CFG));
+    const liveLinkedCfg = JSON.parse(JSON.stringify(DEFAULT_LINKEDLIST_CFG));
+    const liveRingCfg = JSON.parse(JSON.stringify(DEFAULT_RINGBUFFER_CFG));
+    const liveMemCfg = JSON.parse(JSON.stringify(DEFAULT_MEMORY_CFG));
+    const liveBitCfg = JSON.parse(JSON.stringify(DEFAULT_BITFIELD_CFG));
+    const liveConcCfg = JSON.parse(JSON.stringify(DEFAULT_CONCURRENCY_CFG));
+    const liveBitmapCfg = JSON.parse(JSON.stringify(DEFAULT_BITMAP_POOL_CFG));
+    const liveRadixCfg = JSON.parse(JSON.stringify(DEFAULT_RADIX_XARRAY_CFG));
+    const livePipeCfg = JSON.parse(JSON.stringify(DEFAULT_PIPELINE_WINDOW_CFG));
+    const liveCmdCfg = JSON.parse(JSON.stringify(DEFAULT_CMD_FANOUT_CFG));
+    const liveGraphCfg = JSON.parse(JSON.stringify(DEFAULT_BUILD_GRAPH_CFG));
+    const liveDataSrcCfg = JSON.parse(JSON.stringify(DEFAULT_DATASOURCE_CFG));
+    const livePoolCfg = JSON.parse(JSON.stringify(DEFAULT_BUFFERPOOL_CFG));
+    const liveCmpCfg = JSON.parse(JSON.stringify(DEFAULT_COMPARATOR_CFG));
+    const liveDispCfg = JSON.parse(JSON.stringify(DEFAULT_DISPLAY_CFG));
+    let demoPlayTimer = null;
+
+    const ATLAS_GROUPS = {
+      exec_containers: {
+        title: '模板图鉴 1 · 调用树(含时序步进) · 1列状态表 · A4页线程 · 容器 (8)',
+        sub: 'T01 集成时序步进与变量观察 · T02 1列状态表 · T03 A4页线程 · T04~T08 全开放动态 params',
+        cols: 4,
+        ids: ['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08']
+      },
+      mem_types: {
+        title: '模板图鉴 2 · 等高内存 · Bitmap+DDR · Tab5结构体 · 32/64位域 · 页表 · 编译树 (6)',
+        sub: '已淘汰无明确场景的旧 T11/T12；全员严格贴合真实数据结构与内存分布',
+        cols: 3,
+        ids: ['T09', 'T10', 'T13', 'T14', 'T21', 'T22']
+      },
+      arch_sys: {
+        title: '模板图鉴 3 · OS Shell · 配置优先级 · 源码审计 · 跨特权墙 · 滑窗漏桶 · Cmd扇出 (6)',
+        sub: '覆盖内核态/驱动/架构审计/滑动窗口背压与 ioctl 命令分发',
+        cols: 3,
+        ids: ['T16', 'T17', 'T18', 'T19', 'T23', 'T25']
+      },
+      sdk_review: {
+        title: '★ 模板图鉴 4 · SDK 组件独立拆解 & 多进程 kref+IPC 统一模型审阅 (6)',
+        sub: 'T26 DataSource(多源->统一接口) | T15 BuildGraph(可组装) | T27 横向BufferPool | T28 Comparator | T29 VO Display | T20 多进程kref+IPC',
+        cols: 3,
+        ids: ['T26', 'T15', 'T27', 'T28', 'T29', 'T20']
+      }
+    };
+
+    const params = new URLSearchParams(location.search);
+    let currentView = params.get('view') === 'atlas' ? 'atlas' : 'single';
+    let currentAtlasGroup = params.get('group') || 'exec_containers';
+    if (!ATLAS_GROUPS[currentAtlasGroup]) currentAtlasGroup = 'exec_containers';
+    let currentModelId = params.get('model') || 'T02';
+    let activeFilter = 'all';
+    let showLabels = true;
+    let autoRotate = false;
+    let isPanMode = false;
+    let modelScale = 1.0;
+
+    function buildSceneLights(sc) {
+      sc.add(new THREE.AmbientLight(0xffffff, 1.38));
+      sc.add(new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.95));
+      const d1 = new THREE.DirectionalLight(0xffffff, 1.05);
+      d1.position.set(16, 22, 24);
+      sc.add(d1);
+      const d2 = new THREE.DirectionalLight(0x7dd3fc, 0.45);
+      d2.position.set(-18, -10, 14);
+      sc.add(d2);
+    }
+
+    function computeCameraPoseForGroup(group, aspect, fovDeg, labels) {
+      group.updateMatrixWorld(true);
+      const meshBox = new THREE.Box3().setFromObject(group);
+      if (meshBox.isEmpty()) return { target: new THREE.Vector3(), pos: new THREE.Vector3(0, 3, 18) };
+
+      const target = new THREE.Vector3();
+      meshBox.getCenter(target);
+
+      const frameBox = meshBox.clone();
+      if (Array.isArray(labels)) {
+        for (const item of labels) {
+          if (item && item.mesh && item.mesh._worldPos) {
+            const p = item.mesh._worldPos;
+            frameBox.expandByPoint(new THREE.Vector3(p.x - 3.6, p.y - 1.0, p.z));
+            frameBox.expandByPoint(new THREE.Vector3(p.x + 3.6, p.y + 1.2, p.z));
+          }
+        }
+      }
+      if (Array.isArray(group.userData._t10Towers)) {
+        for (const tw of group.userData._t10Towers) {
+          if (tw.cardWorldAnchor) {
+            const p = tw.cardWorldAnchor;
+            frameBox.expandByPoint(new THREE.Vector3(p.x - 3.0, p.y - 4.0, p.z));
+            frameBox.expandByPoint(new THREE.Vector3(p.x + 5.2, p.y + 4.0, p.z));
+          }
+        }
+      }
+      const fSize = new THREE.Vector3();
+      frameBox.getSize(fSize);
+      const fovRad = (fovDeg * Math.PI) / 180;
+      const distY = Math.max(2.4, fSize.y * 0.62) / Math.tan(fovRad * 0.5);
+      const distX = Math.max(2.4, fSize.x * 0.62) / (Math.tan(fovRad * 0.5) * Math.max(0.6, aspect));
+      const dist = Math.max(distX, distY) * 1.16 + fSize.z * 0.52;
+      return {
+        target,
+        pos: new THREE.Vector3(target.x + dist * 0.06, target.y + dist * 0.12, target.z + dist)
+      };
+    }
+
+    function drawProjectedLabelsOnCanvas(ctx, width, height, labels, camera, maxCount, isSingle) {
+      const candidates = [];
+      const tmp = new THREE.Vector3();
+      camera.updateMatrixWorld(true);
+      camera.updateProjectionMatrix();
+      const maxLen = isSingle ? 58 : 42;
+
+      for (const item of labels) {
+        if (item.mesh && item.mesh._worldPos) tmp.copy(item.mesh._worldPos);
+        else if (item.mesh && typeof item.mesh.getWorldPosition === 'function') {
+          const b = new THREE.Box3().setFromObject(item.mesh);
+          if (!b.isEmpty()) { b.getCenter(tmp); tmp.y = b.max.y * 0.55 + tmp.y * 0.45; }
+          else item.mesh.getWorldPosition(tmp);
+        } else continue;
+
+        const pt = tmp.clone().project(camera);
+        if (pt.z > 1 || pt.z < -1) continue;
+        const ax = (pt.x * 0.5 + 0.5) * width;
+        const ay = (-pt.y * 0.5 + 0.5) * height;
+        if (ax < 8 || ax > width - 8 || ay < 8 || ay > height - 8) continue;
+
+        let txt = String(item.text || '').replace(/\s+/g, ' ').trim();
+        if (txt.length > maxLen) txt = txt.slice(0, maxLen - 1) + '…';
+        if (txt) candidates.push({ ax, ay, txt, colorHex: item.colorHex || 0x38bdf8 });
+      }
+
+      const seenTxt = new Set(), placedRects = [];
+      ctx.save();
+      ctx.font = isSingle ? '700 12px "Noto Sans CJK SC", system-ui, sans-serif' : '700 10px "Noto Sans CJK SC", system-ui, sans-serif';
+      let drawn = 0;
+      for (const c of candidates) {
+        if (maxCount && drawn >= maxCount) break;
+        if (seenTxt.has(c.txt)) continue;
+        seenTxt.add(c.txt);
+
+        const pw = Math.ceil(ctx.measureText(c.txt).width) + 12;
+        const ph = isSingle ? 22 : 18;
+        const offsets = [[0,-18],[0,18],[0,-38],[0,38],[-56,-24],[56,-24],[-56,24],[56,24],[-64,0],[64,0],[0,-58],[0,58]];
+        let chosen = null;
+        for (const [dx, dy] of offsets) {
+          const lx = Math.max(6, Math.min(width - pw - 6, c.ax + dx - pw * 0.5));
+          const ly = Math.max(6, Math.min(height - ph - 6, c.ay + dy - ph * 0.5));
+          if (!placedRects.some(r => !(lx + pw + 8 < r.x || lx > r.x + r.w + 8 || ly + ph + 7 < r.y || ly > r.y + r.h + 7))) {
+            chosen = { x: lx, y: ly, w: pw, h: ph };
+            break;
+          }
+        }
+        if (!chosen) continue;
+        placedRects.push(chosen);
+        drawn++;
+
+        const colCss = '#' + (c.colorHex >>> 0).toString(16).padStart(6, '0');
+        ctx.strokeStyle = colCss; ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.moveTo(c.ax, c.ay); ctx.lineTo(chosen.x + chosen.w * 0.5, chosen.y + chosen.h * 0.5); ctx.stroke();
+        ctx.fillStyle = colCss; ctx.beginPath(); ctx.arc(c.ax, c.ay, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(7, 13, 26, 0.92)';
+        ctx.beginPath(); ctx.roundRect(chosen.x, chosen.y, chosen.w, chosen.h, 5); ctx.fill();
+        ctx.strokeStyle = colCss; ctx.lineWidth = 1.1; ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.textBaseline = 'middle';
+        ctx.fillText(c.txt, chosen.x + 6, chosen.y + chosen.h * 0.5 + 0.5);
+      }
+      ctx.restore();
+    }
+
+    // Mode A: Single Interactive Stage
+    const hostEl = document.getElementById('stage-canvas-host');
+    const ovCanvas = document.getElementById('stage-overlay-canvas');
+    const ovCtx = ovCanvas.getContext('2d');
+    const htmlLayer = document.getElementById('stage-html-layer');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    hostEl.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060b16);
+    buildSceneLights(scene);
+    const grid = new THREE.GridHelper(48, 48, 0x1e3a5f, 0x0f172a);
+    grid.position.y = -9.5;
+    scene.add(grid);
+    const camera = new THREE.PerspectiveCamera(35, 1.5, 0.1, 400);
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.enablePan = true;
+    controls.enableZoom = true;
+
+    let stageGroup = new THREE.Group();
+    scene.add(stageGroup);
+    let stageLabels = [];
+    let stageHtmlBinders = [];
+
+    function resizeSingleStage() {
+      const r = hostEl.getBoundingClientRect();
+      const w = Math.max(320, Math.floor(r.width));
+      const h = Math.max(240, Math.floor(r.height));
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = w + 'px';
+      renderer.domElement.style.height = h + 'px';
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      ovCanvas.width = w * dpr; ovCanvas.height = h * dpr;
+      ovCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+
+    function attachSimpleDrag(handleEl, cardObj) {
+      handleEl.addEventListener('pointerdown', ev => {
+        if (ev.target.tagName === 'BUTTON') return;
+        ev.preventDefault();
+        const startX = ev.clientX, startY = ev.clientY;
+        const baseDx = cardObj.dx || 0, baseDy = cardObj.dy || 0;
+        const onMove = me => {
+          cardObj.dx = baseDx + (me.clientX - startX);
+          cardObj.dy = baseDy + (me.clientY - startY);
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+    }
+
+    function mountStageOverlays(entryId) {
+      htmlLayer.innerHTML = '';
+      stageHtmlBinders = [];
+
+      if (entryId === 'T10' && Array.isArray(stageGroup.userData._t10Towers)) {
+        const towers = stageGroup.userData._t10Towers;
+        towers.forEach(tw => {
+          const card = document.createElement('div');
+          card.className = 't4-struct-card' + (tw.isChild ? ' is-child' : '');
+          card.style.width = '248px';
+          const fieldsHtml = tw.data.fields.map((f, fi) => `
+            <div class="t4-sf-row${f.sub ? ' has-sub' : ''}" data-fi="${fi}">
+              <div class="t4-sf-col1">${fi + 1}. ${escHtml(f.decl)}</div>
+              <div class="t4-sf-val">${escHtml(f.val)}</div>
+            </div>
+          `).join('');
+          card.innerHTML = `
+            <div class="t4-sc-head" title="拖拽移动卡片位置">
+              <div class="t4-sc-title-row">
+                <span class="t4-sc-name">${escHtml(tw.data.name)}</span>
+                <span class="t4-sc-loc-inline">${escHtml(tw.data.loc)}</span>
+              </div>
+            </div>
+            <div class="t4-sc-colhdr"><span>列1 · 声明</span><span>列2 · 含义/实值</span></div>
+            <div class="t4-sc-fields">${fieldsHtml}</div>
+          `;
+          card.querySelectorAll('.t4-sf-row').forEach(r => {
+            const fi = Number(r.dataset.fi);
+            const b = tw.fieldBricks && tw.fieldBricks[fi];
+            r.addEventListener('pointerenter', () => { if (b) b.scale.set(1.38, 1.38, 1.38); });
+            r.addEventListener('pointerleave', () => { if (b) b.scale.set(1, 1, 1); });
+          });
+          htmlLayer.appendChild(card);
+          // Anchor top card cleanly in top-left/center-left right of TypeA tower, child card cleanly bottom-right right of TypeB tower!
+          const binder = { el: card, worldPos: tw.cardWorldAnchor.clone(), dx: 36, dy: tw.isChild ? 18 : -16 };
+          attachSimpleDrag(card.querySelector('.t4-sc-head'), binder);
+          stageHtmlBinders.push(binder);
+        });
+      }
+
+      if (entryId === 'T16') {
+        const P = window.CodeExplainer3DPrefabs;
+        const sc = document.createElement('div');
+        sc.className = 't4-shell-card';
+        sc.style.width = '540px';
+        sc.style.maxHeight = '520px';
+        const renderShell = () => {
+          sc.innerHTML = P.renderKernelStateShellHtml({
+            shellKey: 'tpl_t16_live',
+            title: 'LiveKernelStateShell3D · OS 文件树终端',
+            badge: '实时节点 Diff',
+            dev: [
+              '+ dev_node/slot_0  (cdev major:0)',
+              '+ dev_node/slot_1  (cdev major:1)'
+            ],
+            sys: [
+              '~ class/dev_grp/slot_0/dev -> ../../devices/virtual'
+            ],
+            proc: [
+              '+ fd/3 -> anon_inode:[handle_obj]',
+              'fd/4 -> socket:[1024]',
+              '- fd/5 [unlinked / closed]'
+            ]
+          });
+          P.mountKernelTreeShell(sc, renderShell);
+          attachSimpleDrag(sc.querySelector('.t4-sh-head'), binder);
+        };
+        const binder = { el: sc, worldPos: new THREE.Vector3(0, 0, 0.35), dx: 0, dy: 0 };
+        htmlLayer.appendChild(sc);
+        renderShell();
+        stageHtmlBinders.push(binder);
+      }
+    }
+
+    function syncStageHtmlOverlays() {
+      if (!stageHtmlBinders.length) return;
+      const r = hostEl.getBoundingClientRect();
+      const tmp = new THREE.Vector3();
+      camera.updateMatrixWorld(true);
+      for (const b of stageHtmlBinders) {
+        tmp.copy(b.worldPos).applyMatrix4(stageGroup.matrixWorld);
+        const pt = tmp.project(camera);
+        if (pt.z > 1 || pt.z < -1) {
+          b.el.style.display = 'none';
+          continue;
+        }
+        b.el.style.display = 'flex';
+        const cw = b.el.offsetWidth || 305;
+        const ch = b.el.offsetHeight || 220;
+        let px = (pt.x * 0.5 + 0.5) * r.width + (b.dx || 0);
+        let py = (-pt.y * 0.5 + 0.5) * r.height + (b.dy || 0);
+        // Clamp rigidly inside viewport stage bounds so overlays never clip off edges!
+        px = Math.max(cw * 0.5 + 12, Math.min(r.width - cw * 0.5 - 12, px));
+        py = Math.max(ch * 0.5 + 54, Math.min(r.height - ch * 0.5 - 16, py));
+        b.el.style.left = Math.round(px) + 'px';
+        b.el.style.top = Math.round(py) + 'px';
+      }
+    }
+
+    function renderInstantiatorUI(entryId) {
+      const box = document.getElementById('instantiator-box');
+      if (entryId === 'T01') {
+        box.style.display = 'flex';
+        const act = Math.min(liveCallTreeCfg.steps.length - 1, Math.max(0, Number(liveCallTreeCfg.activeStep) || 0));
+        const curSt = liveCallTreeCfg.steps[act] || liveCallTreeCfg.steps[0];
+        const varHtml = Object.entries(curSt.vars || {}).map(([k, v]) => `<span class="st-pill green">${escHtml(k)}=${escHtml(v)}</span>`).join('');
+        box.innerHTML = `
+          <div class="spec-lbl">⏱ 调用树时序步进 × 源码 &amp; 变量同步器 (集成于 T01)</div>
+          <div class="inst-row">
+            <button class="inst-btn sec" id="ct-prev">◀ 上一步 (t-1)</button>
+            <span class="scale-pill" style="flex:1;color:#fde047;">t=${act} / ${liveCallTreeCfg.steps.length - 1}</span>
+            <button class="inst-btn" id="ct-next">下一步 (t+1) ▶</button>
+          </div>
+          <div class="spec-code" style="color:#fde047;">▶ ${escHtml(curSt.codeLine || curSt.lbl)}</div>
+          <div class="pill-list">${varHtml}</div>
+        `;
+        box.querySelector('#ct-prev').addEventListener('click', () => {
+          liveCallTreeCfg.activeStep = (act - 1 + liveCallTreeCfg.steps.length) % liveCallTreeCfg.steps.length;
+          loadModelInSingleStage('T01', true);
+        });
+        box.querySelector('#ct-next').addEventListener('click', () => {
+          liveCallTreeCfg.activeStep = (act + 1) % liveCallTreeCfg.steps.length;
+          loadModelInSingleStage('T01', true);
+        });
+      } else if (entryId === 'T02') {
+        box.style.display = 'flex';
+        const actSt = liveFsmCfg.states.find(s => s.id === liveFsmCfg.activeId) || liveFsmCfg.states[0];
+        box.innerHTML = `
+          <div class="spec-lbl">🧪 1列状态表实时编辑器（点击状态切换高亮 · 可改动作/增删行）</div>
+          <div class="pill-list">
+            ${liveFsmCfg.states.map((s, idx) => `
+              <span class="st-pill ${s.id === liveFsmCfg.activeId ? 'active' : ''}" data-stid="${escHtml(s.id)}">
+                [${idx}] ${escHtml(s.id)}<span class="st-del" data-del="${escHtml(s.id)}" title="移除行">×</span>
+              </span>
+            `).join('')}
+          </div>
+          <div class="inst-row">
+            <input class="inst-in" id="fsm-edit-act" value="${escHtml(actSt.action || '')}" placeholder="当前行动作 (Action)..." />
+            <button class="inst-btn sec" id="fsm-save-act">修改当前行</button>
+          </div>
+          <div class="inst-row">
+            <input class="inst-in" id="fsm-new-name" placeholder="新增状态名 (如 PAUSED)" />
+            <select class="inst-sel" id="fsm-new-kind" style="flex:0 0 84px;">
+              <option value="normal">常规态</option>
+              <option value="ready">就绪态</option>
+              <option value="wait">阻塞态</option>
+              <option value="fault">异常态</option>
+              <option value="terminal">终态</option>
+            </select>
+            <button class="inst-btn" id="fsm-add-btn">+ 加状态行</button>
+          </div>
+          <div class="inst-row">
+            <select class="inst-sel" id="fsm-tr-from">${liveFsmCfg.states.map(s => `<option>${escHtml(s.id)}</option>`).join('')}</select>
+            <span style="color:#94a3b8;font-size:11px;">→</span>
+            <select class="inst-sel" id="fsm-tr-to">${liveFsmCfg.states.map((s,i) => `<option ${i===1?'selected':''}>${escHtml(s.id)}</option>`).join('')}</select>
+            <input class="inst-in" id="fsm-tr-evt" value="trigger" style="flex:0 0 68px;" />
+            <button class="inst-btn sec" id="fsm-add-tr">+ 侧边连线</button>
+          </div>
+        `;
+        box.querySelectorAll('.st-pill').forEach(el => {
+          el.addEventListener('click', e => {
+            if (e.target.dataset.del) {
+              if (liveFsmCfg.states.length <= 2) return;
+              const rem = e.target.dataset.del;
+              liveFsmCfg.states = liveFsmCfg.states.filter(x => x.id !== rem);
+              liveFsmCfg.transitions = liveFsmCfg.transitions.filter(t => t.from !== rem && t.to !== rem);
+              if (liveFsmCfg.activeId === rem) liveFsmCfg.activeId = liveFsmCfg.states[0].id;
+            } else {
+              liveFsmCfg.activeId = el.dataset.stid;
+            }
+            loadModelInSingleStage('T02', true);
+          });
+        });
+        box.querySelector('#fsm-save-act').addEventListener('click', () => {
+          actSt.action = (box.querySelector('#fsm-edit-act').value || '').trim();
+          loadModelInSingleStage('T02', true);
+        });
+        box.querySelector('#fsm-add-btn').addEventListener('click', () => {
+          const nm = (box.querySelector('#fsm-new-name').value || '').trim().toUpperCase();
+          if (!nm || liveFsmCfg.states.some(s => s.id === nm)) return;
+          const prevLast = liveFsmCfg.states[liveFsmCfg.states.length - 1]?.id;
+          liveFsmCfg.states.push({ id: nm, kind: box.querySelector('#fsm-new-kind').value, action: `on_${nm.toLowerCase()}()` });
+          if (prevLast) liveFsmCfg.transitions.push({ from: prevLast, to: nm, evt: 'next' });
+          liveFsmCfg.activeId = nm;
+          loadModelInSingleStage('T02', true);
+        });
+        box.querySelector('#fsm-add-tr').addEventListener('click', () => {
+          const f = box.querySelector('#fsm-tr-from').value;
+          const t = box.querySelector('#fsm-tr-to').value;
+          const ev = (box.querySelector('#fsm-tr-evt').value || 'evt').trim();
+          if (f && t && f !== t) {
+            liveFsmCfg.transitions.push({ from: f, to: t, evt: ev });
+            loadModelInSingleStage('T02', true);
+          }
+        });
+      } else if (entryId === 'T03') {
+        box.style.display = 'flex';
+        box.innerHTML = `
+          <div class="spec-lbl">📑 单/多线程动态增删 &amp; 叠加/平铺</div>
+          <div class="pill-list" id="th-pills">
+            ${liveThreadCfg.threads.map((t, i) => `
+              <span class="st-pill ${i === 0 ? 'active' : ''}">
+                ${escHtml(t.id)}${liveThreadCfg.threads.length > 1 ? `<span class="st-del" data-delth="${escHtml(t.id)}" title="删除此线程">×</span>` : ''}
+              </span>
+            `).join('')}
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn sec ${liveThreadCfg.layout === 'stack' ? 'active' : ''}" id="th-stack">🗂 A4 叠加 (Stack)</button>
+            <button class="inst-btn sec ${liveThreadCfg.layout === 'tile' ? 'active' : ''}" id="th-tile">📑 A4 平铺 (Tile)</button>
+            <button class="inst-btn warn" id="th-del-last" ${liveThreadCfg.threads.length <= 1 ? 'disabled style="opacity:0.45;"' : ''}>− 删除末尾线程</button>
+          </div>
+          <div class="inst-row">
+            <input class="inst-in" id="th-new-id" placeholder="新线程名 (如 T1_Dispatcher)" value="T${liveThreadCfg.threads.length}_Worker" />
+            <button class="inst-btn" id="th-add-btn">+ 加线程页</button>
+          </div>
+          <div class="inst-row">
+            <input class="inst-in" id="th-new-steps" style="flex:1 1 100%;" placeholder="循环步骤 (逗号分隔)" value="1. cond_wait(), 2. run_job(), 3. notify()" />
+          </div>
+          <div class="spec-code">// 当前线程数: ${liveThreadCfg.threads.length} (默认 1 个单线程 · 加至 >=2 自动构成多线程A4页)</div>
+        `;
+        box.querySelectorAll('[data-delth]').forEach(el => {
+          el.addEventListener('click', e => {
+            e.stopPropagation();
+            if (liveThreadCfg.threads.length <= 1) return;
+            liveThreadCfg.threads = liveThreadCfg.threads.filter(x => x.id !== el.dataset.delth);
+            loadModelInSingleStage('T03', false);
+          });
+        });
+        box.querySelector('#th-del-last').addEventListener('click', () => {
+          if (liveThreadCfg.threads.length <= 1) return;
+          liveThreadCfg.threads.pop();
+          loadModelInSingleStage('T03', false);
+        });
+        box.querySelector('#th-stack').addEventListener('click', () => { liveThreadCfg.layout = 'stack'; loadModelInSingleStage('T03', false); });
+        box.querySelector('#th-tile').addEventListener('click', () => { liveThreadCfg.layout = 'tile'; loadModelInSingleStage('T03', false); });
+        box.querySelector('#th-add-btn').addEventListener('click', () => {
+          const rawId = (box.querySelector('#th-new-id').value || '').trim() || `T${liveThreadCfg.threads.length}_Worker`;
+          const id = liveThreadCfg.threads.some(t => t.id === rawId) ? `${rawId}_${liveThreadCfg.threads.length}` : rawId;
+          const steps = (box.querySelector('#th-new-steps').value || '').split(',').map(s => s.trim()).filter(Boolean);
+          liveThreadCfg.threads.push({
+            id,
+            tid: `TID:0x10${liveThreadCfg.threads.length + 1} (ACTIVE)`,
+            fds: `FD[0,1,${liveThreadCfg.threads.length + 3}*]`,
+            mm: 'MM:shared(PGD) | Stack:8KB',
+            loopSteps: steps.length ? steps : ['1. run_loop()'],
+            color: [0x0284c7, 0x059669, 0x7c3aed, 0xd97706][liveThreadCfg.threads.length % 4]
+          });
+          loadModelInSingleStage('T03', false);
+        });
+      } else if (entryId === 'T09') {
+        box.style.display = 'flex';
+        box.innerHTML = `
+          <div class="spec-lbl">🧱 等高内存分段编辑器（点击分段切换 绿连续↔灰空洞）</div>
+          <div class="pill-list">
+            ${liveMemCfg.segments.map((s, i) => `
+              <span class="st-pill ${s.contiguous ? 'green' : 'gray'}" data-memi="${i}" title="点击翻转 连续绿块 <-> 灰空洞">
+                ${s.contiguous ? '■ 连续' : '□ 空洞'}:${escHtml(s.id)}(${s.sizeRatio})
+                ${liveMemCfg.segments.length > 1 ? `<span class="st-del" data-delm="${i}">×</span>` : ''}
+              </span>
+            `).join('')}
+          </div>
+          <div class="inst-row">
+            <input class="inst-in" id="mem-id" value="Seg_C" placeholder="段名" style="flex:1 1 70px;" />
+            <select class="inst-sel" id="mem-ratio" style="flex:0 0 72px;">
+              <option value="1.5">1.5x</option>
+              <option value="2.5" selected>2.5x</option>
+              <option value="3.5">3.5x</option>
+            </select>
+            <button class="inst-btn" id="mem-add-solid">+ 加连续绿块</button>
+            <button class="inst-btn sec" id="mem-add-gap">+ 加灰空洞</button>
+          </div>
+        `;
+        box.querySelectorAll('[data-memi]').forEach(el => {
+          el.addEventListener('click', e => {
+            if (e.target.dataset.delm !== undefined) {
+              if (liveMemCfg.segments.length <= 1) return;
+              liveMemCfg.segments.splice(Number(e.target.dataset.delm), 1);
+            } else {
+              const seg = liveMemCfg.segments[Number(el.dataset.memi)];
+              if (seg) seg.contiguous = !seg.contiguous;
+            }
+            loadModelInSingleStage('T09', true);
+          });
+        });
+        box.querySelector('#mem-add-solid').addEventListener('click', () => {
+          const nm = (box.querySelector('#mem-id').value || 'Seg').trim();
+          liveMemCfg.segments.push({ id: nm, label: `${nm} (连续绿块)`, sizeRatio: Number(box.querySelector('#mem-ratio').value) || 2.5, contiguous: true });
+          loadModelInSingleStage('T09', true);
+        });
+        box.querySelector('#mem-add-gap').addEventListener('click', () => {
+          const nm = (box.querySelector('#mem-id').value || 'Gap').trim();
+          liveMemCfg.segments.push({ id: nm, label: `${nm} (等高灰洞)`, sizeRatio: Number(box.querySelector('#mem-ratio').value) || 1.8, contiguous: false });
+          loadModelInSingleStage('T09', true);
+        });
+      } else if (entryId === 'T13') {
+        box.style.display = 'flex';
+        box.innerHTML = `
+          <div class="spec-lbl">🎛 寄存器位域定义器（切换 32/64 位 · 标记 Reserved · 同步下方表）</div>
+          <div class="inst-row">
+            <button class="inst-btn sec ${liveBitCfg.wordBits === 32 ? 'active' : ''}" id="bf-32">32-bit (b31..b0)</button>
+            <button class="inst-btn sec ${liveBitCfg.wordBits === 64 ? 'active' : ''}" id="bf-64">64-bit (b63..b0)</button>
+          </div>
+          <div class="pill-list">
+            ${liveBitCfg.fields.map((f, i) => `
+              <span class="st-pill ${f.reserved ? 'gray' : 'active'}" data-bfi="${i}" title="点击切换 Reserved / Normal">
+                [${f.msb}:${f.lsb}] ${f.reserved ? 'RESV' : escHtml(f.name)}
+                ${liveBitCfg.fields.length > 1 ? `<span class="st-del" data-delbf="${i}">×</span>` : ''}
+              </span>
+            `).join('')}
+          </div>
+          <div class="inst-row">
+            <input class="inst-in" id="bf-msb" type="number" value="63" placeholder="MSB" style="flex:0 0 54px;" />
+            <input class="inst-in" id="bf-lsb" type="number" value="32" placeholder="LSB" style="flex:0 0 54px;" />
+            <input class="inst-in" id="bf-name" value="EXT_BASE" placeholder="字段名" />
+            <label style="font-size:11px;color:#cbd5e1;display:flex;align-items:center;gap:3px;">
+              <input type="checkbox" id="bf-resv" /> Reserved
+            </label>
+          </div>
+          <div class="inst-row">
+            <input class="inst-in" id="bf-desc" value="高32位扩展物理基地址" placeholder="比特语义说明..." />
+            <button class="inst-btn" id="bf-add">+ 加位段</button>
+          </div>
+        `;
+        box.querySelector('#bf-32').addEventListener('click', () => { liveBitCfg.wordBits = 32; loadModelInSingleStage('T13', false); });
+        box.querySelector('#bf-64').addEventListener('click', () => { liveBitCfg.wordBits = 64; loadModelInSingleStage('T13', false); });
+        box.querySelectorAll('[data-bfi]').forEach(el => {
+          el.addEventListener('click', e => {
+            if (e.target.dataset.delbf !== undefined) {
+              if (liveBitCfg.fields.length <= 1) return;
+              liveBitCfg.fields.splice(Number(e.target.dataset.delbf), 1);
+            } else {
+              const fld = liveBitCfg.fields[Number(el.dataset.bfi)];
+              if (fld) { fld.reserved = !fld.reserved; fld.perm = fld.reserved ? 'RESV' : 'RW'; }
+            }
+            loadModelInSingleStage('T13', true);
+          });
+        });
+        box.querySelector('#bf-add').addEventListener('click', () => {
+          const msb = Number(box.querySelector('#bf-msb').value);
+          const lsb = Number(box.querySelector('#bf-lsb').value);
+          const resv = box.querySelector('#bf-resv').checked;
+          const nm = (box.querySelector('#bf-name').value || 'FIELD').trim();
+          const desc = (box.querySelector('#bf-desc').value || '').trim();
+          liveBitCfg.fields.push({ msb: Math.max(msb, lsb), lsb: Math.min(msb, lsb), name: nm, perm: resv ? 'RESV' : 'RW', reserved: resv, desc });
+          loadModelInSingleStage('T13', true);
+        });
+      } else if (entryId === 'T04') {
+        box.style.display = 'flex';
+        box.innerHTML = `
+          <div class="spec-lbl">🔗 链表参数切换（单向 / 双向 / 循环 &amp; 增删节点）</div>
+          <div class="inst-row">
+            <button class="inst-btn sec ${liveLinkedCfg.mode === 'singly' ? 'active' : ''}" id="ll-s">单向 Singly</button>
+            <button class="inst-btn sec ${liveLinkedCfg.mode === 'doubly' ? 'active' : ''}" id="ll-d">双向 Doubly</button>
+            <button class="inst-btn sec ${liveLinkedCfg.mode === 'circular' ? 'active' : ''}" id="ll-c">循环 Circular</button>
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn" id="ll-add">+ 加节点</button>
+            <button class="inst-btn warn" id="ll-del" ${liveLinkedCfg.nodes.length <= 2 ? 'disabled style="opacity:0.4;"' : ''}>− 删尾节点</button>
+          </div>
+        `;
+        box.querySelector('#ll-s').addEventListener('click', () => { liveLinkedCfg.mode = 'singly'; loadModelInSingleStage('T04', true); });
+        box.querySelector('#ll-d').addEventListener('click', () => { liveLinkedCfg.mode = 'doubly'; loadModelInSingleStage('T04', true); });
+        box.querySelector('#ll-c').addEventListener('click', () => { liveLinkedCfg.mode = 'circular'; loadModelInSingleStage('T04', true); });
+        box.querySelector('#ll-add').addEventListener('click', () => {
+          const i = liveLinkedCfg.nodes.length;
+          liveLinkedCfg.nodes.push({ label: `Node[${i}]<T>`, sub: 'kref=1', lit: false });
+          loadModelInSingleStage('T04', false);
+        });
+        box.querySelector('#ll-del').addEventListener('click', () => {
+          if (liveLinkedCfg.nodes.length > 2) { liveLinkedCfg.nodes.pop(); loadModelInSingleStage('T04', false); }
+        });
+      } else if (entryId === 'T08') {
+        box.style.display = 'flex';
+        box.innerHTML = `
+          <div class="spec-lbl">🍩 环形缓冲动态调参（容量 / Head写 / Tail读指针）</div>
+          <div class="inst-row">
+            <button class="inst-btn sec ${liveRingCfg.capacity === 6 ? 'active' : ''}" id="rb-6">Cap=6</button>
+            <button class="inst-btn sec ${liveRingCfg.capacity === 10 ? 'active' : ''}" id="rb-10">Cap=10</button>
+            <button class="inst-btn sec ${liveRingCfg.capacity === 16 ? 'active' : ''}" id="rb-16">Cap=16</button>
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn" id="rb-head">Head++ (写推进)</button>
+            <button class="inst-btn sec" id="rb-tail">Tail++ (读消费)</button>
+          </div>
+        `;
+        [6, 10, 16].forEach(cap => box.querySelector(`#rb-${cap}`).addEventListener('click', () => { liveRingCfg.capacity = cap; loadModelInSingleStage('T08', true); }));
+        box.querySelector('#rb-head').addEventListener('click', () => { liveRingCfg.headIdx = (liveRingCfg.headIdx + 1) % liveRingCfg.capacity; loadModelInSingleStage('T08', true); });
+        box.querySelector('#rb-tail').addEventListener('click', () => { liveRingCfg.tailIdx = (liveRingCfg.tailIdx + 1) % liveRingCfg.capacity; loadModelInSingleStage('T08', true); });
+      } else if (entryId === 'T20') {
+        box.style.display = 'flex';
+        const stopDemo = () => { if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; } };
+        const phaseLabels = [
+          '0: 资源FREE(在池)',
+          '1: A从池取得',
+          '2: B入公共池队列',
+          '3: A归还公共池',
+          '4: 池分配给B'
+        ];
+        const ipcList = [
+          { k: 'pipe', n: 'Pipe 管道' },
+          { k: 'socket', n: 'Unix Socket' },
+          { k: 'shm_dmabuf', n: 'SHM/DMABUF' },
+          { k: 'fastdds', n: 'FastDDS/MQ' },
+          { k: 'none', n: '无 IPC' }
+        ];
+        box.innerHTML = `
+          <div class="spec-lbl">共享资源模式 (Mutex排队 vs kref引用计数 · 已合并原T24)</div>
+          <div class="inst-row">
+            <button class="inst-btn sec ${liveConcCfg.resourceMode !== 'kref_shared' ? 'active' : ''}" id="conc-mode-mutex">互斥排他池 (wait_list)</button>
+            <button class="inst-btn sec ${liveConcCfg.resourceMode === 'kref_shared' ? 'active' : ''}" id="conc-mode-kref">共享句柄 (kref归零释放)</button>
+          </div>
+          ${liveConcCfg.resourceMode === 'kref_shared' ? `
+            <div class="spec-lbl" style="margin-top:4px;">kref 并发持有者 (点击模拟 close/munmap -> 归零析构)</div>
+            <div class="pill-list">
+              ${liveConcCfg.krefHolders.map((h, hi) => `
+                <span class="st-pill ${h.active ? 'green' : 'gray'}" data-kr="${hi}">
+                  ${h.active ? '持有(+1)' : '已放(0)'} · ${escHtml(h.id)} (${escHtml(h.role)})
+                </span>
+              `).join('')}
+            </div>
+          ` : `
+            <div class="pill-list">
+              ${phaseLabels.map((lblTxt, pi) => `
+                <span class="st-pill ${liveConcCfg.phase === pi ? 'active' : ''}" data-cphase="${pi}">${escHtml(lblTxt)}</span>
+              `).join('')}
+            </div>
+            <div class="inst-row">
+              <button class="inst-btn" id="conc-auto">${demoPlayTimer ? '暂停闭环演示' : '▶ 自动循环闭环'}</button>
+            </div>
+          `}
+          <div class="spec-lbl" style="margin-top:4px;">进程间通信 IPC 总线 (Pipe / Socket / SHM / FastDDS)</div>
+          <div class="pill-list">
+            ${ipcList.map(ip => `<span class="st-pill ${liveConcCfg.ipcMode === ip.k ? 'active' : ''}" data-ipc="${ip.k}">${ip.n}</span>`).join('')}
+            <button class="inst-btn sec ${liveConcCfg.showSandbox ? 'active' : ''}" id="conc-cage">PGID笼: ${liveConcCfg.showSandbox ? '开' : '关'}</button>
+          </div>
+        `;
+        box.querySelector('#conc-mode-mutex').addEventListener('click', () => { stopDemo(); liveConcCfg.resourceMode = 'mutex_pool'; loadModelInSingleStage('T20', true); });
+        box.querySelector('#conc-mode-kref').addEventListener('click', () => { stopDemo(); liveConcCfg.resourceMode = 'kref_shared'; loadModelInSingleStage('T20', true); });
+        box.querySelectorAll('[data-kr]').forEach(el => el.addEventListener('click', () => {
+          const h = liveConcCfg.krefHolders[Number(el.dataset.kr)];
+          if (h) h.active = !h.active;
+          loadModelInSingleStage('T20', true);
+        }));
+        box.querySelectorAll('[data-cphase]').forEach(el => el.addEventListener('click', () => {
+          stopDemo();
+          liveConcCfg.phase = Number(el.dataset.cphase);
+          if (stageGroup.userData && typeof stageGroup.userData._setPhase === 'function') {
+            stageGroup.userData._setPhase(liveConcCfg.phase);
+            renderInstantiatorUI('T20');
+          } else loadModelInSingleStage('T20', true);
+        }));
+        const autoBtn = box.querySelector('#conc-auto');
+        if (autoBtn) {
+          autoBtn.addEventListener('click', () => {
+            if (demoPlayTimer) { stopDemo(); renderInstantiatorUI('T20'); }
+            else {
+              demoPlayTimer = setInterval(() => {
+                if (currentModelId !== 'T20' || liveConcCfg.resourceMode === 'kref_shared') { stopDemo(); return; }
+                liveConcCfg.phase = (liveConcCfg.phase + 1) % 5;
+                if (stageGroup.userData && typeof stageGroup.userData._setPhase === 'function') {
+                  stageGroup.userData._setPhase(liveConcCfg.phase);
+                  renderInstantiatorUI('T20');
+                } else loadModelInSingleStage('T20', true);
+              }, 1500);
+              renderInstantiatorUI('T20');
+            }
+          });
+        }
+        box.querySelectorAll('[data-ipc]').forEach(el => el.addEventListener('click', () => {
+          stopDemo();
+          liveConcCfg.ipcMode = el.dataset.ipc;
+          loadModelInSingleStage('T20', true);
+        }));
+        box.querySelector('#conc-cage').addEventListener('click', () => {
+          stopDemo();
+          liveConcCfg.showSandbox = !liveConcCfg.showSandbox;
+          loadModelInSingleStage('T20', false);
+        });
+      } else if (entryId === 'T21') {
+        box.style.display = 'flex';
+        const gr = liveBitmapCfg.gridRows || 5, gc = liveBitmapCfg.gridCols || 5;
+        const resizeGrid = (r, c) => {
+          liveBitmapCfg.gridRows = r; liveBitmapCfg.gridCols = c;
+          const total = r * c;
+          const next = new Array(total).fill(0);
+          for (let i = 0; i < total; i++) next[i] = liveBitmapCfg.bitmapBits[i] !== undefined ? liveBitmapCfg.bitmapBits[i] : ((i % 7 === 0) ? 1 : 0);
+          liveBitmapCfg.bitmapBits = next;
+          liveBitmapCfg.allocStart = Math.min(total - Math.min(c, total), c + 1);
+          liveBitmapCfg.allocCount = Math.min(4, c);
+          loadModelInSingleStage('T21', false);
+        };
+        const rowsHtml = [];
+        for (let r = gr - 1; r >= 0; r--) {
+          for (let c = 0; c < gc; c++) {
+            const idx = r * gc + c;
+            const v = liveBitmapCfg.bitmapBits[idx] ? 1 : 0;
+            const isCarved = idx >= liveBitmapCfg.allocStart && idx < liveBitmapCfg.allocStart + liveBitmapCfg.allocCount;
+            const cls = isCarved ? 'green' : (v ? 'active' : '');
+            rowsHtml.push(`<span class="st-pill ${cls}" data-bmx="${idx}" style="justify-content:center;padding:3px 2px;font-size:10px;">${idx}${isCarved ? '★' : ':' + v}</span>`);
+          }
+        }
+        box.innerHTML = `
+          <div class="spec-lbl">🧮 2D Bitmap 像素网格 (${gr}×${gc}=${gr * gc}px) ↔ 1列内存 &amp; 硬件 DDR</div>
+          <div class="inst-row">
+            ${[4, 5, 6, 8].map(sz => `<button class="inst-btn sec ${gr === sz && gc === sz ? 'active' : ''}" data-bmgrid="${sz}">${sz}×${sz}</button>`).join('')}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(${gc},minmax(0,1fr));gap:3px;">
+            ${rowsHtml.join('')}
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn sec" id="bm-slide">移动申请窗口 [${liveBitmapCfg.allocStart}..${liveBitmapCfg.allocStart + liveBitmapCfg.allocCount - 1}]</button>
+            <button class="inst-btn sec ${liveBitmapCfg.showCacheSync ? 'active' : ''}" id="bm-cache">CPU Cache⇄DDR: ${liveBitmapCfg.showCacheSync ? '开' : '关'}</button>
+          </div>
+        `;
+        box.querySelectorAll('[data-bmgrid]').forEach(btn => btn.addEventListener('click', () => {
+          const sz = Number(btn.dataset.bmgrid); resizeGrid(sz, sz);
+        }));
+        box.querySelectorAll('[data-bmx]').forEach(el => el.addEventListener('click', () => {
+          const i = Number(el.dataset.bmx); liveBitmapCfg.bitmapBits[i] = liveBitmapCfg.bitmapBits[i] ? 0 : 1; loadModelInSingleStage('T21', true);
+        }));
+        box.querySelector('#bm-slide').addEventListener('click', () => {
+          const total = gr * gc;
+          liveBitmapCfg.allocStart = (liveBitmapCfg.allocStart + 1) % Math.max(1, total - liveBitmapCfg.allocCount + 1);
+          loadModelInSingleStage('T21', true);
+        });
+        box.querySelector('#bm-cache').addEventListener('click', () => { liveBitmapCfg.showCacheSync = !liveBitmapCfg.showCacheSync; loadModelInSingleStage('T21', false); });
+      } else if (entryId === 'T22') {
+        box.style.display = 'flex';
+        box.innerHTML = `
+          <div class="spec-lbl">🪜 多级索引游走调参（L0 PGD/root → L1 PTE/node → Page）</div>
+          <div class="inst-row">
+            <span style="font-size:11px;color:#94a3b8;">L0 Slot:</span>
+            ${[0, 1, 2, 3].map(idx => `<button class="inst-btn sec ${liveRadixCfg.l0ActiveIdx === idx ? 'active' : ''}" data-l0i="${idx}">[${idx}]</button>`).join('')}
+          </div>
+          <div class="inst-row">
+            <span style="font-size:11px;color:#94a3b8;">L1 Slot:</span>
+            ${[0, 1, 2, 3].map(idx => `<button class="inst-btn sec ${liveRadixCfg.l1ActiveIdx === idx ? 'active' : ''}" data-l1i="${idx}">[${idx}]</button>`).join('')}
+          </div>
+        `;
+        box.querySelectorAll('[data-l0i]').forEach(b => b.addEventListener('click', () => {
+          liveRadixCfg.l0ActiveIdx = Number(b.dataset.l0i);
+          liveRadixCfg.keyHex = `0x0000_00${((liveRadixCfg.l0ActiveIdx << 6) | liveRadixCfg.l1ActiveIdx).toString(16).toUpperCase().padStart(2, '0')} (VA / Key)`;
+          loadModelInSingleStage('T22', true);
+        }));
+        box.querySelectorAll('[data-l1i]').forEach(b => b.addEventListener('click', () => {
+          liveRadixCfg.l1ActiveIdx = Number(b.dataset.l1i);
+          liveRadixCfg.keyHex = `0x0000_00${((liveRadixCfg.l0ActiveIdx << 6) | liveRadixCfg.l1ActiveIdx).toString(16).toUpperCase().padStart(2, '0')} (VA / Key)`;
+          loadModelInSingleStage('T22', true);
+        }));
+      } else if (entryId === 'T23') {
+        box.style.display = 'flex';
+        const maxSlots = livePipeCfg.totalSlots || 8;
+        const stopWinDemo = () => { if (demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; } };
+        const applyWin = () => {
+          livePipeCfg.bucketLabel = `Rate / HRD 水位: ${Math.round(livePipeCfg.bucketFillRatio * 100)}% ${livePipeCfg.bucketFillRatio > 0.85 ? '(Backpressure ⚠)' : '(Safe)'}`;
+          if (stageGroup.userData && typeof stageGroup.userData._setWindow === 'function') {
+            stageGroup.userData._setWindow(livePipeCfg.windowStart, livePipeCfg.windowSize, livePipeCfg.bucketFillRatio);
+            renderInstantiatorUI('T23');
+          } else {
+            loadModelInSingleStage('T23', true);
+          }
+        };
+        box.innerHTML = `
+          <div class="spec-lbl">🎚 滑动窗口 &amp; HRD 漏桶实时控制（支持动态平滑滑动）</div>
+          <div class="inst-row">
+            <button class="inst-btn sec" id="pw-left">◀ 左滑窗</button>
+            <span class="scale-pill" style="flex:1;color:#fde047;">Win [${livePipeCfg.windowStart}..${Math.min(maxSlots - 1, livePipeCfg.windowStart + livePipeCfg.windowSize - 1)}] (W=${livePipeCfg.windowSize})</span>
+            <button class="inst-btn" id="pw-right">右滑窗 ▶</button>
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn sec" id="pw-shrink">− 缩窗</button>
+            <button class="inst-btn sec" id="pw-grow">+ 扩窗</button>
+            <button class="inst-btn sec" id="pw-drain">− 排水(-15%)</button>
+            <button class="inst-btn warn" id="pw-fill">+ 注水(+15%)</button>
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn" id="pw-auto">${demoPlayTimer ? '⏸ 停止滑窗演示' : '▶ 自动滑动窗演示'}</button>
+          </div>
+        `;
+        box.querySelector('#pw-left').addEventListener('click', () => { stopWinDemo(); livePipeCfg.windowStart = Math.max(0, livePipeCfg.windowStart - 1); applyWin(); });
+        box.querySelector('#pw-right').addEventListener('click', () => { stopWinDemo(); livePipeCfg.windowStart = Math.min(maxSlots - livePipeCfg.windowSize, livePipeCfg.windowStart + 1); applyWin(); });
+        box.querySelector('#pw-shrink').addEventListener('click', () => { stopWinDemo(); livePipeCfg.windowSize = Math.max(1, livePipeCfg.windowSize - 1); applyWin(); });
+        box.querySelector('#pw-grow').addEventListener('click', () => {
+          stopWinDemo();
+          livePipeCfg.windowSize = Math.min(5, livePipeCfg.windowSize + 1);
+          livePipeCfg.windowStart = Math.min(maxSlots - livePipeCfg.windowSize, livePipeCfg.windowStart);
+          applyWin();
+        });
+        box.querySelector('#pw-drain').addEventListener('click', () => { stopWinDemo(); livePipeCfg.bucketFillRatio = Math.max(0.12, livePipeCfg.bucketFillRatio - 0.15); applyWin(); });
+        box.querySelector('#pw-fill').addEventListener('click', () => { stopWinDemo(); livePipeCfg.bucketFillRatio = Math.min(0.95, livePipeCfg.bucketFillRatio + 0.15); applyWin(); });
+        box.querySelector('#pw-auto').addEventListener('click', () => {
+          if (demoPlayTimer) { stopWinDemo(); renderInstantiatorUI('T23'); }
+          else {
+            demoPlayTimer = setInterval(() => {
+              if (currentModelId !== 'T23') { stopWinDemo(); return; }
+              const limit = maxSlots - livePipeCfg.windowSize;
+              livePipeCfg.windowStart = livePipeCfg.windowStart >= limit ? 0 : livePipeCfg.windowStart + 1;
+              livePipeCfg.bucketFillRatio = 0.35 + (livePipeCfg.windowStart / Math.max(1, limit)) * 0.56;
+              applyWin();
+            }, 950);
+            renderInstantiatorUI('T23');
+          }
+        });
+      } else if (entryId === 'T15') {
+        box.style.display = 'flex';
+        const presets = ['SingleWorker', 'EncodeThenDecode', 'HwSwCompare', 'SourceRefQuality', 'Cascade2Group'];
+        box.innerHTML = `
+          <div class="spec-lbl">BuildGraph 用户组装面板 (MultiWorkerConfig / GroupConfig)</div>
+          <div class="pill-list">
+            ${presets.map(p => `<span class="st-pill ${liveGraphCfg.preset === p ? 'active' : ''}" data-bgpreset="${p}">${p}</span>`).join('')}
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn sec ${liveGraphCfg.enableFrameSync ? 'active' : ''}" id="bg-sync">enable_frame_sync: ${liveGraphCfg.enableFrameSync ? '开' : '关'}</button>
+            <button class="inst-btn sec" id="bg-sched">Schedule: ${escHtml(liveGraphCfg.schedule)}</button>
+          </div>
+        `;
+        box.querySelectorAll('[data-bgpreset]').forEach(el => el.addEventListener('click', () => {
+          liveGraphCfg.preset = el.dataset.bgpreset;
+          liveGraphCfg.compareToSource = liveGraphCfg.preset === 'SourceRefQuality';
+          loadModelInSingleStage('T15', false);
+        }));
+        box.querySelector('#bg-sync').addEventListener('click', () => { liveGraphCfg.enableFrameSync = !liveGraphCfg.enableFrameSync; loadModelInSingleStage('T15', true); });
+        box.querySelector('#bg-sched').addEventListener('click', () => {
+          const ord = ['RunOne', 'RunNParallel', 'RunNBatch'];
+          liveGraphCfg.schedule = ord[(ord.indexOf(liveGraphCfg.schedule) + 1) % ord.length];
+          loadModelInSingleStage('T15', true);
+        });
+      } else if (entryId === 'T26') {
+        box.style.display = 'flex';
+        box.innerHTML = `
+          <div class="spec-lbl">数据源输入开关 &amp; 当前激活封装路由 (T26 DataSource)</div>
+          <div class="pill-list">
+            ${liveDataSrcCfg.sources.map((s, si) => `
+              <span class="st-pill ${si === liveDataSrcCfg.activeIdx ? 'active' : (liveDataSrcCfg.enabledSources[si] ? 'green' : 'gray')}" data-dsact="${si}">
+                ${escHtml(s.kind)}<span class="st-del" data-dstog="${si}" title="启用/禁用此输入支持">${liveDataSrcCfg.enabledSources[si] ? '✓' : '×'}</span>
+              </span>
+            `).join('')}
+          </div>
+          <div class="spec-code">Active Adapter: ${escHtml(liveDataSrcCfg.sources[liveDataSrcCfg.activeIdx].adapter)} -> ${escHtml(liveDataSrcCfg.sources[liveDataSrcCfg.activeIdx].iface)}</div>
+        `;
+        box.querySelectorAll('[data-dsact]').forEach(el => el.addEventListener('click', e => {
+          if (e.target.dataset.dstog !== undefined) {
+            const idx = Number(e.target.dataset.dstog);
+            liveDataSrcCfg.enabledSources[idx] = !liveDataSrcCfg.enabledSources[idx];
+          } else {
+            liveDataSrcCfg.activeIdx = Number(el.dataset.dsact);
+            liveDataSrcCfg.enabledSources[liveDataSrcCfg.activeIdx] = true;
+          }
+          loadModelInSingleStage('T26', true);
+        }));
+      } else if (entryId === 'T27') {
+        box.style.display = 'flex';
+        const types = ['DECODE_VIDEO_PRIMARY', 'PACKET_VIDEO', 'ENCODE_VIDEO_INPUT', 'ENCODE_VIDEO_OUTPUT', 'RAW_FILE_READ', 'FRAMEBUFFER_OUTPUT'];
+        const moveFirst = (fromSt, toSt, msg) => {
+          const i = livePoolCfg.slotStates.slice(0, livePoolCfg.capacity).indexOf(fromSt);
+          if (i >= 0) {
+            livePoolCfg.slotStates[i] = toSt;
+            livePoolCfg.lastOp = `${msg} -> Buffer #${i}`;
+          } else {
+            livePoolCfg.lastOp = `⚠ No buffer in state ${fromSt} (would wait on cv)`;
+          }
+          loadModelInSingleStage('T27', true);
+        };
+        box.innerHTML = `
+          <div class="spec-lbl">BufferPool 类型 · 横向容量(2..8) · Queue API 操作推演</div>
+          <div class="inst-row">
+            <select class="inst-sel" id="bp-type">${types.map(t => `<option value="${t}" ${livePoolCfg.poolType === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+            <button class="inst-btn sec" id="bp-dec">− 缩池(${livePoolCfg.capacity})</button>
+            <button class="inst-btn sec" id="bp-inc">+ 扩池</button>
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn" id="bp-acqf">1.acquireFree()</button>
+            <button class="inst-btn" id="bp-sub">2.submitFilled()</button>
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn sec" id="bp-acqc">3.acquireFilled()</button>
+            <button class="inst-btn green" id="bp-relc" style="background:#059669;border-color:#34d399;">4.releaseFilled()</button>
+          </div>
+        `;
+        box.querySelector('#bp-type').addEventListener('change', e => { livePoolCfg.poolType = e.target.value; loadModelInSingleStage('T27', true); });
+        box.querySelector('#bp-dec').addEventListener('click', () => {
+          livePoolCfg.capacity = Math.max(2, livePoolCfg.capacity - 1);
+          livePoolCfg.lastOp = `removeBufferFromPool() -> len=${livePoolCfg.capacity}`;
+          loadModelInSingleStage('T27', false);
+        });
+        box.querySelector('#bp-inc').addEventListener('click', () => {
+          livePoolCfg.capacity = Math.min(8, livePoolCfg.capacity + 1);
+          while (livePoolCfg.slotStates.length < livePoolCfg.capacity) livePoolCfg.slotStates.push('IDLE');
+          livePoolCfg.lastOp = `addBufferToQueue(FREE) -> len=${livePoolCfg.capacity}`;
+          loadModelInSingleStage('T27', false);
+        });
+        box.querySelector('#bp-acqf').addEventListener('click', () => moveFirst('IDLE', 'LOCKED_BY_PRODUCER', 'acquireFree(true)'));
+        box.querySelector('#bp-sub').addEventListener('click', () => moveFirst('LOCKED_BY_PRODUCER', 'READY_FOR_CONSUME', 'submitFilled(buf)'));
+        box.querySelector('#bp-acqc').addEventListener('click', () => moveFirst('READY_FOR_CONSUME', 'LOCKED_BY_CONSUMER', 'acquireFilled(true)'));
+        box.querySelector('#bp-relc').addEventListener('click', () => moveFirst('LOCKED_BY_CONSUMER', 'IDLE', 'releaseFilled(buf)'));
+      } else if (entryId === 'T28') {
+        box.style.display = 'flex';
+        const allMetrics = ['psnr', 'ssim', 'ms_ssim', 'vmaf', 'mean', 'variance', 'mono'];
+        const strats = ['FAST_ONLY', 'AUTO_LAYERED', 'DEEP_ALWAYS'];
+        const fmts = ['AUTO', 'FORCE_YUV', 'FORCE_RGB', 'NATIVE'];
+        box.innerHTML = `
+          <div class="spec-lbl">BufferComparator 算法指标开关 &amp; 判定策略 (T28 天平)</div>
+          <div class="pill-list">
+            ${allMetrics.map(m => `<span class="st-pill ${liveCmpCfg.metrics.includes(m) ? 'green' : 'gray'}" data-cm="${m}">${m.toUpperCase()}</span>`).join('')}
+          </div>
+          <div class="inst-row">
+            <select class="inst-sel" id="cm-strat">${strats.map(s => `<option value="${s}" ${liveCmpCfg.strategy === s ? 'selected' : ''}>Strategy: ${s}</option>`).join('')}</select>
+            <select class="inst-sel" id="cm-fmt">${fmts.map(f => `<option value="${f}" ${liveCmpCfg.formatStrategy === f ? 'selected' : ''}>Fmt: ${f}</option>`).join('')}</select>
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn sec ${liveCmpCfg.scenario === 'pass' ? 'active' : ''}" data-cmsc="pass">一致 PASS</button>
+            <button class="inst-btn sec ${liveCmpCfg.scenario === 'warn' ? 'active' : ''}" data-cmsc="warn">边界 WARN</button>
+            <button class="inst-btn warn ${liveCmpCfg.scenario === 'fail' ? 'active' : ''}" data-cmsc="fail">偏差 FAIL(歪倾)</button>
+          </div>
+        `;
+        box.querySelectorAll('[data-cm]').forEach(el => el.addEventListener('click', () => {
+          const m = el.dataset.cm;
+          const idx = liveCmpCfg.metrics.indexOf(m);
+          if (idx >= 0 && liveCmpCfg.metrics.length > 1) liveCmpCfg.metrics.splice(idx, 1);
+          else if (idx < 0) liveCmpCfg.metrics.push(m);
+          loadModelInSingleStage('T28', true);
+        }));
+        box.querySelector('#cm-strat').addEventListener('change', e => { liveCmpCfg.strategy = e.target.value; loadModelInSingleStage('T28', true); });
+        box.querySelector('#cm-fmt').addEventListener('change', e => { liveCmpCfg.formatStrategy = e.target.value; loadModelInSingleStage('T28', true); });
+        box.querySelectorAll('[data-cmsc]').forEach(el => el.addEventListener('click', () => {
+          liveCmpCfg.scenario = el.dataset.cmsc; loadModelInSingleStage('T28', true);
+        }));
+      } else if (entryId === 'T29') {
+        box.style.display = 'flex';
+        const fmts = ['NV12', 'YUV420P', 'RGB888', 'ARGB8888'];
+        const ress = ['1280x720', '1920x1080', '3840x2160'];
+        box.innerHTML = `
+          <div class="spec-lbl">VO Display 参数 (格式/分辨率/FPS/FB池/翻页机制)</div>
+          <div class="pill-list">
+            ${fmts.map(f => `<span class="st-pill ${liveDispCfg.pixelFormat === f ? 'active' : ''}" data-dfmt="${f}">${f}</span>`).join('')}
+          </div>
+          <div class="inst-row">
+            <select class="inst-sel" id="dp-res">${ress.map(r => `<option value="${r}" ${liveDispCfg.resolution === r ? 'selected' : ''}>${r}</option>`).join('')}</select>
+            <select class="inst-sel" id="dp-fps">${[30, 60, 120].map(f => `<option value="${f}" ${liveDispCfg.targetFps === f ? 'selected' : ''}>${f} Hz</option>`).join('')}</select>
+            <select class="inst-sel" id="dp-pool">${[2, 3, 4, 8].map(n => `<option value="${n}" ${liveDispCfg.fbPoolCount === n ? 'selected' : ''}>${n} FB</option>`).join('')}</select>
+          </div>
+          <div class="inst-row">
+            <button class="inst-btn sec" id="dp-view">布局: ${liveDispCfg.viewType}</button>
+            <button class="inst-btn" id="dp-flip">▶ VSync 翻页 (FB[${liveDispCfg.frontIdx}] -> FB[${(liveDispCfg.frontIdx + 1) % liveDispCfg.fbPoolCount}])</button>
+          </div>
+        `;
+        box.querySelectorAll('[data-dfmt]').forEach(el => el.addEventListener('click', () => { liveDispCfg.pixelFormat = el.dataset.dfmt; loadModelInSingleStage('T29', true); }));
+        box.querySelector('#dp-res').addEventListener('change', e => { liveDispCfg.resolution = e.target.value; loadModelInSingleStage('T29', true); });
+        box.querySelector('#dp-fps').addEventListener('change', e => { liveDispCfg.targetFps = Number(e.target.value); loadModelInSingleStage('T29', true); });
+        box.querySelector('#dp-pool').addEventListener('change', e => { liveDispCfg.fbPoolCount = Number(e.target.value); liveDispCfg.frontIdx %= liveDispCfg.fbPoolCount; loadModelInSingleStage('T29', false); });
+        box.querySelector('#dp-view').addEventListener('click', () => {
+          liveDispCfg.viewType = liveDispCfg.viewType === 'grid' ? 'main_sidebar' : 'grid';
+          loadModelInSingleStage('T29', true);
+        });
+        box.querySelector('#dp-flip').addEventListener('click', () => {
+          liveDispCfg.frontIdx = (liveDispCfg.frontIdx + 1) % liveDispCfg.fbPoolCount;
+          loadModelInSingleStage('T29', true);
+        });
+      } else if (entryId === 'T25') {
+        box.style.display = 'flex';
+        box.innerHTML = `
+          <div class="spec-lbl">🚦 switch(cmd) 命中路径动态高亮</div>
+          <div class="pill-list">
+            ${liveCmdCfg.cases.map((c, i) => `
+              <span class="st-pill ${i === liveCmdCfg.activeCmdIdx ? 'active' : ''}" data-cmdi="${i}">${escHtml(c.opcode)}</span>
+            `).join('')}
+          </div>
+        `;
+        box.querySelectorAll('[data-cmdi]').forEach(el => el.addEventListener('click', () => {
+          liveCmdCfg.activeCmdIdx = Number(el.dataset.cmdi); loadModelInSingleStage('T25', true);
+        }));
+      } else {
+        box.style.display = 'none';
+      }
+    }
+
+    function updateSidebarSpec(entry) {
+      document.getElementById('hud-title').textContent = entry.name;
+      document.getElementById('hud-zh').textContent = entry.zh;
+      const hb = document.getElementById('hud-badge');
+      hb.textContent = entry.badge;
+      hb.className = 'ci-badge ' + (entry.badge.includes('新增') ? 'new' : '');
+
+      document.getElementById('sp-name').textContent = `${entry.id} · ${entry.name}`;
+      document.getElementById('sp-zh').textContent = entry.zh;
+      document.getElementById('sp-what').textContent = entry.what;
+      document.getElementById('sp-when').textContent = entry.when;
+      document.getElementById('sp-src').textContent = entry.src;
+      renderInstantiatorUI(entry.id);
+    }
+
+    function loadModelInSingleStage(id, preserveCam) {
+      if (id !== currentModelId && demoPlayTimer) { clearInterval(demoPlayTimer); demoPlayTimer = null; }
+      const entry = CATALOG.find(x => x.id === id) || CATALOG[0];
+      currentModelId = entry.id;
+      scene.remove(stageGroup);
+      stageGroup = new THREE.Group();
+      stageGroup.scale.setScalar(modelScale);
+      scene.add(stageGroup);
+      stageLabels = [];
+
+      let customParams = {};
+      if (entry.id === 'T01') customParams = liveCallTreeCfg;
+      else if (entry.id === 'T02') customParams = liveFsmCfg;
+      else if (entry.id === 'T03') customParams = liveThreadCfg;
+      else if (entry.id === 'T04') customParams = liveLinkedCfg;
+      else if (entry.id === 'T08') customParams = liveRingCfg;
+      else if (entry.id === 'T09') customParams = liveMemCfg;
+      else if (entry.id === 'T10') customParams = { useHtmlStructOverlay: true };
+      else if (entry.id === 'T13') customParams = liveBitCfg;
+      else if (entry.id === 'T15') customParams = liveGraphCfg;
+      else if (entry.id === 'T16') customParams = { useHtmlShellOverlay: true };
+      else if (entry.id === 'T20') customParams = liveConcCfg;
+      else if (entry.id === 'T21') customParams = liveBitmapCfg;
+      else if (entry.id === 'T22') customParams = liveRadixCfg;
+      else if (entry.id === 'T23') customParams = livePipeCfg;
+      else if (entry.id === 'T25') customParams = liveCmdCfg;
+      else if (entry.id === 'T26') customParams = liveDataSrcCfg;
+      else if (entry.id === 'T27') customParams = livePoolCfg;
+      else if (entry.id === 'T28') customParams = liveCmpCfg;
+      else if (entry.id === 'T29') customParams = liveDispCfg;
+
+      renderEntry(entry.id, stageGroup, (mesh, text, colorHex) => stageLabels.push({ mesh, text, colorHex }), customParams);
+
+      const box = new THREE.Box3().setFromObject(stageGroup);
+      if (!box.isEmpty()) grid.position.y = box.min.y - 0.8;
+
+      if (!preserveCam) {
+        const r = hostEl.getBoundingClientRect();
+        const pose = computeCameraPoseForGroup(stageGroup, Math.max(0.8, (r.width || 800) / Math.max(300, r.height || 550)), 35, stageLabels);
+        camera.position.copy(pose.pos); controls.target.copy(pose.target); controls.update();
+      }
+      mountStageOverlays(entry.id);
+      updateSidebarSpec(entry);
+      renderCatalogList();
+    }
+
+    function renderCatalogList() {
+      const listEl = document.getElementById('cat-list');
+      const term = (document.getElementById('single-search').value || '').trim().toLowerCase();
+      listEl.innerHTML = '';
+      CATALOG.filter(item => {
+        const gOk = activeFilter === 'all' || item.group === activeFilter;
+        const t = `${item.id} ${item.name} ${item.zh} ${item.what} ${item.when}`.toLowerCase();
+        return gOk && (!term || t.includes(term));
+      }).forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'cat-item' + (item.id === currentModelId ? ' active' : '');
+        div.dataset.id = item.id;
+        const bCls = item.badge.includes('新增') ? 'new' : '';
+        div.innerHTML = `
+          <div class="ci-top">
+            <span class="ci-name">${escHtml(item.name)}</span>
+            <span class="ci-badge ${bCls}">${escHtml(item.badge)}</span>
+          </div>
+          <div class="ci-zh">${escHtml(item.zh)}</div>
+        `;
+        div.addEventListener('click', () => loadModelInSingleStage(item.id));
+        listEl.appendChild(div);
+      });
+    }
+
+    let offRenderer = null;
+    function getOffscreenRenderer(w, h) {
+      if (!offRenderer) {
+        offRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        offRenderer.setPixelRatio(1);
+      }
+      offRenderer.setSize(w, h, false);
+      return offRenderer;
+    }
+
+    function renderEntrySnapshotToCanvas(entry, canvasEl, thumbW, thumbH) {
+      const r = getOffscreenRenderer(thumbW, thumbH);
+      const sc = new THREE.Scene();
+      sc.background = new THREE.Color(0x050a14);
+      buildSceneLights(sc);
+      const grp = new THREE.Group();
+      sc.add(grp);
+      const collected = [];
+      let cp;
+      if (entry.id === 'T02') cp = DEFAULT_STATE_MACHINE_CFG;
+      else if (entry.id === 'T03') cp = DEFAULT_THREAD_CFG;
+      else if (entry.id === 'T09') cp = DEFAULT_MEMORY_CFG;
+      else if (entry.id === 'T13') cp = DEFAULT_BITFIELD_CFG;
+      renderEntry(entry.id, grp, (mesh, text, colorHex) => collected.push({ mesh, text, colorHex }), cp);
+      const box = new THREE.Box3().setFromObject(grp);
+      const gr = new THREE.GridHelper(40, 28, 0x1e3a5f, 0x0c1629);
+      gr.position.y = box.isEmpty() ? -5 : (box.min.y - 0.5);
+      sc.add(gr);
+      const cam = new THREE.PerspectiveCamera(34, thumbW / thumbH, 0.1, 400);
+      const pose = computeCameraPoseForGroup(grp, thumbW / thumbH, 34, collected);
+      cam.position.copy(pose.pos); cam.lookAt(pose.target);
+      r.render(sc, cam);
+      canvasEl.width = thumbW; canvasEl.height = thumbH;
+      const ctx = canvasEl.getContext('2d');
+      ctx.drawImage(r.domElement, 0, 0, thumbW, thumbH);
+      drawProjectedLabelsOnCanvas(ctx, thumbW, thumbH, collected, cam, 7, false);
+    }
+
+    function buildAtlasGroup(groupKey) {
+      currentAtlasGroup = groupKey;
+      const grpSpec = ATLAS_GROUPS[groupKey] || ATLAS_GROUPS.exec_containers;
+      document.getElementById('atlas-title').textContent = grpSpec.title;
+      document.getElementById('atlas-sub').textContent = grpSpec.sub;
+      document.querySelectorAll('#atlas-tabs .btn').forEach(b => b.classList.toggle('active', b.dataset.ag === groupKey));
+
+      const gridEl = document.getElementById('atlas-grid');
+      gridEl.className = 'atlas-grid' + (grpSpec.cols === 2 ? ' cols-2' : (grpSpec.cols === 4 ? ' cols-4' : ''));
+      gridEl.innerHTML = '';
+      const thumbW = grpSpec.cols === 2 ? 780 : (grpSpec.cols === 4 ? 480 : 600);
+      const thumbH = grpSpec.cols === 2 ? 440 : (grpSpec.cols === 4 ? 300 : 375);
+
+      grpSpec.ids.forEach(id => {
+        const entry = CATALOG.find(x => x.id === id);
+        if (!entry) return;
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        tile.innerHTML = `
+          <div class="tile-head">
+            <div class="tile-head-left">
+              <span class="ci-badge">${escHtml(entry.badge)}</span>
+              <span class="tile-name">${escHtml(entry.name)}</span>
+            </div>
+            <span class="tile-zh">${escHtml(entry.zh)}</span>
+          </div>
+          <div class="tile-canvas-wrap"><canvas class="tile-canvas"></canvas></div>
+          <div class="tile-foot">
+            <div class="tile-what"><b>源码对应：</b>${escHtml(entry.what)}</div>
+            <div class="tile-when"><b>交互操作：</b>${escHtml(entry.when)}</div>
+          </div>
+        `;
+        tile.addEventListener('click', () => { setViewMode('single'); loadModelInSingleStage(entry.id); });
+        gridEl.appendChild(tile);
+        renderEntrySnapshotToCanvas(entry, tile.querySelector('canvas.tile-canvas'), thumbW, thumbH);
+      });
+    }
+
+    function setViewMode(mode) {
+      currentView = mode;
+      document.body.className = mode === 'atlas' ? 'mode-atlas' : 'mode-single';
+      document.getElementById('btn-mode-single').classList.toggle('active', mode === 'single');
+      document.getElementById('btn-mode-atlas').classList.toggle('active', mode === 'atlas');
+      if (mode === 'atlas') buildAtlasGroup(currentAtlasGroup);
+      else setTimeout(() => { resizeSingleStage(); loadModelInSingleStage(currentModelId); }, 20);
+    }
+
+    document.getElementById('btn-mode-single').addEventListener('click', () => setViewMode('single'));
+    document.getElementById('btn-mode-atlas').addEventListener('click', () => setViewMode('atlas'));
+    document.getElementById('single-search').addEventListener('input', renderCatalogList);
+    document.querySelectorAll('#single-chips .chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#single-chips .chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeFilter = btn.dataset.g;
+        renderCatalogList();
+      });
+    });
+    document.querySelectorAll('#atlas-tabs .btn').forEach(btn => btn.addEventListener('click', () => buildAtlasGroup(btn.dataset.ag)));
+
+    document.getElementById('btn-drag-mode').addEventListener('click', e => {
+      isPanMode = !isPanMode;
+      controls.mouseButtons.LEFT = isPanMode ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+      hostEl.classList.toggle('pan-mode', isPanMode);
+      e.currentTarget.textContent = isPanMode ? '✋ 左键: 拖拽平移' : '🖱️ 左键: 旋转';
+      e.currentTarget.classList.toggle('active', isPanMode);
+    });
+    function applyModelScale(nextS) {
+      modelScale = Math.max(0.45, Math.min(2.2, Math.round(nextS * 100) / 100));
+      stageGroup.scale.setScalar(modelScale);
+      document.getElementById('lbl-scale').textContent = Math.round(modelScale * 100) + '%';
+    }
+    document.getElementById('btn-scale-down').addEventListener('click', () => applyModelScale(modelScale - 0.15));
+    document.getElementById('btn-scale-up').addEventListener('click', () => applyModelScale(modelScale + 0.15));
+
+    document.getElementById('btn-toggle-rot').addEventListener('click', e => {
+      autoRotate = !autoRotate; controls.autoRotate = autoRotate; controls.autoRotateSpeed = 1.6;
+      e.currentTarget.textContent = autoRotate ? '⟳ 自动转: 开' : '⟳ 自动转: 关';
+    });
+    document.getElementById('btn-toggle-lbl').addEventListener('click', e => {
+      showLabels = !showLabels;
+      e.currentTarget.textContent = showLabels ? '🏷️ 标注: 开' : '🏷️ 标注: 关';
+    });
+    document.getElementById('btn-reset-view').addEventListener('click', () => {
+      applyModelScale(1.0);
+      const r = hostEl.getBoundingClientRect();
+      const pose = computeCameraPoseForGroup(stageGroup, (r.width || 800) / Math.max(300, r.height || 550), 35, stageLabels);
+      camera.position.copy(pose.pos); controls.target.copy(pose.target); controls.update();
+      mountStageOverlays(currentModelId);
+    });
+    window.addEventListener('resize', () => { if (currentView === 'single') resizeSingleStage(); });
+
+    window.__MODEL_LIBRARY_READY = false;
+    resizeSingleStage();
+    if (currentView === 'atlas') setViewMode('atlas');
+    else loadModelInSingleStage(currentModelId);
+    window.__MODEL_LIBRARY_READY = true;
+
+    let lastTickMs = performance.now();
+    function tick() {
+      requestAnimationFrame(tick);
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTickMs) * 0.001));
+      lastTickMs = now;
+      if (currentView !== 'single') return;
+      if (stageGroup && stageGroup.userData && typeof stageGroup.userData._onTick === 'function') {
+        stageGroup.userData._onTick(dt);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+      syncStageHtmlOverlays();
+      const r = hostEl.getBoundingClientRect();
+      ovCtx.clearRect(0, 0, r.width, r.height);
+      if (showLabels) drawProjectedLabelsOnCanvas(ovCtx, r.width, r.height, stageLabels, camera, 14, true);
+    }
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>

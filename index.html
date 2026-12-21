@@ -175,12 +175,17 @@
         <p class="sub">聚合工作区内全部 11 个 3D 交互专题（DMA-Heap / chrdev·cdev_map / xa_load() / Carveout / libdec24 / libenc24 / NPU Viplite / Unify9200 / TPS-Robot / TopsBot 测试底座 / Components 3D / Linux-MM）与衍生动画页；7 标签页 Workbench 已接入「六环无跳步闭环」与「🏗 3D设计↔代码」双向源码生成。</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <a class="btn" href="./model_library_3d.html?view=atlas&amp;group=exec_containers" style="background:linear-gradient(135deg,#0284c7,#7c3aed);color:#fff;border:1px solid #7dd3fc;">📐 3D 抽象模型模板库 (18 通用模板 · 零项目绑定)</a>
         <a class="btn" href="./packages/components/doc/datasource_3d_template.html?v=20261221b" style="background:linear-gradient(135deg,#059669,#0284c7);color:#fff;border:1px solid #6ee7b7;">DataSource 全族关系 (3接口×4实现) · 3D 模板 (M20)</a>
         <div class="badge">11 个 3D 专题 · 35+ 页面 · 3D↔代码闭环</div>
       </div>
     </header>
 
     <div class="roadmap-strip">
+      <div class="roadmap-step">
+        <b>⓪ 先看抽象模型模板定义 (<a href="./model_library_3d.html?view=atlas&amp;group=exec_containers" style="color:#fbbf24;">Template Library</a>)</b>
+        <p>所有模型均为零项目绑定的 C++ 模板类范式 &lt;T&gt;（含链表诊断对照、OS Shell、位域、接口契约与审计模板）。</p>
+      </div>
       <div class="roadmap-step">
         <b>① 先看全局定位 (Tab 1~4)</b>
         <p>从全局数据流与 <code>/dev</code>·<code>/sys</code>·<code>/proc</code> Shell 状态入手，建立代码与系统硬件对象的第一视角映射。</p>
@@ -200,7 +205,7 @@
     </div>
 
     <div class="toolbar">
-      <input id="q" class="search" type="search" placeholder="搜索模块名、文件名或关键字（如 chrdev、cdev_map、dma、components、npu、libenc、mm）..." />
+      <input id="q" class="search" type="search" placeholder="搜索模块名、文件名或关键字（如 topsbot、qa_ros2、175、chrdev、cdev_map、dma、components、npu、libenc、mm）..." />
       <div class="filters" id="filters">
         <button class="chip active" data-cat="all">全部</button>
         <button class="chip" data-cat="kernel">内核 / 内存</button>
@@ -222,7 +227,8 @@
           <div class="path">dma-heap-guide/</div>
         </div>
         <div class="links">
-          <a class="btn" href="./dma-heap-guide/dma_heap_3d.html">打开 3D 主模型</a>
+          <a class="btn" href="./dma-heap-guide/dma_heap_scenarios_3d.html">全仓场景时序 + 动态Shell 3D原型</a>
+          <a class="btn secondary" href="./dma-heap-guide/dma_heap_3d.html">打开 3D 主模型</a>
           <a class="btn secondary" href="./dma-heap-guide/dma_heap_graph_3d.html">Tier-0 纯架构 3D 拓扑</a>
           <a class="btn secondary" href="./dma-heap-guide/index.html">专题导航中心</a>
           <a class="btn secondary" href="./dma-heap-guide/dma_heap_xarray_3d.html">XArray 3D</a>
@@ -296,24 +302,26 @@
         </div>
       </div>
 
-      <div class="card" data-cat="npu" data-kw="topsbot test 3d 测试底座 架构图 dec-8 会审">
+      <div class="card" data-cat="npu" data-kw="topsbot qa_ros2 ros2 test 3d 测试底座 架构图 175 用例 ros2suite caserunner judgeregistry">
         <div class="space">
           <div class="title-row">
-            <h3>6+. TopsBot 新测试底座实现架构 (Dec-8 会审定稿)</h3>
-            <span class="badge">7 标签页 3D 蓝图</span>
+            <h3>6. TopsBot ROS2 自动化测试底座 (12 模块 · 175 用例)</h3>
+            <span class="badge">Tier-0 拓扑 + 7-Tab AST</span>
           </div>
-          <p class="desc">对齐 components 现行架构 (PluginFactory #14 UTILITY + qa_cases/webui_server 双挂 + Ros2Suite + JudgeRegistry + SystemSnapshot NPU) + qa_ros2 多协议探针。</p>
+          <p class="desc">双阶梯 3D 架构与源码孪生：Tier-0 纯架构 5 视角 (M17 解耦/豁免笼/控制vs数据面/PGID泳道/FSM) + 7-Tab 全栈源码台 (PluginFactory #14 + Ros2Suite + CaseRunner PGID/NPU + JudgeRegistry 11策略 + qa_ros2 4类探针 · 175 原子JSON)。</p>
           <div class="path">packages/topsbot-test-arch-3d/</div>
         </div>
         <div class="links">
-          <a class="btn" href="./packages/topsbot-test-arch-3d/topsbot_test_arch_3d.html">打开 3D 架构图</a>
+          <a class="btn" href="./packages/topsbot-test-arch-3d/topsbot_test_arch_graph_3d.html">打开 Tier-0 纯架构 3D</a>
+          <a class="btn secondary" href="./packages/topsbot-test-arch-3d/topsbot_test_arch_3d.html">7-Tab 源码孪生</a>
+          <a class="btn secondary" href="./packages/topsbot-test-arch-3d/index.html">专题导航首页</a>
         </div>
       </div>
 
       <div class="card" data-cat="npu" data-kw="tps-robot ros2 测试 3d">
         <div class="space">
           <div class="title-row">
-            <h3>6. TPS-Robot (ROS2 架构)</h3>
+            <h3>7. TPS-Robot (ROS2 架构)</h3>
             <span class="badge amber">7 标签页 3D</span>
           </div>
           <p class="desc">TPS-Robot 测试架构与 ROS2 订阅设计 3D 导览（无独立 index.html，直达 3D 页）。</p>
@@ -327,7 +335,7 @@
       <div class="card" data-cat="kernel" data-kw="linux mm 内存管理 ea6530 ddr 页表 memblock">
         <div class="space">
           <div class="title-row">
-            <h3>7. Linux 内存管理 (TPS EA6530)</h3>
+            <h3>8. Linux 内存管理 (TPS EA6530)</h3>
             <span class="badge">硬件全链路</span>
           </div>
           <p class="desc">TPS EA6530 真实硬件全链路内存深度研读与 Code Graph 交互式探索。</p>
@@ -342,7 +350,7 @@
       <div class="card" data-cat="kernel" data-kw="chrdev cdev char_dev cdev_map probes probe devtmpfs open 字符设备 3d">
         <div class="space">
           <div class="title-row">
-            <h3>8. Linux 字符设备 (chrdev / cdev_map / probe)</h3>
+            <h3>9. Linux 字符设备 (chrdev / cdev_map / probe)</h3>
             <span class="badge">2 个 3D + 闭环图</span>
           </div>
           <p class="desc">专门查看 chrdevs[255]、dma_heap_devt、cdev_map->probes[255] 与 /dev/dma_heap/* 的 3D 交互模型及 4 步 open() 闭环。</p>
@@ -355,10 +363,10 @@
         </div>
       </div>
 
-      <div class="card" data-cat="npu" data-kw="components graph buildgraph connector buffer 插件 编排 3d datasource rawfile rawbuffer 全族 类模板 热插拔 m20">
+      <div class="card" data-cat="npu" data-kw="components graph buildgraph connector buffer 插件 编排 3d datasource rawfile rawbuffer 全族 继承 类模板 热插拔 m20">
         <div class="space">
           <div class="title-row">
-            <h3>9. Components 源码全真 3D 架构 &amp; DataSource 全族 (M20)</h3>
+            <h3>10. Components 源码全真 3D 架构 &amp; DataSource 全族 (M20)</h3>
             <span class="badge amber">Three.js 3D · M17 + M20</span>
           </div>
           <p class="desc">Components 全仓架构 + DataSource 全族关系 3D 图（3接口×4实现：EncodedFile/EncodedBuffer ∥ RawFile/RawBuffer，含 Direct条件变量门/Shared半重构差异、指针/平铺内存/外置虚线 BufferPool 与接口热插拔）。</p>
@@ -374,7 +382,7 @@
       <div class="card" data-cat="kernel" data-kw="xa_load xarray open chrdev probe dmabuf 交付 3d">
         <div class="space">
           <div class="title-row">
-            <h3>10. xa_load() &amp; open() 三表联动 3D</h3>
+            <h3>11. xa_load() &amp; open() 三表联动 3D</h3>
             <span class="badge">独立 10 步 3D 交付</span>
           </div>
           <p class="desc">独立可视化 chrdevs[255]、cdev_map->probes[255]、dma_heap_minors XArray 与 VFS devtmpfs 10 步闭环。</p>

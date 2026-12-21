@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:," />
+<title>dma_heap · 类 3D 动作模型</title>
+<style>
+  :root{--bg:#050a14;--panel:#0b1322;--card:#0f172a;--line:#1e293b;--txt:#e2e8f0;--mut:#94a3b8;--blue:#38bdf8;--green:#34d399;--amber:#fbbf24;--purple:#a78bfa;--red:#f87171;--mono:ui-monospace,Menlo,Consolas,monospace}
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:12px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+  button,input,select{font:inherit} button{cursor:pointer}
+  #top{height:44px;background:linear-gradient(90deg,#07101f,#0c1a30);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:10px;z-index:30}
+  .brand{font-weight:800;color:#f8fafc;white-space:nowrap}.brand small{font-weight:500;color:var(--mut);margin-left:8px}
+  .tabs{display:flex;gap:5px}.tab{border:1px solid #334155;background:#0f172a;color:#94a3b8;border-radius:6px;padding:5px 9px}.tab.on{border-color:var(--blue);background:#075985;color:#fff}.top-actions{display:flex;gap:5px}
+  .btn{border:1px solid #334155;background:#132036;color:#cbd5e1;border-radius:6px;padding:5px 8px}.btn:hover{border-color:var(--blue);color:#fff}.btn.on{border-color:var(--blue);background:#0369a1;color:#fff}.btn.g{border-color:#10b981;background:#065f46;color:#d1fae5}.btn.a{border-color:#f59e0b;background:#78350f;color:#fef3c7}.btn.r{border-color:#ef4444;background:#7f1d1d;color:#fee2e2}.btn.small{padding:2px 6px;font-size:10px}
+  #wrap{display:flex;height:calc(100% - 44px)} #left{width:292px;background:var(--panel);border-right:1px solid var(--line);padding:9px;display:flex;flex-direction:column;gap:8px;overflow:auto} #stage{flex:1;position:relative;overflow:hidden;min-width:0} #gl{position:absolute;inset:0} #gl canvas{display:block;width:100%!important;height:100%!important} #right{width:342px;background:var(--panel);border-left:1px solid var(--line);padding:9px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}.card h3{margin:0;color:var(--blue);font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:6px}.muted{color:var(--mut);font-size:10px}
+  .fn-list{display:flex;flex-direction:column;gap:4px;max-height:45vh;overflow:auto}.fn{display:flex;justify-content:space-between;gap:6px;align-items:center;width:100%;text-align:left;border:1px solid #25324a;background:#091326;color:#cbd5e1;border-radius:5px;padding:5px 7px}.fn:hover{border-color:var(--blue)}.fn.on{border-color:#fde047;background:#422006;color:#fef08a}.fn code{color:#93c5fd;font-size:10px}.fn span{color:#64748b;font-size:9px;white-space:nowrap}
+  .scene-btns{display:grid;grid-template-columns:1fr 1fr;gap:5px}.quick{display:flex;flex-wrap:wrap;gap:4px}.quick button{border:1px solid #334155;background:#0b172b;color:#9fb1ca;border-radius:99px;padding:3px 7px;font-size:10px}.quick button.on{border-color:#fbbf24;background:#451a03;color:#fde68a}
+  .hud{position:absolute;top:10px;left:12px;right:12px;z-index:8;background:rgba(6,14,28,.93);border:1px solid #1e3a5f;border-radius:8px;padding:7px 10px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}.hud b{color:#e0f2fe}.hud .step{color:#fde047}.hud .badge{color:#6ee7b7;font-family:var(--mono)}
+  .legend{position:absolute;left:12px;right:12px;bottom:8px;z-index:8;background:rgba(6,14,28,.9);border:1px solid #1e293b;border-radius:7px;padding:5px 9px;display:flex;flex-wrap:wrap;gap:10px;color:#94a3b8;font-size:10px;pointer-events:none}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}.code{background:#020617;border:1px solid var(--line);border-radius:6px;padding:7px;white-space:pre-wrap;overflow:auto;max-height:250px;font:10.5px/1.45 var(--mono);color:#a7f3d0}.trace{display:flex;flex-direction:column;gap:4px;max-height:190px;overflow:auto}.tr{background:#050c1a;border:1px solid #1e293b;border-left:3px solid var(--blue);border-radius:5px;padding:4px 6px;font:10px/1.35 var(--mono)}.tr.err{border-left-color:var(--red)}.tr.ok{border-left-color:var(--green)}.field{display:grid;grid-template-columns:95px 1fr;gap:5px;align-items:center}.field label{color:#94a3b8;font-size:10px}.field input,.field select{background:#030712;border:1px solid #334155;border-radius:5px;color:#f8fafc;padding:4px 6px;width:100%}.switch{display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:10px}.switch input{width:auto}
+  .badge-line{display:flex;gap:5px;flex-wrap:wrap}.pill{border:1px solid #334155;border-radius:99px;padding:2px 6px;font-size:10px;color:#94a3b8}.pill.b{border-color:#38bdf8;color:#7dd3fc}.pill.g{border-color:#10b981;color:#6ee7b7}.pill.a{border-color:#f59e0b;color:#fde68a}.pill.r{border-color:#ef4444;color:#fca5a5}.pill.p{border-color:#a78bfa;color:#c4b5fd}
+  #toast{position:absolute;left:50%;top:58px;transform:translateX(-50%);z-index:12;background:#422006;border:1px solid #f59e0b;color:#fef3c7;border-radius:6px;padding:5px 10px;display:none;font-size:11px}
+  @media(max-width:1100px){#left{width:245px}#right{width:290px}.hud{font-size:10px}.hud .badge{display:none}}
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="brand">dma_heap · 类 3D 动作模型 <small>drivers/dma-buf/dma-heap.c · 结构体即对象 · 方法即动作</small></div>
+  <div class="tabs"><button class="tab on" id="tabExt">外部类角色</button><button class="tab" id="tabInt">内部空间</button></div>
+  <div class="top-actions"><button class="btn" id="btnReset">复位相机</button><button class="btn" id="btnReplay">重播当前</button></div>
+</header>
+<div id="wrap">
+  <aside id="left">
+    <div class="card"><h3><span>1. 方法接口（点击播放）</span><span class="muted" id="fnCount"></span></h3><div class="fn-list" id="fnList"></div></div>
+    <div class="card"><h3><span>2. 参数与失败模拟</span></h3>
+      <div class="field"><label>heap name</label><input id="cfgName" value="system"></div>
+      <div class="field"><label>minor</label><input id="cfgMinor" type="number" value="0" min="0" max="127"></div>
+      <div class="field"><label>refcount</label><input id="cfgRef" type="number" value="1" min="0" max="9"></div>
+      <label class="switch"><input type="checkbox" id="failAdd"/> 模拟 dma_heap_add 失败（设备创建失败）</label>
+      <label class="switch"><input type="checkbox" id="failOpen"/> 模拟 dma_heap_open 找不到 minor</label>
+      <label class="switch"><input type="checkbox" id="failIoctl"/> 模拟 ioctl copy_from_user 失败</label>
+      <label class="switch"><input type="checkbox" id="failRelease"/> 模拟 release 前仍被引用（refcount &gt; 1）</label>
+      <button class="btn a small" id="btnSync">立即刷新参数</button>
+      <div class="muted" id="paramHint">参数变化会直接刷新内部 3D 成员与外部 shell 状态。</div>
+    </div>
+    <div class="card"><h3><span>3. 复合场景</span></h3><div class="quick" id="scenarioList"></div></div>
+  </aside>
+  <main id="stage">
+    <div id="gl"></div>
+    <div class="hud"><div><b id="hudTitle">外部类角色 · struct dma_heap</b><br/><span id="hudDesc" class="muted">dma_heap 是内核结构体；外部角色表示 heap 实例 + 设备节点 + cdev 接口。</span></div><div class="badge" id="hudBadge">READY</div></div>
+    <div id="toast"></div>
+    <div class="legend"><span><i class="dot" style="background:#38bdf8"></i>指针/查找/读取</span><span><i class="dot" style="background:#34d399"></i>新增/成功</span><span><i class="dot" style="background:#fbbf24"></i>改写/锁定</span><span><i class="dot" style="background:#f87171"></i>失败/删除</span><span><i class="dot" style="background:#a78bfa"></i>外部 shell / 模板</span></div>
+  </main>
+  <aside id="right">
+    <div class="card"><h3><span>当前方法</span><span id="methodBadge" class="muted">IDLE</span></h3><div id="methodInfo" class="muted">点击左侧方法播放动作。</div><div class="badge-line" id="statePills"></div></div>
+    <div class="card"><h3><span>源码逻辑（实际行号）</span><span id="lineBadge" class="muted"></span></h3><pre class="code" id="codeBox">// 点击方法查看 dma-heap.c 源码与 3D 动作对应</pre></div>
+    <div class="card"><h3><span>状态轨迹</span><button class="btn small" id="btnClearTrace">清空</button></h3><div class="trace" id="traceList"></div></div>
+  </aside>
+</div>
+<script src="./vendor/three.min.js"></script>
+<script src="./vendor/OrbitControls.js"></script>
+<script src="./prefab_builders_kit.js"></script>
+<script>
+(function(){
+'use strict';
+const PREF = window.CodeExplainer3DPrefabs || {};
+const host = document.getElementById('gl');
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x050a14);
+const camera = new THREE.PerspectiveCamera(42, Math.max(1,host.clientWidth)/Math.max(1,host.clientHeight),0.1,240);
+const renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); renderer.setSize(host.clientWidth,host.clientHeight); host.appendChild(renderer.domElement);
+const controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping=true; controls.dampingFactor=.08; controls.minDistance=8; controls.maxDistance=85;
+scene.add(new THREE.AmbientLight(0xf1f5f9,1.08)); const dl=new THREE.DirectionalLight(0xe0f2fe,1.25); dl.position.set(12,24,18); scene.add(dl); const dl2=new THREE.DirectionalLight(0xa78bfa,.45); dl2.position.set(-16,-4,-10); scene.add(dl2);
+const grid=new THREE.GridHelper(64,32,0x1e3a5f,0x0b1322); grid.position.y=-8.8; scene.add(grid);
+const exteriorGroup=new THREE.Group(), interiorGroup=new THREE.Group(); interiorGroup.visible=false; scene.add(exteriorGroup,interiorGroup);
+const state={view:'exterior',mode:'idle',name:'system',minor:0,refcount:1,failAdd:false,failOpen:false,failIoctl:false,failRelease:false,step:0,steps:[],playing:false};
+const labels=[]; const trace=[];
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+function mkBox(w,h,d,fill,edge,op=1,em=.4){const g=new THREE.BoxGeometry(w,h,d);const m=new THREE.MeshStandardMaterial({color:fill,emissive:fill,emissiveIntensity:em,roughness:.34,metalness:.15,transparent:op<1,opacity:op});const mesh=new THREE.Mesh(g,m);mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:edge,transparent:true,opacity:.95})));return mesh;}
+function plaque(text,w=3.4,h=1.1,fill='#071326',edge='#38bdf8',color='#f8fafc',size=34){const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);const ctx=c.getContext('2d');ctx.fillStyle=fill;ctx.fillRect(0,0,c.width,c.height);ctx.strokeStyle=edge;ctx.lineWidth=12;ctx.strokeRect(6,6,c.width-12,c.height-12);ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';const lines=String(text).split('\n');let fs=size;ctx.font=`bold ${fs}px ui-monospace, Menlo, monospace`;while(ctx.measureText(lines[0]||'').width>c.width-60&&fs>16){fs-=2;ctx.font=`bold ${fs}px ui-monospace, Menlo, monospace`;}lines.forEach((ln,i)=>ctx.fillText(ln,c.width/2,c.height*(i+1)/(lines.length+1),c.width-40));const tex=new THREE.CanvasTexture(c);tex.minFilter=THREE.LinearFilter;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));m.userData={text,isPlaque:true};return m;}
+function addPlaque(parent,text,x,y,z,w,h,fill,edge,color,size){const p=plaque(text,w,h,fill,edge,color,size);p.position.set(x,y,z);parent.add(p);labels.push({mesh:p,text});return p;}
+function addLabel(parent,text,x,y,z,color='#93c5fd'){const p=addPlaque(parent,text,x,y,z,2.7,.65,'#081326',color,'#e2e8f0',26);return p;}
+function clear(g){while(g.children.length)g.remove(g.children[0]);}
+function arrow(p1,p2,color=0x38bdf8,r=.045){const g=new THREE.Group();const d=new THREE.Vector3().subVectors(p2,p1),len=d.length();if(len<.05)return g;const mat=new THREE.MeshBasicMaterial({color});const shaft=new THREE.Mesh(new THREE.CylinderGeometry(r,r,Math.max(.05,len-.28),8),mat);shaft.position.copy(p1).addScaledVector(d,.5);shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());const head=new THREE.Mesh(new THREE.ConeGeometry(r*2.7,.30,8),mat);head.position.copy(p2).addScaledVector(d.clone().normalize(),-.15);head.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());g.add(shaft,head);return g;}
+function lab(parent,mesh,text,dy=1.0){const p=addPlaque(parent,text,0,dy,mesh.geometry?.parameters?.depth?mesh.geometry.parameters.depth/2+.05:0,3.6,1.15,'#071326','#38bdf8','#e2e8f0',27);p.position.copy(mesh.position);p.position.y+=dy;p.position.z+=.4;parent.add(p);labels.push({mesh:p,text});return p;}
+function addBuiltinLabel(parent,mesh,text,desc='',loc='',opts={}){const p=addPlaque(parent,text,mesh.position.x,mesh.position.y+ (opts.dy??1.15),mesh.position.z+ (opts.dz??0.7),opts.w??4.2,opts.h??1.25,'#081326',opts.color??'#38bdf8','#e2e8f0',opts.size??24);parent.add(p);labels.push({mesh:p,text});return p;}
+const labelFn=(parent,mesh,text,meta,opts)=>{const p=addPlaque(parent,text,mesh.position.x,mesh.position.y+(opts?.dy??1.0),mesh.position.z+(mesh.geometry?.parameters?.depth?mesh.geometry.parameters.depth/2+.1:0),opts?.w??3.6,opts?.h??1.0,'#081326',opts?.color??'#38bdf8','#e2e8f0',opts?.size??24);parent.add(p);labels.push({mesh:p,text});return p;};
+
+// ---- 外部类角色 ----
+const extPedestal=mkBox(12,.55,7,0x0b172a,0x38bdf8,.92,.25);extPedestal.position.set(0,-3.2,0);exteriorGroup.add(extPedestal);
+const extChassis=mkBox(8.8,4.6,3.6,0x0c4a6e,0x38bdf8,.72,.28);extChassis.position.set(0,-.35,0);exteriorGroup.add(extChassis);
+const extName=addPlaque(exteriorGroup,'struct dma_heap',0,2.65,2.05,7.6,1.35,'#071326','#38bdf8','#f8fafc',45);
+const extSub=addPlaque(exteriorGroup,'name · ops · priv · heap_devt\nlist · heap_cdev · refcount · heap_dev',0,1.25,2.0,7.4,1.45,'#071326','#a78bfa','#c4b5fd',25);
+const extCdev=mkBox(2.0,1.3,.8,0x065f46,0x34d399,.96,.5);extCdev.position.set(-3.25,-1.0,1.8);exteriorGroup.add(extCdev);addPlaque(exteriorGroup,'heap_cdev\ncdev_add → probe',-3.25,-1.0,2.35,3.1,1.2,'#06231c','#34d399','#d1fae5',23);
+const extDev=mkBox(2.0,1.3,.8,0x78350f,0xfbbf24,.96,.5);extDev.position.set(0,-1.0,1.8);exteriorGroup.add(extDev);addPlaque(exteriorGroup,'heap_dev\n/dev/dma_heap/<name>',0,-1.0,2.35,3.7,1.2,'#2b1604','#fbbf24','#fef3c7',22);
+const extMinor=mkBox(2.0,1.3,.8,0x4c1d95,0xa78bfa,.96,.5);extMinor.position.set(3.25,-1.0,1.8);exteriorGroup.add(extMinor);addPlaque(exteriorGroup,'dma_heap_minors\nxa_alloc(minor)',3.25,-1.0,2.35,3.3,1.2,'#1d123d','#a78bfa','#e9d5ff',22);
+exteriorGroup.add(arrow(new THREE.Vector3(-3.25,-1.0,1.2),new THREE.Vector3(-1.8,-1.0,1.2),0x34d399,.04));
+exteriorGroup.add(arrow(new THREE.Vector3(0,-1.0,1.2),new THREE.Vector3(0,-1.0,1.2),0xfbbf24,.04));
+addPlaque(exteriorGroup,'dma_heap_add()  ← 把对象接入外部 shell\nopen() / ioctl()  ← 字符设备方法入口\nrelease()  ← kref 归零后的拆除方法',0,-2.25,2.7,8.4,1.35,'#071326','#334155','#94a3b8',22);
+
+// ---- 内部空间：主结构 + 外壳容器 ----
+const intFloor=mkBox(32,.18,15,0x071020,0x1e3a5f,.98,.12);intFloor.position.set(0,-8.45,0);interiorGroup.add(intFloor);
+const heapTower=new THREE.Group();heapTower.position.set(-10.8,1.4,0);interiorGroup.add(heapTower);
+const heapBack=mkBox(6.0,9.6,.45,0x0b162d,0x38bdf8,.92,.34);heapTower.add(heapBack);
+addPlaque(heapTower,'struct dma_heap',0,4.95,0.35,5.4,1.05,'#071326','#38bdf8','#f8fafc',32);
+const heapFields=[
+ ['name','const char *name'],['ops','const struct dma_heap_ops *'],['priv','void *priv'],['heap_devt','dev_t heap_devt'],['list','struct list_head list'],['heap_cdev','struct cdev heap_cdev'],['refcount','struct kref refcount'],['heap_dev','struct device *heap_dev']
+];
+const fieldMeshes={}; heapFields.forEach(([k,txt],i)=>{const y=3.65-i*1.0;const b=mkBox(4.9,.58,.55,i===6?0x422006:0x0f2a4a,i===6?0xfbbf24:0x38bdf8,.98,.38);b.position.set(0,y,.28);heapTower.add(b);fieldMeshes[k]=b;addPlaque(heapTower,txt,0,y,.62,4.8,.72,'#081326',i===6?'#fbbf24':'#38bdf8','#e2e8f0',22);});
+addPlaque(heapTower,'*字段值在右侧面板实时显示\n*父子结构=包含；跨表连线=指针引用',0,-4.75,.45,5.6,1.1,'#071326','#334155','#94a3b8',20);
+
+// 外部 shell 1: chrdevs[]（独立 ArrayTable3D）
+const chrdevsGroup=new THREE.Group();chrdevsGroup.position.set(-15.8,3.5,-2.0);interiorGroup.add(chrdevsGroup);
+if(PREF.buildMatureArrayTable3D){try{PREF.buildMatureArrayTable3D(chrdevsGroup,{cx:0,cy:0,state:{id:'chrdevs',accent:'emerald',hdrLabel:'chrdevs[] · alloc_chrdev_region 占主号表',colHeader:'major → struct char_device_struct',rows:[{idxLbl:'[major]',label:'dma_heap 主号占位',val:'baseminor=0 · count=128 · cdev=NULL',state:'add',key:'major'},{idxLbl:'[255]',label:'保留槽',val:'RESERVED',state:'empty',key:'255'}]},loc:'drivers/dma-buf/dma-heap.c:482'},labelFn);}catch(e){}}
+addPlaque(chrdevsGroup,'chrdevs[] 独立表\nalloc_chrdev_region() 只占主号；cdev=NULL',0,5.8,.2,7.2,1.25,'#06231c','#34d399','#d1fae5',20);
+
+// 外部 shell 2: cdev_map->probes[]（独立 CdevMapRack3D）
+const cdevMapGroup=new THREE.Group();cdevMapGroup.position.set(-8.2,3.5,-2.0);interiorGroup.add(cdevMapGroup);
+if(PREF.buildMatureCdevMapRack3D){try{PREF.buildMatureCdevMapRack3D(cdevMapGroup,{cx:0,cy:0,state:{mode:'pillar1',pillarCount:1,litIdx:0,major:250}},labelFn);}catch(e){}}
+addPlaque(cdevMapGroup,'cdev_map->probes[] 独立表\ncdev_add() → struct probe → cdev',0,5.8,.2,6.7,1.25,'#0b1c36','#38bdf8','#dbeafe',20);
+
+// 外部 shell 3: XArray（独立 XArrayRack3D）
+const xaGroup=new THREE.Group();xaGroup.position.set(-1.0,3.5,-2.0);interiorGroup.add(xaGroup);
+if(PREF.buildMatureXArrayRack3D){try{PREF.buildMatureXArrayRack3D(xaGroup,{cx:0,cy:0,state:{slots:4,litIdx:0,prefix:'XA',headerLabel:'static DEFINE_XARRAY_ALLOC(dma_heap_minors);'}},labelFn);}catch(e){}}
+addPlaque(xaGroup,'dma_heap_minors XArray\nxa_alloc() 写槽位；xa_load() 只查',0,5.8,.2,6.7,1.25,'#1d123d','#a78bfa','#e9d5ff',20);
+
+// 外部 shell 4: heap_list（独立 LinkedList1D3D）
+const listGroup=new THREE.Group();listGroup.position.set(6.0,3.5,-2.0);interiorGroup.add(listGroup);
+if(PREF.buildMatureLinkedList1D3D){try{PREF.buildMatureLinkedList1D3D(listGroup,{cx:0,cy:0,state:{nodes:[{label:'heap_list head'},{label:'dma_heap[system]'}],litIdx:1}},labelFn);}catch(e){}}
+addPlaque(listGroup,'heap_list 链表\nlist_add() → heap->list 节点',0,5.8,.2,5.6,1.25,'#0b1c36','#38bdf8','#dbeafe',20);
+
+// 外部 shell 5: VFS / devtmpfs 树
+const vfsGroup=new THREE.Group();vfsGroup.position.set(13.5,3.5,-2.0);interiorGroup.add(vfsGroup);
+if(PREF.buildMatureProcSysFsTree3D){try{PREF.buildMatureProcSysFsTree3D(vfsGroup,{cx:0,cy:0,state:{nodes:[{label:'/dev/dma_heap',kind:'dir'},{label:'/dev/dma_heap/system',kind:'node'}],links:[[0,1]]}},labelFn);}catch(e){}}
+addPlaque(vfsGroup,'VFS / devtmpfs 树\ndevice_create → /dev/dma_heap/<name>',0,5.8,.2,6.0,1.25,'#2b1604','#fbbf24','#fef3c7',20);
+
+// 内部底部：指针 / 内存 / 参数状态
+const flowGroup=new THREE.Group();flowGroup.position.set(0,-5.8,2.4);interiorGroup.add(flowGroup);
+const stackBox=mkBox(4.0,1.35,.65,0x0f2a4a,0x38bdf8,.95,.36);stackBox.position.set(-10,0,0);flowGroup.add(stackBox);addPlaque(flowGroup,'stack_kdata[128]\n栈缓冲（不 kfree）',-10,0,.4,4.4,1.15,'#081326','#38bdf8','#e2e8f0',20);
+const heapK=mkBox(4.0,1.35,.65,0x78350f,0xfbbf24,.95,.36);heapK.position.set(-4.8,0,0);flowGroup.add(heapK);addPlaque(flowGroup,'kdata = kmalloc(ksize)\n>128 字节堆缓冲',-4.8,0,.4,4.4,1.15,'#2b1604','#fbbf24','#fef3c7',20);
+const dmabuf=mkBox(4.0,1.35,.65,0x065f46,0x34d399,.95,.36);dmabuf.position.set(2.2,0,0);flowGroup.add(dmabuf);addPlaque(flowGroup,'struct dma_buf *\nheap->ops->allocate()',2.2,0,.4,4.4,1.15,'#06231c','#34d399','#d1fae5',20);
+const fdBox=mkBox(3.0,1.35,.65,0x4c1d95,0xa78bfa,.95,.36);fdBox.position.set(8.0,0,0);flowGroup.add(fdBox);addPlaque(flowGroup,'dma_buf_fd()\nfd 回写用户',8.0,0,.4,3.7,1.15,'#1d123d','#a78bfa','#e9d5ff',20);
+flowGroup.add(arrow(new THREE.Vector3(-7.8,0,0),new THREE.Vector3(-6.9,0,0),0xfbbf24,.045));flowGroup.add(arrow(new THREE.Vector3(-2.7,0,0),new THREE.Vector3(0.1,0,0),0x34d399,.045));flowGroup.add(arrow(new THREE.Vector3(4.3,0,0),new THREE.Vector3(6.4,0,0),0xa78bfa,.045));
+
+// 内部顶部：方法入口 / 回调口
+const flowTop=new THREE.Group();flowTop.position.set(0,6.4,2.0);interiorGroup.add(flowTop);
+addPlaque(flowTop,'dma_heap_add() → kzalloc → xa_alloc → cdev_add → device_create → list_add',0,0,0,15.8,1.4,'#071326','#38bdf8','#dbeafe',25);
+
+// 状态面板
+function pill(t,c='b'){return `<span class="pill ${c}">${esc(t)}</span>`;}
+function renderPills(){document.getElementById('statePills').innerHTML=[pill(`name=${state.name}`),pill(`minor=${state.minor}`,'p'),pill(`refcount=${state.refcount}`,state.refcount?'g':'r'),pill(`heap_devt=0x${(250<<20|state.minor).toString(16)}`,'a'),pill(state.failAdd?'模拟 add 失败':'add 正常',state.failAdd?'r':'g'),pill(state.failOpen?'open -ENODEV':'open 正常',state.failOpen?'r':'g')].join('');}
+function updateHud(){document.getElementById('hudTitle').textContent=(state.view==='exterior'?'外部类角色 · struct dma_heap':'内部空间 · struct dma_heap + 外部 shell');document.getElementById('hudDesc').textContent=state.mode==='idle'?(state.view==='exterior'?'dma_heap 是内核结构体；外部角色表示 heap 实例 + 设备节点 + cdev 接口。':'左侧方法点击后，内部成员、XArray、cdev_map、VFS、链表和指针按源码步骤变化。'):(state.steps[state.step]?.desc||'');document.getElementById('hudBadge').textContent=state.mode==='idle'?'READY':`${state.mode} · STEP ${state.step+1}/${state.steps.length}`;renderPills();}
+function setMode(mode){state.view=mode;exteriorGroup.visible=mode==='exterior';interiorGroup.visible=mode==='interior';document.getElementById('tabExt').classList.toggle('on',mode==='exterior');document.getElementById('tabInt').classList.toggle('on',mode==='interior');frameCamera();updateHud();}
+function frameCamera(){const asp=Math.max(.5,host.clientWidth/Math.max(1,host.clientHeight));if(state.view==='interior'){camera.position.set(0,7.5,58);controls.target.set(0,1.0,0);}else{camera.position.set(0,5.0,22);controls.target.set(0,0,0);}controls.update();}
+
+// 方法定义
+const methods=[
+ {id:'dma_heap_init',label:'dma_heap_init()',group:'init',loc:'L478-L495',code:'alloc_chrdev_region(&dma_heap_devt, 0, 128, "dma_heap");\nclass_create("dma_heap");\ndma_heap_class->devnode = dma_heap_devnode;',steps:[
+  {desc:'alloc_chrdev_region：在 chrdevs[] 独立表占主号；cdev=NULL',line:'L482-L484',hot:['chrdevs'],change:'chrdevs[250] += 主号占位；dma_heap_devt 写回'},
+  {desc:'class_create：创建 dma_heap_class 外壳；devnode 回调接入 devtmpfs',line:'L486-L491',hot:['class'],change:'dma_heap_class 出现；devnode → dma_heap_devnode'}
+ ]},
+ {id:'dma_heap_add',label:'dma_heap_add()',group:'life',loc:'L383-L471',code:'heap = kzalloc(sizeof(*heap), GFP_KERNEL);\nkref_init(&heap->refcount);\nxa_alloc(&dma_heap_minors, &minor, heap, ...);\nheap->heap_devt = MKDEV(MAJOR(dma_heap_devt), minor);\ncdev_init(&heap->heap_cdev, &dma_heap_fops);\ncdev_add(&heap->heap_cdev, heap->heap_devt, 1);\ndevice_create(dma_heap_class, NULL, heap->heap_devt, NULL, heap->name);\nlist_add(&heap->list, &heap_list);',steps:[
+  {desc:'校验 name / ops / ops->allocate；任一为空则 ERR_PTR(-EINVAL)',line:'L388-L399',hot:['ops'],change:'前置守卫：name / ops / allocate 插槽检查'},
+  {desc:'kzalloc(struct dma_heap)；kref_init 把 refcount 置为 1；写 name / ops / priv',line:'L401-L407',hot:['name','ops','priv','refcount'],change:'heap 实体新建；name/ops/priv 指针接入；refcount=1'},
+  {desc:'xa_alloc 在 dma_heap_minors 分配 minor 槽位，并把 heap 指针写入',line:'L409-L415',hot:['xa'],change:'XArray slots[minor] = heap'},
+  {desc:'计算 heap_devt = MKDEV(MAJOR(dma_heap_devt), minor)',line:'L418',hot:['heap_devt'],change:'heap_devt = major:minor'},
+  {desc:'cdev_init 绑定 dma_heap_fops；cdev_add 在 cdev_map->probes[] 创建 struct probe',line:'L420-L425',hot:['cdev'],change:'cdev_map 新柱出现；probe.data → heap_cdev'},
+  {desc:'device_create → dma_heap_devnode 生成 /dev/dma_heap/<name>；get_device 增加 device 引用',line:'L428-L435',hot:['vfs'],change:'VFS 树新增 /dev/dma_heap/system'},
+  {desc:'heap_list_lock 下检查重名；list_add 将 heap->list 挂入 heap_list；返回 heap',line:'L437-L454',hot:['list'],change:'heap_list 新节点；heap 进入 active'}
+ ]},
+ {id:'dma_heap_find',label:'dma_heap_find()',group:'life',loc:'L68-L83',code:'mutex_lock(&heap_list_lock);\nlist_for_each_entry(h, &heap_list, list) {\n  if (!strcmp(h->name, name)) { kref_get(&h->refcount); return h; }\n}\nmutex_unlock(&heap_list_lock); return NULL;',steps:[
+  {desc:'mutex_lock 锁住 heap_list_lock，准备沿 heap_list 查找',line:'L72-L74',hot:['list'],change:'锁闭合；heap_list 进入临界区'},
+  {desc:'沿链表逐个 strcmp(name)，命中后 kref_get 增加引用计数并返回 h',line:'L74-L79',hot:['list','refcount'],change:'命中节点 name 亮起；refcount +1'},
+  {desc:'未命中则解锁并返回 NULL；查找不创建任何 heap',line:'L80-L82',hot:['list'],change:'NULL 返回；无新对象'}
+ ]},
+ {id:'dma_heap_put',label:'dma_heap_put()',group:'life',loc:'L345-L355',code:'mutex_lock(&heap_list_lock);\nkref_put(&h->refcount, dma_heap_release);\nmutex_unlock(&heap_list_lock);',steps:[
+  {desc:'获取 heap_list_lock；kref_put 递减 refcount',line:'L350-L352',hot:['refcount','list'],change:'refcount--'},
+  {desc:'refcount 归零时触发 dma_heap_release 回调；否则只返回',line:'L352',hot:['refcount'],change:state.failRelease?'refcount 仍 >1：只减计数，不释放':'refcount == 0：进入 release 链'}
+ ]},
+ {id:'dma_heap_release',label:'dma_heap_release()',group:'life',loc:'L326-L338',code:'list_del(&heap->list);\ndevice_destroy(dma_heap_class, heap->heap_devt);\ncdev_del(&heap->heap_cdev);\nxa_erase(&dma_heap_minors, minor);\nkfree(heap);',steps:[
+  {desc:'container_of 反推出 heap；list_del 从 heap_list 摘下节点',line:'L328-L331',hot:['list'],change:'heap_list 节点断开'},
+  {desc:'device_destroy 删除 /dev/dma_heap/<name> 与 device 实体',line:'L334',hot:['vfs'],change:'VFS 节点变红并消失'},
+  {desc:'cdev_del 从 cdev_map->probes[] 移除 probe/cdev',line:'L335',hot:['cdev'],change:'cdev_map 对应 probe 删除'},
+  {desc:'xa_erase 清空 dma_heap_minors 槽位；kfree 释放 heap 结构体',line:'L336-L338',hot:['xa'],change:'XArray slots[minor] = NULL；heap 实体释放'}
+ ]},
+ {id:'dma_heap_open',label:'dma_heap_open()',group:'fops',loc:'L197-L211',code:'heap = xa_load(&dma_heap_minors, iminor(inode));\nif (!heap) return -ENODEV;\nfile->private_data = heap;\nnonseekable_open(inode, file);',steps:[
+  {desc:'iminor(inode) 读出 minor；xa_load 在 dma_heap_minors 查找 heap 指针',line:'L201-L202',hot:['xa'],change:'XArray 槽位查找（不是插入）'},
+  {desc:'找不到则 pr_err 并返回 -ENODEV；找到则 heap 亮起',line:'L203-L207',hot:['xa'],change:state.failOpen?'未命中：-ENODEV':'命中 heap'},
+  {desc:'file->private_data = heap；nonseekable_open 设置不可 seek；返回 0',line:'L209-L211',hot:['file'],change:'file 指针绑定 heap；无新对象'}
+ ]},
+ {id:'dma_heap_ioctl',label:'dma_heap_ioctl()',group:'fops',loc:'L244-L301',code:'nr = _IOC_NR(ucmd);\nkcmd = dma_heap_ioctl_cmds[nr];\nksize = max(max(in_size, out_size), drv_size);\nif (ksize > sizeof(stack_kdata)) kdata = kmalloc(ksize, GFP_KERNEL);\ncopy_from_user(kdata, arg, in_size);\nswitch (kcmd) { case DMA_HEAP_IOCTL_ALLOC: ret = dma_heap_ioctl_allocate(file, kdata); }\nif (copy_to_user(arg, kdata, out_size) != 0) ret = -EFAULT;\nif (kdata != stack_kdata) kfree(kdata);',steps:[
+  {desc:'解码 nr；检查 ARRAY_SIZE；用 array_index_nospec 选 dma_heap_ioctl_cmds[nr]',line:'L252-L259',hot:['cmd'],change:'命令分发索引安全检查'},
+  {desc:'计算 in_size / out_size / drv_size / ksize；超过 stack_kdata 则 kmalloc',line:'L262-L274',hot:['kdata'],change:'栈缓冲或堆缓冲卡片选择'},
+  {desc:'copy_from_user 把用户参数搬入 kdata；补齐结构差异；按命令分发',line:'L276-L291',hot:['kdata','file'],change:state.failIoctl?'copy_from_user 失败 → -EFAULT 跳 err':'参数箭头进入 kdata；进入 ioctl_allocate'},
+  {desc:'copy_to_user 回写结果；若 kdata 是堆缓冲则 kfree；返回 ret',line:'L293-L301',hot:['fd','kdata'],change:state.failIoctl?'错误路径：kdata 若为堆缓冲则释放':'fd 回写用户；堆缓冲释放'}
+ ]},
+ {id:'dma_heap_ioctl_allocate',label:'dma_heap_ioctl_allocate()',group:'fops',loc:'L214-L238',code:'heap = file->private_data;\nif (heap_allocation->fd) return -EINVAL;\nif (fd_flags & ~VALID_FD_FLAGS) return -EINVAL;\nif (heap_flags & ~VALID_HEAP_FLAGS) return -EINVAL;\nfd = dma_heap_buffer_alloc_internal(heap, len, fd_flags, heap_flags);\nif (fd < 0) return fd;\nheap_allocation->fd = fd;',steps:[
+  {desc:'从 file->private_data 取 heap；校验 fd 必须为 0',line:'L216-L221',hot:['file'],change:'file→heap 指针亮起；fd 前置检查'},
+  {desc:'校验 fd_flags / heap_flags 的非法位；失败返回 -EINVAL',line:'L223-L227',hot:['ops'],change:'flags 守卫'},
+  {desc:'调用 buffer_alloc_internal → ops->allocate → dma_buf_fd',line:'L229-L231',hot:['dmabuf'],change:'dma_buf 实体生成，随后 dma_buf_fd 绑定 fd'},
+  {desc:'成功则 heap_allocation->fd = fd；返回 0；失败返回负错误码',line:'L232-L237',hot:['fd'],change:'用户参数 fd 字段从 0 变为有效 fd'}
+ ]},
+ {id:'dma_heap_buffer_alloc',label:'dma_heap_buffer_alloc()',group:'alloc',loc:'L118-L137',code:'if (fd_flags & ~VALID_FD_FLAGS) return ERR_PTR(-EINVAL);\nif (heap_flags & ~VALID_HEAP_FLAGS) return ERR_PTR(-EINVAL);\nlen = PAGE_ALIGN(len);\nif (!len) return ERR_PTR(-EINVAL);\nreturn heap->ops->allocate(heap, len, fd_flags, heap_flags);',steps:[
+  {desc:'校验 fd_flags 和 heap_flags 非法位',line:'L121-L125',hot:['ops'],change:'flags 守卫红灯或放行'},
+  {desc:'PAGE_ALIGN(len)；len 变为页边界长度，0 长度拒绝',line:'L131-L134',hot:['len'],change:'长度刻度条按页对齐'},
+  {desc:'通过 heap->ops 回调外部 exporter 的 allocate，返回 dma_buf 或 ERR_PTR',line:'L136',hot:['dmabuf','ops'],change:'dma_buf 实体生成；回调箭头进入 exporter'}
+ ]},
+ {id:'dma_heap_buffer_alloc_internal',label:'dma_heap_buffer_alloc_internal()',group:'alloc',loc:'L170-L195',code:'len = PAGE_ALIGN(len); if (!len) return -EINVAL;\ndmabuf = heap->ops->allocate(...);\nfd = dma_buf_fd(dmabuf, fd_flags);\nif (fd < 0) dma_buf_put(dmabuf);\nreturn fd;',steps:[
+  {desc:'页对齐 len；0 长度返回 -EINVAL；调用 ops->allocate',line:'L177-L184',hot:['len','dmabuf'],change:'dma_buf 指针出现或 ERR_PTR'},
+  {desc:'dma_buf_fd 把 dma_buf 转为 fd',line:'L186',hot:['fd'],change:'fd 绑定 dma_buf'},
+  {desc:'fd < 0 时 dma_buf_put 回滚；否则返回 fd',line:'L187-L193',hot:['dmabuf','fd'],change:'失败 dma_buf 实体退场；成功 fd 返回'}
+ ]},
+ {id:'dma_heap_bufferfd_alloc',label:'dma_heap_bufferfd_alloc()',group:'alloc',loc:'L151-L168',code:'dmabuf = dma_heap_buffer_alloc(...);\nif (IS_ERR(dmabuf)) return PTR_ERR(dmabuf);\nfd = dma_buf_fd(dmabuf, fd_flags);\nif (fd < 0) dma_buf_put(dmabuf);\nreturn fd;',steps:[
+  {desc:'调用公开 buffer_alloc 创建 dma_buf；错误直接转成负 errno',line:'L157-L160',hot:['dmabuf'],change:'dma_buf 创建/错误'},
+  {desc:'dma_buf_fd 转 fd；失败 dma_buf_put 回滚；成功返回 fd',line:'L162-L167',hot:['fd','dmabuf'],change:'fd 绑定或 dma_buf 退场'}
+ ]},
+ {id:'dma_heap_buffer_free',label:'dma_heap_buffer_free()',group:'alloc',loc:'L99-L103',code:'dma_buf_put(dmabuf);',steps:[
+  {desc:'把 dma_buf 交给 dma_buf_put；引用计数递减',line:'L101',hot:['dmabuf'],change:'dmabuf refcount--'},
+  {desc:'归零时由 dma-buf 子系统真正释放；本文件只做 wrapper',line:'L101',hot:['dmabuf'],change:'dma_buf 实体退场或继续存活'}
+ ]},
+ {id:'dma_heap_total_size',label:'dma_heap_total_size()',group:'accessor',loc:'L85-L91',code:'if (heap->ops->total_size) return heap->ops->total_size(heap);\nreturn 0;',steps:[
+  {desc:'检查 heap->ops->total_size 是否连接',line:'L87',hot:['ops'],change:'ops 插槽亮起'},
+  {desc:'已连接则回调 exporter；未连接返回 0',line:'L88-L89',hot:['ops'],change:'容量数字返回或 0'}
+ ]},
+ {id:'dma_heap_get_drvdata',label:'dma_heap_get_drvdata()',group:'accessor',loc:'L320-L324',code:'return heap->priv;',steps:[
+  {desc:'高亮 heap 的 priv 指针',line:'L322',hot:['priv'],change:'priv 指针读出'},
+  {desc:'箭头从 heap->priv 飞向调用者；不创建、不增加 refcount',line:'L322',hot:['priv'],change:'返回 void *priv'}
+ ]},
+ {id:'dma_heap_get_dev',label:'dma_heap_get_dev()',group:'accessor',loc:'L364-L368',code:'return heap->heap_dev;',steps:[
+  {desc:'高亮 heap 的 heap_dev 指针',line:'L366',hot:['heap_dev'],change:'heap_dev 指针读出'},
+  {desc:'箭头从 heap 指向 device 实体',line:'L366',hot:['heap_dev','vfs'],change:'返回 struct device *'}
+ ]},
+ {id:'dma_heap_get_name',label:'dma_heap_get_name()',group:'accessor',loc:'L377-L381',code:'return heap->name;',steps:[
+  {desc:'高亮 heap 的 name 字符串指针',line:'L379',hot:['name'],change:'name 字符串牌亮起'},
+  {desc:'箭头从 heap->name 返回调用者；不是复制新字符串',line:'L379',hot:['name'],change:'返回 const char *name'}
+ ]},
+ {id:'dma_heap_devnode',label:'dma_heap_devnode()',group:'callback',loc:'L473-L476',code:'return kasprintf(GFP_KERNEL, "dma_heap/%s", dev_name(dev));',steps:[
+  {desc:'devtmpfs 调用 class->devnode；读取 dev_name(dev)',line:'L475',hot:['vfs'],change:'device 名称进入路径生成器'},
+  {desc:'kasprintf 生成 dma_heap/<name>；VFS 树长出 /dev/dma_heap/<name>',line:'L475',hot:['vfs'],change:'/dev/dma_heap/system 节点出现'}
+ ]}
+];
+const scenarios=[
+ {id:'init_add',label:'init → add',methods:['dma_heap_init','dma_heap_add']},
+ {id:'open_ioctl',label:'open → ioctl',methods:['dma_heap_open','dma_heap_ioctl']},
+ {id:'find_put',label:'find → put',methods:['dma_heap_find','dma_heap_put']},
+ {id:'release',label:'put → release',methods:['dma_heap_put','dma_heap_release']}
+];
+const byId={};methods.forEach(m=>byId[m.id]=m);
+let currentMethod=null, timer=null;
+function stopTimer(){if(timer){clearTimeout(timer);timer=null;}state.playing=false;}
+function showToast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(showToast._t);showToast._t=setTimeout(()=>e.style.display='none',2200);}
+function applyStepVisual(step,method){
+  // clear labels only for active visual? use material pulse by rebuilding highlight markers
+  document.querySelectorAll('.fn').forEach(b=>b.classList.toggle('on',b.dataset.id===method.id));
+  const hot=step.hot||[]; Object.entries(fieldMeshes).forEach(([k,m])=>{const on=hot.includes(k)||hot.includes('file')&&k==='heap_dev'; m.material.emissiveIntensity=on?1.05:.28; m.scale.setScalar(on?1.08:1);});
+  [['chrdevs',chrdevsGroup],['cdev',cdevMapGroup],['xa',xaGroup],['list',listGroup],['vfs',vfsGroup],['ops',cdevMapGroup],['dmabuf',dmabuf],['fd',fdBox],['kdata',heapK],['len',stackBox]].forEach(([k,obj])=>{if(obj && obj.material){const on=hot.includes(k);obj.material.emissiveIntensity=on?1.0:.30;}});
+  if(step.err){showToast(step.desc);}
+  const code=document.getElementById('codeBox'); const lines=method.code.split('\n'); code.textContent=lines.map((l,i)=>`${String(i+1).padStart(2,' ')} | ${l}`).join('\n')+`\n\n// ${step.line} · ${step.desc}\n// state_change: ${step.change}`;
+  document.getElementById('lineBadge').textContent=step.line;
+  document.getElementById('methodBadge').textContent=method.label;
+  document.getElementById('methodInfo').innerHTML=`<b>${esc(method.label)}</b> · ${esc(method.loc)}<br/>${esc(step.desc)}<br/><span style="color:#6ee7b7">Δ ${esc(step.change)}</span>`;
+  updateHud();
+}
+function playMethod(method,keepTrace=true){
+  stopTimer(); currentMethod=method; state.mode=method.id; state.steps=method.steps; state.step=0; state.playing=true;
+  if(method.group==='fops'||method.group==='alloc'||method.group==='accessor'||method.group==='callback') setMode('interior');
+  const run=()=>{
+    if(!state.playing||state.step>=state.steps.length){state.playing=false;state.mode='idle';updateHud();return;}
+    const step=state.steps[state.step];
+    if((method.id==='dma_heap_add'&&state.failAdd&&state.step===5)||(method.id==='dma_heap_open'&&state.failOpen&&state.step===1)||(method.id==='dma_heap_ioctl'&&state.failIoctl&&state.step===2)){step.err=true;}
+    applyStepVisual(step,method);
+    const tr={method:method.id,step:state.step+1,desc:step.desc,change:step.change,line:step.line,ok:!step.err};trace.unshift(tr);renderTrace();
+    state.step++; timer=setTimeout(run,1050);
+  }; run();
+}
+function renderTrace(){document.getElementById('traceList').innerHTML=trace.slice(0,24).map((t,i)=>`<div class="tr ${t.ok?'ok':'err'}"><b>${esc(t.method)} · ${t.step}</b> · ${esc(t.line)}<br/>${esc(t.desc)}<br/><span style="color:#94a3b8">Δ ${esc(t.change)}</span></div>`).join('');}
+function renderFnList(){const host=document.getElementById('fnList');document.getElementById('fnCount').textContent=methods.length+' 个方法';host.innerHTML=methods.map(m=>`<button class="fn" data-id="${m.id}"><span><b>${esc(m.label)}</b><br/><code>${esc(m.group)} · ${esc(m.loc)}</code></span><span>▶</span></button>`).join('');host.querySelectorAll('.fn').forEach(b=>b.onclick=()=>playMethod(byId[b.dataset.id]));}
+function syncParams(){state.name=document.getElementById('cfgName').value.trim()||'system';state.minor=Math.max(0,Math.min(127,parseInt(document.getElementById('cfgMinor').value,10)||0));state.refcount=Math.max(0,Math.min(9,parseInt(document.getElementById('cfgRef').value,10)||0));state.failAdd=document.getElementById('failAdd').checked;state.failOpen=document.getElementById('failOpen').checked;state.failIoctl=document.getElementById('failIoctl').checked;state.failRelease=document.getElementById('failRelease').checked;document.getElementById('paramHint').textContent=`当前：name=${state.name} · minor=${state.minor} · refcount=${state.refcount} · devt=0x${(250<<20|state.minor).toString(16)}`;updateHud();}
+function initUI(){renderFnList();document.getElementById('scenarioList').innerHTML=scenarios.map(s=>`<button data-sc="${s.id}">${esc(s.label)}</button>`).join('');document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{const sc=scenarios.find(s=>s.id===b.dataset.sc);if(sc){let idx=0;const go=()=>{if(idx>=sc.methods.length)return;playMethod(byId[sc.methods[idx++]]);setTimeout(go,sc.methods[idx-1]==='dma_heap_add'?7800:4200);};go();}});['cfgName','cfgMinor','cfgRef'].forEach(id=>document.getElementById(id).addEventListener('input',syncParams));['failAdd','failOpen','failIoctl','failRelease'].forEach(id=>document.getElementById(id).addEventListener('change',syncParams));document.getElementById('btnSync').onclick=syncParams;document.getElementById('tabExt').onclick=()=>setMode('exterior');document.getElementById('tabInt').onclick=()=>setMode('interior');document.getElementById('btnReset').onclick=frameCamera;document.getElementById('btnReplay').onclick=()=>currentMethod&&playMethod(currentMethod);document.getElementById('btnClearTrace').onclick=()=>{trace.length=0;renderTrace();};renderTrace();syncParams();}
+window.addEventListener('resize',()=>{const w=host.clientWidth,h=host.clientHeight;renderer.setSize(w,h);camera.aspect=Math.max(.5,w/Math.max(1,h));camera.updateProjectionMatrix();frameCamera();});
+let last=0;function animate(t){requestAnimationFrame(animate);const dt=Math.min(.05,(t-last)/1000||0);last=t;controls.update();const pulse=1+Math.sin(t/260)*.008;exteriorGroup.children.forEach((c,i)=>{if(c.userData?.isPlaque)c.scale.setScalar(1);});renderer.render(scene,camera);} 
+initUI();setMode('exterior');requestAnimationFrame(animate);
+window.__dmaHeapAudit={methods:methods.map(m=>m.id),state:()=>state,play:id=>playMethod(byId[id]),setMode};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C++ 通用 3D 类模型模板 (UML Class 3D Template → C++ Code)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #050a14; color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      font-size: 12px;
+    }
+    #top-bar {
+      height: 44px; background: #0b1322; border-bottom: 1px solid #1e293b;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 10px;
+    }
+    .title { font-weight: 800; font-size: 13px; color: #f8fafc; }
+    .badge { font-size: 10px; padding: 2px 7px; border-radius: 99px; background: rgba(56,189,248,.16); color: #38bdf8; border: 1px solid rgba(56,189,248,.4); font-weight: 700; }
+    .btn {
+      background: #132036; color: #cbd5e1; border: 1px solid #334155; border-radius: 6px;
+      padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: #38bdf8; background: #0284c7; color: #fff; }
+    .btn.green { border-color: #10b981; background: #059669; color: #fff; }
+
+    #wrap { display: flex; width: 100%; height: calc(100vh - 44px); }
+    #left-panel {
+      width: 310px; background: #0b1322; border-right: 1px solid #1e293b;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+    }
+    #stage { flex: 1; position: relative; overflow: hidden; }
+    #gl-host, #gl-host > canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+    #uml-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 8; }
+    #right-panel {
+      width: 370px; background: #0b1322; border-left: 1px solid #1e293b;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+    }
+
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .card h3 { font-size: 11px; color: #38bdf8; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+    label { font-size: 10.5px; color: #94a3b8; font-weight: 700; }
+    input, select, textarea {
+      width: 100%; background: #030712; border: 1px solid #334155; border-radius: 5px;
+      color: #f8fafc; padding: 5px 7px; font-family: ui-monospace, Menlo, monospace; font-size: 11px;
+    }
+    textarea { min-height: 76px; resize: vertical; line-height: 1.4; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+    /* Floating UML 3D HTML Card docked cleanly below/beside each 3D box */
+    .uml-card {
+      position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+      background: rgba(6, 12, 24, 0.92); border: 1.5px solid #38bdf8; border-radius: 7px;
+      font-family: ui-monospace, Menlo, monospace; font-size: 10px; min-width: 205px; max-width: 260px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.72); cursor: pointer;
+    }
+    .uml-card.selected { border-color: #fde047; box-shadow: 0 0 18px rgba(251,191,36,0.45); z-index: 20; }
+    .uml-head { padding: 4px 7px; border-bottom: 1px solid #1e3a5f; text-align: center; }
+    .uml-stereo { font-size: 9px; color: #38bdf8; }
+    .uml-name { font-size: 11.5px; font-weight: 800; color: #f8fafc; }
+    .uml-sec { padding: 4px 7px; border-bottom: 1px solid #1e293b; display: flex; flex-direction: column; gap: 2px; }
+    .uml-sec:last-child { border-bottom: none; }
+    .uml-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cbd5e1; }
+    .uml-line.pure { color: #fde047; font-weight: 700; }
+    .uml-line.ov { color: #6ee7b7; }
+    .rel-tag {
+      position: absolute; transform: translate(-50%, -50%);
+      background: rgba(2, 6, 23, 0.9); border: 1px solid #475569; border-radius: 4px;
+      padding: 1px 5px; font-family: ui-monospace, monospace; font-size: 9.5px; color: #cbd5e1;
+      white-space: nowrap;
+    }
+    #cpp-out {
+      flex: 1; min-height: 220px; background: #020617; border: 1px solid #1e293b; border-radius: 6px;
+      padding: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 10.6px; line-height: 1.45;
+      color: #a7f3d0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .legend {
+      position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 15;
+      background: rgba(11,19,34,.92); border: 1px solid #1e293b; border-radius: 7px;
+      padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <header id="top-bar">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span class="title">C++ 通用 3D 类模型模板 (UML Class 3D Template)</span>
+      <span class="badge">单模板实例化: DataSource / WorkerBase / 任意类 → C++ 代码</span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button class="btn active" data-preset="datasource">1. DataSource 实例化示例</button>
+      <button class="btn" data-preset="worker_ds">2. WorkerBase × DataSource 组合</button>
+      <button class="btn" id="btn-reset-cam">🎯 复位视角</button>
+    </div>
+  </header>
+
+  <div id="wrap">
+    <!-- 左栏：唯一模板参数实例化编辑器 -->
+    <aside id="left-panel">
+      <div class="card">
+        <h3><span>1. 场景中的类实例 (同一模板生成)</span><button class="btn green" id="btn-new-cls">+ 新建类实例</button></h3>
+        <div id="cls-pills" style="display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+
+      <div class="card">
+        <h3><span>2. 修改当前类模板参数 (实时改 3D &amp; 代码)</span></h3>
+        <div class="row2">
+          <div>
+            <label>类名 (Name)</label>
+            <input id="ed-name" />
+          </div>
+          <div>
+            <label>模板类型 (Stereotype)</label>
+            <select id="ed-stereo">
+              <option value="interface">&lt;&lt;interface&gt;&gt; 抽象接口</option>
+              <option value="abstract">&lt;&lt;abstract&gt;&gt; 抽象基类</option>
+              <option value="concrete">&lt;&lt;class&gt;&gt; 具体实现类</option>
+              <option value="struct">&lt;&lt;struct&gt;&gt; 结构体</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>角色职责 (Role)</label>
+          <input id="ed-role" />
+        </div>
+        <div>
+          <label>成员变量 (每行: +/-/# | 类型 | 变量名 | 默认值)</label>
+          <textarea id="ed-attrs"></textarea>
+        </div>
+        <div>
+          <label>成员方法 (每行: +/-/# | 返回类型 | 函数名 | 参数 | pure/virtual/override)</label>
+          <textarea id="ed-ops" style="min-height:110px;"></textarea>
+        </div>
+        <button class="btn active" id="btn-apply-cls">✅ 应用到 3D 类模型并重新编译 C++</button>
+      </div>
+    </aside>
+
+    <!-- 中央：3D UML 类模型舞台 -->
+    <main id="stage">
+      <div id="gl-host"></div>
+      <div id="uml-overlay"></div>
+      <div class="legend">
+        <span><b>统一 3D 构造:</b> 顶舱(&lt;&lt;类型&gt;&gt;+类名) / 中舱(成员变量) / 底舱(成员方法: 金=纯虚=0, 绿=override)</span>
+        <span><b>UML 关系线:</b> 虚线空心三角=接口实现 | 实线空心三角=继承 | 菱形实线=组合/聚合</span>
+      </div>
+    </main>
+
+    <!-- 右栏：UML 3D Blueprint 实时反生成的 C++ 代码 -->
+    <aside id="right-panel">
+      <div class="card" style="flex:1;min-height:0;">
+        <h3><span>3. 3D 类模型直接生成 C++ (.hpp)</span><button class="btn green" id="btn-dl-hpp">⬇ 下载 .hpp</button></h3>
+        <div id="cpp-file-tabs" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+        <pre id="cpp-out"></pre>
+      </div>
+      <div class="card">
+        <h3><span>4. 蓝图 JSON (模板输入参数实例)</span></h3>
+        <pre id="bp-json" style="background:#020617;padding:6px;border-radius:6px;font-family:monospace;font-size:10px;max-height:150px;overflow:auto;color:#7dd3fc;"></pre>
+      </div>
+    </aside>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./assets/uml_class_3d_template.js"></script>
+  <script>
+    (function () {
+      const TPL = window.UmlClass3DTemplate;
+
+      // 精简示例集：只用同一套 ClassSchema 模板，实例化出 DataSource 与 WorkerBase
+      const PRESETS = {
+        datasource: {
+          cam: [0, 2.5, 24.5],
+          target: [0, 0, 0],
+          classes: [
+            {
+              id: 'IDataSourceNavigator',
+              name: 'IDataSourceNavigator',
+              stereotype: 'interface',
+              role: '数据源统一导航抽象角色',
+              pos: [0, 5.4, 0],
+              attributes: [],
+              operations: [
+                { visibility: '+', ret: 'bool', name: 'open', params: '', pure: true },
+                { visibility: '+', ret: 'void', name: 'close', params: '', pure: true },
+                { visibility: '+', ret: 'bool', name: 'seek', params: 'int frame_index', pure: true },
+                { visibility: '+', ret: 'int', name: 'getTotalFrames', params: '', isConst: true, pure: true }
+              ]
+            },
+            {
+              id: 'IEncodedPacketSource',
+              name: 'IEncodedPacketSource',
+              stereotype: 'interface',
+              role: '编码包源抽象角色',
+              pos: [0, 0.2, 0],
+              attributes: [],
+              operations: [
+                { visibility: '+', ret: 'PacketAcquireResult', name: 'acquireEncodedPacket', params: 'AVPacket* out, void* id', pure: true },
+                { visibility: '+', ret: 'bool', name: 'commitEncodedPacket', params: 'void* id', virtual: true },
+                { visibility: '+', ret: 'void', name: 'cancelEncodedPacket', params: 'void* id', virtual: true }
+              ]
+            },
+            {
+              id: 'EncodedPacketSourceFromFile',
+              name: 'EncodedPacketSourceFromFile',
+              stereotype: 'concrete',
+              role: '文件/RTSP 具体实现',
+              pos: [-5.6, -5.2, 0],
+              attributes: [
+                { visibility: '-', type: 'std::string', name: 'file_path_' },
+                { visibility: '-', type: 'AVFormatContext*', name: 'format_ctx_ptr_', defaultVal: 'nullptr' }
+              ],
+              operations: [
+                { visibility: '+', ret: 'bool', name: 'open', params: '', override: true },
+                { visibility: '+', ret: 'PacketAcquireResult', name: 'acquireEncodedPacket', params: 'AVPacket* out, void* id', override: true }
+              ]
+            },
+            {
+              id: 'EncodedPacketSourceFromBuffer',
+              name: 'EncodedPacketSourceFromBuffer',
+              stereotype: 'concrete',
+              role: 'BufferPool 共享/直连实现',
+              pos: [5.6, -5.2, 0],
+              attributes: [
+                { visibility: '-', type: 'std::weak_ptr<BufferPool>', name: 'source_pool_' },
+                { visibility: '-', type: 'std::atomic<uint64_t>', name: 'current_buffer_version_', defaultVal: '0' }
+              ],
+              operations: [
+                { visibility: '+', ret: 'bool', name: 'open', params: '', override: true },
+                { visibility: '+', ret: 'PacketAcquireResult', name: 'acquireEncodedPacket', params: 'AVPacket* out, void* id', override: true },
+                { visibility: '+', ret: 'bool', name: 'commitEncodedPacket', params: 'void* id', override: true }
+              ]
+            }
+          ],
+          relations: [
+            { from: 'IEncodedPacketSource', to: 'IDataSourceNavigator', kind: 'inheritance', label: 'extends' },
+            { from: 'EncodedPacketSourceFromFile', to: 'IEncodedPacketSource', kind: 'realization', toOffsetX: -1.4, label: 'implements' },
+            { from: 'EncodedPacketSourceFromBuffer', to: 'IEncodedPacketSource', kind: 'realization', toOffsetX: 1.4, label: 'implements' }
+          ]
+        },
+
+        worker_ds: {
+          cam: [0, 2.5, 25.5],
+          target: [0, 0, 0],
+          classes: [
+            {
+              id: 'IDataSourceNavigator',
+              name: 'IDataSourceNavigator',
+              stereotype: 'interface',
+              role: '数据源导航契约',
+              pos: [-5.8, 5.2, 0],
+              attributes: [],
+              operations: [
+                { visibility: '+', ret: 'bool', name: 'open', params: '', pure: true },
+                { visibility: '+', ret: 'void', name: 'close', params: '', pure: true }
+              ]
+            },
+            {
+              id: 'WorkerBase',
+              name: 'WorkerBase',
+              stereotype: 'abstract',
+              role: 'Worker 抽象基类角色',
+              pos: [-5.8, 0.2, 0],
+              attributes: [
+                { visibility: '#', type: 'std::unique_ptr<IBufferPoolBuilder>', name: 'builder_' },
+                { visibility: '#', type: 'WorkerConfig', name: 'worker_config_' }
+              ],
+              operations: [
+                { visibility: '+', ret: 'FillResult', name: 'fillBuffer', params: 'int idx, Buffer* buf', pure: true },
+                { visibility: '+', ret: 'const char*', name: 'getWorkerType', params: '', isConst: true, pure: true }
+              ]
+            },
+            {
+              id: 'FFmpegDecodeWorker',
+              name: 'FFmpegDecodeWorker',
+              stereotype: 'concrete',
+              role: '解码 Worker 实例',
+              pos: [-5.8, -5.2, 0],
+              attributes: [
+                { visibility: '-', type: 'std::shared_ptr<IEncodedPacketSource>', name: 'datasource_' },
+                { visibility: '-', type: 'AVCodecContext*', name: 'codec_ctx_ptr_', defaultVal: 'nullptr' }
+              ],
+              operations: [
+                { visibility: '+', ret: 'FillResult', name: 'fillBuffer', params: 'int idx, Buffer* buf', override: true },
+                { visibility: '+', ret: 'bool', name: 'open', params: '', override: true }
+              ]
+            },
+            {
+              id: 'IEncodedPacketSource',
+              name: 'IEncodedPacketSource',
+              stereotype: 'interface',
+              role: '被 Worker 持有的编码源接口',
+              pos: [5.8, -5.2, 0],
+              attributes: [],
+              operations: [
+                { visibility: '+', ret: 'PacketAcquireResult', name: 'acquireEncodedPacket', params: 'AVPacket* out, void* id', pure: true },
+                { visibility: '+', ret: 'bool', name: 'commitEncodedPacket', params: 'void* id', virtual: true }
+              ]
+            }
+          ],
+          relations: [
+            { from: 'WorkerBase', to: 'IDataSourceNavigator', kind: 'realization', label: 'implements' },
+            { from: 'FFmpegDecodeWorker', to: 'WorkerBase', kind: 'inheritance', label: 'extends' },
+            { from: 'FFmpegDecodeWorker', to: 'IEncodedPacketSource', kind: 'aggregation', fromSide: 'right', toSide: 'left', label: 'datasource_' },
+            { from: 'IEncodedPacketSource', to: 'IDataSourceNavigator', kind: 'inheritance', fromSide: 'top', toSide: 'right', toOffsetY: -0.6, labelT: 0.45, label: 'extends' }
+          ]
+        }
+      };
+
+      let curPresetKey = 'datasource';
+      let blueprint = JSON.parse(JSON.stringify(PRESETS.datasource));
+      let selectedId = blueprint.classes[0].id;
+      let activeCppFileIdx = 0;
+
+      const host = document.getElementById('gl-host');
+      const overlay = document.getElementById('uml-overlay');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050a14);
+      const camera = new THREE.PerspectiveCamera(44, Math.max(1, host.clientWidth) / Math.max(1, host.clientHeight), 0.1, 200);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(host.clientWidth, host.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      host.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      scene.add(new THREE.AmbientLight(0xffffff, 0.95));
+      const dl = new THREE.DirectionalLight(0xe0f2fe, 0.9);
+      dl.position.set(12, 20, 18);
+      scene.add(dl);
+      const grid = new THREE.GridHelper(60, 30, 0x1e3a5f, 0x0b1322);
+      grid.position.y = -8.5;
+      scene.add(grid);
+
+      const rootGroup = new THREE.Group();
+      scene.add(rootGroup);
+
+      let nodesMap = {};
+      let htmlCards = [];
+      let relLabels = [];
+      let interactiveMeshes = [];
+
+      function escHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function fitCameraToScene() {
+        const box = new THREE.Box3().setFromObject(rootGroup);
+        if (box.isEmpty()) return;
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        const fovRad = THREE.MathUtils.degToRad(camera.fov);
+        const distV = (size.y * 0.56) / Math.tan(fovRad * 0.5);
+        const distH = (size.x * 0.58) / (Math.tan(fovRad * 0.5) * Math.max(0.5, camera.aspect));
+        const dist = Math.max(18, distV, distH) + size.z * 0.5;
+        camera.position.set(center.x, center.y + 1.2, center.z + dist);
+        controls.target.copy(center);
+        controls.update();
+      }
+
+      function rebuildAll() {
+        while (rootGroup.children.length > 0) rootGroup.remove(rootGroup.children[0]);
+        overlay.innerHTML = '';
+        nodesMap = {};
+        htmlCards = [];
+        relLabels = [];
+        interactiveMeshes = [];
+
+        blueprint.classes.forEach(cls => {
+          const built = TPL.buildUmlClass3D(rootGroup, cls);
+          built.setSelected(cls.id === selectedId);
+          nodesMap[cls.id] = built;
+          interactiveMeshes.push(...built.interactiveMeshes);
+        });
+
+        (blueprint.relations || []).forEach(rel => {
+          const f = nodesMap[rel.from], t = nodesMap[rel.to];
+          if (!f || !t) return;
+          const res = TPL.buildUmlRelation3D(rootGroup, f, t, rel);
+          if (rel.label) {
+            const tag = document.createElement('div');
+            tag.className = 'rel-tag';
+            tag.textContent = `${rel.kind}: ${rel.label}`;
+            overlay.appendChild(tag);
+            relLabels.push({ el: tag, worldPos: res.midPoint });
+          }
+        });
+
+        activeCppFileIdx = Math.max(0, blueprint.classes.findIndex(c => c.id === selectedId));
+        renderLeftList();
+        syncEditor();
+        renderCodeOutput();
+      }
+
+      function renderLeftList() {
+        const hostEl = document.getElementById('cls-pills');
+        hostEl.innerHTML = blueprint.classes.map(c => {
+          const st = TPL.STEREOTYPE_STYLE[c.stereotype] || TPL.STEREOTYPE_STYLE.concrete;
+          return `<button class="btn ${c.id === selectedId ? 'active' : ''}" data-cid="${escHtml(c.id)}" style="text-align:left;display:flex;justify-content:space-between;"><span>${escHtml(c.name)}</span><span style="font-size:9.5px;opacity:.8;">${escHtml(st.badge)}</span></button>`;
+        }).join('');
+        hostEl.querySelectorAll('[data-cid]').forEach(b => {
+          b.onclick = () => selectClass(b.dataset.cid);
+        });
+      }
+
+      function selectClass(id) {
+        selectedId = id;
+        activeCppFileIdx = Math.max(0, blueprint.classes.findIndex(c => c.id === id));
+        Object.keys(nodesMap).forEach(k => {
+          nodesMap[k].setSelected(k === id);
+        });
+        renderLeftList();
+        syncEditor();
+        renderCodeOutput();
+      }
+
+      function syncEditor() {
+        const cls = blueprint.classes.find(c => c.id === selectedId) || blueprint.classes[0];
+        if (!cls) return;
+        document.getElementById('ed-name').value = cls.name;
+        document.getElementById('ed-stereo').value = cls.stereotype;
+        document.getElementById('ed-role').value = cls.role || '';
+        document.getElementById('ed-attrs').value = (cls.attributes || []).map(a =>
+          `${a.visibility || '-'} | ${a.type} | ${a.name}${a.defaultVal ? ' | ' + a.defaultVal : ''}`
+        ).join('\n');
+        document.getElementById('ed-ops').value = (cls.operations || []).map(o => {
+          const tag = o.pure ? 'pure' : (o.override ? 'override' : (o.virtual ? 'virtual' : 'normal'));
+          return `${o.visibility || '+'} | ${o.ret || 'void'} | ${o.name} | ${o.params || ''} | ${tag}`;
+        }).join('\n');
+      }
+
+      function renderCodeOutput() {
+        const files = TPL.compileUmlBlueprintToCpp(blueprint);
+        const tabsEl = document.getElementById('cpp-file-tabs');
+        if (activeCppFileIdx >= files.length) activeCppFileIdx = 0;
+        tabsEl.innerHTML = files.map((f, i) =>
+          `<button class="btn ${i === activeCppFileIdx ? 'active' : ''}" data-fi="${i}" style="font-size:10px;padding:2px 6px;">${escHtml(f.path.replace('include/', ''))}</button>`
+        ).join('');
+        tabsEl.querySelectorAll('[data-fi]').forEach(b => {
+          b.onclick = () => { activeCppFileIdx = parseInt(b.dataset.fi, 10) || 0; renderCodeOutput(); };
+        });
+        const outEl = document.getElementById('cpp-out');
+        outEl.textContent = (files[activeCppFileIdx] && files[activeCppFileIdx].content) || '';
+        outEl.scrollTop = 0;
+        const curCls = blueprint.classes.find(c => c.id === selectedId) || blueprint.classes[0];
+        document.getElementById('bp-json').textContent = JSON.stringify(curCls, null, 2);
+      }
+
+      document.getElementById('btn-apply-cls').onclick = () => {
+        const cls = blueprint.classes.find(c => c.id === selectedId);
+        if (!cls) return;
+        cls.name = document.getElementById('ed-name').value.trim() || cls.id;
+        cls.stereotype = document.getElementById('ed-stereo').value;
+        cls.role = document.getElementById('ed-role').value.trim();
+        cls.attributes = document.getElementById('ed-attrs').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+          const p = l.split('|').map(x => x.trim());
+          return { visibility: p[0] || '-', type: p[1] || 'int', name: p[2] || 'field', defaultVal: p[3] || '' };
+        });
+        cls.operations = document.getElementById('ed-ops').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+          const p = l.split('|').map(x => x.trim());
+          const tag = (p[4] || '').toLowerCase();
+          return { visibility: p[0] || '+', ret: p[1] || 'void', name: p[2] || 'fn', params: p[3] || '', pure: tag === 'pure', override: tag === 'override', virtual: tag === 'virtual' };
+        });
+        rebuildAll();
+      };
+
+      document.getElementById('btn-new-cls').onclick = () => {
+        const n = blueprint.classes.length + 1;
+        const nid = 'CustomSource_' + n;
+        const targetNode = nodesMap.IEncodedPacketSource || nodesMap.IDataSourceNavigator;
+        const sx = targetNode ? targetNode.bounds.x : 0;
+        let minBottomY = targetNode ? (targetNode.bounds.y - targetNode.bounds.h * 0.5) : 0;
+        Object.values(nodesMap).forEach(node => {
+          if (Math.abs(node.bounds.x - sx) < 6.8) {
+            minBottomY = Math.min(minBottomY, node.bounds.y - node.bounds.h * 0.5);
+          }
+        });
+        const sy = minBottomY - 3.8;
+        blueprint.classes.push({
+          id: nid,
+          name: nid,
+          stereotype: 'concrete',
+          role: '自定义新增类实例',
+          pos: [sx, sy, 0],
+          attributes: [{ visibility: '-', type: 'int', name: 'channel_id_', defaultVal: '0' }],
+          operations: [{ visibility: '+', ret: 'bool', name: 'open', params: '', override: true }]
+        });
+        if (nodesMap.IEncodedPacketSource) {
+          blueprint.relations.push({ from: nid, to: 'IEncodedPacketSource', kind: 'realization', label: 'implements' });
+        }
+        selectedId = nid;
+        rebuildAll();
+        fitCameraToScene();
+      };
+
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          curPresetKey = btn.dataset.preset;
+          blueprint = JSON.parse(JSON.stringify(PRESETS[curPresetKey]));
+          selectedId = blueprint.classes[0].id;
+          rebuildAll();
+          fitCameraToScene();
+        };
+      });
+
+      document.getElementById('btn-reset-cam').onclick = () => {
+        fitCameraToScene();
+      };
+
+      document.getElementById('btn-dl-hpp').onclick = () => {
+        const files = TPL.compileUmlBlueprintToCpp(blueprint);
+        const f = files[activeCppFileIdx] || files[0];
+        if (!f) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([f.content], { type: 'text/plain' }));
+        a.download = f.path.split('/').pop();
+        a.click();
+      };
+
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      renderer.domElement.addEventListener('click', ev => {
+        const r = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+        mouse.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        if (hits.length && hits[0].object.userData.classId) {
+          selectClass(hits[0].object.userData.classId);
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+
+      const tmpV = new THREE.Vector3();
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        const w = host.clientWidth, h = host.clientHeight;
+        htmlCards.forEach(hc => {
+          tmpV.copy(hc.worldPos).project(camera);
+          if (tmpV.z > 1) { hc.el.style.display = 'none'; return; }
+          hc.el.style.display = 'block';
+          hc.el.style.left = ((tmpV.x * 0.5 + 0.5) * w).toFixed(1) + 'px';
+          hc.el.style.top = ((-tmpV.y * 0.5 + 0.5) * h).toFixed(1) + 'px';
+        });
+        relLabels.forEach(rl => {
+          tmpV.copy(rl.worldPos).project(camera);
+          if (tmpV.z > 1) { rl.el.style.display = 'none'; return; }
+          rl.el.style.display = 'block';
+          rl.el.style.left = ((tmpV.x * 0.5 + 0.5) * w).toFixed(1) + 'px';
+          rl.el.style.top = ((-tmpV.y * 0.5 + 0.5) * h).toFixed(1) + 'px';
+        });
+        renderer.render(scene, camera);
+      }
+
+      rebuildAll();
+      fitCameraToScene();
+      animate();
+
+      window._auditUmlTemplate = () => ({
+        classCount: blueprint.classes.length,
+        relationCount: blueprint.relations.length,
+        generatedFiles: TPL.compileUmlBlueprintToCpp(blueprint).map(f => f.path),
+        selectedClass: selectedId,
+        visibleMeshes: interactiveMeshes.length
+      });
+    })();
+  </script>
+</body>
+</html>

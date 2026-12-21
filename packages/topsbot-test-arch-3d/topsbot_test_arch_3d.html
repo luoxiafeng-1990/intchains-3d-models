@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TopsBot 测试底座目标实现 3D 架构图 (Dec-8 会审定稿)</title>
+  <title>TopsBot 测试底座实装 3D 架构与源码孪生 (12 保留 · 175 原子用例)</title>
   <style>
     :root {
       --bg: #050a14; --panel: #0b1322; --panel-2: #0f172a; --border: #1e293b;
@@ -22,8 +22,9 @@
     .top-tab-btn:hover { color: #e2e8f0; border-color: var(--blue); }
     .top-tab-btn.active { background: linear-gradient(135deg, rgba(14,165,233,.28), rgba(16,185,129,.2)); color: #fff; border-color: var(--blue); box-shadow: 0 0 12px rgba(56,189,248,.22); }
     #top-actions { display: flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0; }
-    .hdr-btn { background: rgba(30,41,59,.8); color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 3px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; }
+    .hdr-btn { background: rgba(30,41,59,.8); color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 3px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
     .hdr-btn:hover { border-color: var(--blue); color: #fff; }
+    .hdr-btn.tier0 { background: rgba(16,185,129,.18); border-color: rgba(16,185,129,.55); color: #6ee7b7; }
     #main-wrap { display: flex; width: 100%; flex: 1; min-height: 0; position: relative; }
     #left-panel { width: 280px; min-width: 240px; max-width: 320px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; z-index: 20; }
     #left-panel.collapsed { width: 0 !important; min-width: 0 !important; border-right: none; overflow: hidden; }
@@ -32,7 +33,7 @@
     #canvas-wrap { flex: 1; position: relative; overflow: hidden; background: var(--bg); }
     .stage-pane { position: absolute; inset: 0; display: none; overflow: hidden; }
     .stage-pane.active { display: block; }
-    canvas.gl-host { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+    .gl-host { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
     svg.leader-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
     .label-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
     #right-panel { width: 300px; min-width: 250px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; padding: 10px; gap: 8px; z-index: 20; }
@@ -66,7 +67,7 @@
     .t4-cell { background: #091020; color: #cbd5e1; border: 1px solid #334155; padding: calc(2px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)); font-size: calc(10px * var(--lbl-zoom, 1)); }
     .t1-xa-slot { background: #1e1038; color: #e9d5ff; border: 1px solid #8b5cf6; padding: calc(1.5px * var(--lbl-zoom, 1)) calc(6px * var(--lbl-zoom, 1)); font-size: calc(10px * var(--lbl-zoom, 1)); white-space: nowrap; }
     .t1-xa-slot.chain-lit { background: #78350f !important; border-color: #fde047 !important; color: #fef08a !important; font-weight: 800; }
-    .t7-arr-slot { background: rgba(9,16,32,.95); color: #e0f2fe; border: 1px solid #0ea5e9; padding: calc(1.5px * var(--lbl-zoom, 1)) calc(4px * var(--lbl-zoom, 1)); font-size: calc(10px * var(--lbl-zoom, 1)); line-height: 1.12; white-space: pre-line; max-width: calc(130px * var(--lbl-zoom, 1)); }
+    .t7-arr-slot { background: rgba(9,16,32,.95); color: #e0f2fe; border: 1px solid #0ea5e9; padding: calc(1.5px * var(--lbl-zoom, 1)) calc(4px * var(--lbl-zoom, 1)); font-size: calc(8.6px * var(--lbl-zoom, 1)); line-height: 1.12; white-space: pre-line; max-width: calc(92px * var(--lbl-zoom, 1)); }
     .t7-arr-slot.chain-lit { background: #78350f !important; border-color: #fde047 !important; color: #fef08a !important; font-weight: 700; }
     .t7-arr-slot.dim-field { background: rgba(15,23,42,.88) !important; border-color: #475569 !important; color: #94a3b8 !important; opacity: 0.86; }
     .label-3d.tree-row { transform: translate(6px, -50%) !important; text-align: left !important; padding: calc(2px * var(--lbl-zoom, 1)) calc(6px * var(--lbl-zoom, 1)); font-size: calc(10.2px * var(--lbl-zoom, 1)); }
@@ -125,8 +126,22 @@
     .t7-lp-head { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; color: #fde68a; border-bottom: 1px solid #1e293b; cursor: grab; }
     .t7-lp-main { display: flex; gap: 6px; flex: 1; min-height: 0; }
     .t7-lp-grid { display: flex; gap: 5px; overflow-x: auto; flex: 1; }
-    .t7-lp-col { flex: 1; min-width: 110px; background: #0b1322; border: 1px solid #334155; border-radius: 5px; padding: 3px 6px; }
-    .t7-lp-col.t7-lp-fx { flex: 0 0 250px; border-color: rgba(16,185,129,.55); }
+    .t7-lp-col { flex: 1; min-width: 110px; background: #0b1322; border: 1px solid #334155; border-radius: 5px; padding: 3px 6px; overflow-y: auto; }
+    .t7-lp-col.t7-lp-fx { flex: 0 0 250px; border-color: rgba(16,185,129,.55); overflow-y: auto; }
+    .t7-lp-chainbar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 2px; }
+    .t7-lp-cnode { font-family: var(--mono); font-size: 8.5px; padding: 1px 5px; border-radius: 4px; border: 1px solid #334155; background: #0f172a; color: #94a3b8; cursor: pointer; }
+    .t7-lp-cnode.active { border-color: #fbbf24; background: rgba(120,53,15,.72); color: #fef08a; font-weight: 700; }
+    .t7-lp-sig-top { display: flex; align-items: center; gap: 4px; margin-bottom: 1px; }
+    .t7-lp-kind { font-family: var(--mono); font-size: 7.8px; font-weight: 700; padding: 0 4px; border-radius: 3px; border: 1px solid #0284c7; color: #7dd3fc; background: rgba(2,132,199,.18); }
+    .t7-lp-kind.is-struct { border-color: #f59e0b; color: #fde68a; background: rgba(245,158,11,.18); }
+    .t7-lp-kind.is-call { border-color: #a855f7; color: #e9d5ff; background: rgba(168,85,247,.18); }
+    .t7-lp-kind.is-vars-bag { border-color: #10b981; color: #a7f3d0; background: rgba(16,185,129,.18); }
+    .t7-lp-sig { font-family: var(--mono); font-size: 8.8px; line-height: 1.22; color: #e2e8f0; white-space: normal; word-break: break-word; margin-bottom: 2px; }
+    .t7-lp-sig .tp { color: #7dd3fc; } .t7-lp-sig .nm { color: #fde047; font-weight: 700; } .t7-lp-sig .vl { color: #86efac; }
+    .t7-lp-mems { display: flex; flex-direction: column; gap: 1px; border-top: 1px dashed rgba(56,189,248,.22); padding-top: 2px; }
+    .t7-lp-mrow { display: grid; grid-template-columns: auto 1fr; gap: 5px; font-family: var(--mono); font-size: 8.1px; line-height: 1.16; }
+    .t7-lp-mk { color: #38bdf8; white-space: nowrap; } .t7-lp-mv { color: #fde68a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t7-fx-hdr { font-family: var(--mono); font-size: 8.4px; font-weight: 700; color: #6ee7b7; margin-bottom: 2px; }
     .t7-fx-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 5px; }
     .t7-fx-row { font-family: var(--mono); font-size: 7.8px; display: flex; gap: 3px; }
     .t7-fx-op { font-weight: 800; padding: 0 3px; border-radius: 3px; }
@@ -139,17 +154,19 @@
     .t7-file-row, .t7-out-row { padding: 3px 6px; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 10px; display: flex; justify-content: space-between; align-items: center; }
     .t7-file-row.active, .t7-out-row.active { border: 1px solid var(--blue); background: rgba(56,189,248,.22); color: #fff; font-weight: 700; }
     .t7-dir-row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: #93c5fd; font-weight: 700; padding: 2px 4px; cursor: pointer; }
-    /* Six-Link Calibrated Legibility (compact Tab 7 ChronoCallTree pitch) */
-    html body #tab7-stage .label-3d.tree-row { transform: translate(6px, -50%) !important; text-align: left !important; max-width: calc(136px * var(--lbl-zoom, 1)); padding: calc(1px * var(--lbl-zoom, 1)) calc(4px * var(--lbl-zoom, 1)); font-size: calc(7.6px * var(--lbl-zoom, 1)) !important; line-height: 1.08; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
-    #tab7-stage .tree-row.tree-user { transform: translate(calc(-100% - 6px), -50%) !important; text-align: right !important; max-width: calc(150px * var(--lbl-zoom, 1)); border-color: #c084fc; background: rgba(76,29,149,.92); color: #f3e8ff; font-size: clamp(9.6px, calc(10.0px * var(--lbl-zoom, 1)), 20px) !important; }
-    #tab7-stage .t4-layer-tag, .label-3d.t4-layer-tag { transform: translate(-50%, -100%) !important; max-width: calc(200px * var(--lbl-zoom, 1)); padding: calc(2px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)); font-size: clamp(9.5px, calc(10.0px * var(--lbl-zoom, 1)), 20px) !important; line-height: 1.12; }
-    #tab7-stage .label-3d.t1-xa-slot, .label-3d.t1-xa-slot { max-width: calc(180px * var(--lbl-zoom, 1)) !important; font-size: clamp(9.8px, calc(10.2px * var(--lbl-zoom, 1)), 20px) !important; padding: calc(1.5px * var(--lbl-zoom, 1)) calc(4px * var(--lbl-zoom, 1)) !important; line-height: 1.1 !important; white-space: pre-line !important; }
-    #tab7-stage .t4-cell, .label-3d.t4-cell { max-width: calc(78px * var(--lbl-zoom, 1)); font-size: clamp(8.2px, calc(8.6px * var(--lbl-zoom, 1)), 18px) !important; padding: calc(1.5px * var(--lbl-zoom, 1)) calc(4px * var(--lbl-zoom, 1)); line-height: 1.08; }
-    #tab7-stage .t4-cell.t7-list-cell, .label-3d.t4-cell.t7-list-cell { max-width: calc(96px * var(--lbl-zoom, 1)); font-size: clamp(8.4px, calc(8.8px * var(--lbl-zoom, 1)), 18px) !important; padding: calc(1.5px * var(--lbl-zoom, 1)) calc(3.5px * var(--lbl-zoom, 1)); line-height: 1.08; }
-    #tab7-stage .label-3d.t7-mutex-tag, .label-3d.t7-mutex-tag { transform: translate(-50%, -100%) !important; max-width: calc(200px * var(--lbl-zoom, 1)) !important; font-size: clamp(9.0px, calc(9.5px * var(--lbl-zoom, 1)), 18px) !important; }
-    .t7-utree-tag, #tab7-stage .label-3d.t4-layer-tag.t7-utree-tag, #tab7-stage .label-3d.t4-layer-tag.t7-sdk-tag, #tab7-stage .label-3d.t4-layer-tag.shell-tag, #tab7-stage .label-3d.t4-layer-tag.xa-tag { border-color: #a855f7 !important; color: #f3e8ff !important; max-width: calc(200px * var(--lbl-zoom, 1)) !important; font-size: clamp(9.5px, calc(10.0px * var(--lbl-zoom, 1)), 20px) !important; }
-    .t7-so-cell { max-width: calc(96px * var(--lbl-zoom, 1)) !important; font-size: clamp(8.2px, calc(8.6px * var(--lbl-zoom, 1)), 18px) !important; line-height: 1.08 !important; }
-    .t7-solist-hdr { max-width: calc(150px * var(--lbl-zoom, 1)) !important; font-size: clamp(9.5px, calc(10.0px * var(--lbl-zoom, 1)), 18px) !important; border-color: #a855f7 !important; color: #e9d5ff !important; }
+    /* Six-Link Calibrated Legibility (calibrated Tab 7 ChronoCallTree / List / SO strip widths) */
+    html body #tab7-stage .label-3d.tree-row { transform: translate(6px, -50%) !important; text-align: left !important; max-width: calc(122px * var(--lbl-zoom, 1)); padding: calc(1px * var(--lbl-zoom, 1)) calc(4px * var(--lbl-zoom, 1)); font-size: calc(7.4px * var(--lbl-zoom, 1)) !important; line-height: 1.08; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+    html body #tab7-stage .label-3d.tree-row.tree-user { transform: translate(calc(-100% - 2px), -50%) !important; text-align: right !important; max-width: 62px !important; border-color: #c084fc; background: rgba(76,29,149,.92); color: #f3e8ff; font-size: 6.4px !important; line-height: 1.08; }
+    #tab7-stage .t4-layer-tag, .label-3d.t4-layer-tag { transform: translate(-50%, -100%) !important; max-width: calc(160px * var(--lbl-zoom, 1)); padding: calc(1.5px * var(--lbl-zoom, 1)) calc(5px * var(--lbl-zoom, 1)); font-size: clamp(8.0px, calc(8.6px * var(--lbl-zoom, 1)), 18px) !important; line-height: 1.1; }
+    #tab7-stage .label-3d.t1-xa-slot, .label-3d.t1-xa-slot { max-width: calc(155px * var(--lbl-zoom, 1)) !important; font-size: clamp(8.2px, calc(8.8px * var(--lbl-zoom, 1)), 18px) !important; padding: calc(1.5px * var(--lbl-zoom, 1)) calc(4px * var(--lbl-zoom, 1)) !important; line-height: 1.1 !important; white-space: pre-line !important; }
+    #tab7-stage .t4-cell, .label-3d.t4-cell { max-width: calc(64px * var(--lbl-zoom, 1)); font-size: clamp(7.2px, calc(7.6px * var(--lbl-zoom, 1)), 16px) !important; padding: calc(1px * var(--lbl-zoom, 1)) calc(3px * var(--lbl-zoom, 1)); line-height: 1.08; }
+    html body #tab7-stage .t4-cell.t7-list-cell, .label-3d.t7-list-cell { max-width: 40px !important; font-size: 6.0px !important; padding: 1px 2px !important; line-height: 1.08; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+    #tab7-stage .label-3d.t7-mutex-tag, .label-3d.t7-mutex-tag { transform: translate(-50%, -100%) !important; max-width: 155px !important; white-space: nowrap; font-size: 7.4px !important; padding: 1px 5px; }
+    html body #tab7-stage .label-3d.t4-layer-tag.t7-utree-tag { max-width: 78px !important; font-size: 6.8px !important; border-color: #a855f7 !important; color: #f3e8ff !important; }
+    html body #tab7-stage .label-3d.t4-layer-tag.t7-sdk-tag { transform: translate(-25%, -100%) !important; max-width: 82px !important; font-size: 6.8px !important; }
+    #tab7-stage .label-3d.t4-layer-tag.shell-tag, #tab7-stage .label-3d.t4-layer-tag.xa-tag { max-width: 138px !important; font-size: 7.8px !important; }
+    html body #tab7-stage .label-3d.t4-cell.t7-so-cell, .t7-so-cell { max-width: 70px !important; font-size: 5.8px !important; padding: 1px 2.5px !important; text-align: center; line-height: 1.08 !important; white-space: pre-line; word-break: keep-all; overflow-wrap: normal; border-color: #a855f7; background: rgba(30,16,68,.94); color: #f3e8ff; }
+    html body #tab7-stage .label-3d.t4-layer-tag.t7-solist-hdr, .t7-solist-hdr { max-width: 56px !important; font-size: 6.2px !important; border-color: #a855f7 !important; color: #e9d5ff !important; }
     .label-3d.t6-row, .label-3d.t6-collector { font-size: clamp(9.8px, calc(10.2px * var(--lbl-zoom, 1)), 18px) !important; max-width: 340px !important; overflow: visible !important; text-overflow: clip !important; }
     #tooltip { position: fixed; display: none; z-index: 120; max-width: 360px; background: rgba(6,11,22,.97); border: 1px solid var(--blue); border-radius: 8px; padding: 9px 11px; color: var(--text); font-size: 11.5px; pointer-events: none; }
     #tooltip.pinned { pointer-events: auto !important; border-color: #fbbf24 !important; }
@@ -165,21 +182,24 @@
 <body>
   <header id="top-header">
     <div id="brand">
-      <span class="b-title">TopsBot 自动化测试底座 · 3D 架构图</span>
-      <span class="b-badge">Dec-8 定稿 · 12保留 / 11豁免</span>
+      <span class="b-title">TopsBot ROS2 测试底座 · 3D 源码孪生</span>
+      <span class="b-badge">12保留 (175原子用例) · 12豁免</span>
     </div>
     <nav id="top-tab-bar">
       <button class="top-tab-btn active" id="btn-tab-1" onclick="switchSceneTab(1)">1·双仓与T0→T5</button>
       <button class="top-tab-btn" id="btn-tab-2" onclick="switchSceneTab(2)">2·探针与9消息</button>
       <button class="top-tab-btn" id="btn-tab-3" onclick="switchSceneTab(3)">3·12+12裁剪</button>
-      <button class="top-tab-btn" id="btn-tab-4" onclick="switchSceneTab(4)">4·6大Bug防线</button>
+      <button class="top-tab-btn" id="btn-tab-4" onclick="switchSceneTab(4)">4·6大工程防线</button>
       <button class="top-tab-btn" id="btn-tab-5" onclick="switchSceneTab(5)">5·类与JSON契约</button>
       <button class="top-tab-btn" id="btn-tab-6" onclick="switchSceneTab(6)">6·落地文件树</button>
-      <button class="top-tab-btn" id="btn-tab-7" onclick="switchSceneTab(7)">7·代码工作台</button>
+      <button class="top-tab-btn" id="btn-tab-7" onclick="switchSceneTab(7)">7·AST源码台</button>
     </nav>
     <div id="top-actions">
-      <button class="hdr-btn" onclick="document.getElementById('left-panel').classList.toggle('collapsed')">◧ 左侧</button>
-      <button class="hdr-btn" onclick="document.getElementById('right-panel').classList.toggle('collapsed')">◨ 右栏</button>
+      <a class="hdr-btn tier0" href="./topsbot_test_arch_graph_3d.html">★ Tier-0 拓扑</a>
+      <a class="hdr-btn" href="./index.html">📖 专题导航</a>
+      <a class="hdr-btn" href="../../index.html">🏠 总索引</a>
+      <button class="hdr-btn" onclick="document.getElementById('left-panel').classList.toggle('collapsed')">◧</button>
+      <button class="hdr-btn" onclick="document.getElementById('right-panel').classList.toggle('collapsed')">◨</button>
     </div>
   </header>
 
@@ -189,8 +209,8 @@
         <div class="sec-card">
           <div class="sec-title"><span>⏱ Tab 1 · 架构视图切换</span></div>
           <div class="btn-row">
-            <button class="chip-btn active" data-t1var="target" onclick="TpsTabs1To4.setTab1Variant('target')">① Target v1.0 全景</button>
-            <button class="chip-btn" data-t1var="contrast" onclick="TpsTabs1To4.setTab1Variant('contrast')">② v0.1 vs v1.0 对照</button>
+            <button class="chip-btn active" data-t1var="target" onclick="TpsTabs1To4.setTab1Variant('target')">① 实装双仓全景 (175)</button>
+            <button class="chip-btn" data-t1var="contrast" onclick="TpsTabs1To4.setTab1Variant('contrast')">② v0.1 vs 实装对比</button>
             <button class="chip-btn" data-t1var="single_pkg" onclick="TpsTabs1To4.setTab1Variant('single_pkg')">③ 单包补丁触发</button>
           </div>
           <div class="btn-row">
@@ -228,7 +248,7 @@
           <div class="btn-row">
             <button class="chip-btn active" data-t3flt="all" onclick="TpsTabs1To4.setTab3Filter('all')">全部 24 模块</button>
             <button class="chip-btn green" data-t3flt="keep" onclick="TpsTabs1To4.setTab3Filter('keep')">仅看 12 保留</button>
-            <button class="chip-btn red" data-t3flt="drop" onclick="TpsTabs1To4.setTab3Filter('drop')">仅看 11 豁免/裁撤</button>
+            <button class="chip-btn red" data-t3flt="drop" onclick="TpsTabs1To4.setTab3Filter('drop')">仅看 12 豁免/裁撤</button>
             <button class="chip-btn amber" data-t3flt="single" onclick="TpsTabs1To4.setTab3Filter('single')">模拟 --module webviz</button>
           </div>
           <button class="chip-btn" onclick="TpsTabs1To4.resetCamera()">📷 复位视角</button>
@@ -267,7 +287,7 @@
 
       <div id="tab6-left-controls" class="left-tab-pane">
         <div class="sec-card">
-          <div class="sec-title"><span>🌲 目标落地文件构建树</span></div>
+          <div class="sec-title"><span>🌲 实装文件构建 &amp; 175 用例树</span></div>
           <div id="t6-stats-box" style="font-size:11px;color:#94a3b8;"></div>
           <div id="t6-filter-bar" class="btn-row">
             <button class="chip-btn active" data-t6filter="all">全部</button>
@@ -291,7 +311,7 @@
       </div>
 
       <div id="tab7-left-controls" class="left-tab-pane">
-        <div class="sec-card"><div class="sec-title"><span>📁 待实现模块源码</span></div><div id="t7-vsc-explorer"></div></div>
+        <div class="sec-card"><div class="sec-title"><span>📁 已实装双仓源码 (AST)</span></div><div id="t7-vsc-explorer"></div></div>
         <div class="sec-card" style="flex:1;min-height:130px;"><div class="sec-title"><span>🧩 函数调用大纲</span></div><div id="t7-vsc-outline" style="overflow-y:auto;flex:1;"></div></div>
         <div class="sec-card"><div class="sec-title"><span>🔗 挂载子系统</span></div><div id="t7-mounted-pills" class="btn-row"></div></div>
         <div id="t7-log" class="log-box" style="max-height:80px;"></div>
@@ -321,7 +341,7 @@
       </div>
 
       <div id="tab5-stage" class="stage-pane">
-        <canvas id="t5-canvas-host" class="gl-host"></canvas>
+        <div id="t5-canvas-host" class="gl-host"></div>
         <div id="t5-struct-layer"></div>
         <div id="t5-status-bar">
           <span id="t5-breadcrumb" style="color:#38bdf8;font-weight:700;"></span>
@@ -330,14 +350,14 @@
       </div>
 
       <div id="tab6-stage" class="stage-pane">
-        <canvas id="t6-canvas-host" class="gl-host"></canvas>
+        <div id="t6-canvas-host" class="gl-host"></div>
         <svg id="t6-leader-svg" class="leader-svg"></svg>
         <div id="t6-label-layer" class="label-layer"></div>
-        <div id="t6-seq-banner" class="seq-banner" style="right:10px;">Tab 6 · components + qa_ros2 + 12套原子用例 目标落地构建树</div>
+        <div id="t6-seq-banner" class="seq-banner" style="right:10px;">Tab 6 · components + qa_ros2 + 12保留(175原子JSON)/12豁免 构建树</div>
       </div>
 
       <div id="tab7-stage" class="stage-pane">
-        <canvas id="t7-canvas-host" class="gl-host"></canvas>
+        <div id="t7-canvas-host" class="gl-host"></div>
         <svg id="t7-leader-svg" class="leader-svg"></svg>
         <div id="t7-label-layer" class="label-layer"></div>
         <div id="t7-top-hud">
@@ -381,11 +401,11 @@
         <pre id="insp-code">// 单击任意 3D 模型或槽位查看接口与位置</pre>
       </div>
       <div class="sec-card" style="flex:1;">
-        <div class="sec-title"><span>📌 批量编码前确认要点</span></div>
-        <div id="src-preview" style="font-size:11px;line-height:1.45;">1. 架构对齐 components：PluginFactory(#14 UTILITY) + qa_cases/webui_server 双挂 + Ros2Suite(仿SysSuite) + JudgeRegistry(仿OpencvOpRegistry) + 复用 SystemSnapshotCollector(CPU/Mem/NPU)。
-2. 保留并自动化 12 个模块（含 30fps usb_cam、topsbot_yolo Pose、PP-OCR>=1Hz、固定点云 CenterPoint、WebViz :9090 FPS、LeRobot 纯环境）；明确不测 11 个模块；gesture_ctrl(1条)待拍板。
-3. 支持 --suite rc1 全量 + --module webviz 单包补丁触发 + --report / --junit 报告（规避 GlobalCliOptions --json 拦截）。
-4. 修掉 feat-ros2 L261/281 非 string 丢参、L328 QoS 漏透传及 Makefile.am check-sysroot 误查。</div>
+        <div class="sec-title"><span>📌 双仓实装与 Dec-8 核验口径</span></div>
+        <div id="src-preview" style="font-size:11px;line-height:1.45;">1. 架构对齐 components：PluginFactory(#14 UTILITY) + qa_cases/webui_server 双挂 + Ros2Suite(仿SysSuite) + JudgeRegistry(11显式策略，仿OpencvOpRegistry) + 复用 SystemSnapshotCollector(CPU/Mem/NPU)。
+2. 12 个保留模块共 175 条原子 JSON 用例（含恢复 CV 2 条 / USB-CAM 3 条与 LeRobot 2 条 0-ROS 降级）；12 个豁免/裁撤模块锁定于 cases/exempt/skipped_modules.json（含 topsbot_gesture_ctrl）。
+3. 支持 --suite all 全量 + --module webviz 单包触发 + --report / --junit / --html-report 报告（避开 GlobalCliOptions --json 拦截）。
+4. 已修复 feat-ros2 非 string 丢参(jsonScalarToString)、QoS 漏透传，并验证 Makefile.am check-sysroot 零 rclcpp 依赖。</div>
       </div>
     </aside>
   </main>
@@ -400,8 +420,8 @@
       <div class="cdev-stations">
         <div class="cdev-st">
           <h4>① Ros2Plugin → Ros2Suite</h4>
-          <p style="font-size:11px;color:#94a3b8;">仿 SysSuite 只装载 12 保留模块 .json（跳过 11 豁免包），支持 --module 单包回归。</p>
-          <code>qa_cases ros2 --module topsbot_webviz</code>
+          <p style="font-size:11px;color:#94a3b8;">仿 SysSuite 只装载 12 保留模块 175 条 .json（隔离 12 豁免包），支持 --module 单包回归。</p>
+          <code>qa_cases --ros2 --module topsbot_webviz</code>
         </div>
         <div class="cdev-st">
           <h4>② 零硬件激励注入</h4>
